@@ -5,6 +5,7 @@ type Docs = Map<string, Record<string, unknown>> | null;
 const live = vi.hoisted(() => ({
   onDocs: (_: unknown) => {},
   onError: (_: unknown) => {},
+  onTagDocs: (_: unknown) => {},
   /** Called with each write the server gets */
   write: vi.fn(),
   /** The documents on the server */
@@ -14,25 +15,28 @@ const live = vi.hoisted(() => ({
   /** Called with the ID of each playlist read by itself */
   reads: vi.fn(),
 }));
-const account = vi.hoisted(() => ({ state: { user: { uid: 'me' } as { uid: string } | null, isPlus: true }, changed: (_: unknown) => {} }));
+const account = vi.hoisted(() => ({ state: { user: { uid: 'me' } as { uid: string } | null, isPlus: true }, listeners: [] as ((s: unknown) => void)[], changed: (s: unknown) => account.listeners.forEach((l) => l(s)) }));
+
+/** The ID of a playlist's document; a tag's whole path */
+const idOf = vi.hoisted(() => (path: string) => path.replace(/^playlists\//, ''));
 
 vi.mock('../src/firebase', () => ({ app: {}, db: {} }));
 vi.mock('firebase/firestore/lite', () => ({
   doc: (_: unknown, collection: string, id: string) => `${collection}/${id}`,
   serverTimestamp: () => 'now',
   getDoc: async (path: string) => {
-    const data = live.server.get(path.slice('playlists/'.length));
-    live.reads(path.slice('playlists/'.length));
+    const data = live.server.get(idOf(path));
+    live.reads(idOf(path));
     return { exists: () => data !== undefined, data: () => data };
   },
   runTransaction: async (_: unknown, run: (t: unknown) => unknown) => {
     const writes: [string, Record<string, unknown>][] = [];
     const result = await run({
       get: async (path: string) => {
-        const data = path.startsWith('users/') ? { favoritesPlaylistId: 'f'.repeat(32) } : live.server.get(path.slice('playlists/'.length));
+        const data = path.startsWith('users/') ? { favoritesPlaylistId: 'f'.repeat(32) } : live.server.get(idOf(path));
         return { data: () => data, get: (field: string) => data?.[field] };
       },
-      set: (path: string, data: Record<string, unknown>) => writes.push([path.slice('playlists/'.length), data]),
+      set: (path: string, data: Record<string, unknown>) => writes.push([idOf(path), data]),
     });
     for (const [id, data] of writes) {
       await live.write(id, data);
@@ -42,12 +46,17 @@ vi.mock('firebase/firestore/lite', () => ({
   },
 }));
 vi.mock('../src/account/sharing', () => ({ loadNames: async () => new Map(), updateShares: async () => {} }));
-vi.mock('../src/account/account', () => ({ getAccount: () => account.state, subscribeAccount: (l: (s: unknown) => void) => (account.changed = l) }));
-vi.mock('../src/data/livePlaylists', () => ({
+vi.mock('../src/account/account', () => ({ getAccount: () => account.state, subscribeAccount: (l: (s: unknown) => void) => account.listeners.push(l) }));
+vi.mock('../src/data/liveDocuments', () => ({
   listenToPlaylists: (uid: string, onDocs: (d: unknown) => void, onError: (e: unknown) => void) => {
     live.listen(uid);
     Object.assign(live, { onDocs, onError });
     return live.stop;
+  },
+  listenToTags: (_: string, onDocs: (d: unknown) => void) => {
+    live.onTagDocs = onDocs;
+    onDocs(new Map());
+    return () => {};
   },
 }));
 
@@ -55,7 +64,10 @@ const [local, playlist] = createPlaylist(emptyLibrary(), 'Set list');
 const remoteDoc = (title: string) => ({ ownerUid: 'me', title, description: '', dateCreated: 1, deleted: false, entries: [{ tabId: 'a', transpose: 0, dateAdded: 1 }] });
 const docs = (entries: [string, Record<string, unknown>][]): Docs => new Map(entries);
 /** The listener showing what the server has: its live playlists, as the real query (`deleted == false`) */
-const echo = () => live.onDocs(new Map([...live.server].filter(([, data]) => data.deleted === false)));
+const echo = () => live.onDocs(new Map([...live.server].filter(([id, data]) => !id.startsWith(TAGS) && data.deleted === false)));
+const TAGS = 'tags/me/items/';
+/** As `echo`, for the tags */
+const echoTags = () => live.onTagDocs(new Map([...live.server].filter(([id, data]) => id.startsWith(TAGS) && data.deleted === false).map(([id, data]) => [id.slice(TAGS.length), data])));
 let storage: Map<string, string>;
 let page: EventTarget;
 
@@ -65,7 +77,8 @@ async function start() {
   const sync = await import('../src/account/sync');
   sync.startSync();
   await vi.waitFor(() => expect(live.listen).toHaveBeenCalled());
-  return { ...library, ...sync, synced: () => vi.waitFor(() => expect(sync.getSyncStatus().kind).toBe('synced')) };
+  const tags = await import('../src/store/tags');
+  return { ...library, ...tags, ...sync, synced: () => vi.waitFor(() => expect(sync.getSyncStatus().kind).toBe('synced')) };
 }
 
 beforeEach(() => {
@@ -80,6 +93,7 @@ beforeEach(() => {
   live.listen.mockReset();
   live.reads.mockReset();
   live.server.clear();
+  account.listeners = [];
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -172,4 +186,21 @@ it('listens again after failing', async () => {
   await vi.waitFor(() => expect(live.listen).toHaveBeenCalledTimes(2));
   live.onDocs(docs([]));
   await synced();
+});
+
+it('syncs tags beside the playlists', async () => {
+  const { getTags, updateTags, requestSync, synced } = await start();
+  live.onDocs(docs([]));
+  await synced();
+  updateTags(() => [{ id: 'b', name: 'Campfire', dateCreated: 1, entries: [{ tabId: 'x', dateAdded: 1 }] }]);
+  await requestSync();
+  expect(live.server.get(`${TAGS}b`)).toMatchObject({ name: 'Campfire', deleted: false, updatedAt: 'now', entries: [{ tabId: 'x', dateAdded: 1 }] });
+
+  // made on the phone before it knew of this one: they become one, and the other is deleted from the account
+  live.server.set(`${TAGS}a`, { name: 'campfire', dateCreated: 1, deleted: false, entries: [{ tabId: 'y', dateAdded: 1 }] });
+  echoTags();
+  await vi.waitFor(() => expect(live.server.get(`${TAGS}b`)?.deleted).toBe(true));
+  await vi.waitFor(() => expect(live.server.get(`${TAGS}a`)?.entries).toHaveLength(2));
+  expect(getTags()).toMatchObject([{ id: 'a', entries: [{ tabId: 'y' }, { tabId: 'x' }] }]);
+  expect(live.server.get(playlist.id)).toMatchObject({ title: 'Set list' });
 });

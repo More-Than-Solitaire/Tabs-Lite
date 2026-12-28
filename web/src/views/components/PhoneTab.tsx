@@ -10,6 +10,7 @@ import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { TabTags } from './TagNames';
 import type { FadingBars } from './useFadingBars';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */
@@ -214,6 +215,7 @@ export function PhoneTab({
           <span>{meta}</span>
           <Icon name="down" />
         </button>
+        <TabTags tabId={tab.id} onClick={actions.chooseTags} />
         <div class="tab-key">
           {transposeControl}
           {versionPicker}
@@ -248,6 +250,9 @@ export function PhoneTab({
           <div class="action-list">
             <ActionRow icon="playlistAdd" onClick={closeAnd(actions.choosePlaylists)}>
               Playlists
+            </ActionRow>
+            <ActionRow icon="tag" onClick={closeAnd(actions.chooseTags)}>
+              Tags
             </ActionRow>
             <ActionRow icon="share" onClick={closeAnd(actions.share)}>
               Share

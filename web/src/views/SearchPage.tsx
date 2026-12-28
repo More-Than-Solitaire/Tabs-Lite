@@ -9,12 +9,17 @@ import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong 
 import { navigate, useEntryState } from '../router';
 import { findSavedTabs } from '../store/offline';
 import { useOnline } from '../store/online';
+import { useTags } from '../store/tags';
+import { useAccount } from '../account/account';
+import { byName } from '../model/tags';
+import { ListFilter } from './components/ListFilter';
 import { LoadMore } from './components/LoadMore';
 import { LoadProblem } from './components/LoadProblem';
 import { Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
 import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
+import { TaggedSongs } from './components/TaggedSongs';
 import { useTitle } from './components/useTitle';
 import { createUrl, searchUrl } from './routes';
 
@@ -24,9 +29,39 @@ type State =
   | { kind: 'error'; offline: boolean }
   | { kind: 'loaded'; songs: SearchSong[]; page: number; hasMore: boolean; fuzzy: boolean; more: 'idle' | 'loading' | 'error' };
 
-/** Search results for `query`, grouped by song, with filters for the kinds of tab and "More results". */
-export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[] }) {
-  useTitle(query || 'Search');
+/**
+ * Search results for `query`, grouped by song, with filters for the kinds of tab and "More results". With `tagIds`, only the user's songs
+ * with all those tags instead, which is all that's here without Pro.
+ */
+export function SearchPage({ query, kinds, tagIds = [] }: { query: string; kinds: SearchKind[]; tagIds?: readonly string[] }) {
+  const tags = byName(useTags()).filter((t) => tagIds.includes(t.id));
+  const { isPlus } = useAccount();
+  /** What's typed to find a tagged song, without Pro's search box */
+  const [filter, setFilter] = useEntryState('filter', '');
+  useTitle(query || tags.map((t) => t.name).join(', ') || 'Search');
+
+  if (tagIds.length) {
+    /** Where removing a tag leads: without any it's an ordinary search, which only Pro has */
+    const without = (id: string) => {
+      const left = tags.filter((t) => t.id !== id).map((t) => t.id);
+      return !left.length && !isPlus ? '/favorites' : searchUrl(query, kinds, left);
+    };
+    return (
+      <section class="search-page">
+        {isPlus ? <h1 class="visually-hidden">{query || 'Tagged songs'}</h1> : <h1>Tagged songs</h1>}
+        {isPlus ? <SearchBox initial={query} kinds={kinds} tagIds={tags.map((t) => t.id)} /> : <ListFilter label="Find in your tagged songs" value={filter} onChange={setFilter} />}
+        <div class="filter-picked">
+          {tags.map((tag) => (
+            <button key={tag.id} type="button" class="filter-chip" aria-label={`Remove filter: ${tag.name}`} onClick={() => navigate(without(tag.id), true)}>
+              {tag.name} <span aria-hidden="true">✕</span>
+            </button>
+          ))}
+        </div>
+        {isPlus && <p class="status">Only your tagged songs</p>}
+        <TaggedSongs query={isPlus ? query : filter} tagIds={tags.map((t) => t.id)} />
+      </section>
+    );
+  }
 
   return (
     <section class="search-page">

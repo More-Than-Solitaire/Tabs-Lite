@@ -8,6 +8,7 @@ import { PlaylistsDialog, type SongToAdd } from './PlaylistsDialog';
 import { Icon } from './Icon';
 import { useLocalOnlyGuard } from './LocalOnly';
 import { showSnackbar } from './Snackbar';
+import { TagsDialog } from './TagsDialog';
 import { useLongPress } from './useLongPress';
 import { useAppLayout } from './usePhone';
 
@@ -47,14 +48,15 @@ export function useSongSelection(
   const localOnly = useLocalOnlyGuard();
   const longPress = useLongPress();
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState(false);
+  /** The dialog that's open for the picked songs */
+  const [dialog, setDialog] = useState<'playlists' | 'tags' | null>(null);
 
   // from the list, so a song that leaves it is no longer picked, and they're added in its order
   const picked = enabled ? songs.filter((s) => keys.has(s.key)) : [];
   const selecting = picked.length > 0;
   const clear = () => {
     setKeys(new Set());
-    setAdding(false);
+    setDialog(null);
   };
   useBackToClose(selecting, clear);
 
@@ -140,8 +142,11 @@ export function useSongSelection(
               <Icon name="heart" />
             </button>
           )}
-          <button type="button" class="icon-button" aria-label="Playlists" onClick={() => localOnly.guard(() => setAdding(true))}>
+          <button type="button" class="icon-button" aria-label="Playlists" onClick={() => localOnly.guard(() => setDialog('playlists'))}>
             <Icon name="playlistAdd" />
+          </button>
+          <button type="button" class="icon-button" aria-label="Tags" onClick={() => localOnly.guard(() => setDialog('tags'))}>
+            <Icon name="tag" />
           </button>
           {picked.every((s) => s.removable) && (
             <button type="button" class="icon-button" aria-label="Remove" onClick={() => localOnly.guard(remove)}>
@@ -150,7 +155,8 @@ export function useSongSelection(
           )}
         </div>
       )}
-      {selecting && adding && <PlaylistsDialog songs={picked} onChanged={clear} onClose={() => setAdding(false)} />}
+      {selecting && dialog === 'playlists' && <PlaylistsDialog songs={picked} onChanged={clear} onClose={() => setDialog(null)} />}
+      {selecting && dialog === 'tags' && <TagsDialog tabIds={picked.map((s) => s.tabId)} from="selection" onChanged={clear} onClose={() => setDialog(null)} />}
       {localOnly.dialog}
     </>
   );

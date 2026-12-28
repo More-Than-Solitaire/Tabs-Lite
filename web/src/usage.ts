@@ -9,6 +9,7 @@ import { FAVORITES_ID, isFavorite } from './model/playlists';
 import { duePeriods, isRobot, libraryStats, osName, settingsAttributes, tabSource, utcDay, type UsagePeriod } from './model/usage';
 import { countMetric, recordMetric } from './sentry';
 import { getLibrary } from './store/library';
+import { getTags } from './store/tags';
 import { getSavedTabs } from './store/offline';
 import { loadPreferences } from './store/settings';
 
@@ -69,7 +70,7 @@ function reportUsage(): void {
   for (const period of periods) countMetric('app.active', { ...attributes, period });
 
   if (periods.includes('month')) {
-    const stats = libraryStats(getLibrary());
+    const stats = libraryStats(getLibrary(), getTags());
     for (const [name, value] of Object.entries(stats.totals)) recordMetric(`library.${name}`, value, undefined);
     for (const playlist of stats.playlists) {
       recordMetric('library.playlist.tabs', playlist.tabs, undefined, { kind: playlist.kind, has_description: playlist.hasDescription });

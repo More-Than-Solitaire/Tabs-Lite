@@ -1,18 +1,23 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { TUNINGS } from '../../model/chordInstruments';
 import type { Playlist } from '../../model/playlists';
 import { FILTER_GROUPS, groupOf, nameOf, NO_FILTER, toggleValue, type FilteredSongs, type FilterGroup, type FilterValue, type SongFilter } from '../../model/songFilter';
+import type { SongTag } from '../../model/tags';
 import { countMetric } from '../../sentry';
+import { playlistUrl, searchUrl } from '../routes';
 import { FilterRow, useTextButtons } from './FilterRow';
 import { Icon } from './Icon';
+import { ManageTagsDialog } from './TagsDialog';
 import { useKeyboardInset } from './useKeyboardInset';
 
-const GROUP_NAMES: Record<FilterGroup, string> = { playlists: 'Playlists', kind: 'Kind', difficulty: 'Difficulty', capo: 'Capo', tuning: 'Tuning' };
+const GROUP_NAMES: Record<FilterGroup, string> = { tags: 'Tags', playlists: 'Playlists', kind: 'Kind', difficulty: 'Difficulty', capo: 'Capo', tuning: 'Tuning' };
 
-/** What `value` is called; `playlists` have the names of the user's */
-function labelOf(value: FilterValue, playlists: readonly Playlist[]): string {
+/** What `value` is called; `playlists` and `tags` have the names of the user's */
+function labelOf(value: FilterValue, playlists: readonly Playlist[], tags: readonly SongTag[]): string {
   const name = nameOf(value);
   switch (groupOf(value)) {
+    case 'tags':
+      return tags.find((t) => t.id === name)?.name ?? '';
     case 'playlists':
       return playlists.find((p) => p.id === name)?.title || 'Untitled playlist';
     case 'difficulty':
@@ -38,6 +43,7 @@ export function FavoritesFilter({
   result,
   total,
   playlists,
+  tags,
 }: {
   filter: SongFilter;
   onChange: (filter: SongFilter) => void;
@@ -46,7 +52,10 @@ export function FavoritesFilter({
   /** How many favorites there are */
   total: number;
   playlists: readonly Playlist[];
+  tags: readonly SongTag[];
 }) {
+  const label = (value: FilterValue) => labelOf(value, playlists, tags);
+  const [managingTags, setManagingTags] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   useKeyboardInset(root);
@@ -62,8 +71,9 @@ export function FavoritesFilter({
   const groups = FILTER_GROUPS.flatMap((group) => {
     const options = result.options[group];
     if (!options) return [];
-    const values = options.map(({ value, count, picked }) => ({ key: value, label: `${labelOf(value, playlists)} (${count})`, picked, onClick: () => toggle(value) }));
-    return [{ label: GROUP_NAMES[group], values }];
+    const values = options.map(({ value, count, picked }) => ({ key: value, label: `${label(value)} (${count})`, picked, onClick: () => toggle(value) }));
+    const action = group === 'tags' ? { label: 'Manage tags', onClick: () => setManagingTags(true) } : undefined;
+    return [{ label: GROUP_NAMES[group], values, action }];
   });
   const filtering = filter.text.trim() !== '' || filter.picked.length > 0;
 
@@ -102,8 +112,8 @@ export function FavoritesFilter({
       {filtering && (
         <div class="filter-picked">
           {filter.picked.map((value) => (
-            <button key={value} type="button" class="filter-chip" aria-label={`Remove filter: ${labelOf(value, playlists)}`} onClick={() => toggle(value)}>
-              {labelOf(value, playlists)} <span aria-hidden="true">✕</span>
+            <button key={value} type="button" class="filter-chip" aria-label={`Remove filter: ${label(value)}`} onClick={() => toggle(value)}>
+              {label(value)} <span aria-hidden="true">✕</span>
             </button>
           ))}
           <span aria-live="polite">
@@ -114,22 +124,26 @@ export function FavoritesFilter({
           </button>
         </div>
       )}
+      {managingTags && <ManageTagsDialog onClose={() => setManagingTags(false)} />}
     </div>
   );
 }
 
-/** With Favorites filtered by one playlist: how many of its songs aren't favorites, so aren't listed, and a link to it. */
-export function MoreInPlaylist({ filter, playlists, favorites }: { filter: SongFilter; playlists: readonly Playlist[]; favorites: Playlist }) {
-  const picked = filter.picked.filter((v) => groupOf(v) === 'playlists');
-  const playlist = picked.length === 1 ? playlists.find((p) => p.id === nameOf(picked[0])) : undefined;
-  if (!playlist) return null;
+/** With Favorites filtered by one tag or playlist: how many of its songs aren't favorites, so aren't listed, and a link to all of them. */
+export function MoreSongs({ filter, playlists, tags, favorites }: { filter: SongFilter; playlists: readonly Playlist[]; tags: readonly SongTag[]; favorites: Playlist }) {
+  const picked = filter.picked.filter((v) => groupOf(v) === 'tags' || groupOf(v) === 'playlists');
+  if (picked.length !== 1) return null;
+  const isTag = groupOf(picked[0]) === 'tags';
+  const from = (isTag ? tags : playlists).find((s) => s.id === nameOf(picked[0]));
+  if (!from) return null;
   const known = new Set(favorites.entries.map((e) => e.tabId));
-  const more = new Set(playlist.entries.map((e) => e.tabId).filter((id) => !known.has(id))).size;
+  const more = new Set(from.entries.map((e) => e.tabId).filter((id) => !known.has(id))).size;
   if (!more) return null;
-  const title = playlist.title || 'Untitled playlist';
+  const where = `${isTag ? 'with' : 'in'} ${labelOf(picked[0], playlists, tags)}`;
   return (
     <p class="status">
-      {more === 1 ? `1 more song in ${title} isn't a favorite.` : `${more} more songs in ${title} aren't favorites.`} <a href={`/playlist/${playlist.id}`}>Open playlist</a>
+      {more === 1 ? `1 more song ${where} isn't a favorite.` : `${more} more songs ${where} aren't favorites.`}{' '}
+      <a href={isTag ? searchUrl('', [], [from.id]) : playlistUrl(from.id)}>{isTag ? 'Show all' : 'Open playlist'}</a>
     </p>
   );
 }

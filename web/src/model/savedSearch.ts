@@ -72,3 +72,9 @@ export function searchSaved(tabs: readonly Tab[], query: string, kinds: readonly
     .sort((a, b) => rank(a) - rank(b) || a.songName.localeCompare(b.songName) || b.votes - a.votes)
     .slice(0, MAX_RESULTS);
 }
+
+/** The user's tagged songs `tabs` that `query` finds, by song and artist; all of them for a blank one */
+export function taggedSongs(tabs: readonly Tab[], query: string): Tab[] {
+  const byNames = (a: Tab, b: Tab) => a.songName.localeCompare(b.songName) || a.artistName.localeCompare(b.artistName);
+  return [...findByText(tabs, query, (tab) => tab)].sort(byNames);
+}

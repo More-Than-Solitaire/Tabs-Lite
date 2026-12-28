@@ -1,7 +1,7 @@
 /**
  * The Firestore side of connecting a phone to the TV page (`/cast`): one `castPairings/{code}` document per code,
  * which the TV creates, the phone writes its WebRTC offer to, and the TV answers in. It uses the full Firestore SDK
- * for its listener, so only the TV page imports this (as `livePlaylists.ts` is only imported on demand).
+ * for its listener, so only the TV page imports this (as `liveDocuments.ts` is only imported on demand).
  */
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
@@ -79,7 +79,7 @@ function getSignaling(): Promise<Signaling> {
 /** The full SDK's Firestore for `firebaseApp`, on the emulator in development */
 function firestoreFor(firebaseApp: FirebaseApp): Firestore {
   const db = getFirestore(firebaseApp);
-  // the TV page doesn't load livePlaylists.ts, the only other module that connects it
+  // the TV page doesn't load liveDocuments.ts, the only other module that connects it
   if (useEmulators) connectFirestoreEmulator(db, EMULATOR.host, EMULATOR.firestorePort);
   return db;
 }
