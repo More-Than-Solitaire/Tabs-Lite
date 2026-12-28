@@ -128,7 +128,7 @@ struct TVSongsPage: View {
                 // the button first, above the first song
                 HStack(spacing: 40) {
                     if !songList.songs.isEmpty {
-                        TVSortMenu(options: SortBy.allCases, selected: songList.sortBy, label: \.label) { sort in
+                        TVSortMenu(options: songList.sortOptions, selected: songList.sortBy, label: \.label) { sort in
                             list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
                         }
                     }

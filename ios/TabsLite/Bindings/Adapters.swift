@@ -191,6 +191,7 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
 
     func onStorageFullTryAgain() { kotlin.onStorageFullTryAgain() }
     func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
+    func onShown() { kotlin.onShown() }
     func sortFavorites(sortBy: SharedStubs.SortBy) { kotlin.sortFavorites(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func openFavoritesFilter() { kotlin.openFavoritesFilter() }
     func closeFavoritesFilter() { kotlin.closeFavoritesFilter() }

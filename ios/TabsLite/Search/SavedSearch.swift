@@ -47,6 +47,21 @@ extension L {
     }
 }
 
+extension L {
+    /// When a favorite was last played, or that there's no record of it and when it was added (in ms since the epoch)
+    static func lastPlayed(_ playedAt: Date?, addedAt: Int64) -> String {
+        if let playedAt { return s("song_last_played", longAgo(playedAt)) }
+        // a favorite from before the app stored when it was added
+        guard addedAt > 0 else { return s("song_no_plays") }
+        return s("song_no_plays_added", longAgo(Date(timeIntervalSince1970: Double(addedAt) / 1000)))
+    }
+
+    /// How long ago `date` was, as "2 hours ago" or "3 months ago", and never "in 0 seconds"
+    private static func longAgo(_ date: Date) -> String {
+        min(date, Date().addingTimeInterval(-60)).formatted(.relative(presentation: .numeric))
+    }
+}
+
 /// A saved search in the list of playlists, with what it looks for under its name (`SavedSearchListItem`)
 struct SavedSearchRow: View {
     let details: SavedSearchDetails

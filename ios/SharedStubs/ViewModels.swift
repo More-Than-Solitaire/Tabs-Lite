@@ -37,6 +37,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
 
     func onStorageFullTryAgain()
     func setTextStyle(style: FontStyle)
+    /// The lists came on screen, so Favorites can be sorted by the latest plays if they weren't for hours
+    func onShown()
     func sortFavorites(sortBy: SortBy)
     /// Start filtering Favorites, with nothing picked (`SongListUiState.filter`)
     func openFavoritesFilter()

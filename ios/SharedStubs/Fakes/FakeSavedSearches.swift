@@ -18,6 +18,23 @@ extension FakeStore {
         ]
     }
 
+    /// Favorites in the order the settings say, or by date added if that needs a play history and none is kept
+    func favorites() -> SongListUiState {
+        let songs = playlistTabs(Playlist.favoritesPlaylistId)
+        let options = settings.keepPlayHistory ? SortBy.allCases : SortBy.forPopular
+        let sortBy = options.contains(settings.favoritesSort) ? settings.favoritesSort : .dateAdded
+        guard sortBy == .notPlayedRecently else {
+            return SongListUiState(songs: Self.sortSongs(songs, by: sortBy), sortBy: sortBy, sortOptions: options)
+        }
+        var played: [String: Date] = [:]
+        for visit in visits { if let at = visit.playedAt { played[visit.tabId] = max(at, played[visit.tabId] ?? .distantPast) } }
+        func since(_ song: PlaylistTab) -> Double {
+            played[song.tab.tabId].map { $0.timeIntervalSince1970 * 1000 } ?? Double(song.entry.dateAdded)
+        }
+        let sorted = songs.sorted { (since($0), $0.entry.dateAdded) < (since($1), $1.entry.dateAdded) }
+        return SongListUiState(songs: sorted, sortBy: sortBy, sortOptions: options, lastPlayed: played)
+    }
+
     /// This device's tabs that match `definition`, as `LocalSearch.search` finds them
     func find(_ definition: SearchDefinition) -> [FoundTab] {
         let kinds = definition.kinds ?? Set(TabType.allCases)

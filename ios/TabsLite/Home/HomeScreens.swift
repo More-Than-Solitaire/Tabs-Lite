@@ -11,6 +11,7 @@ struct SongListScreen: View {
     let list: HomeList
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var editMode: EditMode = .inactive
     @State private var choosingPlaylists = false
     @State private var choosingTags = false
@@ -45,7 +46,10 @@ struct SongListScreen: View {
             }
             ForEach(songList.songs) { song in
                 NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
-                    SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tags: state.tagsOfTabs[song.tab.tabId] ?? [])
+                    SongRow(
+                        tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tags: state.tagsOfTabs[song.tab.tabId] ?? [],
+                        detail: songList.lastPlayed.map { L.lastPlayed($0[song.tab.tabId], addedAt: song.entry.dateAdded) }
+                    )
                         .tabMenu(song.tab) { menuItems(song) }
                 }
                 .tag(song.entry.entryId)
@@ -89,6 +93,10 @@ struct SongListScreen: View {
         }
         .onChange(of: findText) { _, text in viewModel.setFavoritesFilterText(text: text) }
         .onAppear { if list == .favorites && LaunchArguments.current.filtersFavorites { viewModel.openFavoritesFilter() } }
+        .onAppear(perform: viewModel.onShown)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel.onShown() }
+        }
         .navigationTitle(list == .favorites ? L.s("title_favorites_playlist") : L.s("title_popular_playlist"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { SettingsButton() }
@@ -97,7 +105,7 @@ struct SongListScreen: View {
                     onCreate: { router.push(.createTab(importUri: nil)) },
                     onImport: { importingTab = true }
                 )
-                SortMenu(options: SortBy.allCases, selected: songList.sortBy, label: \.label) { sort in
+                SortMenu(options: songList.sortOptions, selected: songList.sortBy, label: \.label) { sort in
                     list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
                 }
                 if list == .favorites && (filter != nil || !songList.songs.isEmpty) {

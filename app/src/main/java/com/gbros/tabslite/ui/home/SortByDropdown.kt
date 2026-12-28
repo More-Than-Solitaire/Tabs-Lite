@@ -41,7 +41,8 @@ fun <T> SortByDropdown(selected: T?, options: List<T>, label: @Composable (T) ->
                 .fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.secondary)
         ) {
-            Text(stringResource(R.string.sort_by, selected?.let { label(it) } ?: ""))
+            // a long name takes another line rather than the room of the arrow
+            Text(stringResource(R.string.sort_by, selected?.let { label(it) } ?: ""), modifier = Modifier.weight(1f, fill = false))
             ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
         }
 
@@ -64,6 +65,7 @@ fun SortBy.label(): String = stringResource(
         SortBy.Popularity -> R.string.sort_by_popularity
         SortBy.ArtistName -> R.string.sort_by_artist_name
         SortBy.Name -> R.string.sort_by_title
+        SortBy.NotPlayedRecently -> R.string.sort_by_not_played_recently
     }
 )
 

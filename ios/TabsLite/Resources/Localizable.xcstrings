@@ -10999,6 +10999,42 @@
         }
       }
     },
+    "song_last_played": {
+      "comment": "Under a favorite song, when they are sorted by when they were last played. %1$@ is how long ago, like 3 months ago",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last played %1$@"
+          }
+        }
+      }
+    },
+    "song_no_plays": {
+      "comment": "Under a favorite song, in place of when it was last played, if the app has no record of it being played. The user may have played it before the app kept a record, so it doesn't say never.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recorded plays"
+          }
+        }
+      }
+    },
+    "song_no_plays_added": {
+      "comment": "Under a favorite song, in place of when it was last played, if the app has no record of it being played. %1$@ is how long ago the song was added to the favorites, like 3 months ago",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recorded plays · Added %1$@"
+          }
+        }
+      }
+    },
     "song_not_selected": {
       "comment": "Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked",
       "extractionState": "manual",
@@ -11169,6 +11205,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date Modified"
+          }
+        }
+      }
+    },
+    "sort_by_not_played_recently": {
+      "comment": "Used to pick what order to show the user's favorite songs in - the ones they last played longest ago first",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Played Recently"
           }
         }
       }

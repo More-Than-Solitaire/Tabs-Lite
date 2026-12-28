@@ -33,6 +33,7 @@ import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SongListItem
 import com.gbros.tabslite.ui.common.SongSelection
+import com.gbros.tabslite.ui.common.longAgo
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** A page of songs on the home screen (Favorites or Popular) */
@@ -54,6 +55,8 @@ fun SongListView(
     newResponseTabIds: Set<String> = emptySet(),
     /** The user's tags on each song, by its tab's ID */
     tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
+    /** When each song was last played, by its tab's ID, in ms since the epoch, which the songs then say; null to say nothing */
+    lastPlayed: Map<String, Long>? = null,
     /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
     header: (@Composable () -> Unit)? = null,
     /** Scrolls with the songs, below them, and only shows with a [header] while there are none; null for nothing */
@@ -103,6 +106,7 @@ fun SongListView(
                             selected = song.entry.entryId in selectedEntryIds,
                             hasNewResponse = song.tab.tabId in newResponseTabIds,
                             tags = tagsOfTabs[song.tab.tabId].orEmpty(),
+                            detail = lastPlayed?.let { lastPlayedLabel(it[song.tab.tabId], song.entry.dateAdded) },
                         )
                     }
                     if (footer != null) item(key = "footer") { footer() }
@@ -114,6 +118,14 @@ fun SongListView(
             }
         }
     }
+}
+
+/** When a song was last played, or that there's no record of it and when it was added; both times in ms since the epoch */
+@Composable
+private fun lastPlayedLabel(playedAt: Long?, addedAt: Long): String = when {
+    playedAt != null -> stringResource(R.string.song_last_played, longAgo(playedAt))
+    addedAt > 0 -> stringResource(R.string.song_no_plays_added, longAgo(addedAt))
+    else -> stringResource(R.string.song_no_plays)  // a favorite from before the app stored when it was added
 }
 
 /** Preview of [SongListView] */
