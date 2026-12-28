@@ -66,6 +66,7 @@ class SettingsBackupTest {
             setAppTheme(ThemeSelection.ForceDark)
             setFontStyle(FontStyle.Mono)
             setCompactSpacing(true)
+            setFitSongOnPage(true)
             setFavoritesSort(SortBy.ArtistName)
             setPopularSort(SortBy.Name)
             setPlaylistSort(PlaylistsSortBy.DateModified)

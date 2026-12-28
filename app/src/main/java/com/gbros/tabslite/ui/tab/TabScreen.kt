@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -577,6 +578,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onZoomFinished = ::onZoomFinished,
     onZoomReset = ::onZoomReset,
     onFontStyleChange = ::onFontStyleChange,
+    onFitSongOnPageChange = ::onFitSongOnPageChange,
     onFitTextSize = ::onFitTextSize,
     onSongColumnsChange = ::onSongColumnsChange,
     onCompactSpacingChange = ::onCompactSpacingChange,
@@ -842,6 +844,21 @@ fun TabScreen(
         val density = LocalDensity.current
         val pageTop = WindowInsets.statusBars.getTop(density)
         val pageBottom = WindowInsets.navigationBars.getBottom(density) + with(density) { bottomClearance.roundToPx() }
+        // a TV's settings have no switch for it, so there one restored from a phone's backup couldn't be turned off
+        val awaitingFit = !isTv && fitSongOnPage(
+            state = state,
+            scrollState = scrollState,
+            columns = if (columns == null) SongColumns.One else state.songColumns,
+            page = { pageSize },
+            top = {
+                // the pinned chords stick below the status bar, and grow by its height as they get there
+                val pinned = layout.stickyHeaderItemIndex?.let { index -> scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } }
+                if (pinned == null) pageTop else pinned.size + ((1 - pinnedChordsStuckFraction) * pageTop).roundToInt()
+            },
+            bottom = pageBottom,
+            firstBlockItemIndex = layout.firstBlockItemIndex,
+            onFitTextSize = actions.onFitTextSize,
+        )
         // making room for the panel would put the song back in one column, with the chord that was tapped off the screen
         val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
         val pinching = remember { mutableStateOf(false) }
@@ -917,7 +934,10 @@ fun TabScreen(
                     if (state.loadingState is LoadingState.Success) {
                         itemsIndexed(items = state.content, key = { blockIndex, _ -> blockIndex }) { blockIndex, block ->
                             InColumns(columns, index = layout.firstBlockItemIndex + blockIndex) { toListY ->
-                                TabBlock(blockIndex, block, state, followedChordPosition, toListY, blockTextMeasurer, focus, chordActions, autoscrollActions)
+                                // hidden rather than seen jumping to another size as the tab opens
+                                Box(Modifier.graphicsLayer { alpha = if (awaitingFit) 0f else 1f }) {
+                                    TabBlock(blockIndex, block, state, followedChordPosition, toListY, blockTextMeasurer, focus, chordActions, autoscrollActions)
+                                }
                             }
                         }
                         item {
@@ -1019,20 +1039,6 @@ fun TabScreen(
             // picking columns moves the chords pinned in the list to the side
             mostColumns = SongColumnsLayout.mostColumns(
                 with(density) { pageSize.width.toDp() }.value - if (layout.chordsInHeader) narrowestChordRail(state.chords.instrument).value else 0f
-            ),
-            onFitText = rememberFitText(
-                state = state,
-                scrollState = scrollState,
-                columns = if (columns == null) SongColumns.One else state.songColumns,
-                page = { pageSize },
-                top = {
-                    // the pinned chords stick below the status bar, and grow by its height as they get there
-                    val pinned = layout.stickyHeaderItemIndex?.let { index -> scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } }
-                    if (pinned == null) pageTop else pinned.size + ((1 - pinnedChordsStuckFraction) * pageTop).roundToInt()
-                },
-                bottom = pageBottom,
-                firstBlockItemIndex = layout.firstBlockItemIndex,
-                onFitTextSize = actions.onFitTextSize,
             ),
         )
         if (!layout.chordDetailsDocked) chordSheet(false)
