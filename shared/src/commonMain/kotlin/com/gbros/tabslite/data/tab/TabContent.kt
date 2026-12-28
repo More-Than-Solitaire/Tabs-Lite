@@ -60,11 +60,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
             val original = if (originals.hasNext()) originals.next() else null
             chordNames.add(name)
             if (inline) {
-                chord(name, inline = true, original) {
-                    // room for the chord's button, so the text around it isn't under it
-                    mark(TextMark.Hidden) { append(notation.display(name)) }
-                    append("  ") // the button's padding
-                }
+                inlineChord(name, original, notation)
             } else {
                 // a chord with no character after its tag goes on a space that doesn't break, or the room made
                 // for it would hang off the end of a wrapped line rather than wrap along with the word before it

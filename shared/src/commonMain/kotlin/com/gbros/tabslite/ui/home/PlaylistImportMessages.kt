@@ -11,6 +11,7 @@ internal fun nothingImportedMessage(result: PlaylistBackup.ReadResult): UserMess
         PlaylistBackup.ReadResult.Empty -> Message.PlaylistImportEmptyFile
         PlaylistBackup.ReadResult.NotABackup -> Message.PlaylistImportNotABackup
         PlaylistBackup.ReadResult.Unreadable -> Message.PlaylistImportUnreadable
+        PlaylistBackup.ReadResult.NewerVersion -> Message.BackupNewerVersion
         is PlaylistBackup.ReadResult.Success -> Message.PlaylistImportNothingFound
     }
     return UserMessage(message, isError = true)
@@ -20,5 +21,6 @@ internal fun nothingImportedMessage(result: PlaylistBackup.ReadResult): UserMess
 internal fun ImportResult.toUserMessage(): UserMessage = when {
     failedPlaylists > 0 -> UserMessage(Message.PlaylistImportPartialFailure, isError = true)
     waitingForInternet -> UserMessage(Message.PlaylistImportDelayedInternetAccess)
+    settingsNeedPro -> UserMessage(Message.BackupSettingsNeedPro)
     else -> UserMessage(Message.PlaylistImportSuccess)
 }

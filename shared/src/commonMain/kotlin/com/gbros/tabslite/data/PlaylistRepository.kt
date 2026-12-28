@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
 
 /** Entries are a doubly linked list; every change here keeps both links. */
@@ -51,6 +52,8 @@ class PlaylistRepository(
     /** The signed in account, which playlists sync with and are shared from */
     private val account: AccountRepository,
     remotePlaylists: RemotePlaylistStore,
+    /** Writes and restores the settings in backups */
+    private val settingsBackup: SettingsBackup,
     /** Where background work, [edit]s and imports run */
     private val scope: CoroutineScope,
     clock: Clock = Clock.System,
@@ -278,18 +281,21 @@ class PlaylistRepository(
         }
     }
 
-    /** Favorites and the user's playlists (not Popular), as the contents of a backup file */
-    suspend fun exportBackup(): String {
+    /** Favorites and the user's playlists (not Popular), and the settings if [includeSettings], as the contents of a backup file */
+    suspend fun exportBackup(includeSettings: Boolean): String {
         val favorites = Playlist(playlistId = Playlist.FAVORITES_PLAYLIST_ID, userCreated = false, title = DefaultData.FAVORITES_TITLE, dateCreated = 0, dateModified = 0, description = "")
         val playlists = (listOf(favorites) + dataAccess.getPlaylists()).map { playlist ->
             val entries = dataAccess.getOrderedEntriesInPlaylist(playlist.playlistId).map { SelfContainedPlaylist.Entry(it.tabId, it.transpose) }
             SelfContainedPlaylist(playlist, entries)
         }
-        return Json.encodeToString(PlaylistFileExportType(playlists = playlists))
+        return Json.encodeToString(PlaylistFileExportType(playlists = playlists, settings = if (includeSettings) settingsBackup.export() else null))
     }
 
-    /** With [waitingForInternet], the tabs were added and are downloaded once the internet is back */
-    data class ImportResult(val failedPlaylists: Int, val waitingForInternet: Boolean)
+    /**
+     * With [waitingForInternet], the tabs were added and are downloaded once the internet is back. With [settingsNeedPro],
+     * some of the backup's settings weren't restored because they need Tabs Lite Pro.
+     */
+    data class ImportResult(val failedPlaylists: Int, val waitingForInternet: Boolean, val settingsNeedPro: Boolean = false)
 
     /** Where importing a backup stands */
     sealed interface ImportStatus {
@@ -312,9 +318,9 @@ class PlaylistRepository(
 
     /**
      * In the app's scope, so it carries on when the screen that started it closes or the screen
-     * turns off. Does nothing if an import is already running.
+     * turns off. Does nothing if an import is already running. Restores [settings] too, unless it's null.
      */
-    fun startImport(playlists: List<SelfContainedPlaylist>) {
+    fun startImport(playlists: List<SelfContainedPlaylist>, settings: JsonObject? = null) {
         var started = false
         _importStatus.update { status ->
             started = status !is ImportStatus.Running
@@ -324,7 +330,10 @@ class PlaylistRepository(
 
         scope.launch {
             _importStatus.value = try {
+                // first: the playlists may wait a long time for the network, and the user may change settings meanwhile
+                val settingsNeedPro = settings != null && settingsBackup.restore(settings)
                 val result = importBackup(playlists) { progress -> _importStatus.value = ImportStatus.Running(progress) }
+                    .copy(settingsNeedPro = settingsNeedPro)
                 // pause at 100% for a moment before the progress goes away
                 _importStatus.value = ImportStatus.Running(1f)
                 delay(700)

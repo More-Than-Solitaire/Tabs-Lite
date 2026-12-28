@@ -18,4 +18,9 @@ data class TabSettings(
 
     /** 0..1 */
     @ColumnInfo(name = "autoscroll_slider_position") val autoscrollSliderPosition: Float? = null,
-)
+) {
+    companion object {
+        /** The text sizes zooming allows, in sp */
+        val FONT_SIZES_SP: ClosedFloatingPointRange<Float> = 6f..42f
+    }
+}

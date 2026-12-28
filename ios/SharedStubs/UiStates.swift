@@ -50,6 +50,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var fontStyle: FontStyle = .modern
     public var isPlus = false
     public var importProgress: Double = 0
+    /// Whether to ask if the settings in the backup just picked should be restored too (`confirmImport`)
+    public var askToRestoreSettings = false
     public var userMessage: UserMessage? = nil
     public var selection = SongSelectionUiState()
     public var storageFull = false

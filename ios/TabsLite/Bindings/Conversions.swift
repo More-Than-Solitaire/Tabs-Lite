@@ -290,6 +290,7 @@ extension SharedStubs.HomeUiState {
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         isPlus = state.isPlus
         importProgress = Double(state.importProgress)
+        askToRestoreSettings = state.askToRestoreSettings
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         selection = SharedStubs.SongSelectionUiState(state.selection)
         storageFull = state.storageFull

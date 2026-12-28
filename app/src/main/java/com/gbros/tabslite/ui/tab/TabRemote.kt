@@ -182,7 +182,7 @@ fun TabRemoteSheet(
         val wide = maxWidth > REMOTE_MAX_WIDTH + 32.dp
         // where the window is wide it sits at the end, as the chord sheet does, unless the pinned chords are there
         val landscape = TabPageLayout.isLandscape(maxWidth.value, maxHeight.value)
-        val chordsInRail = state.hasChords && state.chords.isPinned(landscape) && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
+        val chordsInRail = state.showsChords && state.chords.isPinned(landscape) && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
         val atStart = wide && chordsInRail
         val endPadding = if (wide && !atStart) 16.dp + insets.calculateEndPadding(layoutDirection) else 0.dp
         val startPadding = if (atStart) 16.dp + insets.calculateStartPadding(layoutDirection) else 0.dp

@@ -37,8 +37,9 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()
-    /// Write the backup to a file the user picked
-    func exportPlaylists(destinationFile: URL)
+    /// Write the backup, with the settings if `includeSettings`, to a file the user picked
+    func exportPlaylists(destinationFile: URL, includeSettings: Bool)
+    /// Import a backup, or first ask whether to restore its settings if it has any (`HomeUiState.askToRestoreSettings`)
     func importPlaylists(sourceFile: URL)
     /// Look for tab files in a folder the user picked; `HomeUiState.folderImport` then asks them to confirm
     func scanFolder(folder: URL)
@@ -48,6 +49,10 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func cancelFolderImport()
     /// The user closed what `HomeUiState.folderImport` said, before or after an import
     func onFolderImportClosed()
+    /// Import the backup waiting for the answer to `askToRestoreSettings`
+    func confirmImport(restoreSettings: Bool)
+    /// Import nothing from it
+    func cancelImport()
     /// iOS can't attach a screenshot, so there's no screenshot argument
     func sendFeedback(message: String, email: String?)
     func onUserMessageShown()

@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tab.editor.CopiedText
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -223,11 +224,17 @@ class TestHomeScreen internal constructor(
     /** Close the dialog about importing a folder */
     fun closeFolderImport() = viewModel.onFolderImportClosed()
 
+    /** Answer the question whether to restore the settings in the backup being imported */
+    fun answerRestoreSettings(restore: Boolean) = viewModel.confirmImport(restore)
+
+    /** Close the question whether to restore the settings in the backup being imported, without an answer */
+    fun cancelImport() = viewModel.cancelImport()
+
     /**
-     * Export the playlists to a new file named [file], as from the settings menu, and return its name
+     * Export the playlists, and the settings if [includeSettings], to a new file named [file], as from the settings menu, and return its name
      */
-    fun exportPlaylists(file: String = "Tabs Lite backup.json"): String {
-        viewModel.exportPlaylists(documents.create(file))
+    fun exportPlaylists(file: String = "Tabs Lite backup.json", includeSettings: Boolean = false): String {
+        viewModel.exportPlaylists(documents.create(file), includeSettings)
         return file
     }
 
@@ -884,6 +891,9 @@ class TestTabScreen internal constructor(
      * Tap Simplify, which opens the simplify chords sheet
      */
     fun openSimplify() = viewModel.onSimplifyOpened()
+
+    /** Pick [mode] in the view mode sheet */
+    fun pickViewMode(mode: TabViewMode) = viewModel.onViewModeChange(mode)
 
     /**
      * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)
