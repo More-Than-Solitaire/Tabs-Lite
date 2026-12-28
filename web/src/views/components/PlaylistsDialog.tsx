@@ -3,6 +3,7 @@ import { useShareLinks } from '../../account/sharing';
 import { changePlaylists, MAX_PLAYLIST_TITLE_LENGTH, sortPlaylists, type Playlist } from '../../model/playlists';
 import { updateLibrary, useLibrary } from '../../store/library';
 import { songCount } from '../text';
+import { CheckRow } from './CheckRow';
 import { Modal } from './Modal';
 import { showSnackbar } from './Snackbar';
 
@@ -16,22 +17,6 @@ export interface SongToAdd {
   transpose: number;
   /** Private tabs can't go in a playlist shared with a link, which anyone can open */
   isPrivate: boolean;
-}
-
-/** A row of a checklist: a checkbox, dashed while only `some` of the songs have it */
-function CheckRow({ label, detail, checked, some, disabled, onChange }: { label: string; detail: string; checked: boolean; some: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
-  const box = useRef<HTMLInputElement>(null);
-  // there's no attribute for it
-  useEffect(() => void (box.current && (box.current.indeterminate = some)), [some]);
-  return (
-    <label class="check-row">
-      <input ref={box} type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} />
-      <span>
-        {label}
-        <small>{detail}</small>
-      </span>
-    </label>
-  );
 }
 
 /**

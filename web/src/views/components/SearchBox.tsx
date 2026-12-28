@@ -4,16 +4,19 @@ import { highlightMatch, stillMatching } from '../../model/search';
 import { suggestSaved, type SavedSuggestion } from '../../model/savedSearch';
 import { parseSearchText, withoutSyntax } from '../../model/searchText';
 import { DEFAULT_KINDS, SEARCH_KINDS, toggleKind, type SearchKind } from '../../model/songSearch';
+import { byName } from '../../model/tags';
 import type { Tab } from '../../model/tab';
 import { PHONE_QUERIES } from '../../model/tabLayout';
 import { navigate, useBackToClose } from '../../router';
 import { countMetric } from '../../sentry';
 import { getLibrary } from '../../store/library';
+import { useTags } from '../../store/tags';
 import { findSavedTabs } from '../../store/offline';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 import { playlistTabUrl, searchUrl, tabUrl } from '../routes';
-import { FilterRow, useTextButtons } from './FilterRow';
+import { FilterRow, useTextButtons, type FilterRowGroup } from './FilterRow';
 import { Icon as NamedIcon } from './Icon';
+import { ManageTagsDialog } from './TagsDialog';
 import { useKeyboardInset } from './useKeyboardInset';
 
 const SEARCH_ICON =
@@ -45,18 +48,21 @@ const textOf = (item: Item) => ('saved' in item ? item.saved.tab.songName : item
 /**
  * Search field with a suggestions dropdown: recent searches while it's empty; while typing, songs saved on this device,
  * which open straight away, and song and artist names from Tabs Lite's search. Picking a name or submitting opens the
- * search page, filtered by `kinds` (chords if none) unless others are picked in the row of buttons that opens with the field.
+ * search page, filtered by `kinds` (chords if none) unless others are picked in the row of buttons that opens with the field. With tags picked,
+ * `tagIds` at first, it only finds the user's own songs with all of them, and needs nothing typed.
  */
 export function SearchBox({
   initial = '',
   autoFocus = false,
   large = false,
   kinds = [],
+  tagIds = [],
 }: {
   initial?: string;
   autoFocus?: boolean;
   large?: boolean;
   kinds?: readonly SearchKind[];
+  tagIds?: readonly string[];
 }) {
   /** What the field shows, which follows the highlighted entry while arrowing through the list */
   const [text, setText] = useState(initial);
@@ -71,6 +77,10 @@ export function SearchBox({
   const [active, setActive] = useState(-1);
   /** The kinds of tab to search for */
   const [chosen, setChosen] = useState<readonly SearchKind[]>(kinds.length ? kinds : DEFAULT_KINDS);
+  const tags = byName(useTags());
+  /** The IDs of the tags to find songs by */
+  const [chosenTags, setChosenTags] = useState<readonly string[]>(tagIds);
+  const [managingTags, setManagingTags] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useKeyboardInset(form);
@@ -86,6 +96,7 @@ export function SearchBox({
     setTyped(initial);
   }, [initial]);
   useEffect(() => setChosen(kinds.length ? kinds : DEFAULT_KINDS), [kinds.join()]);
+  useEffect(() => setChosenTags(tagIds), [tagIds.join()]);
 
   useEffect(() => {
     // each lookup is a request to our search backend, so none for a closed list (a results page's own query)
@@ -131,6 +142,7 @@ export function SearchBox({
   const cancel = () => {
     setText(initial);
     setTyped(initial);
+    setChosenTags(tagIds);
     close();
     input.current?.blur();
   };
@@ -145,14 +157,15 @@ export function SearchBox({
 
   const submit = (query: string) => {
     // nothing to search for: blank, or only syntax such as "artist:"
-    if (!parseSearchText(query).length) return;
+    const withTags = chosenTags.filter((id) => tags.some((t) => t.id === id));
+    if (!parseSearchText(query).length && !withTags.length) return;
     countMetric('search.submitted', { via: query === typed ? 'typed' : 'suggestion' });
     setText(query);
     setTyped(query);
-    rememberSearch(query);
+    if (query.trim()) rememberSearch(query);
     close();
     input.current?.blur();
-    const url = searchUrl(query, chosen);
+    const url = searchUrl(query, chosen, withTags);
     // searching for the same thing again mustn't add a page for Back to go through
     navigate(url, url === location.pathname + location.search);
   };
@@ -175,6 +188,21 @@ export function SearchBox({
       setChosen(toggleKind(chosen, kind));
     },
   }));
+
+  const tagValues = tags.map((tag) => ({
+    key: tag.id,
+    label: tag.name,
+    picked: chosenTags.includes(tag.id),
+    onClick: () => {
+      if (!chosenTags.includes(tag.id)) countMetric('song_filter.picked', { page: 'search', group: 'tags' });
+      setChosenTags(chosenTags.includes(tag.id) ? chosenTags.filter((id) => id !== tag.id) : [...chosenTags, tag.id]);
+    },
+  }));
+  const groups: FilterRowGroup[] = [
+    ...(tags.length ? [{ label: 'Tags', values: tagValues, action: { label: 'Manage tags', onClick: () => setManagingTags(true) } }] : []),
+    // some kind is always picked, so it's only marked when it isn't the usual one
+    { label: 'Kind', values: kindValues, active: chosen.join() !== DEFAULT_KINDS.join() },
+  ];
 
   const highlight = (index: number) => {
     setActive(index);
@@ -259,8 +287,7 @@ export function SearchBox({
         />
         {open && (
           <div class="search-suggestions">
-            {/* some kind is always picked, so it's only marked when it isn't the usual one */}
-            <FilterRow groups={[{ label: 'Kind', values: kindValues, active: chosen.join() !== DEFAULT_KINDS.join() }]} onTextButton={onTextButton} />
+            <FilterRow groups={groups} onTextButton={onTextButton} />
             {showingRecent && recent.length > 0 && (
               <div class="search-suggestions-header">
                 <span>Recent</span>
@@ -346,6 +373,7 @@ export function SearchBox({
       <button type="submit" class={large ? 'primary' : undefined}>
         Search
       </button>
+      {managingTags && <ManageTagsDialog onClose={() => setManagingTags(false)} />}
     </form>
   );
 }

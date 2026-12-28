@@ -6,13 +6,13 @@ import { kindOf } from './savedSearch';
 import type { Tab } from './tab';
 
 /** What songs can be filtered by, in the order it's offered, by what metrics call it */
-export const FILTER_GROUPS = ['playlists', 'kind', 'difficulty', 'capo', 'tuning'] as const;
+export const FILTER_GROUPS = ['tags', 'playlists', 'kind', 'difficulty', 'capo', 'tuning'] as const;
 export type FilterGroup = (typeof FILTER_GROUPS)[number];
 
 /** Groups of which a song must have every picked value; of the others, any will do */
-const NEEDS_ALL: readonly FilterGroup[] = ['playlists'];
+const NEEDS_ALL: readonly FilterGroup[] = ['tags', 'playlists'];
 
-/** A value to filter by: `<group>:<value>`, such as `kind:Chords`, `capo:0` for none, or a playlist's ID */
+/** A value to filter by: `<group>:<value>`, such as `kind:Chords`, `capo:0` for none, or a playlist's or tag's ID */
 export type FilterValue = `${FilterGroup}:${string}`;
 
 /** The group of `value` */
@@ -48,15 +48,21 @@ export interface FilteredSongs<T> {
   options: Partial<Record<FilterGroup, FilterOption[]>>;
 }
 
-/** The songs of a playlist, as the filter needs them */
-interface FilterPlaylist {
+/** The songs of a playlist or tag, as the filter needs them */
+interface SongSet {
   id: string;
   entries: readonly { tabId: string }[];
 }
 
 /** The items `filter` leaves. An item whose `tab` isn't known yet only matches an empty filter. */
-export function filterSongs<T>(items: readonly T[], filter: SongFilter, playlists: readonly FilterPlaylist[], tab: (item: T) => Tab | undefined): FilteredSongs<T> {
-  const members = playlists.map((p) => ({ id: p.id, tabIds: new Set(p.entries.map((e) => e.tabId)) }));
+export function filterSongs<T>(
+  items: readonly T[],
+  filter: SongFilter,
+  { playlists = [], tags = [] }: { playlists?: readonly SongSet[]; tags?: readonly SongSet[] },
+  tab: (item: T) => Tab | undefined,
+): FilteredSongs<T> {
+  const membersOf = (group: FilterGroup, sets: readonly SongSet[]) => sets.map((s) => ({ value: `${group}:${s.id}` as FilterValue, tabIds: new Set(s.entries.map((e) => e.tabId)) }));
+  const members = [...membersOf('tags', tags), ...membersOf('playlists', playlists)];
   const songs = items.map((item) => ({ item, tab: tab(item), values: valuesOf(tab(item), members) }));
   const withText = findByText(songs, filter.text, (song) => song.tab);
   const pickedOf = (group: FilterGroup) => filter.picked.filter((v) => groupOf(v) === group);
@@ -86,7 +92,7 @@ export function filterSongs<T>(items: readonly T[], filter: SongFilter, playlist
   return { items: withText.filter((song) => FILTER_GROUPS.every((g) => matches(song, g))).map((song) => song.item), options };
 }
 
-/** Where a kind, difficulty or capo goes in its group; playlists and tunings are equal, for the ones with most songs to be first */
+/** Where a kind, difficulty or capo goes in its group; tags, playlists and tunings are equal, for the ones with most songs to be first */
 function orderOf(value: FilterValue): number {
   const name = nameOf(value);
   switch (groupOf(value)) {
@@ -102,10 +108,10 @@ function orderOf(value: FilterValue): number {
 }
 
 /** Every value `tab` can be filtered by; a difficulty or tuning that isn't known is left out */
-function valuesOf(tab: Tab | undefined, playlists: { id: string; tabIds: Set<string> }[]): Set<FilterValue> {
+function valuesOf(tab: Tab | undefined, members: { value: FilterValue; tabIds: Set<string> }[]): Set<FilterValue> {
   const values = new Set<FilterValue>();
   if (!tab) return values;
-  for (const { id, tabIds } of playlists) if (tabIds.has(tab.id)) values.add(`playlists:${id}`);
+  for (const { value, tabIds } of members) if (tabIds.has(tab.id)) values.add(value);
   const kind = kindOf(tab);
   if (kind) values.add(`kind:${kind}`);
   const difficulty = DIFFICULTIES.find((d) => d === tab.difficulty.toLowerCase());

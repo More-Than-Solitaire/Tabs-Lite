@@ -8,7 +8,7 @@ import { LAUNCH_FOLDER, LAUNCH_IMAGES } from './src/model/launchImages.ts';
 /** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, and the full Firestore SDK they share */
 function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
   if (output.type !== 'chunk') return false;
-  if (['livePlaylists', 'TvCastPage', 'ReviewPage'].includes(output.name ?? '')) return true;
+  if (['liveDocuments', 'TvCastPage', 'ReviewPage'].includes(output.name ?? '')) return true;
   return (output.moduleIds ?? []).some((id) => /@firebase[\\/]firestore[\\/]dist[\\/]index\.esm/.test(id));
 }
 

@@ -109,9 +109,9 @@ export function SettingsPage() {
       <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>
-        <p class="hint">Favorites and playlists are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
+        <p class="hint">Favorites, playlists and tags are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
         <button type="button" onClick={() => void exportLibrary()}>
-          Export playlists
+          Export backup
         </button>
         <a href="/playlists">Import…</a>
       </fieldset>
@@ -191,7 +191,7 @@ function OfflineSettings() {
     <fieldset>
       <legend>Offline</legend>
       <p>
-        Tabs in your favorites and playlists are saved on this device so they open without a connection, along with chord
+        Tabs in your favorites, playlists and tags are saved on this device so they open without a connection, along with chord
         diagrams for your instrument and the last {MAX_OTHER_TABS} other tabs you opened.
       </p>
       {saved !== null && <p>{saved === 1 ? '1 tab is' : `${saved} tabs are`} saved on this device.</p>}

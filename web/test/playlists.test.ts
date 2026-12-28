@@ -136,7 +136,8 @@ describe('playlist files', () => {
     let lib = toggleFavorite(emptyLibrary(), '7567-1', 0, 1);
     const [withPlaylist, p] = createPlaylist(lib, 'Gig', 'Friday', 1, 'p1');
     lib = updatePlaylist(withPlaylist, p.id, (pl) => appendEntry(pl, 'abc-123', -2, 2));
-    const file = toPlaylistFile(lib);
+    const file = toPlaylistFile(lib, [{ name: 'Campfire', tabIds: ['7567-1'] }]);
+    expect(parsePlaylistFile(JSON.stringify(file)).tags).toEqual([{ name: 'Campfire', tabIds: ['7567-1'] }]);
     expect(file.playlists[0]).toMatchObject({ playlistId: -1, userCreated: false, entries: [{ tabId: '7567-1', transpose: 0 }] });
     expect(file.playlists[1]).toMatchObject({ title: 'Gig', description: 'Friday', userCreated: true, entries: [{ tabId: 'abc-123', transpose: -2 }] });
 

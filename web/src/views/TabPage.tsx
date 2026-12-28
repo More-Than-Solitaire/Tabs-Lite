@@ -54,6 +54,8 @@ import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
 import { PlaylistsDialog } from './components/PlaylistsDialog';
+import { TabTags } from './components/TagNames';
+import { TagsDialog } from './components/TagsDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
@@ -219,7 +221,7 @@ export function TabPage({
       case 'offline':
         return (
           <LoadProblem onRetry={retry}>
-            This tab isn't saved on this device yet. Connect to the internet to open it. Tabs in your favorites and playlists are saved
+            This tab isn't saved on this device yet. Connect to the internet to open it. Tabs in your favorites, playlists and tags are saved
             automatically.
           </LoadProblem>
         );
@@ -573,6 +575,7 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
+      <TabTags tabId={tab.id} onClick={actions.chooseTags} />
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -710,6 +713,7 @@ function useTabActions({
   const library = useLibrary();
   const localOnly = useLocalOnlyGuard();
   const [choosingPlaylists, setChoosingPlaylists] = useState(false);
+  const [choosingTags, setChoosingTags] = useState(false);
   const [sharingPrivately, setSharingPrivately] = useState(false);
   const [choosingEdit, setChoosingEdit] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
@@ -792,6 +796,7 @@ function useTabActions({
   const dialogs = (
     <>
       {choosingPlaylists && <PlaylistsDialog songs={[{ tabId: tab.id, transpose, isPrivate: privateTab }]} onClose={() => setChoosingPlaylists(false)} />}
+      {choosingTags && <TagsDialog tabIds={[tab.id]} from="tab" onClose={() => setChoosingTags(false)} />}
       {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
       {choosingEdit && canContribute && (
         <EditTabDialog
@@ -808,6 +813,7 @@ function useTabActions({
   return {
     favorite,
     toggleFavorite: () => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab)),
+    chooseTags: () => localOnly.guard(() => setChoosingTags(true)),
     choosePlaylists: () => localOnly.guard(() => setChoosingPlaylists(true)),
     share: () => void share(),
     /** Where the author edits the tab, or null for anyone else */
@@ -850,6 +856,9 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
       </button>
       <button type="button" onClick={actions.choosePlaylists}>
         Playlists
+      </button>
+      <button type="button" onClick={actions.chooseTags}>
+        Tags
       </button>
       <button type="button" onClick={actions.share}>
         Share

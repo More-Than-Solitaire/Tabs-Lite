@@ -18,6 +18,8 @@ export interface FilterRowGroup {
   values: FilterRowValue[];
   /** Whether it's shown as filtering anything; if any value is picked unless given */
   active?: boolean;
+  /** A button after its values */
+  action?: { label: string; onClick: () => void };
 }
 
 /** Keeps focus in the field a button is for, so a phone's keyboard stays open */
@@ -67,6 +69,11 @@ export function FilterRow({ groups, onTextButton }: { groups: FilterRowGroup[]; 
               {v.label}
             </button>
           ))}
+          {open.action && (
+            <button type="button" onClick={open.action.onClick}>
+              {open.action.label}
+            </button>
+          )}
         </>
       ) : (
         <>

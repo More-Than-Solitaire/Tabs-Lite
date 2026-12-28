@@ -8,11 +8,12 @@ export const tabUrl = (tabId: string) => `/tab/${encodeURIComponent(tabId)}`;
 export const songUrl = (songId: string) => `/song/${encodeURIComponent(songId)}`;
 export const playlistUrl = (playlistId: string) => `/playlist/${encodeURIComponent(playlistId)}`;
 
-/** `/search?q=<query>`, with `&kinds=<kinds>` unless they're the default (chords). */
-export function searchUrl(query: string, kinds: readonly SearchKind[] = []): string {
+/** `/search?q=<query>`, with `&kinds=<kinds>` unless they're the default (chords). With `tagIds`, it only finds the user's songs with those tags (`&tags=<IDs>`). */
+export function searchUrl(query: string, kinds: readonly SearchKind[] = [], tagIds: readonly string[] = []): string {
   const params = new URLSearchParams({ q: query.trim() });
   const k = kindsParam(kinds);
   if (k) params.set('kinds', k);
+  if (tagIds.length) params.set('tags', tagIds.join(','));
   return `/search?${params}`;
 }
 
@@ -20,6 +21,9 @@ export function searchUrl(query: string, kinds: readonly SearchKind[] = []): str
 export function searchKinds(url: URL): SearchKind[] {
   return parseKinds(url.searchParams.get('kinds'));
 }
+
+/** The IDs of the user's tags a search page finds songs by, from its `tags=` parameter; empty for an ordinary search. */
+export const searchTags = (url: URL): string[] => (url.searchParams.get('tags') ?? '').split(',').filter(Boolean);
 
 /** Where a tab was opened from, when it's part of a playlist. */
 export interface PlaylistContext {

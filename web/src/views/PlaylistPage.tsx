@@ -3,25 +3,26 @@ import { NewResponseIcon } from './components/ReviewResponses';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fullTypeOf } from '../model/versions';
 import { useAccount } from '../account/account';
-import { reportError } from '../sentry';
+import { countMetric, reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { matchesSong } from '../model/savedSearch';
 import { filterSongs, NO_FILTER, type SongFilter } from '../model/songFilter';
 import { isPrivate } from '../model/sharing';
 import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntries, insertEntry, moveEntry, removeEntries, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate, useEntryState } from '../router';
-import { countMetric } from '../sentry';
 import { updateLibrary, useLibrary } from '../store/library';
+import { useTagNames, useTags } from '../store/tags';
 import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
 import { ActionRow } from './components/ActionRow';
-import { FavoritesFilter, MoreInPlaylist } from './components/FavoritesFilter';
+import { FavoritesFilter, MoreSongs } from './components/FavoritesFilter';
 import { FeedbackButton, openFeedback } from './components/Feedback';
 import { Icon } from './components/Icon';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { Modal } from './components/Modal';
 import { PlaylistDialog } from './components/PlaylistDialog';
+import { TagNames } from './components/TagNames';
 import { TextPlaceholder } from './components/Placeholders';
 import { showSnackbar } from './components/Snackbar';
 import { useAppLayout, usePhone } from './components/usePhone';
@@ -36,6 +37,8 @@ import { useDragReorder } from './components/useDragReorder';
 /** Favorites (`/favorites`) or one playlist (`/playlist/:id`). */
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const library = useLibrary();
+  const tags = useTags();
+  const tagNames = useTagNames();
   const playlist = getPlaylist(library, playlistId);
   const isFavorites = playlistId === FAVORITES_ID;
   const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('tabs', null);
@@ -88,8 +91,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const filterable = !isFavorites && rows.length >= FILTER_FROM;
   // what isn't known by name yet can't be found
   const found = useMemo(
-    () => (songFilter && playlist ? filterSongs(rows, songFilter, library.playlists, (row) => row.tab) : null),
-    [songFilter, library, sortBy, tabs],
+    () => (songFilter && playlist ? filterSongs(rows, songFilter, { playlists: library.playlists, tags }, (row) => row.tab) : null),
+    [songFilter, library, tags, sortBy, tabs],
   );
   const filtering = found ? !!songFilter?.text.trim() || !!songFilter?.picked.length : filterable && filter.trim() !== '';
   const shown = !filtering ? rows : (found?.items ?? rows.filter(({ tab }) => tab && matchesSong(filter, tab)));
@@ -249,7 +252,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       {filterable && filtering && shown.length === 0 && <p class="status">No songs here match “{filter.trim()}”.</p>}
       {songFilter && found && (
         <>
-          <FavoritesFilter filter={songFilter} onChange={setSongFilter} onClose={() => setSongFilter(null)} result={found} total={rows.length} playlists={library.playlists} />
+          <FavoritesFilter filter={songFilter} onChange={setSongFilter} onClose={() => setSongFilter(null)} result={found} total={rows.length} playlists={library.playlists} tags={tags} />
           {filtering && shown.length === 0 && <p class="status">No favorites match</p>}
         </>
       )}
@@ -262,6 +265,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             entry={row.entry}
             selection={selection}
             tab={row.tab}
+            tags={tagNames.get(row.tab?.id ?? row.entry.tabId)}
             loading={loading}
             href={entryUrl(row)}
             removal={!appLike || editing ? 'button' : 'swipe'}
@@ -273,7 +277,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           />
         ))}
       </ol>
-      {songFilter && <MoreInPlaylist filter={songFilter} playlists={library.playlists} favorites={library.favorites} />}
+      {songFilter && <MoreSongs filter={songFilter} playlists={library.playlists} tags={tags} favorites={library.favorites} />}
       <p class="visually-hidden" aria-live="polite">
         {reorder.announcement}
       </p>
@@ -323,6 +327,7 @@ function EntryRow({
   entry,
   selection,
   tab,
+  tags,
   loading,
   href,
   removal,
@@ -336,6 +341,8 @@ function EntryRow({
   entry: PlaylistEntry;
   selection: SongSelection;
   tab?: Tab;
+  /** The names of the user's tags on the song */
+  tags?: readonly string[];
   loading: boolean;
   href: string;
   /** Whether the row has a Remove button, or only shows one when it's swiped (`useRowSwipe`) */
@@ -369,6 +376,7 @@ function EntryRow({
             {transpose}
           </span>
         )}
+        <TagNames names={tags} />
       </a>
       <NewResponseIcon tabId={tab?.id ?? entry.tabId} />
       {selection.selecting ? null : removal === 'button' ? (
