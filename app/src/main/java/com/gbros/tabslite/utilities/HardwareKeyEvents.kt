@@ -2,13 +2,18 @@ package com.gbros.tabslite.utilities
 
 import android.content.Context
 import android.os.Build
+import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 
 /**
  * Routes hardware key presses (page turners, foot pedals, keyboards) to the screen that's showing, whatever
@@ -29,6 +34,23 @@ object HardwareKeyEvents {
         if (typing) return false
         val composeEvent = KeyEvent(event)
         return handlers.reversed().any { handler -> handler.onKeyEvent(composeEvent) }
+    }
+
+    /** The keys that move the focus from one control to the next */
+    private val focusMoveKeys = setOf(Key.Tab, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+
+    /** Whether the user's last key press or touch was a key that moves the focus, so a control that just got it may only be on the way */
+    var lastInputMovedFocus = false
+        private set
+
+    /** Notes a key press, whether or not a text field or a handler takes it */
+    fun onKeyInput(event: KeyEvent) {
+        if (event.type == KeyEventType.KeyDown) lastInputMovedFocus = event.key in focusMoveKeys
+    }
+
+    /** Notes a touch or a mouse click */
+    fun onPointerInput() {
+        lastInputMovedFocus = false
     }
 
     /** Offers keys to [handler], before the handlers registered earlier */
@@ -57,9 +79,15 @@ class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true
     }
 
     override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean {
+        HardwareKeyEvents.onKeyInput(KeyEvent(event))
         // Compose opens an input connection only while one of its text fields has focus
         val typing = inputMethodManager?.isAcceptingText == true
         return HardwareKeyEvents.dispatch(event, typing) || super.dispatchKeyEventPreIme(event)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        HardwareKeyEvents.onPointerInput()
+        return super.dispatchTouchEvent(event)
     }
 }
 

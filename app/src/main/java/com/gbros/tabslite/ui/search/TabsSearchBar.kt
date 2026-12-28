@@ -23,7 +23,10 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
+import com.gbros.tabslite.utilities.HardwareKeyEvents
 import com.gbros.tabslite.utilities.SearchShortcut
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
@@ -106,7 +110,7 @@ internal fun SearchBarBackButton(searchBar: TabsSearchBarState, onNavigateBack: 
 
 /**
  * The search bar at the top of the home, search and song version screens, which opens on suggestions as the user
- * types; Ctrl+F focuses it
+ * types; Ctrl+F focuses it. Tab and the arrows pass through it without opening it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -131,6 +135,13 @@ fun TabsSearchBar(
     val suggestions = state.suggestions
     val expanded = state.expanded
     val inputFocusRequester = remember { FocusRequester() }
+
+    // a field that Tab focused without opening the bar doesn't report focus again when it's tapped
+    val fieldInteractions = remember { MutableInteractionSource() }
+    val open by rememberUpdatedState { state.onExpandedChange(true) }
+    LaunchedEffect(fieldInteractions) {
+        fieldInteractions.interactions.collect { if (it is PressInteraction.Release) open() }
+    }
 
     // Ctrl+F opens the search bar, here or (from a screen without one) once this screen is shown
     OnKeyboardShortcut { event ->
@@ -184,15 +195,23 @@ fun TabsSearchBar(
                         .focusProperties { canFocus = canFocusText }
                         .focusRequester(inputFocusRequester),
                     query = query,
-                    onQueryChange = state.onQueryChange,
+                    onQueryChange = {
+                        state.onQueryChange(it)
+                        if (!expanded) open()
+                    },
                     onSearch = { q ->
                         if (q.isNotBlank()) {
                             UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
                             leave { onSearch(q) }
+                        } else {
+                            open()
                         }
                     },
                     expanded = expanded,
-                    onExpandedChange = state.onExpandedChange,
+                    // the field asks to open the bar whenever it gets focus, which would cover the page when Tab or
+                    // the arrows only pass through it
+                    onExpandedChange = { if (!it || !HardwareKeyEvents.lastInputMovedFocus) state.onExpandedChange(it) },
+                    interactionSource = fieldInteractions,
                     placeholder = {
                         Text(text = stringResource(id = R.string.app_action_search))
                     },

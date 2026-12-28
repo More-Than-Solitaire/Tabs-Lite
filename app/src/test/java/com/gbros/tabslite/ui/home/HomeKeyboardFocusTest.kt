@@ -17,6 +17,15 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.gbros.tabslite.utilities.HardwareKeyEvents
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -24,6 +33,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,24 +54,31 @@ class HomeKeyboardFocusTest {
     /** Whether Home is used by touch or with a keyboard; set by [showHome] */
     private lateinit var inputMode: InputModeManager
 
+    /** Whether the search bar is open over the page */
+    private var searchOpen by mutableStateOf(false)
+
+    /** What's typed in the search bar */
+    private var query by mutableStateOf("")
+
     /** Shows Home with a few playlists */
     private fun showHome() {
         val playlists = (1..3).map { Playlist(it, true, "Playlist $it", 0, 0, "") }
         compose.setContent {
             inputMode = LocalInputModeManager.current
             AppTheme {
-                HomeScreen(HomeUiState(playlists = playlists, playlistCount = 30), TabsSearchBarState(query = ""), HomeActions(), SongSelectionActions(), HomeNavigation())
+                HomeScreen(HomeUiState(playlists = playlists, playlistCount = 30), TabsSearchBarState(query = query, onQueryChange = { query = it }, expanded = searchOpen, onExpandedChange = { searchOpen = it }), HomeActions(), SongSelectionActions(), HomeNavigation())
             }
         }
     }
 
     /** Presses Tab [times] times and returns the text of what had focus after each, failing if any of it is off the screen */
     private fun tabThrough(times: Int): List<String> {
+        // leaving touch mode focuses a control by itself, which in the app only happens once a key was noted
+        note(Key.Tab)
         compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         return (1..times).flatMap { press ->
-            compose.onRoot().performKeyInput { pressKey(Key.Tab) }
-            compose.waitForIdle()
+            press(Key.Tab)
             compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { node ->
                 val left = node.positionInRoot.x
                 val name = node.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: node.config.toString()
@@ -69,6 +86,18 @@ class HomeKeyboardFocusTest {
                 name
             }
         }
+    }
+
+    /** Notes a press of [key] without delivering it to the screen */
+    private fun note(key: Key) = compose.runOnIdle {
+        HardwareKeyEvents.onKeyInput(KeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key.nativeKeyCode)))
+    }
+
+    /** Presses [key], noted first as the activity's root view does */
+    private fun press(key: Key) {
+        note(key)
+        compose.onRoot().performKeyInput { pressKey(key) }
+        compose.waitForIdle()
     }
 
     /** The page's tab */
@@ -79,6 +108,7 @@ class HomeKeyboardFocusTest {
         showHome()
         val focused = tabThrough(times = 25)
         pageTab("Favorites").assertIsSelected()
+        assertFalse("search opened", searchOpen)
         assertTrue("nothing got the focus", focused.isNotEmpty())
         assertTrue("$focused", focused.none { it.startsWith("Playlist ") })
     }
@@ -90,6 +120,51 @@ class HomeKeyboardFocusTest {
         val focused = tabThrough(times = 25)
         pageTab("Playlists").assertIsSelected()
         assertTrue("$focused", focused.any { it.startsWith("Playlist 1") })
+    }
+
+    /** Tabs to the search field, which stays closed */
+    private fun tabToSearch() {
+        showHome()
+        tabThrough(times = 1)
+        repeat(20) { if (compose.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().isEmpty()) press(Key.Tab) }
+        searchField().assertIsFocused()
+        assertFalse(searchOpen)
+    }
+
+    /** The search bar's text field */
+    private fun searchField() = compose.onNode(hasSetTextAction() and hasText("Search", substring = true) and !hasText("playlists", substring = true, ignoreCase = true))
+
+    @Test
+    fun typingInTheFocusedSearchFieldOpensIt() {
+        tabToSearch()
+        searchField().performTextInput("a")
+        compose.waitForIdle()
+        assertTrue(searchOpen)
+    }
+
+    @Test
+    fun enterInTheFocusedSearchFieldOpensIt() {
+        tabToSearch()
+        press(Key.Enter)
+        assertTrue(searchOpen)
+    }
+
+    @Test
+    fun tappingTheFocusedSearchFieldOpensIt() {
+        tabToSearch()
+        HardwareKeyEvents.onPointerInput()
+        searchField().performTouchInput { click() }
+        compose.waitForIdle()
+        assertTrue(searchOpen)
+    }
+
+    @Test
+    fun tappingTheSearchFieldOpensIt() {
+        showHome()
+        HardwareKeyEvents.onPointerInput()
+        searchField().performTouchInput { click() }
+        compose.waitForIdle()
+        assertTrue(searchOpen)
     }
 
     @Test
