@@ -171,7 +171,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.chords = chords
 
         state.chordDetails = chordDetails
-        state.playlistChecklist = store.checklist(store.playlists, tabIds: Set([tab?.tabId].compactMap { $0 }))
+        state.playlistChecklist = store.checklist(store.playlists, tabIds: [tab.tabId])
         state.chordSequence = sequence
         state.calibration = calibration
         state.currentChord = (calibration?.eventIndex ?? currentChordIndex).flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
