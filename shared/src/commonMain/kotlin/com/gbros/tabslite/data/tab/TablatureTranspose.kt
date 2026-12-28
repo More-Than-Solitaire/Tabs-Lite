@@ -38,13 +38,12 @@ object TablatureTranspose {
      * that when it's more than six and no fret would go below 0. Chord tags are left as they are.
      */
     fun transpose(content: String, halfSteps: Int): String {
-        val semitones = ((halfSteps % 12) + 12) % 12
-        if (semitones == 0) return content
+        if (halfSteps % 12 == 0) return content
 
         val lines = content.split('\n')
         val tabLines = lines.map(::parseLine)
-        val lowestFret = tabLines.filterNotNull().flatMap { it.fretValues() }.minOrNull() ?: return content
-        val shift = if (semitones > 6 && lowestFret >= 12 - semitones) semitones - 12 else semitones
+        val lowestFret = lowestFret(tabLines) ?: return content
+        val shift = shift(lowestFret, halfSteps)
 
         val result = ArrayList<String>(lines.size)
         var i = 0
@@ -63,6 +62,19 @@ object TablatureTranspose {
             result.addAll(transposeStave(stave, shift))
         }
         return result.joinToString("\n")
+    }
+
+    /** How many frets [transpose] moves [content]'s tablature by; [halfSteps] itself if it has none */
+    fun shift(content: String, halfSteps: Int): Int =
+        lowestFret(content.split('\n').map(::parseLine))?.let { shift(it, halfSteps) } ?: halfSteps
+
+    /** The lowest fret in [lines], or null if there are none */
+    private fun lowestFret(lines: List<TabLine?>): Int? = lines.filterNotNull().flatMap { it.fretValues() }.minOrNull()
+
+    /** How many frets tablature whose lowest fret is [lowestFret] moves by */
+    private fun shift(lowestFret: Int, halfSteps: Int): Int {
+        val semitones = halfSteps.mod(12)
+        return if (semitones > 6 && lowestFret >= 12 - semitones) semitones - 12 else semitones
     }
 
     /**

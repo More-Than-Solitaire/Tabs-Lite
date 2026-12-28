@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabLink
@@ -143,6 +142,7 @@ internal fun TabHeader(
         tuning = tab?.tuning.orEmpty(),
         capo = tab?.capo ?: 0,
         key = tab?.tonalityName.orEmpty(),
+        keyPicker = keyPicker(state, chordActions, canChoose = !isTv),
         version = tab?.version ?: 0,
         tabId = tab?.tabId.orEmpty(),
         versionGroups = state.versionGroups,
@@ -201,6 +201,17 @@ private fun TabTags(names: List<String>, onClick: () -> Unit) {
         Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Text(names.joinToString(TAG_SEPARATOR), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** What to show about the tab's key, or null if it has no chords; a TV picks the key in its settings panel instead of the header ([canChoose] false) */
+internal fun keyPicker(state: TabUiState, chordActions: TabChordActions, canChoose: Boolean = true): KeyPickerState? = state.keys?.let {
+    KeyPickerState(
+        keys = it,
+        choices = if (canChoose) state.keyChoices else emptyList(),
+        showCapo = state.chords.tuning != null,
+        notation = state.chords.chordNotation,
+        onKeyChosen = chordActions.onKeyChosen,
+    )
 }
 
 /** The previous and next buttons of the playlist the tab was opened from */
@@ -272,8 +283,7 @@ private fun HeaderTopBar(
         onViewModeClick = { sheets.viewMode = true },
         useFlats = state.chords.useFlats,
         onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
-        monospace = state.fontStyle == FontStyle.Mono,
-        onMonospaceToggled = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
+        onTextAndLayoutClick = { sheets.textAndLayout = true },
         immersiveMode = state.immersiveMode,
         showImmersiveMode = state.chords.proAvailable,
         isPlus = state.chords.isPlus,

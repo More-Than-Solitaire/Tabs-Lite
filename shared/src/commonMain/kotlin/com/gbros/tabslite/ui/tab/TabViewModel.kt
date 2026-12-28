@@ -41,6 +41,7 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
@@ -71,6 +72,8 @@ import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.KeyChoice
+import com.gbros.tabslite.data.tab.KeyChoices
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tab.TabFile
@@ -416,6 +419,8 @@ data class TabUiState(
     val chordNames: List<String> = emptyList(),
     /** Half steps the tab is transposed by */
     val transpose: Int = 0,
+    /** The key the tab is shown in and the keys it's easier in, or null until its content is known or if it has no chords */
+    val keys: KeyChoices? = null,
     /** Whether the tab is in Favorites, as the user last set it */
     val isFavorite: Boolean = false,
     /** The song's versions, in the version menu's sections: this tab's kind first */
@@ -466,6 +471,8 @@ data class TabUiState(
     val fontSizeSp: Float = 14f,
     /** The font the tab is shown in */
     val fontStyle: FontStyle = Settings().fontStyle,
+    /** How many columns the tab is shown in, where there's room for more than one */
+    val songColumns: SongColumns = Settings().songColumns,
 
     /** Whether to hide the phone's status and navigation bars while the tab is open; always false without Pro */
     val immersiveMode: Boolean = Settings().immersiveMode,
@@ -531,6 +538,12 @@ data class TabUiState(
     val showRating: Boolean get() = accountsAvailable && tab.isRated
     /** Whether chords are on the screen, to transpose, simplify and pin: the tab has some and [viewMode] shows them */
     val showsChords: Boolean get() = hasChords && viewMode != TabViewMode.LyricsOnly
+
+    /** The keys to choose from if some are easier; empty if none are, or for another instrument or tuning, whose easy shapes aren't known */
+    val keyChoices: List<KeyChoice> get() {
+        val keys = keys?.takeIf { showsChords && it.easier.isNotEmpty() } ?: return emptyList()
+        return if (chords.tuning == ChordTuning.standard(Instrument.Guitar)) keys.all else emptyList()
+    }
     /** Whether the menu offers a note; there are none without accounts */
     val showNote: Boolean get() = accountsAvailable
 
@@ -830,12 +843,18 @@ class TabViewModel(
         val transpose: Int,
         /** Whether its chords were simplified */
         val simplified: Boolean,
+        /** [TabUiState.keys] */
+        val keys: KeyChoices?,
     )
 
     /** What the content shown is worked out from */
     private data class ContentOptions(
         /** The tab's content as stored */
         val content: String,
+        /** The key the tab says it's in, or blank */
+        val key: String,
+        /** The tab's capo fret */
+        val capo: Int,
         /** Half steps to transpose by */
         val transpose: Int,
         /** Whether chords are written with flats rather than sharps */
@@ -862,14 +881,18 @@ class TabViewModel(
         simplifyProfile,
         settings.observe { it.chordNotation },
     ) { source, localTranspose, useFlats, simplify, notation ->
-        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation)
-    }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation) ->
+        ContentOptions(
+            source?.tab?.content.orEmpty(), source?.tab?.tonalityName.orEmpty(), source?.tab?.capo ?: 0,
+            shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation,
+        )
+    }.distinctUntilChanged().mapLatest { (content, key, capo, transpose, useFlats, simplify, notation) ->
         // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
         val simplified = simplify?.let { TabContent.simplify(transposedText, it) }
         val text = simplified?.text ?: transposedText
-        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null)
+        val keys = KeyChoices.of(content, key, capo, transpose, useFlats, simplify)
+        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null, keys)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The tab's content as the user's view mode shows it */
@@ -1136,6 +1159,7 @@ class TabViewModel(
                 // until the content is stored, assume there are chords so the transpose controls don't flicker
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
+                keys = shown?.whole?.keys,
                 isFavorite = isFavorite,
                 versionGroups = versions.groups,
                 versionMarks = versions.marks,
@@ -1151,6 +1175,8 @@ class TabViewModel(
     private data class UserPart(
         /** The font tabs are shown in */
         val fontStyle: FontStyle,
+        /** [TabUiState.songColumns] */
+        val songColumns: SongColumns,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
         /** Whether to hide the system bars while a tab is open (false without Pro) */
@@ -1190,6 +1216,7 @@ class TabViewModel(
     ) { settings, isPlus, (uid, isAdmin, hasAdminRole), (checklist, tagChecklist), user ->
         UserPart(
             fontStyle = settings.fontStyle,
+            songColumns = settings.songColumns,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             immersiveMode = settings.immersiveMode(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
@@ -1292,6 +1319,7 @@ class TabViewModel(
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
+            songColumns = user.songColumns,
             immersiveMode = user.immersiveMode,
             pageTurnerMode = user.pageTurnerMode,
             pageTurnerNeedsPro = user.pageTurnerNeedsPro,
@@ -1468,7 +1496,7 @@ class TabViewModel(
         }
     }
 
-    /** Puts back what the last reload reset */
+    /** Puts back what the last reload, or fitting the text to the page, changed */
     private fun undoReloadReset() {
         val reset = screen.value.reloadReset ?: return
         screen.update { it.copy(reloadReset = null) }
@@ -1767,6 +1795,9 @@ class TabViewModel(
     private fun transposeTo(steps: Int) {
         if (castTvShowingThisTab() != null) castTransposeTo(steps) else transpose(steps - currentTranspose())
     }
+
+    /** Transposes the tab to [steps] half steps from how it's written, as a [KeyChoice] says */
+    fun onKeyChosen(steps: Int) = transposeTo(steps)
 
     /** Transposes the tab back to its original key */
     fun onTransposeResetClick() = transposeTo(0)
@@ -2569,6 +2600,17 @@ class TabViewModel(
         UsageMetrics.tabZoomFinished(currentDisplayState())
     }
 
+    /** Makes the text [fontSizeSp], at which the whole song fits on the page, with an Undo; null says it doesn't at any size */
+    fun onFitTextSize(fontSizeSp: Float?) {
+        if (fontSizeSp == null) {
+            screen.update { it.copy(userMessage = UserMessage(Message.TabTooLongToFit)) }
+            return
+        }
+        val before = ReloadReset(fontSizeSp = screen.value.fontSizeSp, sliderPosition = null, transpose = null)
+        setView(fontSizeSp = fontSizeSp, sliderPosition = null, transpose = null)
+        screen.update { it.copy(userMessage = UserMessage(Message.TabTextFitted, action = UserMessage.Action.UndoReloadReset), reloadReset = before) }
+    }
+
     /** Puts the text back to its default size, and saves that */
     fun onZoomReset() {
         userAdjustedZoom = true
@@ -2617,6 +2659,11 @@ class TabViewModel(
     /** Shows tabs in [style], in this tab and in other tabs */
     fun onFontStyleChange(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
+    }
+
+    /** Shows tabs in [columns], in this tab and in other tabs */
+    fun onSongColumnsChange(columns: SongColumns) {
+        viewModelScope.launch { settings.setSongColumns(columns) }
     }
 
     /** Shows this and other tabs in [mode] */

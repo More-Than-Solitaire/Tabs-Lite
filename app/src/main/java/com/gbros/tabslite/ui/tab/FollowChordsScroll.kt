@@ -63,7 +63,7 @@ class FollowedChordPosition {
     /** The window y of the top of the list */
     var listTop: Float = 0f
 
-    /** The chord being played and the window y of its button, or null before one is laid out */
+    /** The chord being played and the window y of its button (were the list in one column), or null before one is laid out */
     var chord by mutableStateOf<Pair<ChordEvent, Float>?>(null)
 }
 
@@ -80,6 +80,8 @@ fun FollowChordsScroll(
     firstBlockItemIndex: Int,
     stickyHeaderItemIndex: Int?,
     position: FollowedChordPosition,
+    /** How much of the list, 0 to 1, is what the player reads down: less than all of it when it's shown in columns */
+    readingFraction: Float = 1f,
     onFollowPositionSet: (eventIndex: Int) -> Unit,
     onLastVisibleChanged: (eventIndex: Int?) -> Unit = {},
     scrolls: Flow<Float> = emptyFlow(),
@@ -93,6 +95,7 @@ fun FollowChordsScroll(
     val currentFollowedChord by rememberUpdatedState(currentChord)
     // the effects below outlive a composition, and pinning or unpinning chords shifts these indexes
     val currentFirstBlockItemIndex by rememberUpdatedState(firstBlockItemIndex)
+    val currentReadingFraction by rememberUpdatedState(readingFraction)
     val currentStickyHeaderItemIndex by rememberUpdatedState(stickyHeaderItemIndex)
 
     fun readingLinePx(layout: LazyListLayoutInfo): Float {
@@ -101,7 +104,7 @@ fun FollowChordsScroll(
         val covered = currentStickyHeaderItemIndex?.let { index ->
             layout.visibleItemsInfo.firstOrNull { it.index == index }?.let { (it.offset + it.size).coerceAtLeast(0) }
         } ?: 0
-        return covered + (viewport - covered) * READING_LINE
+        return covered + (viewport - covered) * currentReadingFraction * READING_LINE
     }
 
     fun chordAtReadingLine(): Int? {

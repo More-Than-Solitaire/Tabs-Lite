@@ -8323,6 +8323,18 @@
         }
       }
     },
+    "message_tab_text_fitted": {
+      "comment": "Message after the text size was changed so the whole song fits on the screen, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text sized to fit the song"
+          }
+        }
+      }
+    },
     "message_tab_to_change_not_loaded": {
       "comment": "Shown in the tab editor in place of the text when the tab the user wants to change couldn't be loaded. Beside it is a Try again button.",
       "extractionState": "manual",
@@ -8331,6 +8343,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab couldn't be loaded, so it can't be changed yet."
+          }
+        }
+      }
+    },
+    "message_tab_too_long_to_fit": {
+      "comment": "Message when the whole song doesn't fit on the screen even with the smallest text",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This song is too long to fit on the page"
           }
         }
       }
@@ -11077,6 +11101,18 @@
         }
       }
     },
+    "tab_as_written": {
+      "comment": "A row in the menu of easier keys: the tab as its author wrote it, not transposed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As written"
+          }
+        }
+      }
+    },
     "tab_author": {
       "extractionState": "manual",
       "localizations": {
@@ -11111,6 +11147,78 @@
         }
       }
     },
+    "tab_capo_for_key": {
+      "comment": "Which fret a capo goes on to make a transposed tab sound in its original key. %1$lld is the fret, %2$@ the original key, like Bb. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capo %1$lld for %2$@"
+          }
+        }
+      }
+    },
+    "tab_capo_for_original_key": {
+      "comment": "Which fret a capo goes on to make a transposed tab sound in its original key, for a tab whose key isn't known. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capo %lld for original key"
+          }
+        }
+      }
+    },
+    "tab_choose_key": {
+      "comment": "Accessibility description of what tapping a tab's key does: opens a menu of easier keys",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a key"
+          }
+        }
+      }
+    },
+    "tab_columns": {
+      "comment": "Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns"
+          }
+        }
+      }
+    },
+    "tab_columns_auto": {
+      "comment": "Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
+    "tab_columns_description": {
+      "comment": "Under the Columns label, when some of the buttons beside it are greyed out because the screen is too narrow for that many columns",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More columns fit on a wider screen"
+          }
+        }
+      }
+    },
     "tab_difficulty": {
       "extractionState": "manual",
       "localizations": {
@@ -11124,6 +11232,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Difficoltà: %@"
+          }
+        }
+      }
+    },
+    "tab_easier_key": {
+      "comment": "Under a tab's title, after its key: the key it's easiest to play in (like G), or how many half steps to transpose it by (like -3). Tapping it opens a menu of easier keys. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Easier: %@"
+          }
+        }
+      }
+    },
+    "tab_easier_keys": {
+      "comment": "Row in the TV's settings panel that shows the keys a tab is easier to play in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Easier keys"
           }
         }
       }
@@ -11148,6 +11280,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favorite"
+          }
+        }
+      }
+    },
+    "tab_fit_text": {
+      "comment": "Button in the Text and layout sheet that changes the tab's text size so the whole song fits on the screen without scrolling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit song on page"
           }
         }
       }
@@ -11333,6 +11477,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiave: %@"
+          }
+        }
+      }
+    },
+    "tab_key_all_easy": {
+      "comment": "In the menu of easier keys, under a key whose chords all have an easy open shape on a guitar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All easy chords"
+          }
+        }
+      }
+    },
+    "tab_key_as_written": {
+      "comment": "A row in the menu of easier keys: the key the tab is written in, like Bb",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key of %@, as written"
+          }
+        }
+      }
+    },
+    "tab_key_harder_chords": {
+      "comment": "In the menu of easier keys, under a key's chords: the ones without an easy open shape on a guitar, like Bb, F",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harder: %@"
+          }
+        }
+      }
+    },
+    "tab_key_transposed": {
+      "comment": "A row in the menu of easier keys. %1$@ is the key, like G, and %2$@ how many half steps it transposes the tab by, like +2 or -3",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key of %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "tab_no_capo_for_original_key": {
+      "comment": "A tab written for a capo, transposed so that it sounds in its original key without one. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No capo for original key"
           }
         }
       }
@@ -11781,6 +11985,18 @@
         }
       }
     },
+    "tab_text_and_layout": {
+      "comment": "Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and layout"
+          }
+        }
+      }
+    },
     "tab_title": {
       "extractionState": "manual",
       "localizations": {
@@ -11823,6 +12039,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trasposizione: %lld"
+          }
+        }
+      }
+    },
+    "tab_transpose_by": {
+      "comment": "A row in the menu of easier keys for a tab that doesn't say its key: how many half steps it transposes by, like +2 or -3",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose %@"
           }
         }
       }
@@ -12001,7 +12229,7 @@
       }
     },
     "tab_use_monospace": {
-      "comment": "Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font",
+      "comment": "Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font",
       "extractionState": "manual",
       "localizations": {
         "en": {

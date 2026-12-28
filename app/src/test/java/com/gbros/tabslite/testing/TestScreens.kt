@@ -4,6 +4,7 @@ import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.ui.tags.ManageTagsUiState
 import com.gbros.tabslite.ui.search.SearchTagsUiState
 import com.gbros.tabslite.data.tag.TagRepository
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsUiState
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
@@ -863,6 +864,12 @@ class TestTabScreen internal constructor(
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
 
+    /** Fit the text on the page, which the screen found [fontSizeSp] is the size for (null for none) */
+    fun fitText(fontSizeSp: Float?) = viewModel.onFitTextSize(fontSizeSp)
+
+    /** Pick how many columns songs are shown in */
+    fun chooseColumns(columns: SongColumns) = viewModel.onSongColumnsChange(columns)
+
     /** Make the pinned chords [columns] chords wide in landscape */
     fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
 
@@ -906,6 +913,9 @@ class TestTabScreen internal constructor(
      * Transpose the tab up a half step
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
+
+    /** Pick a key in the menu of easier keys, by its half steps from how the tab is written */
+    fun chooseKey(transpose: Int) = viewModel.onKeyChosen(transpose)
 
     /**
      * Tap the button that transposes down a half step

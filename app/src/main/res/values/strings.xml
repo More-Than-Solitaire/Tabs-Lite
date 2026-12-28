@@ -6,7 +6,7 @@
     <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
     <string name="app_action_export_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: saves favorites, playlists and optionally settings to a backup file">Export backup</string>
     <string name="app_action_import_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: restores favorites, playlists and optionally settings from a backup file">Import backup</string>
-    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists and settings</string>
+    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists, tags and settings</string>
     <string name="message_export_backup" translation_description="In the dialog shown before exporting a backup, above the option to include settings">Your favorites and playlists will be saved to a file.</string>
     <string name="backup_include_settings" translation_description="Checkbox in the dialog shown before exporting a backup">Include settings</string>
     <string name="backup_include_settings_description" translation_description="Small text under the Include settings checkbox, with examples of the settings">Theme, chords, autoscroll, tuner, and each tab\'s text size and speed</string>
@@ -227,6 +227,8 @@
     <string name="message_tab_reloaded_reset_zoom_transpose" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved zoom and transposition.</string>
     <string name="message_tab_reloaded_reset_speed_transpose" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved autoscroll speed and transposition.</string>
     <string name="message_tab_reloaded_reset_all" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved zoom, autoscroll speed and transposition.</string>
+    <string name="message_tab_text_fitted" translation_description="Message after the text size was changed so the whole song fits on the screen, with an Undo button">Text sized to fit the song</string>
+    <string name="message_tab_too_long_to_fit" translation_description="Message when the whole song doesn\'t fit on the screen even with the smallest text">This song is too long to fit on the page</string>
     <string name="generic_action_undo" translation_description="Button that reverses what was just done, on a message or in the tab editor">Undo</string>
     <string name="generic_action_redo" translation_description="Button in the tab editor that does again what Undo just reversed">Redo</string>
     <string name="message_no_app_for_file" translation_description="Shown when the user taps View after exporting a file, but no installed app can open that kind of file">No app on this device can open this file</string>
@@ -490,7 +492,12 @@
     <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
-    <string name="tab_use_monospace" translation_description="Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
+    <string name="tab_use_monospace" translation_description="Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
+    <string name="tab_text_and_layout" translation_description="Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font">Text and layout</string>
+    <string name="tab_columns" translation_description="Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in">Columns</string>
+    <string name="tab_columns_description" translation_description="Under the Columns label, when some of the buttons beside it are greyed out because the screen is too narrow for that many columns">More columns fit on a wider screen</string>
+    <string name="tab_columns_auto" translation_description="Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short">Auto</string>
+    <string name="tab_fit_text" translation_description="Button in the Text and layout sheet that changes the tab\'s text size so the whole song fits on the screen without scrolling">Fit song on page</string>
     <string name="tab_view_mode_item" translation_description="Item in the tab screen\'s menu that opens a picker of how much of the tab is shown. The placeholder is the choice now: Default, Lyrics only or Chord map">View mode: %1$s</string>
     <string name="tab_view_mode_title" translation_description="Title of the sheet where the user picks how much of the tab is shown">View mode</string>
     <string name="tab_view_mode_all_tabs" translation_description="Under the title of the view mode sheet: the choice is for every tab, not only this one">Used for every tab</string>
@@ -511,6 +518,18 @@
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="tab_transpose_by" translation_description="A row in the menu of easier keys for a tab that doesn't say its key: how many half steps it transposes by, like +2 or -3">Transpose %s</string>
+    <string name="tab_easier_key" translation_description="Under a tab's title, after its key: the key it's easiest to play in (like G), or how many half steps to transpose it by (like -3). Tapping it opens a menu of easier keys. Keep it short.">Easier: %s</string>
+    <string name="tab_easier_keys" translation_description="Row in the TV's settings panel that shows the keys a tab is easier to play in">Easier keys</string>
+    <string name="tab_choose_key" translation_description="Accessibility description of what tapping a tab's key does: opens a menu of easier keys">Choose a key</string>
+    <string name="tab_capo_for_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key. %1$d is the fret, %2$s the original key, like Bb. Keep it short.">Capo %1$d for %2$s</string>
+    <string name="tab_capo_for_original_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key, for a tab whose key isn't known. Keep it short.">Capo %d for original key</string>
+    <string name="tab_no_capo_for_original_key" translation_description="A tab written for a capo, transposed so that it sounds in its original key without one. Keep it short.">No capo for original key</string>
+    <string name="tab_as_written" translation_description="A row in the menu of easier keys: the tab as its author wrote it, not transposed">As written</string>
+    <string name="tab_key_as_written" translation_description="A row in the menu of easier keys: the key the tab is written in, like Bb">Key of %s, as written</string>
+    <string name="tab_key_transposed" translation_description="A row in the menu of easier keys. %1$s is the key, like G, and %2$s how many half steps it transposes the tab by, like +2 or -3">Key of %1$s (%2$s)</string>
+    <string name="tab_key_all_easy" translation_description="In the menu of easier keys, under a key whose chords all have an easy open shape on a guitar">All easy chords</string>
+    <string name="tab_key_harder_chords" translation_description="In the menu of easier keys, under a key's chords: the ones without an easy open shape on a guitar, like Bb, F">Harder: %s</string>
     <string name="tab_transpose_reset" translation_description="Accessibility description of the button beside the transposition that sets it back to 0">Reset transposition</string>
     <string name="tab_transpose_down" translation_description="Accessibility description of the button that transposes the tab down a half step">Transpose down</string>
     <string name="tab_transpose_up" translation_description="Accessibility description of the button that transposes the tab up a half step">Transpose up</string>

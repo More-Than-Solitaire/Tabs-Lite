@@ -36,6 +36,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | --- | --- |
 | `theme` | `system`, `dark`, `light` |
 | `fontStyle` | `monospace`, `modern` |
+| `songColumns` | `one`, `two`, `three`, `auto` |
 | `tabViewMode` | `default`, `lyricsOnly`, `chordMap` |
 | `favoritesSort`, `popularSort` | `dateAdded`, `name`, `artist`, `popularity` |
 | `playlistSort` | `name`, `dateAdded`, `dateModified` |
