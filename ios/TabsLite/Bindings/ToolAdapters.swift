@@ -41,6 +41,18 @@ final class ReviewResponsesAdapter: ViewModelAdapter<Shared.ReviewResponsesViewM
     }
 }
 
+final class DraftsAdapter: ViewModelAdapter<Shared.DraftsViewModel, Shared.DraftsUiState, SharedStubs.DraftsUiState>, DraftsViewModeling {
+    init(_ kotlin: Shared.DraftsViewModel) {
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.DraftsUiState($0) }
+    }
+
+    func delete(editor: String) { kotlin.delete(editor: editor) }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
+    func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
+        kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
+    }
+}
+
 final class AdvancedSettingsAdapter: ViewModelAdapter<Shared.AdvancedSettingsViewModel, Shared.AdvancedSettingsUiState, SharedStubs.AdvancedSettingsUiState>, AdvancedSettingsViewModeling {
     init(_ kotlin: Shared.AdvancedSettingsViewModel) {
         super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.AdvancedSettingsUiState($0) }

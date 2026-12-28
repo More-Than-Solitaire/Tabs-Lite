@@ -9,6 +9,7 @@ struct TabHeader: View {
     let viewModel: any TabViewModeling
     let onArtist: () -> Void
     let onVersion: (Tab) -> Void
+    let onDraft: (DraftSummary) -> Void
     let onSignIn: () -> Void
     let onEditNote: () -> Void
     @State private var showingDetails = false
@@ -90,7 +91,7 @@ struct TabHeader: View {
     }
 
     @ViewBuilder private var versionMenu: some View {
-        if state.versionGroups.reduce(0, { $0 + $1.versions.count }) > 1 {
+        if state.versionGroups.reduce(0, { $0 + $1.versions.count }) > 1 || !state.drafts.isEmpty {
             Button { showingVersions = true } label: {
                 Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
             }
@@ -100,10 +101,19 @@ struct TabHeader: View {
             .accessibilityIdentifier("tab-versions")
             // a menu can't have sections that open and close
             .popover(isPresented: $showingVersions) {
-                VersionList(groups: state.versionGroups, currentId: tab.tabId) { version in
-                    showingVersions = false
-                    if version.tabId != tab.tabId { onVersion(version) }
-                }
+                VersionList(
+                    groups: state.versionGroups,
+                    currentId: tab.tabId,
+                    onPick: { version in
+                        showingVersions = false
+                        if version.tabId != tab.tabId { onVersion(version) }
+                    },
+                    drafts: state.drafts,
+                    onDraft: { draft in
+                        showingVersions = false
+                        onDraft(draft)
+                    }
+                )
                 .onAppear { viewModel.onVersionsOpened() }
             }
             .onAppear { if LaunchArguments.current.sheet == .versions { showingVersions = true } }
