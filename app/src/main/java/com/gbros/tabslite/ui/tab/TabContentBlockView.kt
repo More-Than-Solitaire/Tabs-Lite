@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -129,24 +130,12 @@ private fun BlockView(
     val selectedChordFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null }
 
     Column(modifier = modifier) {
-        val spacerSize = when {
-            block.spaceBefore || !(block.tab || block.compact) -> 24.dp
-            block.tab -> 4.dp
-            else -> 0.dp
-        }
-        Spacer(modifier = Modifier.height(spacerSize))
+        Spacer(modifier = Modifier.height(block.spaceAbove()))
 
         ChordAnnotatedText(
             modifier = modifier,
             content = block.content,
-            textStyle = TextStyle(
-                fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
-                fontFamily = selectedContentFontFamily,
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = if (block.tab) 2.8.em else 1.5.em,
-                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
-                baselineShift = if (block.tab) BaselineShift(.15f) else BaselineShift(0f)
-            ),
+            textStyle = block.wrappingTextStyle(fontSizeSp, selectedContentFontFamily).copy(color = MaterialTheme.colorScheme.onSurface),
             chordFontFamily = selectedChordFontFamily,
             chordFontSizeSp = fontSizeSp,
             notation = notation,
@@ -188,46 +177,23 @@ private fun MonospaceBlockView(
     val longestLineLength = remember(block.content) {
         block.content.text.lines().maxOfOrNull { it.trimEnd().length } ?: 0
     }
-    // some tabs put chord names above notes in the staff, which need room between the lines
-    val hasChords = block.content.chords.isNotEmpty()
-
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val availableWidthPx = constraints.maxWidth
         val fittedFontSizeSp = remember(longestLineLength, fontSizeSp, availableWidthPx) {
             if (longestLineLength == 0 || !constraints.hasBoundedWidth) {
                 fontSizeSp
             } else {
-                // every character in a monospace font is the same width, so a line of zeros measures the longest line
-                val lineWidthPx = textMeasurer.measure(
-                    text = "0".repeat(longestLineLength),
-                    style = TextStyle(fontFamily = contentFontFamily, fontSize = TextUnit(fontSizeSp, TextUnitType.Sp)),
-                    layoutDirection = LayoutDirection.Ltr,
-                    density = density,
-                ).size.width
-                if (lineWidthPx <= availableWidthPx) {
-                    fontSizeSp
-                } else {
-                    // leave a little room for rounding so the longest line doesn't end up just too wide
-                    val fittedSize = fontSizeSp * availableWidthPx / lineWidthPx * 0.98f
-                    maxOf(fittedSize, fontSizeSp * MIN_MONOSPACE_SCALE)
-                }
+                maxOf(sizeThatFitsLine(longestLineLength, fontSizeSp, availableWidthPx, contentFontFamily, textMeasurer, density), fontSizeSp * MIN_MONOSPACE_SCALE)
             }
         }
 
         Column {
-            Spacer(modifier = Modifier.height(if (block.spaceBefore) 24.dp else 8.dp))
+            Spacer(modifier = Modifier.height(block.spaceAbove()))
 
             Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ChordAnnotatedText(
                     content = block.content,
-                    textStyle = TextStyle(
-                        fontSize = TextUnit(fittedFontSizeSp, TextUnitType.Sp),
-                        fontFamily = contentFontFamily,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = if (hasChords) 2.8.em else TextUnit.Unspecified,
-                        lineHeightStyle = if (hasChords) LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None) else null,
-                        baselineShift = if (hasChords) BaselineShift(.15f) else null
-                    ),
+                    textStyle = block.monospaceTextStyle(fittedFontSizeSp, contentFontFamily).copy(color = MaterialTheme.colorScheme.onSurface),
                     chordFontFamily = chordFontFamily,
                     chordFontSizeSp = fittedFontSizeSp,
                     notation = notation,
@@ -242,6 +208,98 @@ private fun MonospaceBlockView(
                 )
             }
         }
+    }
+}
+
+/** The room above this block */
+private fun TabContentBlock.spaceAbove(): Dp = when {
+    monospace -> if (spaceBefore) 24.dp else 8.dp
+    spaceBefore || !(tab || compact) -> 24.dp
+    tab -> 4.dp
+    else -> 0.dp
+}
+
+/** The style of this block's text if it wraps, but for its color */
+private fun TabContentBlock.wrappingTextStyle(fontSizeSp: Float, fontFamily: FontFamily?) = TextStyle(
+    fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
+    fontFamily = fontFamily,
+    lineHeight = if (tab) 2.8.em else 1.5.em,
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
+    baselineShift = if (tab) BaselineShift(.15f) else BaselineShift(0f)
+)
+
+/** The style of this block's text if it's [TabContentBlock.monospace], but for its color */
+private fun TabContentBlock.monospaceTextStyle(fontSizeSp: Float, fontFamily: FontFamily): TextStyle {
+    // some tabs put chord names above notes in the staff, which need room between the lines
+    val hasChords = content.chords.isNotEmpty()
+    return TextStyle(
+        fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
+        fontFamily = fontFamily,
+        lineHeight = if (hasChords) 2.8.em else TextUnit.Unspecified,
+        lineHeightStyle = if (hasChords) LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None) else null,
+        baselineShift = if (hasChords) BaselineShift(.15f) else null
+    )
+}
+
+/** The biggest text size, up to [fontSizeSp], at which a line of [characters] in the monospace font [family] fits in [widthPx] */
+private fun sizeThatFitsLine(characters: Int, fontSizeSp: Float, widthPx: Int, family: FontFamily, measurer: TextMeasurer, density: Density): Float {
+    // every character in a monospace font is the same width, so a line of zeros measures the longest line
+    val lineWidthPx = measurer.measure(
+        text = "0".repeat(characters),
+        style = TextStyle(fontFamily = family, fontSize = TextUnit(fontSizeSp, TextUnitType.Sp)),
+        layoutDirection = LayoutDirection.Ltr,
+        density = density,
+    ).size.width
+    // leave a little room for rounding so the longest line doesn't end up just too wide
+    return if (lineWidthPx <= widthPx) fontSizeSp else fontSizeSp * widthPx / lineWidthPx * 0.98f
+}
+
+/** Works out how tall [TabContentBlockView]s are without showing them. Sharing [measurer] with what's on screen isn't safe on another thread. */
+internal class TabContentMeasurer(
+    private val measurer: TextMeasurer,
+    private val density: Density,
+    private val fontStyle: FontStyle,
+    private val notation: ChordNotation,
+) {
+    /** The regular monospace font */
+    private val monoRegular = Font(R.font.roboto_mono_regular).toFontFamily()
+
+    /** The monospace font chords are in */
+    private val monoBold = Font(R.font.roboto_mono_bold).toFontFamily()
+
+    /** Whether all of [blocks] fit in [heightPx], in a column [widthPx] wide with text [fontSizeSp] big, with none that has to scroll sideways */
+    fun fits(blocks: List<TabContentBlock>, fontSizeSp: Float, widthPx: Int, heightPx: Int): Boolean {
+        var height = 0
+        for (block in blocks) {
+            height += height(block, fontSizeSp, widthPx) ?: return false
+            if (height > heightPx) return false
+        }
+        return true
+    }
+
+    /** How tall [block] is, in pixels, or null if it has to scroll sideways */
+    fun height(block: TabContentBlock, fontSizeSp: Float, widthPx: Int): Int? {
+        if (block.content.text.isEmpty()) return 0
+        val space = with(density) { block.spaceAbove().roundToPx() }
+        if (!block.monospace) {
+            val mono = fontStyle == FontStyle.Mono
+            val style = block.wrappingTextStyle(fontSizeSp, if (mono) monoRegular else null)
+            return space + textHeight(block, style, chordNameStyle(fontSizeSp, if (mono) monoBold else null), widthPx, softWrap = true)
+        }
+        val longestLine = block.content.text.lines().maxOf { it.trimEnd().length }
+        val fitted = if (longestLine == 0) fontSizeSp else sizeThatFitsLine(longestLine, fontSizeSp, widthPx, monoRegular, measurer, density)
+        if (fitted < fontSizeSp * MIN_MONOSPACE_SCALE) return null
+        return space + textHeight(block, block.monospaceTextStyle(fitted, monoRegular), chordNameStyle(fitted, monoBold), widthPx, softWrap = false)
+    }
+
+    /** How tall [block]'s text is as [ChordAnnotatedText] lays it out */
+    private fun textHeight(block: TabContentBlock, style: TextStyle, chordStyle: TextStyle, widthPx: Int, softWrap: Boolean): Int {
+        val text = if (block.tab && softWrap) {
+            val names = block.content.chords.map { measurer.measure(notation.display(it.chord), chordStyle, layoutDirection = LayoutDirection.Ltr, density = density) }
+            block.content.toShownTextWithRoomForChords(measurer, style, names, density).text
+        } else block.content.toAnnotatedString()
+        val constraints = if (softWrap) Constraints(maxWidth = widthPx) else Constraints()
+        return measurer.measure(text, style, softWrap = softWrap, constraints = constraints, layoutDirection = LayoutDirection.Ltr, density = density).size.height
     }
 }
 

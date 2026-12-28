@@ -8179,6 +8179,18 @@
         }
       }
     },
+    "message_tab_text_fitted": {
+      "comment": "Message after the text size was changed so the whole song fits on the screen, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text sized to fit the song"
+          }
+        }
+      }
+    },
     "message_tab_to_change_not_loaded": {
       "comment": "Shown in the tab editor in place of the text when the tab the user wants to change couldn't be loaded. Beside it is a Try again button.",
       "extractionState": "manual",
@@ -8187,6 +8199,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab couldn't be loaded, so it can't be changed yet."
+          }
+        }
+      }
+    },
+    "message_tab_too_long_to_fit": {
+      "comment": "Message when the whole song doesn't fit on the screen even with the smallest text",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This song is too long to fit on the page"
           }
         }
       }
@@ -10955,6 +10979,42 @@
         }
       }
     },
+    "tab_columns": {
+      "comment": "Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns"
+          }
+        }
+      }
+    },
+    "tab_columns_auto": {
+      "comment": "Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
+    "tab_columns_description": {
+      "comment": "Under the Columns label, when some of the buttons beside it are greyed out because the screen is too narrow for that many columns",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More columns fit on a wider screen"
+          }
+        }
+      }
+    },
     "tab_difficulty": {
       "extractionState": "manual",
       "localizations": {
@@ -11016,6 +11076,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favorite"
+          }
+        }
+      }
+    },
+    "tab_fit_text": {
+      "comment": "Button in the Text and layout sheet that changes the tab's text size so the whole song fits on the screen without scrolling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit song on page"
           }
         }
       }
@@ -11709,6 +11781,18 @@
         }
       }
     },
+    "tab_text_and_layout": {
+      "comment": "Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and layout"
+          }
+        }
+      }
+    },
     "tab_title": {
       "extractionState": "manual",
       "localizations": {
@@ -11941,7 +12025,7 @@
       }
     },
     "tab_use_monospace": {
-      "comment": "Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font",
+      "comment": "Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font",
       "extractionState": "manual",
       "localizations": {
         "en": {

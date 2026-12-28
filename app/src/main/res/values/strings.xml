@@ -227,6 +227,8 @@
     <string name="message_tab_reloaded_reset_zoom_transpose" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved zoom and transposition.</string>
     <string name="message_tab_reloaded_reset_speed_transpose" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved autoscroll speed and transposition.</string>
     <string name="message_tab_reloaded_reset_all" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved zoom, autoscroll speed and transposition.</string>
+    <string name="message_tab_text_fitted" translation_description="Message after the text size was changed so the whole song fits on the screen, with an Undo button">Text sized to fit the song</string>
+    <string name="message_tab_too_long_to_fit" translation_description="Message when the whole song doesn\'t fit on the screen even with the smallest text">This song is too long to fit on the page</string>
     <string name="generic_action_undo" translation_description="Button that reverses what was just done, on a message or in the tab editor">Undo</string>
     <string name="generic_action_redo" translation_description="Button in the tab editor that does again what Undo just reversed">Redo</string>
     <string name="message_no_app_for_file" translation_description="Shown when the user taps View after exporting a file, but no installed app can open that kind of file">No app on this device can open this file</string>
@@ -490,7 +492,12 @@
     <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
-    <string name="tab_use_monospace" translation_description="Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
+    <string name="tab_use_monospace" translation_description="Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
+    <string name="tab_text_and_layout" translation_description="Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font">Text and layout</string>
+    <string name="tab_columns" translation_description="Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in">Columns</string>
+    <string name="tab_columns_description" translation_description="Under the Columns label, when some of the buttons beside it are greyed out because the screen is too narrow for that many columns">More columns fit on a wider screen</string>
+    <string name="tab_columns_auto" translation_description="Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short">Auto</string>
+    <string name="tab_fit_text" translation_description="Button in the Text and layout sheet that changes the tab\'s text size so the whole song fits on the screen without scrolling">Fit song on page</string>
     <string name="tab_view_mode_item" translation_description="Item in the tab screen\'s menu that opens a picker of how much of the tab is shown. The placeholder is the choice now: Default, Lyrics only or Chord map">View mode: %1$s</string>
     <string name="tab_view_mode_title" translation_description="Title of the sheet where the user picks how much of the tab is shown">View mode</string>
     <string name="tab_view_mode_all_tabs" translation_description="Under the title of the view mode sheet: the choice is for every tab, not only this one">Used for every tab</string>

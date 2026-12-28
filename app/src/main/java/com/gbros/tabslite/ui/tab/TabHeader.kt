@@ -23,7 +23,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabLink
@@ -246,8 +245,7 @@ private fun HeaderTopBar(
         onViewModeClick = { sheets.viewMode = true },
         useFlats = state.chords.useFlats,
         onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
-        monospace = state.fontStyle == FontStyle.Mono,
-        onMonospaceToggled = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
+        onTextAndLayoutClick = { sheets.textAndLayout = true },
         immersiveMode = state.immersiveMode,
         showImmersiveMode = state.chords.proAvailable,
         isPlus = state.chords.isPlus,

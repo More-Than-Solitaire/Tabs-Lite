@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -61,6 +62,10 @@ class TabActions(
     val onZoomReset: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
+    /** Makes the text this big, in sp, for the whole song to fit on the page; null if it doesn't at any size */
+    val onFitTextSize: (fontSizeSp: Float?) -> Unit = {},
+    /** The user picked how many columns songs are shown in */
+    val onSongColumnsChange: (SongColumns) -> Unit = {},
     /** The user picked how much of the tab to show */
     val onViewModeChange: (TabViewMode) -> Unit = {},
     /** Hides the phone's status and navigation bars while tabs are open, or shows them */

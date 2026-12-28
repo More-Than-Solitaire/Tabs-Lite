@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsUiState
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
@@ -810,6 +811,12 @@ class TestTabScreen internal constructor(
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
+
+    /** Fit the text on the page, which the screen found [fontSizeSp] is the size for (null for none) */
+    fun fitText(fontSizeSp: Float?) = viewModel.onFitTextSize(fontSizeSp)
+
+    /** Pick how many columns songs are shown in */
+    fun chooseColumns(columns: SongColumns) = viewModel.onSongColumnsChange(columns)
 
     /** Make the pinned chords [columns] chords wide in landscape */
     fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
