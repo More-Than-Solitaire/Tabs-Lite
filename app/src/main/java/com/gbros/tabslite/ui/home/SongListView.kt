@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,8 @@ fun SongListView(
     tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** When each song was last played, by its tab's ID, in ms since the epoch, which the songs then say; null to say nothing */
     lastPlayed: Map<String, Long>? = null,
+    /** How many times each song was played, by its tab's ID, which the songs then say; null to say nothing */
+    timesPlayed: Map<String, Int>? = null,
     /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
     header: (@Composable () -> Unit)? = null,
     /** Scrolls with the songs, below them, and only shows with a [header] while there are none; null for nothing */
@@ -106,7 +109,7 @@ fun SongListView(
                             selected = song.entry.entryId in selectedEntryIds,
                             hasNewResponse = song.tab.tabId in newResponseTabIds,
                             tags = tagsOfTabs[song.tab.tabId].orEmpty(),
-                            detail = lastPlayed?.let { lastPlayedLabel(it[song.tab.tabId], song.entry.dateAdded) },
+                            detail = lastPlayed?.let { lastPlayedLabel(it[song.tab.tabId], song.entry.dateAdded) } ?: timesPlayed?.let { timesPlayedLabel(it[song.tab.tabId] ?: 0) },
                         )
                     }
                     if (footer != null) item(key = "footer") { footer() }
@@ -127,6 +130,11 @@ private fun lastPlayedLabel(playedAt: Long?, addedAt: Long): String = when {
     addedAt > 0 -> stringResource(R.string.song_no_plays_added, longAgo(addedAt))
     else -> stringResource(R.string.song_no_plays)  // a favorite from before the app stored when it was added
 }
+
+/** How many times a song was played, as far as the play history goes back, or that there's no record of it */
+@Composable
+private fun timesPlayedLabel(count: Int): String =
+    if (count > 0) pluralStringResource(R.plurals.song_times_played, count, count) else stringResource(R.string.song_no_plays)
 
 /** Preview of [SongListView] */
 @Composable @Preview

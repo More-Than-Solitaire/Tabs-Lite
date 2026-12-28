@@ -441,9 +441,11 @@ public enum SortBy: String, CaseIterable, Hashable, Sendable {
     case dateAdded, name, artistName, popularity
     /// The songs last played longest ago first, which only Favorites can be sorted by
     case notPlayedRecently
+    /// The songs played the most times first, which only Favorites can be sorted by
+    case mostPlayed
 
     /// The ways Popular can be sorted
-    public static let forPopular = allCases.filter { $0 != .notPlayedRecently }
+    public static let forPopular = allCases.filter { $0 != .notPlayedRecently && $0 != .mostPlayed }
 }
 
 /// `com.gbros.tabslite.ui.common.PlaylistsSortBy`

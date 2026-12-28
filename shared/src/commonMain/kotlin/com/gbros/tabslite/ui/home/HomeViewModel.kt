@@ -25,7 +25,7 @@ import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SavedSearchRepository
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ThemeSelection
-import com.gbros.tabslite.data.history.LastPlays
+import com.gbros.tabslite.data.history.SongPlays
 import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
@@ -87,6 +87,8 @@ data class SongListUiState(
      * they're sorted by it. It's up to date, while the songs stay where they are for a while after they're played.
      */
     val lastPlayed: Map<String, Long>? = null,
+    /** How many times each song was played, by its tab's ID, also 0; null unless they're sorted by it. It's up to date, as [lastPlayed] is. */
+    val timesPlayed: Map<String, Int>? = null,
     /** What the user narrows [songs] down with, or null while they aren't */
     val filter: SongFilterUiState? = null,
     /** Every song in the list, whether or not it matches [filter] */
@@ -225,7 +227,7 @@ class HomeViewModel(
     localSearch: LocalSearch,
     /** The searches the user saved, which are listed with the playlists */
     private val savedSearches: SavedSearchRepository,
-    /** When songs were last played, to sort Favorites by */
+    /** When and how often songs were played, to sort Favorites by */
     private val playHistory: PlayHistoryRepository,
     /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
@@ -279,7 +281,7 @@ class HomeViewModel(
     private val favoritesFilter = MutableStateFlow<SongFilter?>(null)
 
     /** The plays Favorites is sorted by, and since when: a song that moved as soon as it was played would take the list with it */
-    private class HeldPlays(val plays: LastPlays, val since: Instant)
+    private class HeldPlays(val plays: SongPlays, val since: Instant)
 
     /** The plays Favorites is sorted by, or null to sort by the latest */
     private val heldPlays = MutableStateFlow<HeldPlays?>(null)
@@ -289,9 +291,9 @@ class HomeViewModel(
         val sortBy: SortBy,
         val options: List<SortBy>,
         /** The plays to sort by */
-        val sortedPlays: LastPlays = LastPlays(),
+        val sortedPlays: SongPlays = SongPlays(),
         /** The plays to show, or null to show none */
-        val shownPlays: LastPlays? = null,
+        val shownPlays: SongPlays? = null,
     )
 
     /** How to sort Favorites: as the user chose, or by date added if that needs a play history and none is kept */
@@ -300,8 +302,8 @@ class HomeViewModel(
         val options = SortBy.forFavorites(keepsHistory)
         FavoritesOrder(chosen.takeIf { it in options } ?: Settings().favoritesSort, options)
     }.flatMapLatest { order ->
-        if (order.sortBy != SortBy.NotPlayedRecently) return@flatMapLatest flowOf(order)
-        combine(playHistory.lastPlays, heldPlays) { latest, held ->
+        if (!order.sortBy.usesPlayHistory) return@flatMapLatest flowOf(order)
+        combine(playHistory.songPlays, heldPlays) { latest, held ->
             val sorted = held?.plays?.takeUnless { it.isForgottenIn(latest) }
                 ?: latest.also { heldPlays.value = HeldPlays(it, clock.now()) }
             FavoritesOrder(order.sortBy, order.options, sorted, latest)
@@ -313,7 +315,10 @@ class HomeViewModel(
         songs = sortSongs(songs, order.sortBy, order.sortedPlays),
         sortBy = order.sortBy,
         sortOptions = order.options,
-        lastPlayed = order.shownPlays?.let { plays -> buildMap { for (song in songs) plays.of(song.tab)?.let { put(song.tab.tabId, it) } } },
+        lastPlayed = order.shownPlays?.takeIf { order.sortBy == SortBy.NotPlayedRecently }?.let { plays ->
+            buildMap { for (song in songs) plays.lastPlayed(song.tab)?.let { put(song.tab.tabId, it) } }
+        },
+        timesPlayed = order.shownPlays?.takeIf { order.sortBy == SortBy.MostPlayed }?.let { plays -> songs.associate { it.tab.tabId to plays.count(it.tab) } },
     )
 
     /** Favorites, sorted, and filtered while the filter is open */
@@ -737,13 +742,14 @@ class HomeViewModel(
         /** How long songs stay where they are after they're played, which is long enough to go through the list in one sitting */
         val ORDER_KEPT_FOR: Duration = 4.hours
 
-        /** [songs] in [sortBy]'s order. By [lastPlays], a song that has none counts from when it was added, so a new one isn't first. */
-        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy, lastPlays: LastPlays = LastPlays()): List<PlaylistTab> = when (sortBy) {
+        /** [songs] in [sortBy]'s order. By when they were last played, one [plays] doesn't have counts from when it was added, so a new one isn't first. */
+        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy, plays: SongPlays = SongPlays()): List<PlaylistTab> = when (sortBy) {
             SortBy.Name -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.songName })
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
             SortBy.ArtistName -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.artistName })
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
-            SortBy.NotPlayedRecently -> songs.sortedWith(compareBy({ lastPlays.of(it.tab) ?: it.entry.dateAdded }, { it.entry.dateAdded }))
+            SortBy.NotPlayedRecently -> songs.sortedWith(compareBy({ plays.lastPlayed(it.tab) ?: it.entry.dateAdded }, { it.entry.dateAdded }))
+            SortBy.MostPlayed -> songs.sortedWith(compareByDescending<PlaylistTab> { plays.count(it.tab) }.thenByDescending { plays.lastPlayed(it.tab) ?: it.entry.dateAdded })
         }
 
         /** The playlists with every word of [query] in their title or description, ignoring case; all of them if it's blank */

@@ -134,19 +134,21 @@ class SettingsBackupTest {
     }
 
     @Test
-    fun favoritesSortedByWhenTheyWerePlayedAreInBackupsAndPopularCantBe() {
-        val backup = onNewDevice {
-            runBlocking { settings.setFavoritesSort(SortBy.NotPlayedRecently) }
-            backup()
-        }
-        onNewDevice {
-            import(backup)
-            assertEquals(SortBy.NotPlayedRecently, savedSettings().favoritesSort)
-        }
-        onNewDevice {
-            runBlocking { settings.setPopularSort(SortBy.Name) }
-            import(backupWith(""""popularSort":"notPlayedRecently""""))
-            assertEquals(SortBy.Name, savedSettings().popularSort)
+    fun favoritesSortedByTheirPlaysAreInBackupsAndPopularCantBe() {
+        for ((sortBy, name) in listOf(SortBy.NotPlayedRecently to "notPlayedRecently", SortBy.MostPlayed to "mostPlayed")) {
+            val backup = onNewDevice {
+                runBlocking { settings.setFavoritesSort(sortBy) }
+                backup()
+            }
+            onNewDevice {
+                import(backup)
+                assertEquals(sortBy, savedSettings().favoritesSort)
+            }
+            onNewDevice {
+                runBlocking { settings.setPopularSort(SortBy.Name) }
+                import(backupWith(""""popularSort":"$name""""))
+                assertEquals(SortBy.Name, savedSettings().popularSort)
+            }
         }
     }
 

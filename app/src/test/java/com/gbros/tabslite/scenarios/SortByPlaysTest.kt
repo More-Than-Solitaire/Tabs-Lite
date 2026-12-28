@@ -12,9 +12,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Sorting Favorites by the songs not played recently */
+/** Sorting Favorites by when and how often songs were played */
 @RunWith(RobolectricTestRunner::class)
-class NotPlayedRecentlyTest {
+class SortByPlaysTest {
     /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
@@ -77,6 +77,58 @@ class NotPlayedRecentlyTest {
         // picking the order it's in sorts it again
         home.sortFavorites(SortBy.NotPlayedRecently)
         assertEquals(listOf("Slide Away", "Wonderwall", "Supersonic"), shownIn(home))
+    }
+
+    @Test
+    fun theSongsPlayedTheMostAreFirstAndSayHowOften() = app.scenario {
+        val (wonderwall, supersonic, slideAway) = addThreeAndPlayTheFirst()
+        repeat(2) {
+            passHours(1)
+            play(supersonic)
+        }
+        // back at the song within minutes is still the same time playing it
+        play(supersonic)
+        val home = newHome()
+        assertNull(home.state.shown().favorites.timesPlayed)
+
+        home.sortFavorites(SortBy.MostPlayed)
+
+        assertEquals(listOf("Supersonic", "Wonderwall", "Slide Away"), shownIn(home))
+        assertEquals(mapOf(wonderwall to 1, supersonic to 2, slideAway to 0), home.state.shown().favorites.timesPlayed)
+        assertNull(home.state.shown().favorites.lastPlayed)
+    }
+
+    @Test
+    fun byMostPlayedASongPlayedStaysWhereItIsUntilTheListIsSortedAgain() = app.scenario {
+        val (_, supersonic) = addThreeAndPlayTheFirst()
+        val home = newHome()
+        home.sortFavorites(SortBy.MostPlayed)
+        assertEquals(listOf("Wonderwall", "Slide Away", "Supersonic"), shownIn(home))
+
+        play(supersonic)
+        home.comeToFront()
+        assertEquals(listOf("Wonderwall", "Slide Away", "Supersonic"), shownIn(home))
+        assertEquals(1, home.state.shown().favorites.timesPlayed?.get(supersonic))
+
+        home.sortFavorites(SortBy.MostPlayed)
+        assertEquals(listOf("Supersonic", "Wonderwall", "Slide Away"), shownIn(home))
+    }
+
+    @Test
+    fun byMostPlayedNothingCountsOnceTheHistoryIsClearedOrOff() = app.scenario {
+        addThreeAndPlayTheFirst()
+        val home = newHome()
+        home.sortFavorites(SortBy.MostPlayed)
+        assertEquals("Wonderwall", shownIn(home).first())
+
+        newAdvancedSettings().clearPlayHistory()
+        assertEquals(listOf("Slide Away", "Supersonic", "Wonderwall"), shownIn(home))
+        assertEquals(setOf(0), home.state.shown().favorites.timesPlayed?.values?.toSet())
+
+        newAdvancedSettings().setKeepPlayHistory(false)
+        shownIn(home)
+        assertEquals(SortBy.DateAdded, home.state.shown().favorites.sortBy)
+        assertFalse(SortBy.MostPlayed in home.state.shown().favorites.sortOptions)
     }
 
     @Test
