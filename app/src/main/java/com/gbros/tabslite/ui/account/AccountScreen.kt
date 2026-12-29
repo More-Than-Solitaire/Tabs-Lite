@@ -121,6 +121,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
         val account = app.account
         val viewModel = viewModel { AccountViewModel(account, app.sponsorships, app.feedback) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val signedInUid by account.signedInUid.collectAsStateWithLifecycle()
         // a TV stays on the account, as it always has
         if (closeOnSignIn && !LocalIsTv.current) CloseWhenSignedIn(state, onSignedIn)
         AccountScreen(
@@ -148,7 +149,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
             onDismissError = viewModel::dismissError,
             // typing a name on a TV is slow, and what's bought on a phone counts there too
             onSponsor = if (LocalIsTv.current) null else onNavigateToSponsor,
-            accountReference = account.currentUser.value?.uid?.take(8),
+            accountReference = signedInUid?.take(8),
             onSendFeedback = viewModel::sendFeedback,
             onUserMessageShown = viewModel::onUserMessageShown,
         )
