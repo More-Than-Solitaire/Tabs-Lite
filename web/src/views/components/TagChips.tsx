@@ -2,7 +2,6 @@ import type { ComponentChildren, CSSProperties } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { chipColors, TAG_PALETTE } from '../../model/tagColors';
 import type { SongTag } from '../../model/tags';
-import { useTagsByTab } from '../../store/tags';
 
 /** The style of a chip for a tag with the color `color`, for a class that has `.tag-colors` in the stylesheet, which picks the light or dark ones */
 export function tagStyle(color: string): CSSProperties {
@@ -33,17 +32,6 @@ export function SongTags({ tags }: { tags: readonly SongTag[] | undefined }) {
         </TagLabel>
       ))}
     </span>
-  );
-}
-
-/** The user's tags on the tab, which open to change them; nothing if it has none */
-export function TabTags({ tabId, onClick }: { tabId: string; onClick: () => void }) {
-  const tags = useTagsByTab().get(tabId);
-  if (!tags) return null;
-  return (
-    <button type="button" class="tab-tags" aria-haspopup="dialog" title="Change tags" onClick={onClick}>
-      <SongTags tags={tags} />
-    </button>
   );
 }
 
