@@ -4669,6 +4669,17 @@ fieldset.card legend {
   font-weight: 700;
 }
 
+.snackbar button.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-left: -0.25rem;
+  padding: 0;
+  color: inherit;
+}
+
 /* Swiping a row to remove it (useRowSwipe.ts) */
 .entry-list.swipes li {
   touch-action: pan-y pinch-zoom;
@@ -5257,6 +5268,22 @@ fieldset.card legend {
   left: calc(6.25rem + var(--safe-left));
 }
 
+/* Home (Pro): the banner's search stays at the top as the page scrolls, in place of a bar with the page's title */
+:root[data-nav='tablet'] .hero.compact {
+  position: sticky;
+  top: calc(var(--safe-top) - 5.75rem);
+  z-index: 2;
+}
+
+/* a set height, so the banner scrolls away by just as much */
+:root[data-nav='tablet'] .hero.compact .hero-title {
+  height: 4.5rem;
+}
+
+:root[data-nav='tablet'] .phone-header:has(+ main .hero.compact) {
+  display: none;
+}
+
 .phone-nav.tablet {
   position: fixed;
   inset: 0 auto 0 0;
@@ -5349,13 +5376,28 @@ fieldset.card legend {
   }
 
   /* Home (Pro): the search is in the avatar's row and ends before it, so neither covers the other however the page is
-     scrolled. The heading is only for screen readers and the bar shown once it's scrolled away. */
+     scrolled. The heading is only for screen readers. */
+  .hero.compact {
+    /* or the search could only stay at the top as far as the banner goes */
+    display: contents;
+  }
+
+  /* the open search's place in the page, which would otherwise get shorter and scroll */
+  .hero.compact:has(.search-box.open)::after {
+    content: '';
+    display: block;
+    height: 3.75rem;
+  }
+
   .hero.compact .hero-title {
     position: absolute;
     clip-path: inset(50%);
   }
 
   .hero.compact .search-box:not(.open) {
+    position: sticky;
+    top: calc(0.25rem + var(--safe-top));
+    z-index: 2;
     margin: 0 3rem 1rem 0;
   }
 

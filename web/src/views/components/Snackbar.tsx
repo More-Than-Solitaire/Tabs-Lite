@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Icon } from './Icon';
 
 /** How long a message shows, in ms: longer with a button, which takes time to reach */
 const SHOWN_MS = 4_000;
@@ -33,7 +34,7 @@ export function showSnackbar(text: string, action?: Message['action']): () => vo
 /** Where `showSnackbar`'s messages show. The app has one, always there so screen readers announce what appears in it. */
 export function Snackbar() {
   const [shown, setShown] = useState(message);
-  /** Whether it's pointed at or its button has focus, which keeps it there */
+  /** Whether it's pointed at or one of its buttons has focus, which keeps it there */
   const [held, setHeld] = useState(false);
   useEffect(() => {
     listener = setShown;
@@ -73,6 +74,9 @@ export function Snackbar() {
               {shown.action.label}
             </button>
           )}
+          <button type="button" class="icon-button" aria-label="Close" title="Close" onClick={close}>
+            <Icon name="close" />
+          </button>
         </div>
       )}
     </div>

@@ -261,14 +261,6 @@ export function PhoneTab({
             <ActionRow icon="textSize" onClick={() => setSheet('text')}>
               {chords ? 'Text and chords' : 'Text size'}
             </ActionRow>
-            <ActionRow icon="info" onClick={() => setSheet('details')}>
-              {rating ? 'Details and rating' : 'Details'}
-            </ActionRow>
-            {isPlus && tab.songId && (
-              <ActionRow icon="playlist" href={songUrl(tab.songId)}>
-                Other versions
-              </ActionRow>
-            )}
             {actions.editUrl && (
               <>
                 <ActionRow icon="edit" href={actions.editUrl}>
