@@ -35,6 +35,8 @@ import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SavedSearchSyncState
 import com.gbros.tabslite.data.sync.SavedTagSyncState
 import com.gbros.tabslite.data.sync.SearchSyncState
+import com.gbros.tabslite.data.sync.StoredSavedSyncState
+import com.gbros.tabslite.data.sync.StoredSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.sync.TagSyncState
 import com.gbros.tabslite.data.tab.DraftSummary
@@ -938,31 +940,52 @@ interface DataAccess {
      */
     @Transaction
     suspend fun switchSyncAccount(fromUid: String?, toUid: String) {
-        val localSyncIds = getSyncedUserPlaylists().map { playlist -> playlist.syncId }
-        val current = getSyncStates().map { state -> PlaylistSync.SyncedState(state.syncId, state.lastSyncedHash, PlaylistSync.decode(state.lastSyncedContent)) }
-        val returning = getSavedSyncStates(toUid).map { state ->
-            PlaylistSync.SavedState(state.syncId, state.localSyncId, state.lastSyncedHash, PlaylistSync.decode(state.lastSyncedContent))
-        }
-        val switch = PlaylistSync.switchAccount(localSyncIds, current, returning, RemotePlaylists::newId)
+        switchAccount(
+            fromUid = fromUid,
+            toUid = toUid,
+            localSyncIds = getSyncedUserPlaylists().map { it.syncId },
+            current = getSyncStates(),
+            returning = getSavedSyncStates(toUid),
+            deleteSaved = { uid -> deleteSavedSyncStates(uid) },
+            clearStates = { clearSyncStates() },
+            rename = { oldSyncId, newSyncId ->
+                changePlaylistSyncId(oldSyncId, newSyncId)
+                changeSavedLocalSyncId(oldSyncId, newSyncId)
+            },
+            save = { uid, states -> insertSavedSyncStates(states.map { SavedSyncState(uid, it.syncId, it.localSyncId, it.hash, it.encodedContent()) }) },
+            restore = { upsert(SyncState(it.syncId, it.hash, it.encodedContent())) },
+            accountPreference = Preference.SYNC_ACCOUNT_UID,
+        )
+    }
 
-        deleteSavedSyncStates(toUid)
-        if (fromUid != null) deleteSavedSyncStates(fromUid)
-        clearSyncStates()
+    /**
+     * What [switchSyncAccount] does, for any kind of what syncs: each keeps its states in tables of its own, which these functions read and
+     * write. Call it in a transaction, as a switch that stops halfway would leave sync IDs without their states.
+     */
+    private suspend fun switchAccount(
+        fromUid: String?,
+        toUid: String,
+        localSyncIds: List<String>,
+        current: List<StoredSyncState>,
+        returning: List<StoredSavedSyncState>,
+        deleteSaved: suspend (uid: String) -> Unit,
+        clearStates: suspend () -> Unit,
+        rename: suspend (oldSyncId: String, newSyncId: String) -> Unit,
+        save: suspend (uid: String, states: List<PlaylistSync.SavedState>) -> Unit,
+        restore: suspend (PlaylistSync.SyncedState) -> Unit,
+        accountPreference: String,
+    ) {
+        val switch = PlaylistSync.switchAccount(localSyncIds, current.map { it.toSyncedState() }, returning.map { it.toSavedState() }, RemotePlaylists::newId)
+
+        deleteSaved(toUid)
+        if (fromUid != null) deleteSaved(fromUid)
+        clearStates()
         // the new IDs are all different from every current one, so renaming one at a time can't clash
-        for ((oldSyncId, newSyncId) in switch.renames) {
-            if (oldSyncId == newSyncId) continue
-            changePlaylistSyncId(oldSyncId, newSyncId)
-            changeSavedLocalSyncId(oldSyncId, newSyncId)
-        }
-        if (fromUid != null) {
-            insertSavedSyncStates(
-                switch.saved.map { state -> SavedSyncState(fromUid, state.syncId, state.localSyncId, state.hash, state.content?.let(PlaylistSync::encode)) }
-            )
-        }
-        for (state in switch.syncStates) {
-            upsert(SyncState(state.syncId, state.hash, state.content?.let(PlaylistSync::encode)))
-        }
-        upsert(Preference(Preference.SYNC_ACCOUNT_UID, toUid))
+        for ((oldSyncId, newSyncId) in switch.renames) if (oldSyncId != newSyncId) rename(oldSyncId, newSyncId)
+        // after renaming, as these already have the new local IDs
+        if (fromUid != null) save(fromUid, switch.saved)
+        for (state in switch.syncStates) restore(state)
+        upsert(Preference(accountPreference, toUid))
     }
 
     //#region syncing tags
@@ -1076,25 +1099,23 @@ interface DataAccess {
     /** As [switchSyncAccount], for tags */
     @Transaction
     suspend fun switchTagSyncAccount(fromUid: String?, toUid: String) {
-        val current = getTagSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
-        val returning = getSavedTagSyncStates(toUid).map { PlaylistSync.SavedState(it.syncId, it.localSyncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
-        val switch = PlaylistSync.switchAccount(getTags().map { it.syncId }, current, returning, RemotePlaylists::newId)
-
-        deleteSavedTagSyncStates(toUid)
-        if (fromUid != null) deleteSavedTagSyncStates(fromUid)
-        clearTagSyncStates()
-        // the new IDs are all different from every current one, so renaming one at a time can't clash
-        for ((oldSyncId, newSyncId) in switch.renames) {
-            if (oldSyncId == newSyncId) continue
-            changeTagSyncId(oldSyncId, newSyncId)
-            replaceTagInSavedSearches(oldSyncId, newSyncId)
-            changeSavedLocalTagSyncId(oldSyncId, newSyncId)
-        }
-        if (fromUid != null) {
-            insertSavedTagSyncStates(switch.saved.map { SavedTagSyncState(fromUid, it.syncId, it.localSyncId, it.hash, it.content?.let(PlaylistSync::encode)) })
-        }
-        for (state in switch.syncStates) upsert(TagSyncState(state.syncId, state.hash, state.content?.let(PlaylistSync::encode)))
-        upsert(Preference(Preference.TAG_SYNC_ACCOUNT_UID, toUid))
+        switchAccount(
+            fromUid = fromUid,
+            toUid = toUid,
+            localSyncIds = getTags().map { it.syncId },
+            current = getTagSyncStates(),
+            returning = getSavedTagSyncStates(toUid),
+            deleteSaved = { uid -> deleteSavedTagSyncStates(uid) },
+            clearStates = { clearTagSyncStates() },
+            rename = { oldSyncId, newSyncId ->
+                changeTagSyncId(oldSyncId, newSyncId)
+                replaceTagInSavedSearches(oldSyncId, newSyncId)
+                changeSavedLocalTagSyncId(oldSyncId, newSyncId)
+            },
+            save = { uid, states -> insertSavedTagSyncStates(states.map { SavedTagSyncState(uid, it.syncId, it.localSyncId, it.hash, it.encodedContent()) }) },
+            restore = { upsert(TagSyncState(it.syncId, it.hash, it.encodedContent())) },
+            accountPreference = Preference.TAG_SYNC_ACCOUNT_UID,
+        )
     }
 
     //#endregion
@@ -1173,25 +1194,22 @@ interface DataAccess {
     /** As [switchSyncAccount], for saved searches. "Recently played" keeps its sync ID, which is the same in every account. */
     @Transaction
     suspend fun switchSearchSyncAccount(fromUid: String?, toUid: String) {
-        val current = getSearchSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
-        val returning = getSavedSearchSyncStates(toUid).map { PlaylistSync.SavedState(it.syncId, it.localSyncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
-        val here = getSavedSearches().map { it.syncId }.filter { it != SavedSearch.RECENTLY_PLAYED_SYNC_ID }
-        val switch = PlaylistSync.switchAccount(here, current, returning, RemotePlaylists::newId)
-
-        deleteSavedSearchSyncStates(toUid)
-        if (fromUid != null) deleteSavedSearchSyncStates(fromUid)
-        clearSearchSyncStates()
-        // the new IDs are all different from every current one, so renaming one at a time can't clash
-        for ((oldSyncId, newSyncId) in switch.renames) {
-            if (oldSyncId == newSyncId) continue
-            changeSearchSyncId(oldSyncId, newSyncId)
-            changeSavedLocalSearchSyncId(oldSyncId, newSyncId)
-        }
-        if (fromUid != null) {
-            insertSavedSearchSyncStates(switch.saved.map { SavedSearchSyncState(fromUid, it.syncId, it.localSyncId, it.hash, it.content?.let(PlaylistSync::encode)) })
-        }
-        for (state in switch.syncStates) upsert(SearchSyncState(state.syncId, state.hash, state.content?.let(PlaylistSync::encode)))
-        upsert(Preference(Preference.SEARCH_SYNC_ACCOUNT_UID, toUid))
+        switchAccount(
+            fromUid = fromUid,
+            toUid = toUid,
+            localSyncIds = getSavedSearches().map { it.syncId }.filter { it != SavedSearch.RECENTLY_PLAYED_SYNC_ID },
+            current = getSearchSyncStates(),
+            returning = getSavedSearchSyncStates(toUid),
+            deleteSaved = { uid -> deleteSavedSearchSyncStates(uid) },
+            clearStates = { clearSearchSyncStates() },
+            rename = { oldSyncId, newSyncId ->
+                changeSearchSyncId(oldSyncId, newSyncId)
+                changeSavedLocalSearchSyncId(oldSyncId, newSyncId)
+            },
+            save = { uid, states -> insertSavedSearchSyncStates(states.map { SavedSearchSyncState(uid, it.syncId, it.localSyncId, it.hash, it.encodedContent()) }) },
+            restore = { upsert(SearchSyncState(it.syncId, it.hash, it.encodedContent())) },
+            accountPreference = Preference.SEARCH_SYNC_ACCOUNT_UID,
+        )
     }
 
     //#endregion

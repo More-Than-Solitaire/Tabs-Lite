@@ -44,7 +44,7 @@ class TagSyncer(
     override fun normalized(content: PlaylistSync.Content): PlaylistSync.Content = RemoteTags.contentOf(content.title, RemoteTags.colorOf(content), content.entries)
 
     override suspend fun loadStates(): List<PlaylistSync.SyncedState> =
-        dataAccess.getTagSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
+        dataAccess.getTagSyncStates().map { it.toSyncedState() }
 
     override suspend fun saveState(syncId: String, content: PlaylistSync.Content) =
         dataAccess.upsert(TagSyncState(syncId, content.hash, PlaylistSync.encode(content)))
