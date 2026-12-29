@@ -158,12 +158,12 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     val navigateToSignIn: () -> Unit = if (accounts) navController::navigateToSignIn else ({ logNoAccounts("signing in") })
     val navigateToCreateTab: (importUri: String?, songQuery: String?) -> Unit =
         if (accounts) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> logNoAccounts("create tab") })
-    val navigateToNewVersion: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToPrefilledCreateTabContent else ({ _, _, _ -> logNoAccounts("new tab version") })
-    val navigateToSuggestFix: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToSuggestTabFix else ({ _, _, _ -> logNoAccounts("suggest a fix") })
-    val navigateToEditOwnTab: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToEditOwnTab else ({ _, _, _ -> logNoAccounts("edit own tab") })
+    val navigateToNewVersion: (String, String) -> Unit =
+        if (accounts) navController::navigateToPrefilledCreateTabContent else ({ _, _ -> logNoAccounts("new tab version") })
+    val navigateToSuggestFix: (String, String) -> Unit =
+        if (accounts) navController::navigateToSuggestTabFix else ({ _, _ -> logNoAccounts("suggest a fix") })
+    val navigateToEditOwnTab: (String, String) -> Unit =
+        if (accounts) navController::navigateToEditOwnTab else ({ _, _ -> logNoAccounts("edit own tab") })
     val navigateToDraft: (DraftSummary) -> Unit = if (accounts) navController::navigateToDraft else ({ logNoAccounts("a draft") })
 
     if (accounts) {

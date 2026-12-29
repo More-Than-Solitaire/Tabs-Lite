@@ -780,6 +780,63 @@ class CreateTest {
     }
 
     @Test
+    fun aFileImportedInTheEditorReplacesWhatWasWrittenAndCanBeUndone() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today", capo = 2, difficulty = "intermediate")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.typeContent("Something I wrote")
+
+        screen.importFile { "{capo: 4}\n[Em7]Today is gonna be the day" }
+
+        val imported = screen.state.shown()
+        assertEquals("[tab]{ch:Em7}Today is gonna be the day[/tab]", screen.content)
+        assertEquals(4, imported.capo)
+        assertEquals(CreateTabMode.SuggestFix, imported.mode)
+        assertEquals(Message.TabImported, imported.userMessage?.message)
+
+        // the message's Undo
+        screen.onUserMessageAction(imported.userMessage!!.action!!)
+        val undone = screen.state.shown()
+        assertEquals("Something I wrote", undone.content)
+        assertEquals(2, undone.capo)
+        assertNull(undone.userMessage)
+        // tapped again just as it went away
+        screen.onUserMessageAction(UserMessage.Action.UndoDelete)
+        assertEquals("Something I wrote", screen.state.shown().content)
+
+        screen.redo()
+        val redone = screen.state.shown()
+        assertEquals("[tab]{ch:Em7}Today is gonna be the day[/tab]", redone.content)
+        assertEquals(4, redone.capo)
+    }
+
+    @Test
+    fun writingAfterAnImportTakesItsMessageAway() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.importFile { "Today is gonna be the day" }
+        assertEquals(Message.TabImported, screen.state.shown().userMessage?.message)
+
+        // its Undo would only take back the last word
+        screen.writeInEditor("Today is gonna be the day that")
+        assertNull(screen.state.shown().userMessage)
+    }
+
+    @Test
+    fun aFileThatCannotBeImportedLeavesTheEditorAsItWas() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("Something I wrote")
+
+        screen.importFile { throw java.io.IOException("Couldn't open it") }
+
+        val shown = screen.state.shown()
+        assertEquals(Message.ImportFailed, shown.userMessage?.message)
+        assertEquals("Something I wrote", screen.content)
+        assertEquals(LoadingState.NotStarted, shown.submissionStatus)
+    }
+
+    @Test
     fun aFileThatIsNotATabShowsAnError() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today")
 

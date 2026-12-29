@@ -847,7 +847,7 @@ class CreateTabViewModel(
 
     override fun onUserMessageAction(action: UserMessage.Action) {
         when (action) {
-            UserMessage.Action.UndoDelete -> restoreDeletedStaff()
+            UserMessage.Action.UndoDelete -> if (lastEditIsImport) undo() else restoreDeletedStaff()
             // the tab screen's
             UserMessage.Action.CalibrateChordFollowing, UserMessage.Action.UndoReloadReset, UserMessage.Action.TurnOffVolumeKeys,
             UserMessage.Action.GetPro, UserMessage.Action.TurnOffPageTurner -> Unit
@@ -1369,12 +1369,25 @@ class CreateTabViewModel(
     private fun onEdited(before: EditorSnapshot, record: EditorHistory.() -> EditorHistory = { edited(before) }) {
         if (editor == before.content) return
         writeEditorContent()
+        forgetImport()
         setHistory(history.record())
     }
 
-    override fun undo() = goTo(history.undo(editorSnapshot().copy(instrument = tabInstrument())))
+    /** Whether the last step of the history is an import, which its message's Undo takes back */
+    private var lastEditIsImport = false
 
-    override fun redo() = goTo(history.redo(editorSnapshot().copy(instrument = tabInstrument())))
+    /** Takes the import's message away, as its Undo would take back another edit */
+    private fun forgetImport() {
+        lastEditIsImport = false
+        userMessage.update { message -> message?.takeUnless { it.message == Message.TabImported } }
+    }
+
+    override fun undo() = goTo(history.undo(fullSnapshot()))
+
+    override fun redo() = goTo(history.redo(fullSnapshot()))
+
+    /** The editor as it is now, with what else a step of the history can change */
+    private fun fullSnapshot() = editorSnapshot().copy(instrument = tabInstrument(), capo = form.value.capo)
 
     /** Shows the editor as it was at a [step] of the history, if there is one */
     private fun goTo(step: Pair<EditorSnapshot, EditorHistory>?) {
@@ -1383,6 +1396,7 @@ class CreateTabViewModel(
         val section = snapshot.selection?.start?.let(snapshot.content::sectionIndexOf)
         val isInStaff = section != null && snapshot.content.sections[section].kind == EditorSection.Kind.Staff
         lastDigit = null
+        forgetImport()
         // the message's button would put the staff back a second time
         deletedStaff = null
         userMessage.update { message -> message?.takeUnless { it.action == UserMessage.Action.UndoDelete } }
@@ -1401,6 +1415,7 @@ class CreateTabViewModel(
         snapshot.instrument?.let { instrument ->
             form.update { if (it.keepsWhatWasSent && it.kind != instrument.kind) it else it.copy(kind = instrument.kind, type = instrument.type, instrumentId = instrument.instrumentId, tuning = instrument.tuning) }
         }
+        snapshot.capo?.let { capo -> form.update { it.copy(capo = capo) } }
         markup.value = snapshot.markup
         setHistory(historyThen)
     }
@@ -1832,6 +1847,43 @@ class CreateTabViewModel(
             AppLog.w(TAG, "Couldn't import a tab file", ex)
             form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.ImportFailed, errorDetails = ex.message ?: "Unknown error")) }
         }
+    }
+
+    /**
+     * Replaces the content with the tab file [readFile] reads, and the capo if the file names one, as one step to undo. Says
+     * so, or why it couldn't; ignored while the tab loads or is sent.
+     */
+    fun importFile(readFile: suspend () -> String) {
+        if (!canImport()) return
+        viewModelScope.launch {
+            try {
+                val text = readFile()
+                val imported = TabFile.read(text)
+                if (!canImport()) return@launch
+                if (form.value.songId == null && form.value.newSongGenre == null) TabFile.songOf(text)?.let(::prefillSongPicker)
+                val before = editorSnapshot().copy(capo = form.value.capo)
+                markup.value = imported.content
+                updateEditor {
+                    it.copy(content = EditorContent.fromMarkup(imported.content), selection = null, composition = null, fretPadOpen = false, staffAsText = false)
+                }
+                form.update { it.copy(capo = imported.capo?.takeIf { capo -> capo in CAPO_RANGE } ?: it.capo) }
+                lastDigit = null
+                deletedStaff = null
+                setHistory(history.edited(before))
+                lastEditIsImport = true
+                userMessage.value = UserMessage(Message.TabImported, action = UserMessage.Action.UndoDelete)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't import a tab file into the editor", ex)
+                userMessage.value = UserMessage(Message.ImportFailed, formatArgs = listOf(ex.message ?: "Unknown error"), isError = true)
+            }
+        }
+    }
+
+    /** Whether the content can be replaced: the tab is filled in, and isn't being sent or sent already */
+    private fun canImport(): Boolean = form.value.let {
+        it.tabLoad == TabLoad.Done && it.submissionStatus !is LoadingState.Loading && it.submissionStatus !is LoadingState.Success
     }
 
     /** Fills in the tab being changed or started from, and then the imported file */

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.create.TAB_FILE_MIME_TYPES
 import com.gbros.tabslite.data.FolderImportState
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.supportEmailUri
@@ -29,9 +30,6 @@ import com.gbros.tabslite.utilities.tryOpenUri
 private const val BACKUP_MIME_TYPE = "application/json"
 /** The file name a new backup is given to start with */
 private const val BACKUP_FILE_NAME = "tabslite_backup.json"
-
-/** ChordPro files rarely have a MIME type the file picker knows, so any file can be picked */
-private val TAB_FILE_MIME_TYPES = arrayOf("*/*")
 
 /** Picks where to save a backup, among places a file can be written to */
 private class CreateBackupFile : ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE) {

@@ -72,5 +72,18 @@ class TransposeTest {
         settle()
 
         assertEquals(emptyList<Any>(), screen.state.shown().keyChoices)
+        // not rated, rather than none being easier
+        assertEquals(false, screen.state.shown().hasNoEasierKey)
+    }
+
+    @Test
+    fun aTabWhoseKeyIsTheEasiestSaysSo() = app.scenario {
+        val easy = newTabScreen(backend.addTab(songName = "Wonderwall", content = "[tab]{ch:G}Today is {ch:D}gonna be the day[/tab]").tabId)
+        settle()
+        assertEquals(true, easy.state.shown().hasNoEasierKey)
+
+        val hard = newTabScreen(backend.addTab(songName = "Creep", content = "[tab]{ch:A#}When you were {ch:F}here before[/tab]").tabId)
+        settle()
+        assertEquals(false, hard.state.shown().hasNoEasierKey)
     }
 }

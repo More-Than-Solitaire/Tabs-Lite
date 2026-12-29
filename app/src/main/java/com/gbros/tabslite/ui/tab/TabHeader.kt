@@ -6,10 +6,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.ui.common.TagLabel
 import androidx.compose.foundation.focusGroup
@@ -162,8 +166,7 @@ internal fun TabHeader(
         }
     }
 
-    val tags = state.tagChecklist.onAll
-    if (tags.isNotEmpty() && !isTv) TabTags(tags, onClick = { sheets.tags = true })
+    if (tab != null && !isTv) TagsAndAddNote(state, onTagsClick = { sheets.tags = true }, onAddNoteClick = { sheets.note = true })
 
     // notes need a keyboard, so the TV leaves them to the phone
     if (!isTv && state.canEditNote) {
@@ -181,22 +184,62 @@ internal fun TabHeader(
     }
 }
 
-/** The user's [tags] on the tab, which open to change them */
+/** The user's tags on the tab with a chip to add one, and across from them a chip to write a note if they can and have none */
+@Composable
+private fun TagsAndAddNote(state: TabUiState, onTagsClick: () -> Unit, onAddNoteClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.weight(1f)) { TabTags(state.tagChecklist.onAll, onClick = onTagsClick) }
+        if (state.canEditNote && state.noteState == NoteState.Loaded && state.myNote == null) {
+            val addNote = stringResource(R.string.tab_add_note)
+            AddChip(
+                text = stringResource(R.string.tab_add_note_chip),
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClick = onAddNoteClick)
+                    .padding(vertical = CHIPS_PADDING)
+                    .clearAndSetSemantics { contentDescription = addNote },
+            )
+        }
+    }
+}
+
+/** The room above and below the chips; little, since it pushes the music down, and Compose widens where they take touches */
+private val CHIPS_PADDING = 2.dp
+
+/** The user's [tags] on the tab and a chip to add one, all of which open to change them */
 @Composable
 private fun TabTags(tags: List<SongTag>, onClick: () -> Unit) {
-    val description = stringResource(R.string.song_tags_description, tags.joinToString { it.name })
-    val editLabel = stringResource(R.string.action_edit_tags)
+    val description = if (tags.isEmpty()) stringResource(R.string.action_add_tag) else stringResource(R.string.song_tags_description, tags.joinToString { it.name })
+    val editLabel = if (tags.isEmpty()) null else stringResource(R.string.action_edit_tags)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(MaterialTheme.shapes.small)
             .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(end = 8.dp)
+            .padding(vertical = CHIPS_PADDING)
             .clearAndSetSemantics { contentDescription = description },
     ) {
         for (tag in tags) TagLabel(tag.name, tag.color)
+        AddChip(stringResource(R.string.action_add_tag_chip))
+    }
+}
+
+/** A chip the size of a tag, with a plus before its [text] */
+@Composable
+private fun AddChip(text: String, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+                .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, modifier = Modifier.padding(start = 2.dp))
+        }
     }
 }
 
@@ -204,7 +247,12 @@ private fun TabTags(tags: List<SongTag>, onClick: () -> Unit) {
 internal fun keyPicker(state: TabUiState, chordActions: TabChordActions, canChoose: Boolean = true): KeyPickerState? = state.keys?.let {
     KeyPickerState(
         keys = it,
-        choices = if (canChoose) state.keyChoices else emptyList(),
+        choices = when {
+            !canChoose -> emptyList()
+            state.hasNoEasierKey -> it.all
+            else -> state.keyChoices
+        },
+        noEasierKey = state.hasNoEasierKey,
         showCapo = state.chords.tuning != null,
         notation = state.chords.chordNotation,
         onKeyChosen = chordActions.onKeyChosen,
@@ -260,10 +308,7 @@ private fun HeaderTopBar(
         onExport = actions.onExport,
         onChordsPinnedToggled = { chordActions.onPinnedToggled(it, landscape) },
         onEditTabClick = {
-            if (tab != null) sheets.openEditChoice(importUri = null) else AppLog.w(LOG_TAG, "onEditTabClick called before the tab loaded")
-        },
-        onImportFile = { file ->
-            if (tab != null) sheets.openEditChoice(importUri = file.toString()) else AppLog.w(LOG_TAG, "onImportFile called before the tab loaded")
+            if (tab != null) sheets.editChoice = true else AppLog.w(LOG_TAG, "onEditTabClick called before the tab loaded")
         },
         hasNote = state.myNote != null,
         canEditNote = state.canEditNote,
@@ -287,7 +332,6 @@ private fun HeaderTopBar(
         // without Pro it opens the account screen, as it does in the settings
         onImmersiveModeToggled = { if (state.chords.isPlus) actions.onImmersiveModeChange(it) else navigation.toAccount() },
         onReportProblemClick = onReportProblem,
-        showImport = state.showImport,
         showNote = state.showNote,
     )
 }
@@ -301,8 +345,8 @@ private fun TabReviewStatus(state: TabUiState, tab: Tab, navigation: TabNavigati
             isBusy = state.isChangingStatus,
             onShown = ownTabActions.onReviewCardShown,
             onResubmit = {
-                if (card.outcome == ReviewOutcome.FixDeclined) navigation.toSuggestFix(tab.songId, tab.tabId, null)
-                else navigation.toEditOwn(tab.songId, tab.tabId, null)
+                if (card.outcome == ReviewOutcome.FixDeclined) navigation.toSuggestFix(tab.songId, tab.tabId)
+                else navigation.toEditOwn(tab.songId, tab.tabId)
             },
             onKeepPrivate = ownTabActions.onCancelReview,
             onDiscardFix = ownTabActions.onDiscardDeclinedFix,

@@ -28,7 +28,6 @@ internal class TabSheets(
     note: MutableState<Boolean>,
     tags: MutableState<Boolean>,
     editChoice: MutableState<Boolean>,
-    importUri: MutableState<String?>,
     feedback: MutableState<Boolean>,
     tvSettings: MutableState<Boolean>,
     tvPlaylists: MutableState<Boolean>,
@@ -46,12 +45,8 @@ internal class TabSheets(
     /** The user's tags, to change which of them the tab has */
     var tags by tags
 
-    /** Whether to suggest a fix, add a version or edit the user's own tab; open it with [openEditChoice] */
+    /** Whether to suggest a fix, add a version or edit the user's own tab */
     var editChoice by editChoice
-
-    /** The file the user picked to import (a URI), while they choose whether it's a fix or a new version; null if they're editing */
-    var importUri by importUri
-        private set
 
     /** The form to report a problem with the tab */
     var feedback by feedback
@@ -70,12 +65,6 @@ internal class TabSheets(
         actions.onOpened()
         simplify = true
     }
-
-    /** Asks what kind of edit the user wants to make, or what to import [importUri] as */
-    fun openEditChoice(importUri: String?) {
-        this.importUri = importUri
-        editChoice = true
-    }
 }
 
 /** The tab screen's sheets, all closed at first; the open ones are still open after the activity is recreated */
@@ -86,12 +75,11 @@ internal fun rememberTabSheets(): TabSheets {
     val note = rememberSaveable { mutableStateOf(false) }
     val tags = rememberSaveable { mutableStateOf(false) }
     val editChoice = rememberSaveable { mutableStateOf(false) }
-    val importUri = rememberSaveable { mutableStateOf<String?>(null) }
     val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvPlaylists = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, note, tags, editChoice, importUri, feedback, tvSettings, tvPlaylists, textAndLayout) }
+    return remember { TabSheets(simplify, viewMode, note, tags, editChoice, feedback, tvSettings, tvPlaylists, textAndLayout) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -177,28 +165,26 @@ internal fun TabSheetsHost(
 @Composable
 private fun EditChoice(sheets: TabSheets, state: TabUiState, tab: Tab, navigation: TabNavigation) {
     val context = LocalContext.current
-    val importUri = sheets.importUri
     EditTabChoiceDialog(
-        isImport = importUri != null,
         fixLimit = state.fixLimit ?: FixLimit.AnyMistake,
         // a tab that isn't on the server any more can't be fixed
         onSuggestFix = if (tab.status == Tab.STATUS_GONE) null else {
             {
                 sheets.editChoice = false
                 val onWeb = state.suggestFixOnWebUrl
-                if (onWeb == null) navigation.toSuggestFix(tab.songId, tab.tabId, importUri) else context.openWebPage(onWeb)
+                if (onWeb == null) navigation.toSuggestFix(tab.songId, tab.tabId) else context.openWebPage(onWeb)
             }
         },
         onAddNewVersion = {
             sheets.editChoice = false
             val onWeb = state.newVersionOnWebUrl
-            if (onWeb == null) navigation.toNewVersion(tab.songId, tab.tabId, importUri) else context.openWebPage(onWeb)
+            if (onWeb == null) navigation.toNewVersion(tab.songId, tab.tabId) else context.openWebPage(onWeb)
         },
         onDismiss = { sheets.editChoice = false },
         onEditOwn = if (state.canEditOwn) {
             {
                 sheets.editChoice = false
-                navigation.toEditOwn(tab.songId, tab.tabId, importUri)
+                navigation.toEditOwn(tab.songId, tab.tabId)
             }
         } else null,
     )

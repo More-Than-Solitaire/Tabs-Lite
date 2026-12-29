@@ -57,6 +57,8 @@ class KeyPickerState(
     val showCapo: Boolean,
     /** How key and chord names are written */
     val notation: ChordNotation,
+    /** Whether none is easier than as written, which the menu says */
+    val noEasierKey: Boolean = false,
     /** The user picked the key this many half steps from how the tab is written */
     val onKeyChosen: (transpose: Int) -> Unit,
 )
@@ -122,6 +124,14 @@ internal fun KeyMenuItems(state: KeyPickerState, onClick: (KeyChoice) -> Unit) {
             leadingIcon = { if (current) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             onClick = { onClick(choice) },
             modifier = Modifier.widthIn(min = KEY_MENU_MIN_WIDTH).semantics { selected = current },
+        )
+    }
+    if (state.noEasierKey) {
+        Text(
+            text = stringResource(R.string.tab_no_easier_key),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }

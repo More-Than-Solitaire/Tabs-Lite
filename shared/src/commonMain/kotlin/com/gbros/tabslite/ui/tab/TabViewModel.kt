@@ -551,11 +551,11 @@ data class TabUiState(
         val keys = keys?.takeIf { showsChords && it.easier.isNotEmpty() } ?: return emptyList()
         return if (chords.tuning == ChordTuning.standard(Instrument.Guitar)) keys.all else emptyList()
     }
+    /** Whether the keys were rated and none is easier than as written, which the key's menu then says */
+    val hasNoEasierKey: Boolean get() =
+        showsChords && keys?.easier?.isEmpty() == true && chords.tuning == ChordTuning.standard(Instrument.Guitar)
     /** Whether the menu offers a note; there are none without accounts */
     val showNote: Boolean get() = accountsAvailable
-
-    /** Importing a file needs the create screen, which an edition without accounts doesn't have */
-    val showImport: Boolean get() = accountsAvailable
     /** Whether the share button opens the private tab's share dialog rather than sharing its link, as for an admin it isn't shared with */
     val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true && !isSeenAsAdmin
 

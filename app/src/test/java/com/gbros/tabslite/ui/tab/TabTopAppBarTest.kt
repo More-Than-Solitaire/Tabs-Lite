@@ -52,6 +52,33 @@ class TabTopAppBarTest {
         assertEquals(button.fetchSemanticsNode().rightOnScreen(), menuItem.rightOnScreen(), 8f)
     }
 
+    @Test
+    fun reloadIsSecondFromTheBottomAndTheViewModeGoesByItsName() {
+        compose.setContent {
+            AppTheme {
+                TabTopAppBar(
+                    isFavorite = false,
+                    title = "",
+                    shareUrl = "",
+                    playlistChecklist = PlaylistChecklistUiState(),
+                    chordsPinned = false,
+                    onNavigateBack = {},
+                    onReloadClick = {},
+                    onCreatePlaylist = { _, _ -> },
+                    onPlaylistsChanged = { _, _ -> },
+                    onFavoriteButtonClick = {},
+                    onExport = { _, _ -> },
+                    onEditTabClick = {},
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("More").performClick()
+
+        val items = listOf("Chords and lyrics", "Export", "Edit tab", "Reload", "Send feedback")
+        val tops = items.map { compose.onNode(hasText(it) and hasClickAction()).fetchSemanticsNode().positionOnScreen.y }
+        assertEquals(tops.sorted(), tops)
+    }
+
     /** The x of this node's right edge on the screen, in pixels */
     private fun SemanticsNode.rightOnScreen() = positionOnScreen.x + size.width
 }

@@ -65,6 +65,17 @@ class KeyPickerTest {
     }
 
     @Test
+    fun theMenuSaysWhenNoKeyIsEasier() {
+        val keys = KeyChoices.of("{ch:G} {ch:D} {ch:Em} {ch:C}", "G", capo = 0, transpose = 0, useFlats = false, simplify = null)!!
+        compose.setContent {
+            AppTheme { KeyPicker(KeyPickerState(keys, keys.all, showCapo = true, ChordNotation.English, noEasierKey = true) { picked += it }) }
+        }
+        compose.onNodeWithText("Key: G").performClick()
+        compose.onNode(hasText("Key of G, as written") and hasClickAction()).assertIsSelected()
+        compose.onNodeWithText("No other key is clearly easier on guitar").assertIsDisplayed()
+    }
+
+    @Test
     fun aPianoHasNoCapo() {
         show(transpose = -3, canChoose = false, showCapo = false)
         compose.onNodeWithText("Key: G").assertIsDisplayed()

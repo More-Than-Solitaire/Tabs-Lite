@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,18 +44,12 @@ fun EditTabChoiceDialog(
     onSuggestFix: (() -> Unit)?,
     onAddNewVersion: () -> Unit,
     onDismiss: () -> Unit,
-    /** Whether the choice is what to do with a file the user picked, which the title then asks */
-    isImport: Boolean = false,
     /** Change the user's own private or pending tab in place, or null if this isn't one */
     onEditOwn: (() -> Unit)? = null,
     /** What a fix to this tab may change, which the dialog says */
     fixLimit: FixLimit = FixLimit.AnyMistake,
 ) {
-    val title = when {
-        isImport -> R.string.title_import_as
-        onEditOwn != null -> R.string.title_edit_tab_choice
-        else -> R.string.title_make_your_own
-    }
+    val title = if (onEditOwn != null) R.string.title_edit_tab_choice else R.string.title_make_your_own
     // one above the other, a phone held sideways would scroll what a fix may change out of sight
     val sideBySide = onEditOwn == null && onSuggestFix != null && currentWindowSize().isShortAndWide
     AlertDialog(
@@ -134,18 +127,15 @@ private fun FixLimit.description(): Int = when (this) {
     FixLimit.NoLimit -> R.string.description_fix_no_limit
 }
 
-/** How opaque Material draws a disabled control */
-private const val DISABLED_ALPHA = 0.38f
-
-/** One choice in an edit or import dialog, calling [onClick] when tapped; dimmed if it isn't [enabled]. */
+/** One choice in an edit or export dialog, calling [onClick] when tapped */
 @Composable
-internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit, enabled: Boolean = true) {
+internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
         leadingContent = { Icon(imageVector = icon, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else DISABLED_ALPHA),
+        modifier = Modifier.clickable(onClick = onClick),
     )
 }
 

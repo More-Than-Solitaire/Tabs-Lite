@@ -18,7 +18,15 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,7 +56,7 @@ import com.gbros.tabslite.ui.tab.TabContentBlockView
 import com.gbros.tabslite.ui.tab.rememberTabTextMeasurer
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** The editor's title, with the buttons for feedback and the preview */
+/** The editor's title, with the feedback button and a menu with the preview and importing a file; the preview has a button back to editing */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreateTabTopBar(
@@ -57,7 +65,10 @@ internal fun CreateTabTopBar(
     onBack: () -> Unit,
     onSendFeedback: () -> Unit,
     onTogglePreview: () -> Unit,
+    /** Picks a tab file to replace the content with */
+    onImport: () -> Unit,
 ) {
+    var showMenu by remember { mutableStateOf(false) }
     val modeTitle = stringResource(
         id = when (state.mode) {
             CreateTabMode.NewTab -> R.string.title_create_tab
@@ -86,11 +97,36 @@ internal fun CreateTabTopBar(
             IconButton(onClick = onSendFeedback) {
                 Icon(Icons.Default.Feedback, contentDescription = stringResource(id = R.string.menu_action_send_feedback))
             }
-            IconButton(onClick = onTogglePreview) {
-                if (showPreview) {
+            if (showPreview) {
+                IconButton(onClick = onTogglePreview) {
                     Icon(Icons.Default.Edit, contentDescription = stringResource(id = R.string.action_edit_tab_content))
-                } else {
-                    Icon(Icons.Default.Visibility, contentDescription = stringResource(id = R.string.generic_action_preview))
+                }
+            }
+            // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(id = R.string.generic_action_more))
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (!showPreview) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(id = R.string.generic_action_preview)) },
+                            leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onTogglePreview()
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(id = R.string.action_import_from_file)) },
+                        leadingIcon = { Icon(Icons.Default.FileOpen, contentDescription = null) },
+                        enabled = state.tabLoad == TabLoad.Done,
+                        onClick = {
+                            showMenu = false
+                            onImport()
+                        },
+                    )
                 }
             }
         }

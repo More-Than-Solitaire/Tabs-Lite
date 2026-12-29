@@ -5,6 +5,9 @@ import com.gbros.tabslite.data.tab.DraftKind
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.gbros.tabslite.utilities.launchFilePicker
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -96,19 +99,19 @@ fun NavController.navigateToCreateTabContent(songId: String, importUri: String? 
     navigate(CreateTabContentRoute(songId, importUri = importUri))
 }
 
-/** Write a new version of [songId] starting from the content of [tabId] (or of the file at [importUri]) */
-fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String, importUri: String? = null) {
-    navigate(CreateTabContentRoute(songId, tabId, importUri = importUri))
+/** Write a new version of [songId] starting from the content of [tabId] */
+fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String) {
+    navigate(CreateTabContentRoute(songId, tabId))
 }
 
-/** Suggest a fix to the tab with [tabId], filled in from the file at [importUri] if given */
-fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importUri: String? = null) {
-    navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri))
+/** Suggest a fix to the tab with [tabId] */
+fun NavController.navigateToSuggestTabFix(songId: String, tabId: String) {
+    navigate(CreateTabContentRoute(songId, editTabId = tabId))
 }
 
 /** Change the user's own private or pending tab in place */
-fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri: String? = null) {
-    navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
+fun NavController.navigateToEditOwnTab(songId: String, tabId: String) {
+    navigate(CreateTabContentRoute(songId, editTabId = tabId, editOwn = true))
 }
 
 /** Carry on writing [draft] where the user left off */
@@ -137,6 +140,9 @@ fun NavController.navigateToCreatedTab(tabId: String) {
         popUpTo<CreateTabContentRoute> { inclusive = true }
     }
 }
+
+/** ChordPro files rarely have a MIME type the file picker knows, so any file can be picked */
+internal val TAB_FILE_MIME_TYPES = arrayOf("*/*")
 
 /** The most of an imported file that's read: tabs are a few kilobytes, so anything bigger isn't one */
 private const val MAX_IMPORT_BYTES = 1_000_000
@@ -195,6 +201,7 @@ fun NavGraphBuilder.createTabContentScreen(
                 onOpenDrafts = onNavigateToDrafts,
             ),
             openReview = route.review,
+            onImportFile = { uri -> viewModel.importFile { readImportedFile(contentResolver, uri) } },
         )
     }
 }
@@ -227,6 +234,8 @@ fun CreateTabContentScreen(
     navigation: CreateTabNavigation,
     /** Whether the review sheet is open to start with */
     openReview: Boolean = false,
+    /** Replaces the content with the tab file at the URI that the user picked */
+    onImportFile: (uri: String) -> Unit = {},
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     var showPreview by rememberSaveable { mutableStateOf(false) }
@@ -236,6 +245,10 @@ fun CreateTabContentScreen(
     var showReview by rememberSaveable { mutableStateOf(openReview) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
+    val context = LocalContext.current
+    val importFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
+        if (file != null) onImportFile(file.toString())
+    }
 
     // back from signing in to submit: carry on where the user was
     var reviewAfterSignIn by rememberSaveable { mutableStateOf(false) }
@@ -325,6 +338,10 @@ fun CreateTabContentScreen(
                     keyboardController?.hide()
                     if (!showPreview) actions.closeFretPad()
                     showPreview = !showPreview
+                },
+                onImport = {
+                    keyboardController?.hide()
+                    importFilePicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
                 },
             )
             CreateTabNotices(
