@@ -296,6 +296,8 @@ public struct AutoscrollUiState: Hashable, Sendable {
     /// Kotlin's: the delay in milliseconds between 1px autoscrolls for `sliderPosition` (the speed curve,
     /// `autoscrollDelayMs`), or nil at the bottom of the slider, which stops scrolling
     public var delayMs: Double? = 17.2
+    /// Kotlin's: `delayMs` for the tab as it's shown, longer when that's shorter than the whole tab, so it takes as long
+    public var shownDelayMs: Double? = 17.2
     public init() {}
 }
 
@@ -559,8 +561,15 @@ public struct VersionGroup: Hashable, Sendable, Identifiable {
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
     public var tab: Tab? = nil
+    /// The tab as `viewMode` shows it; a block with nothing to show in it is empty
     public var content: [TabContentBlock] = []
+    /// How much of the tab is shown: what the user chose for every tab, if this one has something to show in it
+    public var viewMode = TabViewMode.default
+    /// The view modes that have something of this tab to show
+    public var availableViewModes: Set<TabViewMode> = [.default]
     public var hasChords = true
+    /// Kotlin's: whether chords are on the screen, to transpose, simplify and pin
+    public var showsChords = true
     public var transpose = 0
     public var isFavorite = false
     /// The tab came from the phone casting to this TV and isn't stored, so it can't go in Favorites or a playlist

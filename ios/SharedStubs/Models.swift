@@ -274,6 +274,16 @@ public enum SongGenre: String, CaseIterable, Hashable, Sendable {
 
 // MARK: - Tab content
 
+/// `data.tab.TabViewMode`: how much of a tab's content is shown
+public enum TabViewMode: CaseIterable, Hashable, Sendable {
+    /// Everything in the tab
+    case `default`
+    /// The lyrics and section names, without chords and tablature
+    case lyricsOnly
+    /// Each section's name and the chords it's played with, without lyrics and tablature
+    case chordMap
+}
+
 /// One block of tab content, as plain text with typed spans (the Kotlin `TabContentBlock`)
 public struct TabContentBlock: Hashable, Sendable {
     public var text: String
