@@ -1,0 +1,9 @@
+Tabs Lite 5.2:
+- Tag songs, save searches, and find recently played songs
+- Filter Favorites and playlists, or sort by most played
+- View lyrics only or a chord map, in columns, or fit to the page
+- Suggests easier keys, with the capo to use
+- Artist and title search suggestions
+- Star tunings in the tuner
+- Export a playlist's songs, and back up settings
+- Full screen while autoscrolling, with finer speed steps

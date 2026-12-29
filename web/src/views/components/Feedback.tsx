@@ -14,6 +14,8 @@ interface FeedbackSubject {
   tabId?: string;
   /** More context to send, without anything that says who the user is; undefined values are left out */
   tags?: Record<string, string | undefined>;
+  /** The form's title, if not about sending feedback */
+  title?: string;
 }
 
 /** What the user has filled in. `email` is null until they change it, when it's the account's. */
@@ -107,7 +109,7 @@ function FeedbackForm({ request: { subject, draft: initial }, onClose }: { reque
   };
 
   return (
-    <Modal title={subject.tabId ? 'Send feedback about this tab' : 'Send feedback'} class="feedback" onClose={close}>
+    <Modal title={subject.title ?? (subject.tabId ? 'Send feedback about this tab' : 'Send feedback')} class="feedback" onClose={close}>
       <form
         class="stack"
         onSubmit={(e) => {

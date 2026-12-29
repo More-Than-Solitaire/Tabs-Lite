@@ -76,7 +76,7 @@ final class FollowChordsScroller {
     private func lastVisibleChord(driver: AutoscrollDriver, sequence: ChordSequence) -> Int? {
         guard let scrollView = driver.scrollView else { return nil }
         let insets = scrollView.adjustedContentInset
-        let bottomY = scrollView.contentOffset.y + scrollView.bounds.height - insets.bottom
+        let bottomY = scrollView.contentOffset.y + scrollView.bounds.height - insets.bottom + driver.heightInOtherColumns
         guard let last = blockFrames.filter({ $0.value.minY < bottomY }).max(by: { $0.key < $1.key }) else { return nil }
         let block = last.key
         let frame = last.value

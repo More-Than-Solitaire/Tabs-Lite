@@ -121,6 +121,18 @@ class FeedbackTest {
     }
 
     @Test
+    fun writingToPrioritySupportFromTheAccountScreenIsSentAndThanked() = app.scenario {
+        signInWithPro("pro-user")
+        val account = newAccountScreen()
+
+        account.sendFeedback("My playlists don't sync")
+
+        assertEquals(Message.FeedbackSent, account.state.shown().userMessage?.message)
+        assertEquals("My playlists don't sync", sentFeedback.single().message)
+        assertEquals("true", sentFeedback.single().tags["pro"])
+    }
+
+    @Test
     fun emptyFeedbackIsntSent() = app.scenario {
         val home = newHome()
 
