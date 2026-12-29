@@ -133,7 +133,8 @@ struct SongListScreen: View {
                     // an icon, since the text pushes the others off the edges of the narrow list beside a tab (iPad)
                     Button(L.s("song_selection_action_clear"), systemImage: "xmark") { viewModel.clearSongSelection() }
                     Spacer()
-                    Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote)
+                    // iOS 26 cuts it short even where there's room, without a fixed size
+                    Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote).fixedSize()
                     Spacer()
                     SongSelectionButtons(
                         selection: state.selection,
