@@ -130,7 +130,8 @@ struct SongListScreen: View {
             }
             if showsSelectionToolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
-                    Button(L.s("song_selection_action_clear")) { viewModel.clearSongSelection() }
+                    // an icon, since the text pushes the others off the edges of the narrow list beside a tab (iPad)
+                    Button(L.s("song_selection_action_clear"), systemImage: "xmark") { viewModel.clearSongSelection() }
                     Spacer()
                     Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote)
                     Spacer()
