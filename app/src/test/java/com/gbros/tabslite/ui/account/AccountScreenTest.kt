@@ -1,8 +1,11 @@
 package com.gbros.tabslite.ui.account
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -10,10 +13,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.gbros.tabslite.data.Passkey
 import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.Screenshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -157,6 +162,65 @@ class AccountScreenTest {
     }
 
     @Test
+    fun prioritySupportOpensTheFeedbackFormWithoutAScreenshot() {
+        val sent = mutableListOf<Triple<String, String?, Screenshot?>>()
+        show(onSendFeedback = { message, email, screenshot -> sent += Triple(message, email, screenshot) }) { PRO }
+
+        compose.onNodeWithText("Contact priority support").performScrollTo().performClick()
+        compose.onNodeWithText("Include a screenshot").assertDoesNotExist()
+        compose.onNodeWithText("What happened?").performTextInput("My playlists don't sync")
+        compose.onNodeWithText("Send").performScrollTo().performClick()
+
+        compose.runOnIdle { assertEquals(listOf(Triple("My playlists don't sync", PRO.signedInEmail, null)), sent) }
+        compose.onNodeWithText("What happened?").assertDoesNotExist()
+    }
+
+    @Test
+    fun supportCanBeEmailedInstead() {
+        val opened = mutableListOf<String>()
+        show(uriHandler = { opened += it }) { PRO }
+
+        compose.onNodeWithText("Or email support@tabslite.com").performScrollTo().performClick()
+
+        assertTrue(opened.single(), opened.single().startsWith("mailto:support@tabslite.com"))
+    }
+
+    @Test
+    fun emailingSupportWithoutAnEmailAppDoesNothing() {
+        show(uriHandler = { throw IllegalArgumentException("No app can open it") }) { PRO }
+
+        compose.onNodeWithText("Or email support@tabslite.com").performScrollTo().performClick()
+
+        compose.onNodeWithText("Contact priority support").assertExists()
+    }
+
+    @Test
+    fun whoeverHasProCanSeeWhatsIncluded() {
+        var state by mutableStateOf(PRO)
+        show { state }
+        compose.onNodeWithText("Priority support").assertDoesNotExist()
+
+        compose.onNodeWithText("What's included").performScrollTo().performClick()
+        compose.onNodeWithText("Priority support").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Priority support").assertDoesNotExist()
+
+        state = PRO.copy(proSponsoredUntil = Instant.fromEpochSeconds(1_800_000_000), proSponsors = listOf("Sam"))
+        compose.onNodeWithText("What's included").assertExists()
+    }
+
+    @Test
+    fun withoutProTheresNoPrioritySupportOrLinkToWhatsIncluded() {
+        show(AccountUiState(isSignedIn = true, plusPrice = "$7.00"))
+
+        compose.onNodeWithText("Contact priority support").assertDoesNotExist()
+        compose.onNodeWithText("Or email", substring = true).assertDoesNotExist()
+        // the benefits are already listed beside the price
+        compose.onNodeWithText("What's included").assertDoesNotExist()
+        compose.onNodeWithText("Priority support").assertExists()
+    }
+
+    @Test
     fun signingInGoesBackOnceItsDone() {
         var state by mutableStateOf(AccountUiState())
         var returns = 0
@@ -187,19 +251,30 @@ class AccountScreenTest {
     private fun show(state: AccountUiState) = show { state }
 
     /** Shows the screen with the state [state] returns, as it changes */
-    private fun show(onSubscribe: (ProPlan) -> Unit = {}, state: () -> AccountUiState) = compose.setContent {
-        AppTheme {
-            AccountScreen(
-                state = state(),
-                isGoogleSignInAvailable = true,
-                onNavigateBack = {}, onSubscribe = onSubscribe, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
-                onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {},
-            )
+    private fun show(
+        onSubscribe: (ProPlan) -> Unit = {},
+        onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
+        uriHandler: ((String) -> Unit)? = null,
+        state: () -> AccountUiState,
+    ) = compose.setContent {
+        val openUri = uriHandler?.let { open -> object : UriHandler { override fun openUri(uri: String) = open(uri) } }
+        CompositionLocalProvider(LocalUriHandler provides (openUri ?: LocalUriHandler.current)) {
+            AppTheme {
+                AccountScreen(
+                    state = state(),
+                    isGoogleSignInAvailable = true,
+                    onNavigateBack = {}, onSubscribe = onSubscribe, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
+                    onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}, onSendFeedback = onSendFeedback,
+                )
+            }
         }
     }
 
     private companion object {
         /** The button that opens the website to buy Pro */
         const val WEBSITE_BUTTON = "Buy Pro on tabslite.com"
+
+        /** Signed in with Pro */
+        val PRO = AccountUiState(signedInEmail = "player@example.com", isSignedIn = true, isPlus = true, plusExpiresAt = Instant.fromEpochSeconds(1_800_000_000))
     }
 }

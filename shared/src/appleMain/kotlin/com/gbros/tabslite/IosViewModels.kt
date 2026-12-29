@@ -152,7 +152,7 @@ class IosViewModels(
     fun drafts(): DraftsViewModel = DraftsViewModel(app.tabs)
 
     /** The account screen's ViewModel */
-    fun account(): AccountViewModel = AccountViewModel(app.account, app.sponsorships)
+    fun account(): AccountViewModel = AccountViewModel(app.account, app.sponsorships, app.feedback)
 
     /** Joining the private tab [id] with the invite [secret] from its link */
     fun joinTab(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Tab, id, secret, app.tabs, app.playlists, app.account)
