@@ -143,6 +143,21 @@ enum TabLineLayout {
         return words
     }
 
+    /// How many characters the longest of `lines` has, with its row of chords, in a monospaced font
+    static func longestLine(_ lines: [TabLine], notation: ChordNotation) -> Int {
+        lines.map { line in
+            let chords = chordRow(line.chords, display: notation.display).last.map { $0.column + notation.display($0.name).count } ?? 0
+            return max(line.text.trimmingCharacters(in: .newlines).count, chords)
+        }.max() ?? 0
+    }
+
+    /// How many characters the longest line that can't wrap has, or 0 if every line can
+    static func longestFixedLine(_ blocks: [TabContentBlock]) -> Int {
+        blocks.filter(\.monospace).flatMap { $0.text.components(separatedBy: "\n") }
+            .map { line in line.count - line.reversed().prefix(while: \.isWhitespace).count }
+            .max() ?? 0
+    }
+
     /// Whether a line is a section header such as `[Chorus]`
     static func isSectionHeader(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespaces)

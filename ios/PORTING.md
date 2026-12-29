@@ -44,6 +44,7 @@ navigate only through `Router`.
 | `SimplifyChordsSheet` | `SimplifyChordsSheet` (`Tab/TabSheets.swift`) | `SimplifyChordsUiState.level`, `customize`, `customization`, `isPlus`, `active` | `onSimplifyLevelChange`, `onSimplifyCustomizeToggled`, `onSimplifyQualityToggled`, `onSimplifyKeepBassToggled`, `onSimplifyKeepRepeatsToggled` | Done |
 | `ChordSettingsMenu`, `InstrumentSelector` (`InstrumentTuningPicker`) | `ChordSettingsMenu` (`InstrumentTuningPickers`, `Common/InstrumentTuningPickers.swift`) | `TabChordsUiState` | as above, plus `onChordNotationChange`, `onChordsPinnedToggled` | Done |
 | `TabSummary`, `TabDescription`, `TabRating`, `TabNote` | `TabHeader` | `tab`, `versionGroups`, `myRating`, `canRate`, `myNote`, `canEditNote` | `onRate`, `onSaveNote` | Done |
+| `TextAndLayoutSheet` | `TextAndLayoutSheet`, `TabColumns`, `SongFitter` | `songColumns`, `fitSongOnPage`, `songTooLongToFit`, `compactSpacing`, `fontStyle` | `onSongColumnsChange`, `onFitSongOnPageChange`, `onFitTextSize`, `onCompactSpacingChange`, `onFontStyleChange` | Done. Each column is the whole tab, further up. What's above the song is only in the first column, so if it's taller than the screen, the next column starts empty. The font is in the settings too. The Apple TV app only has compact spacing, as Android TV. |
 | `KeyPicker` | `KeyPickerState`, `KeyChoiceLabel` (`Tab/KeyPicker.swift`), which the Apple TV app's settings panel uses too, and `KeyList` (`Tab/KeyList.swift`), a sheet or popover from the key in `TabHeader` | `keys`, `keyChoices` | `onKeyChosen` | Done |
 | `ViewModeSheet` | A submenu of the tab's menu (`TabScreen.viewModeMenu`) | `viewMode`, `availableViewModes`, `autoscroll.shownDelayMs` | `onViewModeChange` | Done. As on Android TV, the Apple TV app has no picker. |
 | `TabTransposeSection` | `TransposeBar` | `transpose`, `chords.simplify.active` | transpose events | Done |
@@ -74,10 +75,6 @@ navigate only through `Router`.
 - **Feedback screenshots**: Android attaches a screenshot of the screen to feedback. That isn't done on iOS.
 - **Storage full**: iOS doesn't watch for full storage (`IosViewModels.home()` passes
   `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.
-- **Songs in columns** (`TabUiState.songColumns`, `onSongColumnsChange`), fitting songs on the page (`TabUiState.fitSongOnPage`, `onFitSongOnPageChange`, `onFitTextSize`) and the "Text and layout" sheet they're picked in
-  aren't on iOS yet; the font is picked in its settings.
-- **Compact spacing** (`TabUiState.compactSpacing`, `onCompactSpacingChange`), picked in the same sheet, isn't on iOS yet:
-  `TabContentView`'s lines and gaps are between Android's normal and compact ones.
 
 ## Tabs Lite Pro
 
