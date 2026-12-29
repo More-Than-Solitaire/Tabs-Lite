@@ -2,7 +2,6 @@ package com.gbros.tabslite.ui.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.Passkey
@@ -98,7 +97,7 @@ data class AccountUiState(
     /** Whether an account action (signing in or out, sending a sign-in link, deleting the account) is running */
     val isBusy: Boolean = false,
     /** The last error, or null */
-    val error: AccountError? = null,
+    val error: Message? = null,
 )
 
 /** The account screen: signing in and out, buying Pro, deleting the account, and signing in on a TV */
@@ -118,7 +117,7 @@ class AccountViewModel(
         /** Whether a [runBusy] action is running */
         val isBusy: Boolean = false,
         /** The error from the last action, or null */
-        val error: AccountError? = null,
+        val error: Message? = null,
         /** Whether the last purchase couldn't be started (nobody signed in, or the store refused) */
         val purchaseLaunchFailed: Boolean = false,
         /** Whether the last restore found no purchase */
@@ -300,7 +299,7 @@ class AccountViewModel(
     fun subscribe(host: UiHost, plan: ProPlan) {
         val started = account.launchPurchase(host, plan)
         progress.update {
-            it.copy(error = if (started) null else AccountError(Message.StorePurchaseFailed), purchaseLaunchFailed = !started)
+            it.copy(error = if (started) null else Message.StorePurchaseFailed, purchaseLaunchFailed = !started)
         }
     }
 
@@ -312,7 +311,7 @@ class AccountViewModel(
                 null
             }
             StoreRestoreResult.Cancelled -> null
-            StoreRestoreResult.Failed -> AccountError(Message.StoreUnreachable)
+            StoreRestoreResult.Failed -> Message.StoreUnreachable
         }
     }
 
@@ -394,16 +393,16 @@ class AccountViewModel(
     }
 
     /** [runBusy] for an [action] that signs in, for [AccountUiState.signedInHere] */
-    private fun runSignIn(action: suspend () -> AccountError?) = runBusy {
+    private fun runSignIn(action: suspend () -> Message?) = runBusy {
         action().also { error -> progress.update { it.copy(finishedSigningIn = error == null) } }
     }
 
     /** [action] returns what went wrong, or null on success */
-    private fun runBusy(action: suspend () -> AccountError?) {
+    private fun runBusy(action: suspend () -> Message?) {
         if (progress.value.isBusy) return
         progress.update { it.copy(isBusy = true, error = null, finishedSigningIn = false) }
         viewModelScope.launch {
-            var error: AccountError? = null
+            var error: Message? = null
             try {
                 error = action()
             } finally {

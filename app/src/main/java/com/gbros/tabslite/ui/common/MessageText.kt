@@ -110,7 +110,13 @@ fun Message.stringRes(): Int = when (this) {
     Message.TuningDeleted -> R.string.message_tuning_deleted
     Message.PageTurnerProNeeded -> R.string.message_page_turner_pro_needed
     Message.VolumeKeysTip -> R.string.message_volume_keys_tip
-    Message.AccountError -> R.string.account_error
+    Message.AccountDeleteFailed -> R.string.message_account_delete_failed
+    Message.EmailInvalid -> R.string.message_email_invalid
+    Message.SignInEmailFailed -> R.string.message_sign_in_email_failed
+    Message.SignInFailed -> R.string.message_sign_in_failed
+    Message.SignInLinkExpired -> R.string.message_sign_in_link_expired
+    Message.SignInLinkOtherAddress -> R.string.message_sign_in_link_other_address
+    Message.TooManyAttempts -> R.string.message_too_many_attempts
     Message.AlreadySignedIn -> R.string.message_already_signed_in
     Message.GoogleSignInFailed -> R.string.message_google_sign_in_failed
     Message.GoogleSignInNoAccount -> R.string.message_google_sign_in_no_account

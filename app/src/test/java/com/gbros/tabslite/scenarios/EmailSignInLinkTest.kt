@@ -1,8 +1,9 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -130,6 +131,32 @@ class EmailSignInLinkTest {
         settle()
         accountServer.linksExpired = true
 
-        assertEquals(AccountRepository.EmailLinkResult.Failed(AccountError(Message.AccountError, "The link has expired")), openEmailSignInLink("player@example.com"))
+        assertEquals(AccountRepository.EmailLinkResult.Failed(Message.SignInLinkExpired), openEmailSignInLink("player@example.com"))
+    }
+
+    @Test
+    fun finishingWithAnotherAddressSaysTheLinkWasSentElsewhere() = app.scenario {
+        openEmailSignInLink("player@example.com")
+        val screen = newAccountScreen()
+
+        screen.finishEmailSignIn("someone-else@example.com")
+
+        assertEquals(Message.SignInLinkOtherAddress, screen.state.shown().error)
+    }
+
+    @Test
+    fun aLinkThatCouldntBeEmailedSaysWhy() = app.scenario {
+        val screen = newAccountScreen()
+        val failures = mapOf(
+            AccountAuth.InvalidEmailException() to Message.EmailInvalid,
+            AccountAuth.TooManyAttemptsException() to Message.TooManyAttempts,
+            NoInternetException() to Message.SharingNoInternet,
+            IllegalStateException("An internal error has occurred") to Message.SignInEmailFailed,
+        )
+        for ((failure, message) in failures) {
+            accountServer.emailFailure = failure
+            screen.sendEmailLink("player@example.com")
+            assertEquals(message, screen.state.shown().error)
+        }
     }
 }

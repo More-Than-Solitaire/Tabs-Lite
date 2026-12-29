@@ -4,8 +4,10 @@ import android.content.Context
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountUser
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.ActionCodeSettings
 import com.google.firebase.auth.FirebaseAuthActionCodeException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -43,16 +45,25 @@ class FirebaseAccountAuth(context: Context) : AccountAuth {
             .setHandleCodeInApp(true)
             .setAndroidPackageName(packageName, true, null)
             .build()
-        auth.sendSignInLinkToEmail(email, settings).await()
+        withEmailFailures { auth.sendSignInLinkToEmail(email, settings).await() }
     }
 
     override fun isSignInWithEmailLink(link: String): Boolean = auth.isSignInWithEmailLink(link)
 
     override suspend fun signInWithEmailLink(email: String, link: String) {
+        withEmailFailures { auth.signInWithEmailLink(email, link).await() }
+    }
+
+    /** Runs [action], throwing [AccountAuth]'s own exceptions for the failures it has one for */
+    private suspend fun withEmailFailures(action: suspend () -> Unit) {
         try {
-            auth.signInWithEmailLink(email, link).await()
+            action()
         } catch (ex: FirebaseAuthActionCodeException) {
             throw AccountAuth.LinkUnusableException(ex.localizedMessage, ex)
+        } catch (ex: FirebaseAuthInvalidCredentialsException) {
+            throw if (ex.errorCode == "ERROR_INVALID_EMAIL") AccountAuth.InvalidEmailException(ex) else ex
+        } catch (ex: FirebaseTooManyRequestsException) {
+            throw AccountAuth.TooManyAttemptsException(ex)
         }
     }
 

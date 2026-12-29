@@ -72,7 +72,7 @@ extension SharedStubs.AccountUiState {
         }
         passkeysFailed = state.passkeysFailed
         isBusy = state.isBusy
-        errorMessage = state.error.map { L.s($0.message.key, $0.details ?? "") }
+        errorMessage = state.error.map { L.s($0.key) }
     }
 }
 

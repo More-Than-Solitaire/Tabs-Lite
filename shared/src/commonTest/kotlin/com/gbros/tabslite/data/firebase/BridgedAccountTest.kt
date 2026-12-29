@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.Passkey
 import com.gbros.tabslite.data.Passkeys
 import kotlin.time.Instant
@@ -54,6 +55,16 @@ class BridgedAccountTest {
         val bridge = FakeAuthBridge(error = FirebaseBridgeError("INVALID_ARGUMENT", "expired"))
 
         assertFailsWith<FirebaseBridgeException> { BridgedAccountAuth(bridge).signInWithEmailLink("a@b.c", "link") }
+    }
+
+    @Test
+    fun emailSignInFailuresTheUserCanFixHaveTheirOwnExceptions() = runTest {
+        fun auth(code: String) = BridgedAccountAuth(FakeAuthBridge(error = FirebaseBridgeError(code, "failed")))
+
+        assertFailsWith<AccountAuth.LinkUnusableException> { auth("AUTH_17029").signInWithEmailLink("a@b.c", "link") }
+        assertFailsWith<AccountAuth.InvalidEmailException> { auth("AUTH_17008").signInWithEmailLink("a@b.c", "link") }
+        assertFailsWith<AccountAuth.InvalidEmailException> { auth("AUTH_17008").sendSignInLinkToEmail("a", "https://tabslite.com") }
+        assertFailsWith<AccountAuth.TooManyAttemptsException> { auth("AUTH_17010").sendSignInLinkToEmail("a@b.c", "https://tabslite.com") }
     }
 
     @Test

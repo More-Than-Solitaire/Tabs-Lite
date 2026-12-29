@@ -258,7 +258,13 @@ public enum PlaylistExportFormat: CaseIterable, Hashable, Sendable {
 /// The messages ViewModels show, replacing Android string resource IDs (`R.string.*`) in UI state. Each raw
 /// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
-    case accountError = "account_error"
+    case messageAccountDeleteFailed = "message_account_delete_failed"
+    case messageEmailInvalid = "message_email_invalid"
+    case messageSignInEmailFailed = "message_sign_in_email_failed"
+    case messageSignInFailed = "message_sign_in_failed"
+    case messageSignInLinkExpired = "message_sign_in_link_expired"
+    case messageSignInLinkOtherAddress = "message_sign_in_link_other_address"
+    case messageTooManyAttempts = "message_too_many_attempts"
     case messageAccessRemoveFailed = "message_access_remove_failed"
     case messageAddToPlaylistFailed = "message_add_to_playlist_failed"
     case messageCastAppMissing = "message_cast_app_missing"
