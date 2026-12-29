@@ -131,6 +131,10 @@ class FakeMicrophone : AudioInput {
     var timesOpened = 0
         private set
 
+    /** How many are listening now, 0 while the microphone is off */
+    var openCount = 0
+        private set
+
     /**
      * A pure tone each listener hears briefly ([TONE_WINDOWS] windows) when it starts listening,
      * before silence, or null to hear only silence
@@ -153,17 +157,22 @@ class FakeMicrophone : AudioInput {
     override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
         timesOpened++
         if (failing) throw IllegalStateException("Fake microphone couldn't be opened")
-        toneHz?.let { hz ->
-            repeat(TONE_WINDOWS) { window ->
-                emit(FloatArray(windowSize) { i -> (0.5 * sin(2 * PI * hz * (window * hopSize + i) / sampleRate)).toFloat() })
+        openCount++
+        try {
+            toneHz?.let { hz ->
+                repeat(TONE_WINDOWS) { window ->
+                    emit(FloatArray(windowSize) { i -> (0.5 * sin(2 * PI * hz * (window * hopSize + i) / sampleRate)).toFloat() })
+                }
             }
-        }
-        for (seconds in noise) {
-            repeat((seconds * sampleRate / hopSize).toInt()) {
-                emit(FloatArray(windowSize) { random.nextFloat() - 0.5f })
+            for (seconds in noise) {
+                repeat((seconds * sampleRate / hopSize).toInt()) {
+                    emit(FloatArray(windowSize) { random.nextFloat() - 0.5f })
+                }
             }
+            awaitCancellation()
+        } finally {
+            openCount--
         }
-        awaitCancellation()
     }
 
     companion object {
