@@ -86,6 +86,9 @@ struct LaunchArguments {
         }
     }
 
+    /// `-backquoteIsEscape`: a backquote does what Esc does (`HeldKey.escapeKeys`)
+    var backquoteIsEscape: Bool { has("-backquoteIsEscape") }
+
     /// `-fitSong`: the fakes fit songs on the page
     var fitsSong: Bool { has("-fitSong") }
 

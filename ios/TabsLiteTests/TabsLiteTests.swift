@@ -764,6 +764,28 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 4))
     }
 
+    func testEscapeClosesWhatsOpenBeforeGoingBack() {
+        let router = Router()
+        router.push(.playlist(playlistId: 1))
+        router.push(.tab(tabId: "a"))
+        var asked = 0
+        let id = UUID()
+        router.setEscapeAction(id) { asked += 1 }
+        router.settingsPath = [.account]
+        router.showingSettings = true
+        router.escape()
+        XCTAssertEqual(router.settingsPath, [])
+        XCTAssertTrue(router.showingSettings)
+        router.escape()
+        XCTAssertFalse(router.showingSettings)
+        router.escape()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(router.paths[.favorites]?.count, 2)
+        router.removeEscapeAction(id)
+        router.escape()
+        XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 1)])
+    }
+
     func testNarrowingTheWindowPutsTheTabBackOnTopOfTheList() {
         let router = Router()
         router.setSplit(true)

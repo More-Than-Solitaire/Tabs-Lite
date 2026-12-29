@@ -48,6 +48,15 @@ struct RootView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
+        .background {
+            KeyHolder(trigger: router.shownScreen, yields: true, isActive: !router.showsTab) { key in
+                // a sheet or menu over the screen closes by itself, and what's under it stays
+                guard key == .escape, KeyWindow.current?.rootViewController?.presentedViewController == nil else { return false }
+                router.escape()
+                return true
+            }
+            .accessibilityHidden(true)
+        }
         .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
         .environment(\.makeManageTags, { factory.manageTags() })
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
@@ -195,6 +204,14 @@ private struct SettingsSheet: View {
                 .navigationDestination(for: Route.self) { route in
                     RouteDestination(route: route, factory: factory).id(route)
                 }
+        }
+        .background {
+            KeyHolder(trigger: router.settingsPath) { key in
+                guard key == .escape else { return false }
+                router.escape()
+                return true
+            }
+            .accessibilityHidden(true)
         }
         .modifier(SignInNoticeModifier(inSettings: true))
         // a sheet doesn't follow the window when the theme changes while it's open

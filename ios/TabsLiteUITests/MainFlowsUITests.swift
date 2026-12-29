@@ -93,6 +93,58 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for
+    func testFretsAreTypedOnAKeyboard() {
+        launch("-fretPad", "-route", "tabslite://create/song-greensleeves/sample-greensleeves")
+        let clearNote = app.buttons["Clear note"].firstMatch
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+        app.typeKey("7", modifierFlags: [])
+        let hidden = text(containing: "fret pad hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: Self.wait), "the key didn't reach the staff")
+        XCTAssertFalse(clearNote.exists)
+        keepScreenshot("fret-typed-on-a-keyboard")
+        app.buttons["Show"].firstMatch.tap()
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+    }
+
+    /// Presses Esc in an app launched with `-backquoteIsEscape`, as the simulator doesn't pass on the real one
+    private func pressEscape() { app.typeKey("`", modifierFlags: []) }
+
+    /// Picking songs, ⌘A takes all of them and Esc stops
+    func testAKeyboardPicksSongs() {
+        launch("-backquoteIsEscape", "-tab", "favorites")
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
+        // the simulator can lose a shortcut that's the first key an app gets, so type one that does nothing here
+        app.typeKey("7", modifierFlags: [])
+        app.typeKey("a", modifierFlags: .command)
+        let selected = text(containing: " selected")
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.wait))
+        keepScreenshot("all-songs-selected")
+        pressEscape()
+        waitUntilGone(selected)
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait))
+    }
+
+    func testEscapeGoesBackFromAPlaylist() {
+        launch("-backquoteIsEscape", "-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        pressEscape()
+        waitUntilGone(edit)
+    }
+
+    /// Esc closes a tab, whose page turner has the keyboard
+    func testEscapeClosesATab() throws {
+        // on an iPad the tab is beside the list
+        try XCTSkipIf(isPad)
+        launch("-backquoteIsEscape", "-tab", "favorites", "-route", "tabslite://tab/sample-amazing-grace")
+        let simplify = app.buttons["Simplify"].firstMatch
+        XCTAssertTrue(simplify.waitForExistence(timeout: Self.wait))
+        pressEscape()
+        waitUntilGone(simplify)
+    }
+
     /// Waits until the song's first verse starts at an x for which `isRight` is true
     private func waitForVerse(_ isRight: @escaping (CGFloat) -> Bool) {
         let verse = text(containing: "Verse")
