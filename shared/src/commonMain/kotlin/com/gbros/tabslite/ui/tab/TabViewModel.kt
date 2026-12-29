@@ -1221,7 +1221,7 @@ class TabViewModel(
         scope = viewModelScope,
         ioDispatcher = ioDispatcher,
         audioInput = audioInput,
-        tabs = tabs,
+        uploads = tabs.chordFollowUploads,
         settings = settings,
         account = account,
         showMessage = { message -> screen.update { it.copy(userMessage = message) } },

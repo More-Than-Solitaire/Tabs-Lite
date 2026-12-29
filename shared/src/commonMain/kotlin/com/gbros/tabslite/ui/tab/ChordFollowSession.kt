@@ -13,8 +13,8 @@ import com.gbros.tabslite.audio.ChordFollowState
 import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ChordFollowUploads
 import com.gbros.tabslite.data.SettingsRepository
-import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
@@ -55,7 +55,7 @@ internal class ChordFollowSession(
     /** The microphone, or null if the screen can't listen, when nothing here does anything */
     private val audioInput: AudioInput?,
     /** Uploads the reports and recordings, which finishes after the screen closes */
-    private val tabs: TabRepository,
+    private val uploads: ChordFollowUploads,
     /** Where the calibration is kept */
     private val settings: SettingsRepository,
     /** Whose reports they are: only signed-in users' are uploaded */
@@ -199,7 +199,7 @@ internal class ChordFollowSession(
                 val startIndex = followIndex.coerceIn(0, sequence.events.size - 1)
                 // signed in only, as the server requires
                 val frames = if (tab != null && account.signedInUid.value != null &&
-                    sequence.events.size <= ChordFollowRecording.MAX_CHORDS && tabs.shouldRecordChordFollowing()
+                    sequence.events.size <= ChordFollowRecording.MAX_CHORDS && uploads.shouldRecord()
                 ) {
                     ChordFollowFrameRecorder(ChordFollowRecording.FOLLOWING, sequence, capo, calibration, knownKey, startIndex, tab)
                 } else {
@@ -254,13 +254,13 @@ internal class ChordFollowSession(
     private fun reportSession(recorder: ChordFollowSessionRecorder, frames: ChordFollowFrameRecorder?, job: Job?) {
         val signedIn = account.signedInUid.value != null
         val sampleRate = audioInput?.sampleRate ?: 0
-        tabs.reportChordFollowSession {
+        uploads.reportSession {
             job?.join()
             recorder.metrics()?.let(UsageMetrics::tabChordFollowSession)
             val instrument = settings.current().instrument.name
             val report = if (signedIn) recorder.report(sampleRate, instrument) else null
             // only sessions long enough for a report are worth replaying
-            if (report != null && frames != null) tabs.queueChordFollowRecording(frames.recording(sampleRate, instrument))
+            if (report != null && frames != null) uploads.queueRecording(frames.recording(sampleRate, instrument))
             report
         }
     }
@@ -441,9 +441,9 @@ internal class ChordFollowSession(
      */
     private suspend fun recordCalibration(recording: ChordCalibrationRecording, capo: Int, current: ChordFollowCalibration, instrument: String) {
         if (account.signedInUid.value == null || recording.sequence.events.size > ChordFollowRecording.MAX_CHORDS) return
-        if (!tabs.shouldRecordChordFollowing()) return
+        if (!uploads.shouldRecord()) return
         val frames = ChordFollowFrameRecorder.ofCalibration(recording, capo, current, audioInput?.sampleRate ?: 0, instrument) ?: return
-        tabs.queueChordFollowRecording(frames)
+        uploads.queueRecording(frames)
     }
 
     /**
@@ -453,7 +453,7 @@ internal class ChordFollowSession(
     private suspend fun uploadCalibration(result: ChordFollowCalibrationResult) {
         if (account.signedInUid.value == null) return
         try {
-            tabs.reportChordFollowCalibration(result.report)
+            uploads.reportCalibration(result.report)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
