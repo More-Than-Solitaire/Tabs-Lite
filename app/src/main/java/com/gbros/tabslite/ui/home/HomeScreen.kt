@@ -354,9 +354,24 @@ fun HomeScreen(
     }
 
     val find = rememberFindFieldState(actions.favoritesFilter)
+    var filteringPlaylists by rememberSaveable { mutableStateOf(false) }
+    val playlistsFilter = SongFilterActions(
+        onOpen = { filteringPlaylists = true },
+        onClose = {
+            filteringPlaylists = false
+            actions.onSearchPlaylists("")
+        },
+        onTextChange = actions.onSearchPlaylists,
+    )
+    val playlistsFind = rememberFindFieldState(playlistsFilter)
+    // the field's text outlives the app being closed in the background, but the ViewModel's query doesn't
+    LaunchedEffect(Unit) {
+        if (filteringPlaylists && playlistsFind.value.text != state.playlistQuery) actions.onSearchPlaylists(playlistsFind.value.text)
+    }
     val favoritesFilter = state.favorites.filter.takeIf { currentPage == HomePage.Favorites }
     // the search bar and the picked songs close first
     BackHandler(enabled = favoritesFilter != null && !searchBar.expanded && !state.selection.isSelecting, onBack = actions.favoritesFilter.onClose)
+    BackHandler(enabled = filteringPlaylists && currentPage == HomePage.Playlists && !searchBar.expanded, onBack = playlistsFilter.onClose)
 
     val searchBarContent: @Composable ColumnScope.() -> Unit = {
         HomeSearchBar(
@@ -376,7 +391,22 @@ fun HomeScreen(
             },
         )
     }
-    val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, find, actions) }
+    val sortByDropdown: @Composable (HomePage) -> Unit = { page -> 
+        when (page) {
+            HomePage.Favorites -> Column {
+                FavoritesHeader(state.favorites, find, actions.onSortFavorites, actions.favoritesFilter)
+                state.favorites.filter?.takeIf { LocalIsTv.current }?.let { FavoritesFilterRow(it, find, onToggle = actions.favoritesFilter.onToggle) }
+            }
+            HomePage.Popular -> SortByDropdown(state.popular.sortBy, state.popular.sortOptions, { it.label() }, actions.onSortPopular)
+            HomePage.Playlists -> FilterHeader(
+                isOpen = filteringPlaylists,
+                canFilter = state.playlistCount > 0 || state.savedSearchCount > 1,
+                find = playlistsFind,
+                hint = stringResource(R.string.playlist_search_label),
+                onClose = playlistsFilter.onClose,
+            ) { SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions.onSortPlaylists) }
+        }
+    }
     val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, find, actions, selectionActions, navigation) }
 
     // on a TV the row is under the sort, where the remote gets to it
@@ -512,19 +542,6 @@ private fun ColumnScope.HomeSearchBar(
     }
 }
 
-/** The Sort By dropdown for [page] */
-@Composable
-private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, find: FindFieldState, actions: HomeActions) {
-    when (page) {
-        HomePage.Favorites -> Column {
-            FavoritesHeader(state.favorites, find, actions.onSortFavorites, actions.favoritesFilter)
-            state.favorites.filter?.takeIf { LocalIsTv.current }?.let { FavoritesFilterRow(it, find, onToggle = actions.favoritesFilter.onToggle) }
-        }
-        HomePage.Popular -> SortByDropdown(state.popular.sortBy, state.popular.sortOptions, { it.label() }, actions.onSortPopular)
-        HomePage.Playlists -> SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions.onSortPlaylists)
-    }
-}
-
 /** A page's list */
 @Composable
 private fun HomePageContent(
@@ -579,8 +596,6 @@ private fun HomePageContent(
             sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
             playlistCount = state.playlistCount,
             savedSearchCount = state.savedSearchCount,
-            query = state.playlistQuery,
-            onQueryChange = actions.onSearchPlaylists,
             onCreatePlaylist = actions.onCreatePlaylist,
             onNavigateToPlaylist = navigation.toPlaylist,
             onNavigateToSavedSearch = navigation.toSavedSearch,

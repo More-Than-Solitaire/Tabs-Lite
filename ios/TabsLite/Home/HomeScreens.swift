@@ -494,7 +494,7 @@ struct SettingsScreen: View {
                     ActionRowLabel(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
                 }
                 Button { importKind = .tab; importing = true } label: {
-                    ActionRowLabel(L.s("menu_action_import_tab"), detail: L.s("menu_description_import_tab"), systemImage: "square.and.arrow.down")
+                    ActionRowLabel(L.s("menu_action_import_tab"), systemImage: "square.and.arrow.down")
                 }
                 Button(action: importFolder) {
                     ActionRowLabel(L.s("menu_action_import_folder"), detail: L.s("menu_description_import_folder"), systemImage: "folder.badge.plus")
