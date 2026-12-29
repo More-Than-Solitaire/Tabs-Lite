@@ -19,7 +19,7 @@ const TITLE_FROM_PX = 8;
 
 /**
  * What stays at the top of a page as it scrolls: `children`, its button, and once the page's heading has started to
- * scroll away, the heading's text in a bar of its own.
+ * scroll away, a bar with the heading's text, or on the home page with its search field.
  */
 function TopBar({ children }: { children?: ComponentChildren }) {
   const header = useRef<HTMLElement>(null);
@@ -32,8 +32,11 @@ function TopBar({ children }: { children?: ComponentChildren }) {
       // it sticks where the page has moved from
       const isScrolled = header.current.getBoundingClientRect().top - main.getBoundingClientRect().top > TITLE_FROM_PX;
       setScrolled(isScrolled);
+      if (!isScrolled) return;
+      // the home page's search field stays in the bar, where a title would show around it
+      const searchStays = main.querySelector('.hero.compact [data-search-field]') !== null;
       // read each time, as a page can learn its name late, and some have no heading
-      if (isScrolled) setTitle(main.querySelector('h1')?.textContent || document.title.replace(TITLE_SUFFIX, ''));
+      setTitle(searchStays ? '' : main.querySelector('h1')?.textContent || document.title.replace(TITLE_SUFFIX, ''));
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
