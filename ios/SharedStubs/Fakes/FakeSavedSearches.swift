@@ -23,13 +23,22 @@ extension FakeStore {
         let songs = playlistTabs(Playlist.favoritesPlaylistId)
         let options = settings.keepPlayHistory ? SortBy.allCases : SortBy.forPopular
         let sortBy = options.contains(settings.favoritesSort) ? settings.favoritesSort : .dateAdded
-        guard sortBy == .notPlayedRecently else {
+        guard sortBy == .notPlayedRecently || sortBy == .mostPlayed else {
             return SongListUiState(songs: Self.sortSongs(songs, by: sortBy), sortBy: sortBy, sortOptions: options)
         }
         var played: [String: Date] = [:]
-        for visit in visits { if let at = visit.playedAt { played[visit.tabId] = max(at, played[visit.tabId] ?? .distantPast) } }
+        var times: [String: Int] = [:]
+        for visit in visits {
+            guard let at = visit.playedAt else { continue }
+            played[visit.tabId] = max(at, played[visit.tabId] ?? .distantPast)
+            times[visit.tabId, default: 0] += 1
+        }
         func since(_ song: PlaylistTab) -> Double {
             played[song.tab.tabId].map { $0.timeIntervalSince1970 * 1000 } ?? Double(song.entry.dateAdded)
+        }
+        if sortBy == .mostPlayed {
+            let sorted = songs.sorted { (times[$0.tab.tabId] ?? 0, since($0)) > (times[$1.tab.tabId] ?? 0, since($1)) }
+            return SongListUiState(songs: sorted, sortBy: sortBy, sortOptions: options, timesPlayed: times)
         }
         let sorted = songs.sorted { (since($0), $0.entry.dateAdded) < (since($1), $1.entry.dateAdded) }
         return SongListUiState(songs: sorted, sortBy: sortBy, sortOptions: options, lastPlayed: played)

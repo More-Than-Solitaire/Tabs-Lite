@@ -65,6 +65,6 @@ internal class TabsLiteSearch(
         }
     }
 
-    /** As [TabsBackend.fetchTopTabs]: the most voted version of each popular song, without content */
-    suspend fun fetchTopTabs(): List<Tab> = withContext(ioDispatcher) { api.top(TabType.DEFAULT_SEARCH_TYPES).map { versions -> versions.first() } }
+    /** As [TabsBackend.fetchTopTabs] */
+    suspend fun fetchTopTabs(page: Int): SearchRequestType = withContext(ioDispatcher) { api.top(TabType.DEFAULT_SEARCH_TYPES, page) }
 }

@@ -96,7 +96,9 @@ public final class FakeTabViewModel: TabViewModeling {
         }
         state.loadingState = .success
         state.tab = tab
-        state.content = content
+        state.availableViewModes = FakeViewModes.available(for: content)
+        if state.availableViewModes.contains(settings.viewMode) { state.viewMode = settings.viewMode }
+        state.content = FakeViewModes.blocks(content, in: state.viewMode)
         state.hasChords = content.contains { block in block.spans.contains { $0.kind.isChord } }
         state.transpose = transpose
         state.castAvailable = store.hasPro
@@ -515,6 +517,7 @@ public final class FakeTabViewModel: TabViewModeling {
     }
 
     public func onFontStyleChange(style: FontStyle) { store.settings.fontStyle = style }
+    public func onViewModeChange(mode: TabViewMode) { store.settings.viewMode = mode }
     public func onImmersiveModeChange(immersive: Bool) { if store.hasPro { store.settings.immersiveMode = immersive } }
 
     public func onInstrumentSelected(instrument: Instrument) {

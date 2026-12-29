@@ -79,7 +79,7 @@ struct TabContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 blockView(block, index: index)
-                    .padding(.top, spacing.above(first: index == 0, section: block.spaceBefore, fontSize: fontSize))
+                    .padding(.top, spaceAbove(block, index: index))
                     .background {
                         if onBlockFrames != nil {
                             GeometryReader { proxy in
@@ -100,9 +100,18 @@ struct TabContentView: View {
         })
     }
 
+    /// The gap before `block`: none for one with nothing to show in the view mode
+    private func spaceAbove(_ block: TabContentBlock, index: Int) -> CGFloat {
+        if block.text.isEmpty { return 0 }
+        return spacing.above(first: index == 0, section: block.spaceBefore, fontSize: fontSize)
+    }
+
     /// Each line has a `FollowAnchor` id, which `ScrollViewReader` scrolls to while following chords
     @ViewBuilder private func blockView(_ block: TabContentBlock, index: Int) -> some View {
-        if block.tab && block.monospace {
+        if block.text.isEmpty {
+            // kept, since blocks are counted by their index, but takes no room
+            Color.clear.frame(height: 0).id(FollowAnchor(block: index, line: 0, column: column))
+        } else if block.tab && block.monospace {
             MonospacedBlock(
                 lines: TabLineLayout.lines(block), index: index, column: column, size: scaledSize,
                 smallest: smallestTablature, knownWidth: knownWidth, notation: notation

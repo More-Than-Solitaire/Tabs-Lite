@@ -125,6 +125,26 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("fitted-song")
     }
 
+    /// The menu's view modes leave out the chords, and say which one is chosen
+    func testShowingOnlyTheLyrics() throws {
+        // CI's iPad simulator can close a menu before its submenu is found
+        try XCTSkipIf(isPad)
+        launch("-route", "tabslite://tab/sample-amazing-grace")
+        let simplify = app.buttons["Simplify"].firstMatch
+        XCTAssertTrue(simplify.waitForExistence(timeout: Self.wait))
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        let viewMode = app.buttons["View mode: Default"].firstMatch
+        XCTAssertTrue(viewMode.waitForExistence(timeout: Self.wait))
+        viewMode.tap()
+        let lyricsOnly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lyrics only")).firstMatch
+        XCTAssertTrue(lyricsOnly.waitForExistence(timeout: Self.wait))
+        keepScreenshot("view-modes")
+        lyricsOnly.tap()
+        waitUntilGone(simplify)
+        XCTAssertTrue(text(containing: "Verse").exists)
+        keepScreenshot("lyrics-only")
+    }
+
     func testSettingsOpenFromTheGearAndClose() {
         launch()
         let settings = app.buttons["Settings"].firstMatch

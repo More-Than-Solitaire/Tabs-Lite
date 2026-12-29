@@ -15,6 +15,8 @@ struct TabContentMeasurer {
 
     /// What a block takes up
     private enum Block {
+        /// Nothing, as the view mode leaves out all of it
+        case hidden
         /// Tablature or a chord chart: how many rows it has, and how wide the longest is per point of text size
         case fixed(rows: Int, width: CGFloat)
         /// Lines that wrap between words
@@ -41,6 +43,7 @@ struct TabContentMeasurer {
         self.spacing = spacing
         lineHeight = font.lineHeight / size
         self.blocks = blocks.map { block -> (block: Block, spaceBefore: Bool) in
+            if block.text.isEmpty { return (.hidden, false) }
             if block.tab && block.monospace {
                 let lines = TabLineLayout.lines(block)
                 let rows = lines.reduce(0) { rows, line in
@@ -78,8 +81,10 @@ struct TabContentMeasurer {
         let row = lineHeight * textSize
         var height: CGFloat = 0
         for (index, (block, spaceBefore)) in blocks.enumerated() {
+            if case .hidden = block { continue }
             height += spacing.above(first: index == 0, section: spaceBefore, fontSize: fontSize)
             switch block {
+            case .hidden: break
             case .fixed(let rows, let longest):
                 let fitting: CGFloat = longest > 0 ? width / (longest * textSize) * 0.98 : 1
                 let scale = min(fitting, 1)

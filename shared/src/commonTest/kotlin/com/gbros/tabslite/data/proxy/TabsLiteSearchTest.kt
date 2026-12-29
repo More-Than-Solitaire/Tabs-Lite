@@ -167,12 +167,25 @@ class TabsLiteSearchTest {
                 songJson("s2", "Creep", versionJson("t3")) + "]}"
         }
 
-        val top = search.fetchTopTabs()
+        val page = search.fetchTopTabs(page = 1)
+        val top = page.getSongs()
 
         assertEquals("/api/v1/top", requests.single().url.encodedPath)
         assertEquals("Chords", requests.single().url.parameters["kinds"])
+        assertNull(requests.single().url.parameters["page"])
         assertEquals(listOf("t1", "t3"), top.map { it.tabId })
         assertEquals(2, top[0].versionsCount)
+        assertFalse(page.hasMore)
+    }
+
+    @Test
+    fun laterPagesOfPopularAreAskedForByNumber() = runTest {
+        answer = { HttpStatusCode.OK to """{"songs":[${songJson("s1", "Hallelujah", versionJson("t1"))}],"hasMore":true}""" }
+
+        val page = search.fetchTopTabs(page = 2)
+
+        assertEquals("2", requests.single().url.parameters["page"])
+        assertTrue(page.hasMore)
     }
 
     @Test

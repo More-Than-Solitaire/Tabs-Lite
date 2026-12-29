@@ -43,6 +43,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.TabTuning.self, SharedStubs.TabTuning.self)
         assertSameCases(Shared.TabType.self, SharedStubs.TabType.self)
         assertSameCases(Shared.SongColumns.self, SharedStubs.SongColumns.self)
+        assertSameCases(Shared.TabViewMode.self, SharedStubs.TabViewMode.self)
         assertSameCases(Shared.ThemeSelection.self, SharedStubs.ThemeSelection.self)
         assertSameCases(Shared.TunerInstrument.self, SharedStubs.TunerInstrument.self)
         assertSameCases(Shared.TunerMode.self, SharedStubs.TunerMode.self)

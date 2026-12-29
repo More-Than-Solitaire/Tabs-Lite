@@ -337,6 +337,31 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(tab.state.fontSizeSp, 30, accuracy: 0.001)
     }
 
+    func testViewModesKeepEveryBlock() {
+        let store = FakeStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        let blocks = tab.state.content.count
+        XCTAssertEqual(tab.state.availableViewModes, Set(TabViewMode.allCases))
+        tab.onViewModeChange(mode: .lyricsOnly)
+        XCTAssertEqual(tab.state.content.count, blocks)
+        XCTAssertFalse(tab.state.showsChords)
+        XCTAssertTrue(tab.state.content.contains { $0.text.hasPrefix("Amazing grace, how sweet the sound") })
+        XCTAssertFalse(tab.state.content.contains { block in block.spans.contains { $0.kind.isChord } })
+        tab.onViewModeChange(mode: .chordMap)
+        XCTAssertEqual(tab.state.content.count, blocks)
+        XCTAssertTrue(tab.state.showsChords)
+        XCTAssertFalse(tab.state.content.contains { $0.text.contains("Amazing") })
+    }
+
+    func testATabWithoutLyricsIsntShownAsLyrics() {
+        let store = FakeStore()
+        store.settings.viewMode = .lyricsOnly
+        store.tabs["sample-susanna"]?.content = "[tab]{ch:G} {ch:C}[/tab]"
+        let state = FakeTabViewModel(store: store, tabId: "sample-susanna").state
+        XCTAssertEqual(state.viewMode, .default)
+        XCTAssertEqual(state.availableViewModes, [.default, .chordMap])
+    }
+
     func testRemovingAFavoriteAndDeletingAPlaylist() throws {
         let store = FakeStore()
         let home = FakeHomeViewModel(store: store)
@@ -443,6 +468,28 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(home.state.favorites.sortBy, .dateAdded)
         XCTAssertNil(home.state.favorites.lastPlayed)
         XCTAssertFalse(home.state.favorites.sortOptions.contains(.notPlayedRecently))
+    }
+
+    func testFavoritesMostPlayedSayHowOften() {
+        let store = FakeStore()
+        let home = FakeHomeViewModel(store: store)
+        home.sortFavorites(sortBy: .mostPlayed)
+        XCTAssertEqual(home.state.favorites.sortBy, .mostPlayed)
+        XCTAssertNil(home.state.favorites.lastPlayed)
+        let counts = home.state.favorites.songs.map { home.state.favorites.timesPlayed?[$0.tab.tabId] ?? 0 }
+        XCTAssertGreaterThan(counts.first ?? 0, 0)
+        XCTAssertEqual(counts, counts.sorted(by: >))
+        XCTAssertFalse(home.state.popular.sortOptions.contains(.mostPlayed))
+
+        store.settings.keepPlayHistory = false
+        XCTAssertEqual(home.state.favorites.sortBy, .dateAdded)
+        XCTAssertNil(home.state.favorites.timesPlayed)
+    }
+
+    func testAFavoriteSaysHowOftenItWasPlayed() {
+        XCTAssertEqual(L.timesPlayed(12), "Played 12 times in the past year")
+        XCTAssertEqual(L.timesPlayed(1), "Played 1 time in the past year")
+        XCTAssertEqual(L.timesPlayed(0), "No recorded plays")
     }
 
     func testAFavoriteSaysWhenItWasLastPlayed() {

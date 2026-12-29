@@ -77,6 +77,15 @@ struct LaunchArguments {
         }
     }
 
+    /// `-viewMode lyricsOnly|chordMap`: show tabs this way
+    var viewMode: TabViewMode? {
+        switch value(after: "-viewMode") {
+        case "lyricsOnly": .lyricsOnly
+        case "chordMap": .chordMap
+        default: nil
+        }
+    }
+
     /// `-fitSong`: the fakes fit songs on the page
     var fitsSong: Bool { has("-fitSong") }
 

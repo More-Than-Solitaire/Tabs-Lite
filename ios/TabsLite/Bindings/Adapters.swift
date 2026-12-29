@@ -212,6 +212,7 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func removeFavorite(entry: SharedStubs.PlaylistEntry) { kotlin.removeFavorite(entry: entry.kotlin) }
     // it only throws when the refresh indicator is cancelled; the fetch itself carries on
     func refreshPopular() async { try? await kotlin.refreshPopular() }
+    func loadMorePopular() { kotlin.loadMorePopular() }
     func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
     func clearSongSelection() { kotlin.clearSongSelection() }
     func createPlaylistForSelectedSongs(title: String, description: String) { kotlin.createPlaylistForSelectedSongs(title: title, description: description) }
@@ -361,6 +362,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onFitSongOnPageChange(fit: Bool) { kotlin.onFitSongOnPageChange(fit: fit) }
     func onFitTextSize(fontSizeSp: Double?) { kotlin.onFitTextSize(fontSizeSp: fontSizeSp.map { KotlinFloat(float: Float($0)) }) }
     func onCompactSpacingChange(compact: Bool) { kotlin.onCompactSpacingChange(compact: compact) }
+    func onViewModeChange(mode: SharedStubs.TabViewMode) { kotlin.onViewModeChange(mode: mode.sameCase(in: Shared.TabViewMode.self)) }
     func onImmersiveModeChange(immersive: Bool) { kotlin.onImmersiveModeChange(immersive: immersive) }
     func onInstrumentSelected(instrument: SharedStubs.Instrument) { kotlin.onInstrumentSelected(instrument: instrument.sameCase(in: Shared.Instrument.self)) }
     func onTuningSelected(tuning: SharedStubs.ChordTuning) { kotlin.onTuningSelected(tuning: tuning.kotlin) }
