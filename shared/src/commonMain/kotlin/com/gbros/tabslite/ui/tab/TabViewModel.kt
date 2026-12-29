@@ -74,6 +74,7 @@ import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.KeyCalculator
 import com.gbros.tabslite.data.tab.KeyChoice
 import com.gbros.tabslite.data.tab.KeyChoices
 import com.gbros.tabslite.data.tab.TabContentBlock
@@ -423,6 +424,8 @@ data class TabUiState(
     val transpose: Int = 0,
     /** The key the tab is shown in and the keys it's easier in, or null until its content is known or if it has no chords */
     val keys: KeyChoices? = null,
+    /** Works out the key with any capo, or null until the tab's content is known or if it has neither a key nor chords */
+    val keyCalculator: KeyCalculator? = null,
     /** Whether the tab is in Favorites, as the user last set it */
     val isFavorite: Boolean = false,
     /** The song's versions, in the version menu's sections: this tab's kind first */
@@ -862,6 +865,8 @@ class TabViewModel(
         val simplified: Boolean,
         /** [TabUiState.keys] */
         val keys: KeyChoices?,
+        /** [TabUiState.keyCalculator] */
+        val keyCalculator: KeyCalculator?,
     )
 
     /** What the content shown is worked out from */
@@ -909,7 +914,9 @@ class TabViewModel(
         val simplified = simplify?.let { TabContent.simplify(transposedText, it) }
         val text = simplified?.text ?: transposedText
         val keys = KeyChoices.of(content, key, capo, transpose, useFlats, simplify)
-        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null, keys)
+        // the chords as written, since simplified ones say less about the key
+        val keyCalculator = KeyCalculator.of(content, key, capo, transpose, useFlats)
+        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null, keys, keyCalculator)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The tab's content as the user's view mode shows it */
@@ -1177,6 +1184,7 @@ class TabViewModel(
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
                 keys = shown?.whole?.keys,
+                keyCalculator = shown?.whole?.keyCalculator,
                 isFavorite = isFavorite,
                 versionGroups = versions.groups,
                 versionMarks = versions.marks,
