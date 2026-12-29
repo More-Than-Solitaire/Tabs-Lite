@@ -2,6 +2,9 @@ package com.gbros.tabslite.ui.tab
 
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.common.TabPlace
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -14,6 +17,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.gbros.tabslite.ScreenNavHost
 import com.gbros.tabslite.ui.home.HomeRoute
 import com.gbros.tabslite.ui.playlist.PlaylistRoute
 import com.gbros.tabslite.ui.playlist.navigateToPlaylist
@@ -41,6 +45,9 @@ class TabNavigationTest {
 
     /** The navigation controller, set by [start] */
     private lateinit var nav: NavHostController
+
+    /** Sends the system's Back, set by [startOnTab] */
+    private lateinit var back: OnBackPressedDispatcher
 
     /** Shows a graph of empty home, playlist, search, artist, tab and playlist entry screens, on home */
     private fun start() {
@@ -78,23 +85,54 @@ class TabNavigationTest {
         }
     }.reversed()
 
-    @Test
-    fun goingBackFromATabSlidesItOffTheScreenUnderIt() {
+    /** Shows the app's own NavHost with a tab open over home */
+    private fun startOnTab() {
         compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             nav = rememberNavController()
-            NavHost(nav, startDestination = HomeRoute, popEnterTransition = { enterUnderTab() }) {
+            ScreenNavHost(nav) {
                 composable<HomeRoute> { Box(Modifier.fillMaxSize().testTag("home")) }
-                composable<TabRoute>(popExitTransition = { slideOffScreen() }) { Box(Modifier.fillMaxSize().testTag("tab")) }
+                composable<TabRoute> { Box(Modifier.fillMaxSize().testTag("tab")) }
             }
         }
         go { navigateToTab("t1", TabSource.SEARCH) }
+    }
+
+    /** Fails unless home is in its place at full size, and the tab at full size partly off its side */
+    private fun assertTabSlidingOffHome() {
+        val home = compose.onNodeWithTag("home").fetchSemanticsNode()
+        val tab = compose.onNodeWithTag("tab").fetchSemanticsNode()
+        assertEquals(0f, home.positionInRoot.x)
+        assertTrue(tab.positionInRoot.x > 0f)
+        // a shrunk screen keeps its size but not its bounds
+        assertEquals(home.boundsInRoot.height, tab.boundsInRoot.height)
+    }
+
+    @Test
+    fun theBackArrowSlidesATabOffTheScreenUnderIt() {
+        startOnTab()
 
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { nav.popBackStack() }
         compose.mainClock.advanceTimeBy(150)
 
-        assertEquals(0f, compose.onNodeWithTag("home").fetchSemanticsNode().positionInRoot.x)
-        assertTrue(compose.onNodeWithTag("tab").fetchSemanticsNode().positionInRoot.x > 0f)
+        assertTabSlidingOffHome()
+    }
+
+    @Test
+    fun theSystemsBackSlidesATabOffTheScreenUnderItToo() {
+        startOnTab()
+
+        compose.runOnUiThread {
+            back.dispatchOnBackStarted(BackEventCompat(0f, 100f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(200f, 100f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.waitForIdle()
+        assertTabSlidingOffHome()
+
+        compose.runOnUiThread { back.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(listOf("home"), backStack())
     }
 
     @Test

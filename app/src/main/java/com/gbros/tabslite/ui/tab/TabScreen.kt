@@ -64,8 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import com.gbros.tabslite.ui.common.SCREEN_FADE_MS
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.navigation.NavBackStackEntry
@@ -211,15 +209,17 @@ private inline fun <reified T : Any> NavController.navigateReplacingCurrent(rout
     }
 }
 
-/** How the screen Back returns to comes in: there from the start under a tab, which slides off it, and faded in from the others */
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enterUnderTab(): EnterTransition {
-    val from = initialState.destination
-    return if (from.hasRoute<TabRoute>() || from.hasRoute<PlaylistEntryRoute>()) EnterTransition.None else fadeIn(tween(SCREEN_FADE_MS))
-}
+/** Whether the screen being left is a tab */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.leavesTab(): Boolean =
+    initialState.destination.let { it.hasRoute<TabRoute>() || it.hasRoute<PlaylistEntryRoute>() }
 
-/** How the tab screen goes when the user goes back, a back gesture dragging it: off to the side, showing the screen under it, rather than see-through over it */
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOffScreen(): ExitTransition =
-    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(SLIDE_MS))
+/** How the screen Back returns to comes in from a tab: there from the start, as the tab slides off it. Null from other screens. */
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enterUnderTab(): EnterTransition? =
+    if (leavesTab()) EnterTransition.None else null
+
+/** How the tab screen goes when the user goes back, a back gesture dragging it: off to the side, showing the screen under it, rather than see-through over it. Null for other screens. */
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOffScreen(): ExitTransition? =
+    if (leavesTab()) slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(SLIDE_MS)) else null
 
 /** Registers the tab screen, for both tabs opened by ID ([TabRoute]) and playlist entries ([PlaylistEntryRoute]) */
 fun NavGraphBuilder.tabScreen(
@@ -237,7 +237,6 @@ fun NavGraphBuilder.tabScreen(
 ) {
     composable<TabRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN }),
-        popExitTransition = { slideOffScreen() },
     ) { backStackEntry ->
         val route = backStackEntry.toRoute<TabRoute>()
         // without accounts nobody can join a private tab, so an invite link opens like any other link
@@ -262,7 +261,7 @@ fun NavGraphBuilder.tabScreen(
         )
     }
 
-    composable<PlaylistEntryRoute>(popExitTransition = { slideOffScreen() }) { backStackEntry ->
+    composable<PlaylistEntryRoute> { backStackEntry ->
         val route = backStackEntry.toRoute<PlaylistEntryRoute>()
         TabDestination(
             tabId = null,
