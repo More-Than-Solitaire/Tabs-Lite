@@ -20,6 +20,7 @@ import { accountSponsorship, isOnlySponsored, joinNames, longDate, sponsoredUnti
 import { formatTvCode } from '../model/tvCode';
 import { navigate } from '../router';
 import { isIosApp } from '../store/install';
+import { openFeedback } from './components/Feedback';
 import { Modal } from './components/Modal';
 import { Passkeys } from './components/Passkeys';
 import { ManageWebSubscription, PlusPurchase, PRO_PRICE } from './components/PlusPurchase';
@@ -166,6 +167,7 @@ function SignedOut() {
 function SignedIn({ account }: { account: AccountState }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [settingPassword, setSettingPassword] = useState(false);
+  const [showingBenefits, setShowingBenefits] = useState(false);
   const [error, setError] = useState('');
   const e = account.entitlement;
   const { active } = useSponsorships();
@@ -192,7 +194,14 @@ function SignedIn({ account }: { account: AccountState }) {
       <p>Signed in as {account.user?.email ?? account.user?.displayName}</p>
       <div class="card">
         <h2>Tabs Lite Pro</h2>
-        <p>{status}</p>
+        <p>
+          {status}{' '}
+          {account.isPlus && (
+            <button type="button" class="link-button" onClick={() => setShowingBenefits(true)}>
+              What's included
+            </button>
+          )}
+        </p>
         {account.isPlus && <SyncStatusLine />}
         {account.isPlus && (
           <div class="actions">
@@ -206,11 +215,16 @@ function SignedIn({ account }: { account: AccountState }) {
                 Manage Roku subscription
               </a>
             )}
-            <a class="button" href={supportHref}>
-              Contact priority support
-            </a>
             <ManageWebSubscription account={account} />
+            <button type="button" onClick={() => openFeedback({ title: 'Contact priority support' })}>
+              Contact priority support
+            </button>
           </div>
+        )}
+        {account.isPlus && (
+          <p class="hint">
+            Or email <a href={supportHref}>{SUPPORT_EMAIL}</a>
+          </p>
         )}
         {account.plusKnown && !account.isPlus && <PlusBenefits />}
         {account.plusKnown && <PlusPurchase account={account} />}
@@ -233,6 +247,11 @@ function SignedIn({ account }: { account: AccountState }) {
       </div>
       <p class="hint">Signing out keeps the favorites, playlists, tags and saved searches {inThisPlace()}.</p>
       {settingPassword && <PasswordDialog onClose={() => setSettingPassword(false)} />}
+      {showingBenefits && (
+        <Modal title="Tabs Lite Pro" onClose={() => setShowingBenefits(false)}>
+          <PlusBenefits />
+        </Modal>
+      )}
       {confirmingDelete && <DeleteAccountDialog onClose={() => setConfirmingDelete(false)} />}
     </>
   );

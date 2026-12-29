@@ -558,7 +558,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the Tabs Lite Pro account screen
      */
     fun newAccountScreen(): TestAccountScreen {
-        val viewModel = keep(AccountViewModel(account, sponsorships, clock))
+        val viewModel = keep(AccountViewModel(account, sponsorships, feedback, clock, dispatcher))
         return TestAccountScreen(viewModel).also(::open)
     }
 
