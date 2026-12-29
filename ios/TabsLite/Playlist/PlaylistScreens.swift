@@ -125,7 +125,7 @@ struct PlaylistScreen: View {
                 }
                 EditButton()
             }
-            if editMode.isEditing && state.selection.isSelecting {
+            if showsSelectionToolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button(L.s("song_selection_action_clear")) { viewModel.clearSongSelection() }
                     Spacer()
@@ -143,6 +143,7 @@ struct PlaylistScreen: View {
                 }
             }
         }
+        .hidesTabBar(forSelectionToolbar: showsSelectionToolbar)
         .environment(\.editMode, $editMode)
         .onChange(of: state.title, initial: true) { _, newTitle in
             if !titleEdited { title = newTitle }
@@ -229,6 +230,9 @@ struct PlaylistScreen: View {
             descriptionEdited = false
         }
     }
+
+    /// Whether the bottom toolbar for the picked songs is shown
+    private var showsSelectionToolbar: Bool { editMode.isEditing && state.selection.isSelecting }
 
     private var selection: Binding<Set<Int>> {
         Binding(

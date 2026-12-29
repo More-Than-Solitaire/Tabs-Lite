@@ -392,6 +392,24 @@ struct SongSelectionButtons: View {
     }
 }
 
+/// `hidesTabBar(forSelectionToolbar:)`
+private struct SelectionToolbarTabBar: ViewModifier {
+    let isSelecting: Bool
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        // beside a tab (iPad) the tab bar is at the top, and hiding it would move the tab being played
+        content.toolbar(isSelecting && !router.isSplit ? .hidden : .automatic, for: .tabBar)
+    }
+}
+
+extension View {
+    /// Hides the tab bar while the toolbar for picked songs is shown, since iOS 26 draws the tab bar over it
+    func hidesTabBar(forSelectionToolbar isSelecting: Bool) -> some View {
+        modifier(SelectionToolbarTabBar(isSelecting: isSelecting))
+    }
+}
+
 /// What the user ticked and unticked in a list of what one or more songs are in
 struct ChecklistTicks {
     /// The new state of each item the user changed, by ID; one left or put back as it was isn't in it

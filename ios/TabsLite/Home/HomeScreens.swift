@@ -128,7 +128,7 @@ struct SongListScreen: View {
                 }
                 EditButton()
             }
-            if editMode.isEditing && !selectedHere.isEmpty {
+            if showsSelectionToolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button(L.s("song_selection_action_clear")) { viewModel.clearSongSelection() }
                     Spacer()
@@ -148,6 +148,7 @@ struct SongListScreen: View {
                 }
             }
         }
+        .hidesTabBar(forSelectionToolbar: showsSelectionToolbar)
         .environment(\.editMode, $editMode)
         // Favorites and Popular share the ViewModel's selection, so a page's picks end with its edit mode, which
         // ends when the user leaves the page
@@ -231,6 +232,9 @@ struct SongListScreen: View {
     private var selectedHere: Set<Int> {
         state.selection.selectedEntryIds.intersection(songList.songs.map(\.entry.entryId))
     }
+
+    /// Whether the bottom toolbar for the picked songs is shown
+    private var showsSelectionToolbar: Bool { editMode.isEditing && !selectedHere.isEmpty }
 
     /// The list's selection, mirrored to and from the ViewModel's picked entries
     private var selection: Binding<Set<Int>> {
