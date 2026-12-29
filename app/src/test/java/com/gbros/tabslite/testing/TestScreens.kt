@@ -352,9 +352,6 @@ class TestPlaylistScreen internal constructor(
         return file
     }
 
-    /** Tap Stop during an export */
-    fun stopExport() = viewModel.cancelExport()
-
     /** Close the dialog that says how an export went */
     fun closeExport() = viewModel.onExportClosed()
 
