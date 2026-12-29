@@ -301,6 +301,31 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(firstChord, "A")
     }
 
+    func testViewModesKeepEveryBlock() {
+        let store = FakeStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        let blocks = tab.state.content.count
+        XCTAssertEqual(tab.state.availableViewModes, Set(TabViewMode.allCases))
+        tab.onViewModeChange(mode: .lyricsOnly)
+        XCTAssertEqual(tab.state.content.count, blocks)
+        XCTAssertFalse(tab.state.showsChords)
+        XCTAssertTrue(tab.state.content.contains { $0.text.hasPrefix("Amazing grace, how sweet the sound") })
+        XCTAssertFalse(tab.state.content.contains { block in block.spans.contains { $0.kind.isChord } })
+        tab.onViewModeChange(mode: .chordMap)
+        XCTAssertEqual(tab.state.content.count, blocks)
+        XCTAssertTrue(tab.state.showsChords)
+        XCTAssertFalse(tab.state.content.contains { $0.text.contains("Amazing") })
+    }
+
+    func testATabWithoutLyricsIsntShownAsLyrics() {
+        let store = FakeStore()
+        store.settings.viewMode = .lyricsOnly
+        store.tabs["sample-susanna"]?.content = "[tab]{ch:G} {ch:C}[/tab]"
+        let state = FakeTabViewModel(store: store, tabId: "sample-susanna").state
+        XCTAssertEqual(state.viewMode, .default)
+        XCTAssertEqual(state.availableViewModes, [.default, .chordMap])
+    }
+
     func testRemovingAFavoriteAndDeletingAPlaylist() throws {
         let store = FakeStore()
         let home = FakeHomeViewModel(store: store)
