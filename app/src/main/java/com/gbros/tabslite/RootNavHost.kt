@@ -403,7 +403,7 @@ internal fun ScreenNavHost(navController: NavHostController, modifier: Modifier 
         exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
         popEnterTransition = { enterUnderTab() ?: fadeIn(tween(SCREEN_FADE_MS)) },
         popExitTransition = { slideOffScreen() ?: fadeOut(tween(SCREEN_FADE_MS)) },
-        // the system's Back, button or gesture, uses only these, which would otherwise shrink the tab
+        // the system's Back can use these instead, whose defaults shrink the tab
         predictivePopEnterTransition = { edge -> enterUnderTab() ?: DefaultNavTransitions.predictivePopEnterTransition(this, edge) },
         predictivePopExitTransition = { edge -> slideOffScreen() ?: DefaultNavTransitions.predictivePopExitTransition(this, edge) },
         builder = builder,
