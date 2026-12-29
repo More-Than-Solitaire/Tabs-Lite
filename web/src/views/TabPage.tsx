@@ -422,7 +422,11 @@ function TabView({
 
   const tagsAndNote = <TagsAndNote tabId={tab.id} note={note} onTagsClick={actions.chooseTags} />;
   const content = (
-    <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
+    <>
+      {/* on phones they're with the summary */}
+      {!phone && tagsAndNote}
+      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
+    </>
   );
 
   // the chords' rail beside the tab, with `controls` over the tab's end of the screen
@@ -581,7 +585,6 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
-      {tagsAndNote}
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}

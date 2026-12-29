@@ -218,11 +218,11 @@ export function PhoneTab({
           <span>{meta}</span>
           <Icon name="down" />
         </button>
-        {tagsAndNote}
         <div class="tab-key">
           {transposeControl}
           {versionPicker}
         </div>
+        {tagsAndNote}
       </div>
       {status}
       {castMessage}
