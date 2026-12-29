@@ -115,7 +115,7 @@
     <string name="song_not_selected" translation_description="Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked">Not selected</string>
     <string name="playlist_search_label" translation_description="Label of the field on the Playlists page for searching the user's playlists by name">Search playlists</string>
     <string name="playlist_search_no_results" translation_description="Shown on the Playlists page when no playlist matches what the user searched for">No playlists match your search.</string>
-    <string name="playlist_menu_more" translation_description="Screen reader label of the three dot button on a playlist's screen, which opens a menu with Delete and Send feedback">More options</string>
+    <string name="playlist_menu_more" translation_description="Screen reader label of the three dot button on a playlist's screen and the tuner, which opens a menu with options like Delete and Send feedback">More options</string>
     <string name="empty_favorites" translation_description="The text shown on the Favorites page when no songs have been favorited">Select the heart icon on any song to save it offline in this list.</string>
     <string name="empty_popular" translation_description="The text shown on the Popular page when no popular songs have been loaded from the internet (yet).">Today\'s popular songs will load when you\'re connected to the internet.</string>
 
@@ -1035,6 +1035,7 @@
     <string name="tuner_current_tuning" translation_description="Shown under the instrument the tuner is set to, in the list of instruments. %1$s is the tuning's name, %2$s its notes, e.g. Drop D · D A D G B E">%1$s · %2$s</string>
     <string name="tuner_custom_tunings" translation_description="Heading above the list of tunings the user created">Custom tunings</string>
     <string name="message_tuning_deleted" translation_description="Message shown for a few seconds after deleting one of the user's own tunings for the instrument tuner, with an Undo button">Tuning deleted</string>
+    <string name="tuner_action_favorite" translation_description="Screen reader label of the star beside a tuning in the tuner's list of tunings, which is on or off: the tunings with a star are offered on the tuner, to switch between quickly">Favorite tuning</string>
     <string name="tuner_action_create_custom" translation_description="Button to create a new custom tuning">Create custom tuning</string>
     <string name="tuner_action_edit_custom" translation_description="Button to edit a custom tuning">Edit tuning</string>
     <string name="tuner_custom_title_new" translation_description="Title of the dialog for creating a custom tuning">New tuning</string>

@@ -30,10 +30,13 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -113,6 +116,7 @@ fun NavGraphBuilder.tuningPickerScreen(
                 onNavigateBack()
             },
             onDeleteCustomTuning = viewModel::deleteCustomTuning,
+            onToggleFavorite = viewModel::toggleFavorite,
             onUserMessageShown = viewModel::onUserMessageShown,
             onUserMessageAction = viewModel::onUserMessageAction,
         )
@@ -165,6 +169,7 @@ fun TuningPickerScreen(
     onSelectTuning: (Tuning) -> Unit,
     onSaveCustomTuning: (Tuning) -> Unit,
     onDeleteCustomTuning: (Tuning) -> Unit,
+    onToggleFavorite: (Tuning) -> Unit,
     onUserMessageShown: () -> Unit = {},
     onUserMessageAction: (UserMessage.Action) -> Unit = {},
 ) {
@@ -192,6 +197,7 @@ fun TuningPickerScreen(
                 onCreateCustom = { if (state.isPlus) { editingTuningId = null; editorInstrument = instrument } else proNeeded = R.string.message_custom_tuning_pro_needed },
                 onEditCustom = { editingTuningId = it.id; editorInstrument = it.instrument },
                 onDeleteCustom = onDeleteCustomTuning,
+                onToggleFavorite = onToggleFavorite,
                 onNavigateToAccount = onNavigateToAccount,
                 modifier = modifier
             )
@@ -326,6 +332,7 @@ private fun TuningList(
     onCreateCustom: () -> Unit,
     onEditCustom: (Tuning) -> Unit,
     onDeleteCustom: (Tuning) -> Unit,
+    onToggleFavorite: (Tuning) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -337,7 +344,8 @@ private fun TuningList(
                 isLocked = !tuning.isAvailable(state.isPlus),
                 useFlats = state.useFlats,
                 notation = state.notation,
-                onClick = { onSelectTuning(tuning) }
+                onClick = { onSelectTuning(tuning) },
+                trailing = { FavoriteStar(tuning, state, onToggleFavorite) }
             )
         }
 
@@ -360,6 +368,7 @@ private fun TuningList(
                 onClick = { onSelectTuning(tuning) },
                 trailing = {
                     Row {
+                        FavoriteStar(tuning, state, onToggleFavorite)
                         if (state.isPlus) {
                             IconButton(onClick = { onEditCustom(tuning) }) {
                                 Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.tuner_action_edit_custom))
@@ -393,6 +402,16 @@ private fun TuningList(
             }
         }
         bottomInsetSpacer()
+    }
+}
+
+/** The star that has the tuner offer [tuning]; nothing for a tuning that can't be used without Pro */
+@Composable
+private fun FavoriteStar(tuning: Tuning, state: TuningPickerUiState, onToggle: (Tuning) -> Unit) {
+    if (!state.canFavorite(tuning)) return
+    val isFavorite = tuning.id in state.favoriteIds
+    IconToggleButton(checked = isFavorite, onCheckedChange = { onToggle(tuning) }) {
+        Icon(if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = stringResource(R.string.tuner_action_favorite))
     }
 }
 
@@ -444,10 +463,11 @@ private fun TuningRow(
     )
 }
 
-/** A picker state with a Guitar tuning selected and one custom tuning, for the previews */
+/** A picker state with a Guitar tuning selected, a favorite and one custom tuning, for the previews */
 private val previewState = TuningPickerUiState(
     selected = TuningPresets.forInstrument(TunerInstrument.Guitar)[1],
     customTunings = listOf(Tuning("custom_1", TunerInstrument.Guitar, listOf(40, 45, 50, 55, 59, 62), isPlus = true, customName = "Double drop D")),
+    favoriteIds = setOf(TuningPresets.GUITAR_STANDARD.id),
 )
 
 /** [TuningPickerScreen] with [state], for the previews */
@@ -463,6 +483,7 @@ private fun TuningPickerForPreview(state: TuningPickerUiState) {
             onSelectTuning = {},
             onSaveCustomTuning = {},
             onDeleteCustomTuning = {},
+            onToggleFavorite = {},
         )
     }
 }

@@ -800,6 +800,12 @@ class TestTunerScreen internal constructor(
     @Suppress("MissingPermission")
     fun startListening() = viewModel.startListening()
 
+    /** Tap the chip of the starred [tuning] */
+    fun tapFavorite(tuning: Tuning) = viewModel.selectFavorite(tuning)
+
+    /** Send feedback from the menu */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
+
     /** Set the reference pitch of A4, in Hz (Pro only) */
     fun setA4(hz: Double) = viewModel.setA4(hz)
 
@@ -840,6 +846,9 @@ class TestTuningPickerScreen internal constructor(
      * Save a custom tuning from the editor (a new one has a blank id)
      */
     fun saveCustomTuning(tuning: Tuning) = viewModel.saveCustomTuning(tuning)
+
+    /** Tap the star beside [tuning] */
+    fun tapStar(tuning: Tuning) = viewModel.toggleFavorite(tuning)
 
     /** Delete the custom [tuning] */
     fun deleteCustomTuning(tuning: Tuning) = viewModel.deleteCustomTuning(tuning)

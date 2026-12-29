@@ -139,7 +139,7 @@ class IosViewModels(
     )
 
     /** The tuner screen's ViewModel */
-    fun tuner(): TunerViewModel = TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput())
+    fun tuner(): TunerViewModel = TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput(), app.feedback)
 
     /** The tuning picker's ViewModel, showing [instrument]'s tunings, or the list of instruments if null */
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)

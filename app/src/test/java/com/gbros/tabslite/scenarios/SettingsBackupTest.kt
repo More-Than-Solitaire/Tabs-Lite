@@ -89,6 +89,7 @@ class SettingsBackupTest {
             setPageTurnerMode(PageTurnerMode.LineDown)
             setCustomTunings(listOf(myTuning))
             setTunerTuningId(myTuning.id)
+            setFavoriteTuningIds(listOf("guitar12_standard", myTuning.id, "guitar_standard"))
             setTunerMode(TunerMode.Chromatic)
             setTunerA4Hz(432.0)
             setTunerHaptics(false)
@@ -309,6 +310,7 @@ class SettingsBackupTest {
                     pageTurnerMode = defaults.pageTurnerMode,
                     customTunings = emptyList(),
                     tunerTuningId = null,
+                    favoriteTuningIds = listOf("guitar12_standard", "guitar_standard"),
                     tunerA4Hz = defaults.tunerA4Hz,
                 ),
                 savedSettings(),
@@ -347,6 +349,15 @@ class SettingsBackupTest {
         import(backupWith(""""customTunings":[{"id":"custom_1","instrument":"guitar","name":"Mine","strings":[38,45,50,55,59,62]}]"""))
 
         assertEquals(listOf(own, myTuning), savedSettings().customTunings)
+    }
+
+    @Test
+    fun favoriteTuningsAreAddedToTheDevicesOwn() = onNewDevice {
+        runBlocking { settings.setFavoriteTuningIds(listOf("bass_standard", "guitar_standard")) }
+
+        import(backupWith(""""favoriteTunings":["guitar_standard","guitar12_standard","custom_gone",5]"""))
+
+        assertEquals(listOf("bass_standard", "guitar_standard", "guitar12_standard"), savedSettings().favoriteTuningIds)
     }
 
     @Test

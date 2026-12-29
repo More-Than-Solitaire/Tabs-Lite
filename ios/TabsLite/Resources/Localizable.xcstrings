@@ -9344,7 +9344,7 @@
       }
     },
     "playlist_menu_more": {
-      "comment": "Screen reader label of the three dot button on a playlist's screen, which opens a menu with Delete and Send feedback",
+      "comment": "Screen reader label of the three dot button on a playlist's screen and the tuner, which opens a menu with options like Delete and Send feedback",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14173,6 +14173,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit tuning"
+          }
+        }
+      }
+    },
+    "tuner_action_favorite": {
+      "comment": "Screen reader label of the star beside a tuning in the tuner's list of tunings, which is on or off: the tunings with a star are offered on the tuner, to switch between quickly",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite tuning"
           }
         }
       }

@@ -647,7 +647,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(settings, account, microphone, speaker, audioDispatcher = dispatcher))
+        val viewModel = keep(TunerViewModel(settings, account, microphone, speaker, feedback, audioDispatcher = dispatcher, ioDispatcher = dispatcher))
         return TestTunerScreen(viewModel).also(::open)
     }
 
