@@ -1051,6 +1051,8 @@ public struct AccountUiState: Hashable, Sendable {
     public var passkeysFailed = false
     public var isBusy = false
     public var errorMessage: String? = nil
+    /// Whether feedback was sent, until `onUserMessageShown`
+    public var userMessage: UserMessage? = nil
     public init() {}
 }
 

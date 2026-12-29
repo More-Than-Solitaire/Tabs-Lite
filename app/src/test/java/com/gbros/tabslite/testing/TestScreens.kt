@@ -610,6 +610,9 @@ class TestAccountScreen internal constructor(
      */
     fun dismissError() = viewModel.dismissError()
 
+    /** Write [message] to priority support and tap Send */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
+
     /**
      * Tap Sign in with Google and pick the account the device offers
      */

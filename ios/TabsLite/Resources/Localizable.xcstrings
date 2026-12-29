@@ -2,7 +2,7 @@
   "sourceLanguage": "en",
   "strings": {
     "account_action_contact_support": {
-      "comment": "Button that emails Tabs Lite Pro priority support",
+      "comment": "Button that opens a form for writing to Tabs Lite Pro priority support, and that form's title",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -21,6 +21,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete account"
+          }
+        }
+      }
+    },
+    "account_action_email_support": {
+      "comment": "Link under the Contact priority support button that writes an email instead. %1$@ is the email address.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or email %1$@"
           }
         }
       }
@@ -11906,7 +11918,7 @@
       }
     },
     "sponsor_notice_whats_included": {
-      "comment": "Button in the dialog that says someone gave this user Tabs Lite Pro: lists what Pro adds",
+      "comment": "Button that lists what Tabs Lite Pro adds, in the dialog that says someone gave this user Pro and on the account screen of a user who has it",
       "extractionState": "manual",
       "localizations": {
         "en": {
