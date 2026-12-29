@@ -383,7 +383,7 @@ final class MainFlowsUITests: XCTestCase {
         launch("-chordCalibration", "calibrating", "-route", "tabslite://tab/sample-amazing-grace")
         allowMicrophoneIfAsked()
         XCTAssertTrue(text(containing: "Now: G").waitForExistence(timeout: Self.wait), "the calibration panel isn't shown")
-        let chord = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'C' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+        let chord = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'C' AND (elementType == %lu OR elementType == %lu)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
         XCTAssertTrue(chord.waitForExistence(timeout: Self.wait), "the tab's chords can't be tapped")
         chord.tap()
         XCTAssertTrue(text(containing: "Now: C").waitForExistence(timeout: Self.wait), "the tap didn't move the position")
