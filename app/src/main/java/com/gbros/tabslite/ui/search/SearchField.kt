@@ -49,19 +49,19 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.filter.SearchText
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 
-/** How far a chip reaches past its text on each side; [CHIP_SPACING] makes room for it */
+/** How far a chip reaches past its text on each side; [SPACE_SCALE] makes room for it */
 private val CHIP_PADDING = 4.dp
 
-/** Added to a space beside a chip, so the chips of neighboring words don't touch */
-private val CHIP_SPACING = 8.sp
+/** How much wider a space beside a chip is, so neighboring chips don't touch; letter spacing would end up partly inside the next chip */
+private const val SPACE_SCALE = 3f
 
 /** How long to wait to give up the focus once the bar closes, in ms; Material's own field waits as long for the closing animation */
 private const val CLEAR_FOCUS_DELAY_MS = 100L
@@ -167,7 +167,7 @@ private class SearchChips(
             addStyle(SpanStyle(color = if (part.exclude) excludeContent else content), part.start, part.end)
             if (part.scope != null || part.exclude) addStyle(SpanStyle(fontWeight = FontWeight.Bold), part.start, part.valueStart)
             for (space in listOf(part.start - 1, part.end)) {
-                if (space in 0..<length) addStyle(SpanStyle(letterSpacing = CHIP_SPACING), space, space + 1)
+                if (space in 0..<length) addStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = SPACE_SCALE)), space, space + 1)
             }
         }
     }
