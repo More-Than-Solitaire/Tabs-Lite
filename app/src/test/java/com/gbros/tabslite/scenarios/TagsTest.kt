@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.favoritesIn
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.filter.FilterGroup
 import com.gbros.tabslite.data.filter.FilterValue
@@ -8,7 +9,6 @@ import com.gbros.tabslite.data.tag.TagRepository.Change
 import com.gbros.tabslite.data.tag.TagRepository.NewTag
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
-import com.gbros.tabslite.testing.TestHomeScreen
 import com.gbros.tabslite.testing.TestSearchScreen
 import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
@@ -45,12 +45,6 @@ class TagsTest {
         return screen.state.shown().tagChecklist.onAll.map { it.name }
     }
 
-    /** The names of the favorites shown */
-    private fun TestApp.shownIn(home: TestHomeScreen): List<String> {
-        settle()
-        return home.state.shown().favorites.songs.map { it.tab.songName }.sorted()
-    }
-
     /** The ID of the tag called [name] */
     private fun TestApp.tagId(name: String): Int = newManageTags().also { settle() }.idOf(name)
 
@@ -85,7 +79,7 @@ class TagsTest {
         settle()
         assertTrue(FilterGroup.Tags in home.state.shown().favorites.filter!!.options)
         home.toggleFavoritesFilter(FilterValue.WithTag(tagId("Campfire")))
-        assertEquals(listOf("Wonderwall"), shownIn(home))
+        assertEquals(listOf("Wonderwall"), favoritesIn(home).sorted())
 
         // only this device is searched
         backend.failure = FakeTabsBackend.Failure.Offline
@@ -134,7 +128,7 @@ class TagsTest {
         val wonderwall = addSong("Wonderwall", true, "Campfire")
         newTabScreen(wonderwall).also { settle() }.tapFavorite()
         settle()
-        assertEquals(emptyList<String>(), shownIn(newHome()))
+        assertEquals(emptyList<String>(), favoritesIn(newHome()).sorted())
         assertEquals(listOf("Wonderwall"), foundIn(newSearch("", setOf(tagId("Campfire")))))
     }
 
@@ -156,7 +150,7 @@ class TagsTest {
         manage.delete("Easy")
         settle()
         assertEquals(listOf("Bonfire"), tagsOf(wonderwall))
-        assertEquals(listOf("Creep", "Wonderwall"), shownIn(newHome()))
+        assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(newHome()).sorted())
     }
 
     @Test
@@ -202,9 +196,9 @@ class TagsTest {
         home.openFavoritesFilter()
         settle()
         home.toggleFavoritesFilter(FilterValue.WithTag(tagId("Campfire")))
-        assertEquals(listOf("Wonderwall"), shownIn(home))
+        assertEquals(listOf("Wonderwall"), favoritesIn(home).sorted())
         newManageTags().also { settle() }.delete("Campfire")
-        assertEquals(listOf("Creep", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home).sorted())
         assertTrue(home.state.shown().favorites.filter!!.picked.isEmpty())
     }
 

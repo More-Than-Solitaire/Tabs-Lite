@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.cast
 
+import com.gbros.tabslite.testing.withRecordedReports
 import com.gbros.tabslite.testing.FakeCastTransport
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -128,7 +129,7 @@ class CastRepositoryTest {
     }
 
     @Test
-    fun aSessionHasAnIdThatOutlivesReconnectingAndGoesToTheTv() = withRecordedTags { reports ->
+    fun aSessionHasAnIdThatOutlivesReconnectingAndGoesToTheTv() = withRecordedReports { reports ->
         runTest {
             val ids = mutableListOf("first", "second")
             val cast = CastRepository(transport, backgroundScope + UnconfinedTestDispatcher(testScheduler), newSessionId = { ids.removeAt(0) })

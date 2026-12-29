@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.testing.withRecordedReports
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SongRequestType
@@ -7,13 +8,10 @@ import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.utilities.AccessDeniedException
-import com.gbros.tabslite.utilities.ErrorReporter
-import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.test.runTest
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,12 +51,6 @@ class BridgedTabsBackendTest {
         "contributor" to mapOf("user_id" to "0", "username" to ""),
         "content" to "[ch]G[/ch] Amazing grace",
     )
-
-    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
-    @AfterTest
-    fun stopReporting() {
-        ErrorReports.reporter = ErrorReporter.None
-    }
 
     @Test
     fun chordsWithNoShapesAreEmpty() = runTest {
@@ -480,28 +472,24 @@ class BridgedTabsBackendTest {
         (query.filter as? FirestoreFilter.And)?.filters?.any { it is FirestoreFilter.Or } == true
 
     @Test
-    fun aPassingFailureOfTheCombinedQueryOnlyAffectsThatFetch() = runTest {
-        uid = "u1"
-        var failCombined = true
-        firestore.queryResult = { query ->
-            if (failCombined && isCombinedQuery(query)) {
-                failCombined = false
-                throw FirebaseBridgeException("DEADLINE_EXCEEDED", "timed out")
+    fun aPassingFailureOfTheCombinedQueryOnlyAffectsThatFetch() = withRecordedReports { reports ->
+        runTest {
+            uid = "u1"
+            var failCombined = true
+            firestore.queryResult = { query ->
+                if (failCombined && isCombinedQuery(query)) {
+                    failCombined = false
+                    throw FirebaseBridgeException("DEADLINE_EXCEEDED", "timed out")
+                }
+                FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1"))), isFromCache = false)
             }
-            FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1"))), isFromCache = false)
-        }
-        val reported = mutableListOf<String>()
-        ErrorReports.reporter = object : ErrorReporter {
-            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) { reported += error.toString() }
-            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) { reported += message }
-        }
+            assertEquals("t1", backend.fetchTabs(listOf("t1")).single().tabId)
+            firestore.queries.clear()
+            backend.fetchTabs(listOf("t1"))
 
-        assertEquals("t1", backend.fetchTabs(listOf("t1")).single().tabId)
-        firestore.queries.clear()
-        backend.fetchTabs(listOf("t1"))
-
-        assertTrue(isCombinedQuery(firestore.queries.first().first), "the combined query is tried again: ${firestore.queries}")
-        assertEquals(emptyList(), reported)
+            assertTrue(isCombinedQuery(firestore.queries.first().first), "the combined query is tried again: ${firestore.queries}")
+            assertEquals(emptyList(), reports.exceptions + reports.warnings)
+        }
     }
 
     @Test

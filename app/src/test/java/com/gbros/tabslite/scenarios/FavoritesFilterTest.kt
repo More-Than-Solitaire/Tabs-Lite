@@ -1,10 +1,10 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.favoritesIn
 import com.gbros.tabslite.data.filter.FilterGroup
 import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.testing.TestApp
-import com.gbros.tabslite.testing.TestHomeScreen
 import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -29,32 +29,26 @@ class FavoritesFilterTest {
         tab.tabId
     }
 
-    /** The names of the favorites shown */
-    private fun TestApp.shownIn(home: TestHomeScreen): List<String> {
-        settle()
-        return home.state.shown().favorites.songs.map { it.tab.songName }
-    }
-
     @Test
     fun typingFindsFavoritesAndClosingShowsThemAllAgain() = app.scenario {
         addSongs("Wonderwall", "Creep")
         val home = newHome()
         home.sortFavorites(SortBy.Name)
         home.openFavoritesFilter()
-        assertEquals(listOf("Creep", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home))
 
         home.setFavoritesFilterText("artist:wond")
-        assertEquals(listOf("Wonderwall"), shownIn(home))
+        assertEquals(listOf("Wonderwall"), favoritesIn(home))
         val filter = home.state.shown().favorites.filter!!
         assertEquals(1 to 2, filter.shownCount to filter.totalCount)
 
         home.closeFavoritesFilter()
-        assertEquals(listOf("Creep", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home))
         assertNull(home.state.shown().favorites.filter)
 
         // opened again, it starts empty
         home.openFavoritesFilter()
-        assertEquals(listOf("Creep", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home))
     }
 
     @Test
@@ -69,13 +63,13 @@ class FavoritesFilterTest {
 
         home.openFavoritesFilter()
         home.toggleFavoritesFilter(FilterValue.InPlaylist(campfire))
-        assertEquals(listOf("Creep"), shownIn(home))
+        assertEquals(listOf("Creep"), favoritesIn(home))
         val filter = home.state.shown().favorites.filter!!
         assertEquals("Campfire" to 1, filter.moreInPlaylist?.let { it.title to it.count })
 
         // a playlist that's deleted stops filtering, as it couldn't be unpicked
         home.deletePlaylist(home.state.shown().playlists.single())
-        assertEquals(2, shownIn(home).size)
+        assertEquals(2, favoritesIn(home).size)
         assertTrue(home.state.shown().favorites.filter!!.picked.isEmpty())
     }
 
@@ -99,11 +93,11 @@ class FavoritesFilterTest {
         home.pickSong("Creep")
         home.openFavoritesFilter()
         home.setFavoritesFilterText("wonderwall")
-        assertEquals(listOf("Wonderwall"), shownIn(home))
+        assertEquals(listOf("Wonderwall"), favoritesIn(home))
         assertTrue(home.state.shown().selection.canRemove)
 
         home.removePickedSongs()
         home.clearFavoritesFilter()
-        assertEquals(listOf("Wonderwall"), shownIn(home))
+        assertEquals(listOf("Wonderwall"), favoritesIn(home))
     }
 }

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.songsIn
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.playlistOf
@@ -27,9 +28,6 @@ class AddSongsToPlaylistTest {
         newTabScreen(tab.tabId).tapFavorite()
         settle()
     }
-
-    /** The song names the playlist screen shows for [playlistId], in order. */
-    private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     /** The names of the songs picked in Favorites and Popular on [home]. */
     private fun TestApp.pickedSongs(home: TestHomeScreen): List<String> {

@@ -2,13 +2,10 @@ package com.gbros.tabslite.data.firebase
 
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
-import com.gbros.tabslite.utilities.ErrorReporter
-import com.gbros.tabslite.utilities.ErrorReports
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -18,12 +15,6 @@ class BridgedRemotePlaylistStoreTest {
     private val firestore = FakeFirestoreBridge()
     /** The [BridgedRemotePlaylistStore] under test */
     private val store = BridgedRemotePlaylistStore(firestore)
-
-    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
-    @AfterTest
-    fun stopReporting() {
-        ErrorReports.reporter = ErrorReporter.None
-    }
 
     /** A query snapshot of [count] playlists, `p1` up to `p<count>`, owned by `u1` */
     private fun playlists(count: Int, isFromCache: Boolean = false) =

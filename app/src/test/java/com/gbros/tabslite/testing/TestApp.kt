@@ -1,5 +1,7 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
@@ -874,6 +876,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** Closes every screen and the database after each test */
     private fun stop() {
         UsageMetrics.sink = MetricsSink.None
+        ErrorReports.reporter = ErrorReporter.None
         openScreens.forEach { it.stopObserving() }
         openScreens.clear()
         viewModelStores.forEach { it.clear() }

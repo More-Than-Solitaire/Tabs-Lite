@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.songsIn
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.playlistOf
 import org.junit.Assert.assertEquals
@@ -14,9 +15,6 @@ class PlaylistsTest {
     /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
-
-    /** The song names the playlist screen shows for [playlistId], in order. */
-    private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     @Test
     fun searchingPlaylistsShowsOnlyTheMatchingOnes() = app.scenario {

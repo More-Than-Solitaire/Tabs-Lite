@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.join
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.SharingRules
@@ -59,15 +60,6 @@ class SharingTest {
         val link = screen.state.shown().inviteLink
         assertNotNull(link)
         return playlist to link!!
-    }
-
-    /** Joins through [link] as the signed-in account, typing [name] if given; returns the join status. */
-    private fun TestApp.join(link: String, name: String? = null): JoinStatus {
-        val sheet = newJoin(link)
-        sheet.state.shown()
-        if (name != null) sheet.typeName(name)
-        sheet.join()
-        return sheet.state.shown().status
     }
 
     @Test
