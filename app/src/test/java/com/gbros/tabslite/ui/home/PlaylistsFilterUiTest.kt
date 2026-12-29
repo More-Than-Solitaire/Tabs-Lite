@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
@@ -37,9 +38,13 @@ class PlaylistsFilterUiTest {
     /** What Home asked its ViewModel to find */
     private var query by mutableStateOf("")
 
+    /** The system's Back */
+    private lateinit var back: OnBackPressedDispatcher
+
     /** Shows the Playlists page with [playlists] */
     private fun showPlaylists(playlists: List<Playlist>) {
         compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             AppTheme {
                 val items = playlists.filter { query in it.title }.map(PlaylistsItem::OfPlaylist)
                 HomeScreen(
@@ -78,8 +83,7 @@ class PlaylistsFilterUiTest {
         showPlaylists(listOf(playlist(1, "Campfire")))
         compose.onNodeWithText("Filter").performClick()
         compose.onNodeWithContentDescription("Search playlists").performTextInput("x")
-        Espresso.closeSoftKeyboard()
-        Espresso.pressBack()
+        compose.runOnIdle { back.onBackPressed() }
         compose.onNodeWithContentDescription("Search playlists").assertDoesNotExist()
         assertEquals("", query)
     }
