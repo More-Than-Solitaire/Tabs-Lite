@@ -35,11 +35,30 @@ extension SharedStubs.ChordQuality {
     var commonness: SharedStubs.ChordCommonness { kotlin.commonness.sameCase(in: SharedStubs.ChordCommonness.self) }
 }
 
-extension SharedStubs.ChordCustomization {
-    /// Whether this customization keeps `quality` at a simplify level
-    func keeps(_ quality: SharedStubs.ChordQuality, level: Int) -> Bool {
-        let levelKeeps = Shared.ChordProfile.companion.forLevel(level: Int32(level)).kept
-            .contains(quality.sameCase(in: Shared.ChordQuality.self))
-        return quality == .major || added.contains(quality) || (levelKeeps && !removed.contains(quality))
+/// How a tab is laid out in landscape and on an iPad, in points
+enum TabPageLayout {
+    private static let kotlin = Shared.TabPageLayout.shared
+
+    /// Whether the space is landscape, which remembers whether the chords are pinned apart from portrait
+    static func isLandscape(_ space: CGSize) -> Bool { kotlin.isLandscape(widthDp: Float(space.width), heightDp: Float(space.height)) }
+
+    /// Whether pinned chords go down the side rather than in a row across the top
+    static func chordsInRail(_ space: CGSize) -> Bool { kotlin.chordsInRail(widthDp: Float(space.width), heightDp: Float(space.height)) }
+
+    /// How many chords across the rail is until the user chooses its width, in a `space` of this size
+    static func chordRailColumns(space: CGSize, oneColumnHeight: CGFloat, availableHeight: CGFloat) -> Int {
+        let most = kotlin.maxChordRailColumns(smallestScreenWidthDp: Float(min(space.width, space.height)))
+        return Int(kotlin.chordRailColumns(maxColumns: most, oneColumnHeight: Int32(oneColumnHeight), availableHeight: Int32(availableHeight)))
+    }
+
+    /// The most chords across the user can make the rail, at least 1
+    static func widestChordRail(availableWidth: CGFloat, chordWidth: CGFloat, gap: CGFloat, chordCount: Int) -> Int {
+        Int(kotlin.widestChordRail(availableWidth: Float(availableWidth), chordWidth: Float(chordWidth), gap: Float(gap), chordCount: Int32(chordCount)))
+    }
+
+    /// How many chords across the rail becomes when its edge is dragged `distance` outwards (negative makes it narrower);
+    /// 0 is dragged shut, which unpins them
+    static func draggedChordRailColumns(startColumns: Int, distance: CGFloat, columnWidth: CGFloat, widest: Int) -> Int {
+        Int(kotlin.draggedChordRailColumns(startColumns: Int32(startColumns), distance: Float(distance), columnWidth: Float(columnWidth), widest: Int32(widest)))
     }
 }

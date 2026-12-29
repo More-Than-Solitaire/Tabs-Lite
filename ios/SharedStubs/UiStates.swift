@@ -337,7 +337,12 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
     /// 0 (beginner) to 4 (every chord as written)
     public var level = 4
     public var customize = false
-    public var customization = ChordCustomization()
+    /// Kotlin's: the kinds of chord the customize options show as kept: the level's, with a Pro user's changes on top
+    public var kept = Set(ChordQuality.allCases)
+    /// Kotlin's: whether those options show slash chords' bass notes as kept
+    public var keepsBass = true
+    /// Kotlin's: whether those options show repeated chords as kept
+    public var keepsRepeats = true
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, customizing is hidden
     public var proAvailable = true
