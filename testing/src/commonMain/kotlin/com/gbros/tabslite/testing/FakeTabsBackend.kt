@@ -187,6 +187,19 @@ class FakeTabsBackend : TabsBackend {
         return tab
     }
 
+    /** Put [online] online in place of every tab there is, with their IDs, songs and artists as they are; songs without a tab stay */
+    @Synchronized
+    fun replaceTabs(online: List<Tab>) {
+        tabs.clear()
+        for (tab in online) {
+            tabs[tab.tabId] = tab
+            artists[tab.artistId] = tab.artistName
+            songs.getOrPut(tab.songId) {
+                SongRequestType(song_id = tab.songId, song_name = tab.songName, artist_name = tab.artistName, artist_id = tab.artistId, status = "approved")
+            }
+        }
+    }
+
     /**
      * Put a private tab online, written in the app by the user with [author] and readable only by
      * [readers] (the author always among them)

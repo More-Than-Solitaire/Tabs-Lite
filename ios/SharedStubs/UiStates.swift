@@ -823,7 +823,7 @@ public struct TextSelection: Hashable, Sendable {
 /// shows that staff as text to type in instead. `revision` goes up when the ViewModel changed the content or
 /// selection itself, rather than taking in what was typed.
 public struct DocumentEditorState: Hashable, Sendable {
-    public var content = EditorContent.fromMarkup("")
+    public var content = EditorContent.empty
     public var selection: DocSelection? = nil
     /// The chord the bar can change, move or delete, as the cursor was put at it; nil while typing. Deleting the letter
     /// under it deletes it too.

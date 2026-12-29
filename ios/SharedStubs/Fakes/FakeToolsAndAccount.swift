@@ -324,10 +324,16 @@ public final class FakeTabPdfRenderer: TabPdfRenderer {
 public final class FakeViewModelFactory: ViewModelFactory {
     public let store: FakeStore
     public let services: PlatformServices
+    /// Opens the tab editor, which isn't faked in Swift; nil where there's none
+    private let makeEditor: MakeEditor?
 
-    public init(store: FakeStore = .shared, services: PlatformServices = FakeViewModelFactory.fakeServices()) {
+    /// Makes the tab editor's ViewModel, as `createTab` does without a file to import
+    public typealias MakeEditor = (_ songId: String?, _ tabId: String?, _ editTabId: String?, _ editOwn: Bool, _ songQuery: String?, _ draft: String?) -> any CreateTabViewModeling
+
+    public init(store: FakeStore = .shared, services: PlatformServices = FakeViewModelFactory.fakeServices(), makeEditor: MakeEditor? = nil) {
         self.store = store
         self.services = services
+        self.makeEditor = makeEditor
     }
 
     public static func fakeServices(pdf: TabPdfRenderer = FakeTabPdfRenderer()) -> PlatformServices {
@@ -344,7 +350,10 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
     public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId, loadDelay: .milliseconds(300)) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
-    public func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling { FakeCreateTabViewModel(store: store, songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery, draft: draft) }
+    public func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
+        guard let makeEditor else { preconditionFailure("The Apple TV app, which has no tab editor, is the only one that makes these without one") }
+        return makeEditor(songId, tabId, editTabId, editOwn, songQuery, draft)
+    }
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }
     public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }

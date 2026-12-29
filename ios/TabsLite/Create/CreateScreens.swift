@@ -35,6 +35,11 @@ struct CreateTabContentScreen: View {
     /// Whether something about this tab or draft shows above the editor, which the guide's and the fix's cards leave the room to
     private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.declinedReason != nil }
 
+    /// The section of the tab's first staff of tablature, or nil if it has none or is still loading
+    private var loadedStaff: Int? {
+        state.tabLoad == .done ? state.editor.content.sections.firstIndex { $0.kind == .staff } : nil
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if !state.isSignedIn {
@@ -179,12 +184,14 @@ struct CreateTabContentScreen: View {
             if state.editor.fretPadOpen { withAnimation { detailsExpanded = false } }
         }
         .task {
-            // CI screenshots: open the fret pad on the first staff of tablature
-            if LaunchArguments.current.openFretPad, let staff = state.editor.content.sections.firstIndex(where: { $0.kind == .staff }) {
-                viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
-            }
-            if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
             if LaunchArguments.current.sheet == .tabGuide { showingGuide = true }
+        }
+        .onChange(of: state.canChangeSong, initial: true) {
+            if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
+        }
+        // CI screenshots: open the fret pad on the first staff of tablature, once the tab has loaded
+        .onChange(of: loadedStaff, initial: true) { _, staff in
+            if LaunchArguments.current.openFretPad, let staff { viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4) }
         }
         .onAppear {
             guard openReview, !openedReview else { return }
@@ -384,10 +391,12 @@ private struct TuningChoiceSheet: View {
     }
 }
 
+#if DEBUG
 #Preview("New tab") {
-    NavigationStack { CreateTabContentScreen(viewModel: FakeCreateTabViewModel(songId: nil, songQuery: "amazing")) }.environment(Router())
+    NavigationStack { CreateTabContentScreen(viewModel: SampleEditor.shared.open(songId: nil, songQuery: "amazing")) }.environment(Router())
 }
 
 #Preview("New version") {
-    NavigationStack { CreateTabContentScreen(viewModel: FakeCreateTabViewModel(songId: "song-amazing-grace", tabId: "sample-amazing-grace")) }.environment(Router())
+    NavigationStack { CreateTabContentScreen(viewModel: SampleEditor.shared.open(songId: "song-amazing-grace", tabId: "sample-amazing-grace")) }.environment(Router())
 }
+#endif

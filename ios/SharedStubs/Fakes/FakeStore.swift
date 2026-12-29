@@ -72,8 +72,6 @@ public final class FakeStore {
     /// The tabs opened on this device
     public var visits = FakeStore.sampleVisits()
     public var settings = FakeSettings()
-    /// `EditorClipboard`: the text copied last in any tab editor, or nil if it had no chords
-    public var copiedText: CopiedText? = nil
     /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
     /// The signed in account is an admin
@@ -122,8 +120,6 @@ public final class FakeStore {
     public var customTunings: [Tuning] = [
         Tuning(id: "custom-1", instrument: .guitar, strings: [38, 45, 50, 55, 59, 62], isPlus: true, customName: "Double drop D"),
     ]
-    /// Songs created on the create song screen, which have no tabs yet
-    public var newSongs: [String: (name: String, artist: String)] = [:]
     private var nextEntryId = 1
     private var nextPlaylistId = 100
 
