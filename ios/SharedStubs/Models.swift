@@ -73,6 +73,8 @@ public struct Tab: Identifiable, Hashable, Sendable {
     public static let statusPending = "pending"
     /// `Tab.STATUS_REJECTED`
     public static let statusRejected = "rejected"
+    /// `status` of a tab that was taken down, which only admins see
+    public static let statusTakedown = "takedown"
 
     public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", instrument: String = "", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "", readers: [String] = []) {
         self.tabId = tabId
@@ -460,6 +462,10 @@ public enum FontStyle: String, CaseIterable, Hashable, Sendable { case mono, mod
 
 /// `com.gbros.tabslite.data.AutoscrollMode`
 public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case timed, followChords }
+
+/// `com.gbros.tabslite.audio.SeekPrecision`: how the player told chord following where they are: tapped the chord,
+/// tapped near it, or scrolled there
+public enum SeekPrecision: String, CaseIterable, Hashable, Sendable { case exact, near, scrolled }
 
 /// `com.gbros.tabslite.ui.tab.NoteState`: whether the user's note on a tab has loaded
 public enum NoteState: String, CaseIterable, Hashable, Sendable { case loading, loaded, failed }

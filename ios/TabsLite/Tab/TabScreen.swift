@@ -373,7 +373,8 @@ struct TabScreen: View {
                     onBlockFrames: { [followChords, castSync] in
                         followChords.blockFrames = $0
                         castSync.blockFrames = $0
-                    }
+                    },
+                    onFollowTap: state.wantsMicrophone ? { followFrom($0, $1) } : nil
                 )
                 Spacer(minLength: 96)
             }
@@ -392,7 +393,13 @@ struct TabScreen: View {
         )
         .safeAreaInset(edge: .top, spacing: 0) {
             if chordsPinned && !chordsInRail {
-                PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
+                PinnedChordsStrip(chords: state.chords, availableHeight: space.height) {
+                    viewModel.onChordClick(chord: $0)
+                } onRowsChange: {
+                    viewModel.onPinnedChordRowsChange(rows: $0)
+                } onUnpin: {
+                    viewModel.onChordsPinnedToggled(pinChords: false, landscape: landscape)
+                }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -440,6 +447,14 @@ struct TabScreen: View {
                 TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, expanded: $remoteExpanded)
             }
         }
+    }
+
+    /// Moves chord following to the chord at or near a tap on the tab
+    private func followFrom(_ position: TabTextPosition, _ precision: SeekPrecision) {
+        // offsets in the lyrics alone aren't those of the chords, so a tap there goes to the block's first chord
+        let offset = state.viewMode == .lyricsOnly ? 0 : position.offset
+        guard let event = state.chordSequence.eventAt(blockIndex: position.block, charOffset: offset) else { return }
+        viewModel.onFollowPositionTapped(eventIndex: event.index, precision: precision)
     }
 
     /// The autoscroll button and its speed slider

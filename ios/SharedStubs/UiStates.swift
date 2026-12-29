@@ -388,6 +388,8 @@ public struct TabChordsUiState: Hashable, Sendable {
     public var pinnedInLandscape = true
     /// How many chords wide the user made the pinned chords in landscape, or nil until they choose
     public var pinnedColumns: Int?
+    /// How many rows tall the user made the pinned chords in portrait, or nil until they choose, which is one
+    public var pinnedRows: Int?
     public var pinnedVariations: [ChordVariation] = []
     public var pinnedPianoChords: [PianoChordVoicing] = []
     public var simplify = SimplifyChordsUiState()
@@ -569,6 +571,24 @@ public struct VersionGroup: Hashable, Sendable, Identifiable {
     public init(kind: NewTabKind, versions: [Tab]) { self.kind = kind; self.versions = versions }
 }
 
+/// `ui.tab.VersionMarks`: what the user has to do with a version of a song
+public struct VersionMarks: Hashable, Sendable {
+    /// The user wrote it
+    public var isOwn: Bool
+    /// It's in Favorites
+    public var isFavorite: Bool
+    /// It's in at least one of the user's playlists
+    public var inPlaylist: Bool
+    /// Moderators answered about it, and the user hasn't seen that yet
+    public var hasNewResponse: Bool
+    public init(isOwn: Bool = false, isFavorite: Bool = false, inPlaylist: Bool = false, hasNewResponse: Bool = false) {
+        self.isOwn = isOwn
+        self.isFavorite = isFavorite
+        self.inPlaylist = inPlaylist
+        self.hasNewResponse = hasNewResponse
+    }
+}
+
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
@@ -592,6 +612,8 @@ public struct TabUiState: Hashable, Sendable {
     public var isCopyFromPhone = false
     /// The song's versions, in the version menu's sections: this tab's kind first
     public var versionGroups: [VersionGroup] = []
+    /// What the user has to do with the versions, by tab ID; one they have nothing to do with may be missing
+    public var versionMarks: [String: VersionMarks] = [:]
     /// The user's drafts of versions of this song and changes to its tabs, last edited first, for the version menu
     public var drafts: [DraftSummary] = []
     public var playlist: TabPlaylistUiState? = nil

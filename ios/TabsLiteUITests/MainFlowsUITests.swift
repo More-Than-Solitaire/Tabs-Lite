@@ -309,6 +309,51 @@ final class MainFlowsUITests: XCTestCase {
         waitForExpectations(timeout: Self.wait)
     }
 
+    /// Dragging the edge of the chords pinned above the tab makes them more rows tall
+    func testPinnedChordsAreResizedInPortrait() throws {
+        // an iPad in the simulator can be in either orientation, and there's room for more rows
+        try XCTSkipIf(isPad)
+        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace")
+        let handle = app.descendants(matching: .any).matching(identifier: "pinned-chords-height").firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: Self.wait), "the pinned chords aren't above the tab")
+        XCTAssertEqual(handle.value as? String, "1 row")
+
+        // a chord and the space below it are 100 points
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 100)))
+        expectation(for: NSPredicate(format: "value == %@", "2 rows"), evaluatedWith: handle)
+        waitForExpectations(timeout: Self.wait)
+        keepScreenshot("pinned-chords-two-rows")
+
+        // dragged shut, they're unpinned
+        let edge = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        edge.press(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: -210)))
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: handle)
+        waitForExpectations(timeout: Self.wait)
+    }
+
+    /// While following chords, a tap on a chord goes there, and a long press lists the line's chords to open
+    func testTappingAChordMovesTheFollowedPosition() throws {
+        // the panel covers less of an iPad, whose tab is laid out otherwise
+        try XCTSkipIf(isPad)
+        launch("-chordCalibration", "calibrating", "-route", "tabslite://tab/sample-amazing-grace")
+        allowMicrophoneIfAsked()
+        XCTAssertTrue(text(containing: "Now: G").waitForExistence(timeout: Self.wait), "the calibration panel isn't shown")
+        let chord = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'C' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+        XCTAssertTrue(chord.waitForExistence(timeout: Self.wait), "the tab's chords can't be tapped")
+        chord.tap()
+        XCTAssertTrue(text(containing: "Now: C").waitForExistence(timeout: Self.wait), "the tap didn't move the position")
+        XCTAssertTrue(text(containing: "Long press a chord").waitForExistence(timeout: Self.wait), "nothing says how to open a chord")
+        keepScreenshot("follow-tapped-chord")
+
+        chord.press(forDuration: 1.5)
+        let chart = app.collectionViews.buttons["D"].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: Self.wait), "the long press didn't list the line's chords")
+        keepScreenshot("follow-chord-menu")
+        chart.tap()
+        XCTAssertTrue(app.navigationBars["D"].waitForExistence(timeout: Self.wait), "the chord's chart didn't open")
+    }
+
     /// Opening a sheet lays the tab out again, which must not go on forever
     func testASheetOpensOverThePinnedChordsInLandscape() throws {
         try XCTSkipIf(isPad)

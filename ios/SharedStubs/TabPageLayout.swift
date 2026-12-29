@@ -31,4 +31,21 @@ public enum TabPageLayout {
         // halves round up, as Kotlin's roundToInt does
         min(max(Int((Double(startColumns) + distance / columnWidth + 0.5).rounded(.down)), 0), max(widest, 1))
     }
+
+    /// The most rows the user can make the chords pinned in portrait: as many as fit, but no more than the tab has chords
+    public static func tallestPinnedChords(availableHeight: Double, rowHeight: Double, gap: Double, chordCount: Int) -> Int {
+        widestChordRail(availableWidth: availableHeight, chordWidth: rowHeight, gap: gap, chordCount: chordCount)
+    }
+
+    /// How many chords go across each of `rows` rows, at least 1; only the last row can have fewer
+    public static func pinnedChordsPerRow(rows: Int, chordCount: Int) -> Int {
+        let rows = max(rows, 1)
+        return max((chordCount + rows - 1) / rows, 1)
+    }
+
+    /// How many rows the pinned chords become when their edge is dragged `distance` down (negative makes them shorter),
+    /// 0 if dragged shut, which unpins them. `rowHeight` includes the gap.
+    public static func draggedPinnedChordRows(startRows: Int, distance: Double, rowHeight: Double, tallest: Int) -> Int {
+        draggedChordRailColumns(startColumns: startRows, distance: distance, columnWidth: rowHeight, widest: tallest)
+    }
 }

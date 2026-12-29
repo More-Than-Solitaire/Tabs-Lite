@@ -226,6 +226,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func startListening()
     func stopListening()
     func onFollowPositionSet(eventIndex: Int)
+    /// The player tapped a chord of `TabUiState.chordSequence`, or near it, to say they're there
+    func onFollowPositionTapped(eventIndex: Int, precision: SeekPrecision)
     /// Tells chord following the last chord on screen (nil if unknown), which it won't move past
     func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?)
     /// The user tapped the button of a message that had `UserMessage.action`
@@ -272,6 +274,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// Pin or unpin the chords in `landscape` or portrait, which each remember their own choice
     func onChordsPinnedToggled(pinChords: Bool, landscape: Bool)
     func onPinnedChordColumnsChange(columns: Int)
+    /// Makes the pinned chords `rows` rows tall in portrait, in every tab
+    func onPinnedChordRowsChange(rows: Int)
     func onSimplifyOpened()
     func onSimplifyLevelChange(level: Int)
     func onSimplifyCustomizeToggled(customize: Bool)

@@ -119,6 +119,16 @@ public final class FakeTabViewModel: TabViewModeling {
         let shownKind = NewTabKind.of(tab.tabType, instrumentId: tab.instrument)
         state.versionGroups = ([shownKind] + NewTabKind.allCases.filter { $0 != shownKind })
             .compactMap { kind in kinds[kind].map { VersionGroup(kind: kind, versions: $0) } }
+        let answered = Set(store.newResponses.map(\.tabId))
+        let listed = Set(store.entries.filter { $0.playlistId != Playlist.favoritesPlaylistId }.map(\.tabId))
+        state.versionMarks = Dictionary(uniqueKeysWithValues: versions.map { version in
+            (version.tabId, VersionMarks(
+                isOwn: store.isSignedIn && version.contributorUserName == "you",
+                isFavorite: store.isFavorite(version.tabId),
+                inPlaylist: listed.contains(version.tabId),
+                hasNewResponse: answered.contains(version.tabId)
+            ))
+        })
         state.drafts = store.drafts.filter { $0.songId == tab.songId }
         if let entryId, let entry = store.entry(entryId) {
             state.playlist = TabPlaylistUiState(title: store.playlist(entry.entry.playlistId)?.title ?? "", nextEntryId: entry.entry.nextEntryId, previousEntryId: entry.entry.prevEntryId)
@@ -157,6 +167,7 @@ public final class FakeTabViewModel: TabViewModeling {
         chords.pinnedInPortrait = settings.pinChords
         chords.pinnedInLandscape = settings.pinChordsInLandscape
         chords.pinnedColumns = settings.pinnedChordColumns
+        chords.pinnedRows = settings.pinnedChordRows
         let names = chordNames
         if instrument == .piano {
             chords.pinnedPianoChords = names.compactMap { SampleChords.pianoVoicings(chord: $0).first }
@@ -361,6 +372,13 @@ public final class FakeTabViewModel: TabViewModeling {
         if calibration != nil { moveCalibration(to: eventIndex) } else { currentChordIndex = eventIndex }
     }
 
+    public func onFollowPositionTapped(eventIndex: Int, precision: SeekPrecision) {
+        onFollowPositionSet(eventIndex: eventIndex)
+        guard precision == .exact, !store.settings.chordFollowTapTipShown else { return }
+        store.settings.chordFollowTapTipShown = true
+        userMessage = UserMessage(.messageChordFollowTapTip)
+    }
+
     public func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) {}
 
     public func onUserMessageAction(action: UserMessage.Action) {
@@ -503,6 +521,7 @@ public final class FakeTabViewModel: TabViewModeling {
         if landscape { store.settings.pinChordsInLandscape = pinChords } else { store.settings.pinChords = pinChords }
     }
     public func onPinnedChordColumnsChange(columns: Int) { store.settings.pinnedChordColumns = columns }
+    public func onPinnedChordRowsChange(rows: Int) { store.settings.pinnedChordRows = rows }
     public func onSimplifyOpened() {}
     public func onSimplifyLevelChange(level: Int) {
         store.settings.chordSimplifyLevel = min(max(level, 0), 4)

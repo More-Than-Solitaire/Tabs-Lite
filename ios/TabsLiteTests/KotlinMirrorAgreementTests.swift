@@ -33,6 +33,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.PlaylistsSortBy.self, SharedStubs.PlaylistsSortBy.self)
         assertSameCases(Shared.Recent.self, SharedStubs.Recent.self)
         assertSameCases(Shared.ReviewOutcome.self, SharedStubs.ReviewOutcome.self)
+        assertSameCases(Shared.SeekPrecision.self, SharedStubs.SeekPrecision.self)
         assertSameCases(Shared.SearchTextButton.self, SharedStubs.SearchTextButton.self)
         assertSameCases(Shared.SongGenre.self, SharedStubs.SongGenre.self)
         assertSameCases(Shared.SortBy.self, SharedStubs.SortBy.self)
@@ -162,6 +163,50 @@ final class KotlinMirrorAgreementTests: XCTestCase {
                 Int(kotlin.draggedChordRailColumns(startColumns: 2, distance: Float(distance), columnWidth: 100, widest: 4)),
                 "\(distance)"
             )
+            XCTAssertEqual(
+                SharedStubs.TabPageLayout.draggedPinnedChordRows(startRows: 2, distance: distance, rowHeight: 100, tallest: 3),
+                Int(kotlin.draggedPinnedChordRows(startRows: 2, distance: Float(distance), rowHeight: 100, tallest: 3)),
+                "\(distance)"
+            )
+        }
+        for count in [0, 1, 5, 7] {
+            for height in [0.0, 100, 211, 212, 500] {
+                XCTAssertEqual(
+                    SharedStubs.TabPageLayout.tallestPinnedChords(availableHeight: height, rowHeight: 100, gap: 12, chordCount: count),
+                    Int(kotlin.tallestPinnedChords(availableHeight: Float(height), rowHeight: 100, gap: 12, chordCount: Int32(count))),
+                    "\(height) \(count)"
+                )
+            }
+            for rows in 0...4 {
+                XCTAssertEqual(
+                    SharedStubs.TabPageLayout.pinnedChordsPerRow(rows: rows, chordCount: count),
+                    Int(kotlin.pinnedChordsPerRow(rows: Int32(rows), chordCount: Int32(count))),
+                    "\(rows) \(count)"
+                )
+            }
+        }
+    }
+
+    func testTheChordAtATapIsKotlins() {
+        let places = [(1, 0), (1, 9), (3, 4)]
+        let kotlin = Shared.ChordSequence(
+            events: places.enumerated().map { index, place in
+                Shared.ChordEvent(
+                    index: Int32(index), blockIndex: Int32(place.0), charOffset: Int32(place.1), name: "G",
+                    root: 7, pitchClasses: [KotlinInt(int: 7)], line: Int32(place.0)
+                )
+            },
+            sectionStarts: []
+        )
+        let mirror = SharedStubs.ChordSequence(kotlin)
+        for block in 0...4 {
+            for offset in [0, 4, 8, 9, 20] {
+                XCTAssertEqual(
+                    mirror.eventAt(blockIndex: block, charOffset: offset)?.index,
+                    kotlin.eventAt(blockIndex: Int32(block), charOffset: Int32(offset)).map { Int($0.index) },
+                    "\(block) \(offset)"
+                )
+            }
         }
     }
 

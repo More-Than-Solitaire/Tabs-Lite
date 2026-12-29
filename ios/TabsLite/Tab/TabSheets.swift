@@ -146,6 +146,7 @@ struct TabHeader: View {
                 VersionList(
                     groups: state.versionGroups,
                     currentId: tab.tabId,
+                    marks: state.versionMarks,
                     onPick: { version in
                         showingVersions = false
                         if version.tabId != tab.tabId { onVersion(version) }

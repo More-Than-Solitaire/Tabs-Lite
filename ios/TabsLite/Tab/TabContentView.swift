@@ -30,6 +30,9 @@ struct TabContentView: View {
     var fitsTablature = false
     /// Where each block is in the `TabContentView.coordinateSpace`, for following chords (`FollowChordsScroller`)
     var onBlockFrames: (([Int: CGRect]) -> Void)? = nil
+    /// Set while following chords: a chord (`.exact`) or the text near one was tapped, to follow from there. Chords
+    /// then open from the menu a long press on their line shows.
+    var onFollowTap: ((TabTextPosition, SeekPrecision) -> Void)? = nil
     @Environment(\.openURL) private var openURL
 
     /// The coordinate space `onBlockFrames` reports in: name the scroll view's content with it
@@ -51,7 +54,12 @@ struct TabContentView: View {
         }
         .onPreferenceChange(BlockFramesKey.self) { frames in onBlockFrames?(frames) }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.followsTaps, onFollowTap != nil)
         .environment(\.openURL, OpenURLAction { url in
+            if let onFollowTap, let position = TabLineLayout.position(in: url) {
+                onFollowTap(position, TabLineLayout.chordName(in: url) == nil ? .near : .exact)
+                return .handled
+            }
             if let chord = TabLineLayout.chordName(in: url) {
                 onChordClick(chord, TabLineLayout.chordOriginal(in: url))
                 return .handled
@@ -77,13 +85,13 @@ struct TabContentView: View {
             // a VStack, so the block is one view for its frame (`onBlockFrames`)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { line, content in
-                    LyricLine(line: content, font: textFont, chordFont: chordFont, notation: notation)
+                    LyricLine(line: content, block: index, font: textFont, chordFont: chordFont, notation: notation)
                         .id(FollowAnchor(block: index, line: line))
                 }
             }
         } else {
             // plain text wraps as one Text, so its lines can't be told apart
-            PlainBlock(block: block, font: textFont, notation: notation)
+            PlainBlock(block: block, index: index, font: textFont, notation: notation)
                 .id(FollowAnchor(block: index, line: 0))
         }
     }
@@ -108,7 +116,7 @@ private struct MonospacedBlock: View {
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { line, content in
-                    MonospacedLine(line: content, font: font, notation: notation)
+                    MonospacedLine(line: content, block: index, font: font, characterWidth: Self.characterWidth(fits ? fittedSize : size), notation: notation)
                         .id(FollowAnchor(block: index, line: line))
                 }
             }
@@ -120,10 +128,13 @@ private struct MonospacedBlock: View {
     private var fittedSize: CGFloat {
         let longest = lines.map { max($0.text.trimmingCharacters(in: .newlines).count, chordRowLength($0)) }.max() ?? 0
         guard width > 0, longest > 0 else { return size }
-        // every character is as wide as the others
-        let character = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: size, weight: .regular)]).width
         // a little less, so rounding doesn't cut off the last one
-        return min(size, size * width / (character * CGFloat(longest)) * 0.98)
+        return min(size, size * width / (Self.characterWidth(size) * CGFloat(longest)) * 0.98)
+    }
+
+    /// How wide every character is at a font size
+    private static func characterWidth(_ size: CGFloat) -> CGFloat {
+        ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: size, weight: .regular)]).width
     }
 
     private func chordRowLength(_ line: TabLine) -> Int {
@@ -134,7 +145,10 @@ private struct MonospacedBlock: View {
 /// A line of tablature or a chord chart, with its chords on a row above it, column for column
 private struct MonospacedLine: View {
     let line: TabLine
+    /// The index of the block it's in
+    let block: Int
     let font: Font
+    let characterWidth: CGFloat
     let notation: ChordNotation
 
     var body: some View {
@@ -153,6 +167,8 @@ private struct MonospacedLine: View {
                     .lineLimit(1)
             }
         }
+        .followsFrom(block: block) { line.offset(ofColumn: Int($0.x / characterWidth)) }
+        .chordCharts(line.chords, notation: notation)
     }
 
     /// The dots under the row's simplified chords, each after as many spaces as the row has before it
@@ -174,11 +190,13 @@ private struct MonospacedLine: View {
     private var chordRow: AttributedString {
         var row = AttributedString()
         var length = 0
-        for chord in TabLineLayout.chordRow(line.chords, display: notation.display) {
+        // in the row a chord can be to the right of its place in the text, which is where to follow from
+        for (chord, placed) in zip(TabLineLayout.chordRow(line.chords, display: notation.display), line.chords.sorted { $0.column < $1.column }) {
             row += AttributedString(String(repeating: " ", count: max(chord.column - length, 0)))
             length = max(chord.column, length)
             var name = AttributedString(notation.display(chord.name))
-            name.link = TabLineLayout.chordURL(chord.name, original: chord.original)
+            let position = TabTextPosition(block: block, offset: line.offset(ofColumn: placed.column))
+            name.link = TabLineLayout.chordURL(chord.name, original: chord.original, at: position)
             #if os(tvOS)
             // tvOS doesn't color links
             name.foregroundColor = .accentColor
@@ -206,6 +224,8 @@ private struct MonospacedLine: View {
 /// move right where they'd run into each other, and the word takes up as much room as its chords.
 private struct LyricLine: View {
     let line: TabLine
+    /// The index of the block it's in
+    let block: Int
     let font: Font
     let chordFont: Font
     let notation: ChordNotation
@@ -213,14 +233,16 @@ private struct LyricLine: View {
     var body: some View {
         if TabLineLayout.isSectionHeader(line.text) {
             Text(line.text).font(font.weight(.semibold)).foregroundStyle(.secondary)
+                .followsFrom(block: block) { _ in line.start }
         } else {
             let words = TabLineLayout.words(line)
+            let starts = words.reduce(into: [line.start]) { $0.append($0[$0.count - 1] + $1.text.utf16.count) }
             let hasChords = words.contains { !$0.chords.isEmpty }
             FlowLayout(spacing: 0, lineSpacing: 2) {
-                ForEach(Array(words.enumerated()), id: \.offset) { _, word in
+                ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                     VStack(alignment: .leading, spacing: 0) {
                         if !word.chords.isEmpty {
-                            WordChords(word: word, font: font, chordFont: chordFont, notation: notation)
+                            WordChords(word: word, position: TabTextPosition(block: block, offset: starts[index]), font: font, chordFont: chordFont, notation: notation)
                         } else if hasChords {
                             Text("\u{00A0}").font(chordFont)
                         }
@@ -228,8 +250,12 @@ private struct LyricLine: View {
                         Text(word.text.replacingOccurrences(of: " ", with: "\u{00A0}")).font(font)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // the word's end, so a tap on a word with a chord over its middle follows from that chord
+                    .followsFrom(block: block) { _ in starts[index] + word.lastOffset }
                 }
             }
+            .followsFrom(block: block) { _ in line.offset(ofColumn: line.text.count) }
+            .chordCharts(line.chords, notation: notation)
         }
     }
 }
@@ -240,6 +266,8 @@ private struct LyricLine: View {
 /// chords clear of it. Chords too wide for the line wrap instead.
 private struct WordChords: View {
     let word: LyricWord
+    /// Where the word starts
+    let position: TabTextPosition
     let font: Font
     let chordFont: Font
     let notation: ChordNotation
@@ -285,7 +313,8 @@ private struct WordChords: View {
         // a link would take the remote's focus, one chord at a time
         Text(notation.display(wordChord.name)).font(chordFont).foregroundStyle(Color.accentColor)
         #else
-        Link(destination: TabLineLayout.chordURL(wordChord.name, original: wordChord.original)) {
+        let chordPosition = TabTextPosition(block: position.block, offset: position.offset + word.offset(of: wordChord))
+        Link(destination: TabLineLayout.chordURL(wordChord.name, original: wordChord.original, at: chordPosition)) {
             Text(notation.display(wordChord.name)).font(chordFont).simplifiedChordDots(wordChord.original != nil)
         }
         .accessibilityLabel(notation.display(wordChord.name))
@@ -301,27 +330,47 @@ private struct WordChords: View {
 /// Text outside `[tab]` sections, wrapping normally, with inline chords and links
 private struct PlainBlock: View {
     let block: TabContentBlock
+    /// The block's index
+    let index: Int
     let font: Font
     let notation: ChordNotation
+    @State private var height: CGFloat = 0
 
     var body: some View {
         if TabLineLayout.isSectionHeader(block.text) {
             Text(block.text).font(font.weight(.semibold)).foregroundStyle(.secondary)
+                .followsFrom(block: index) { _ in 0 }
         } else {
-            #if os(tvOS)
-            Text(attributed).font(font)
-            #else
-            if #available(iOS 18.0, *), pieces.contains(where: \.simplified) {
-                pieces.reduce(Text(verbatim: "")) { text, piece in
-                    text + (piece.simplified ? Text(piece.text).customAttribute(SimplifiedChordMark()) : Text(piece.text))
-                }
-                .font(font)
-                .textRenderer(SimplifiedChordRenderer())
-            } else {
-                Text(attributed).font(font)
-            }
-            #endif
+            text
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { height = $0 }
+                // wrapped text doesn't say which letter was tapped, so go by how far down it is
+                .followsFrom(block: index) { height > 0 ? Int(CGFloat(block.text.utf16.count) * $0.y / height) : 0 }
+                .chordCharts(chords, notation: notation)
         }
+    }
+
+    /// The block's chords in order, by their place in its text
+    private var chords: [ChordPlacement] {
+        block.spans.compactMap { span in
+            if case .chord(let name, _, let original) = span.kind { return ChordPlacement(column: span.start, name: name, original: original) }
+            return nil
+        }
+    }
+
+    @ViewBuilder private var text: some View {
+        #if os(tvOS)
+        Text(attributed).font(font)
+        #else
+        if #available(iOS 18.0, *), pieces.contains(where: \.simplified) {
+            pieces.reduce(Text(verbatim: "")) { text, piece in
+                text + (piece.simplified ? Text(piece.text).customAttribute(SimplifiedChordMark()) : Text(piece.text))
+            }
+            .font(font)
+            .textRenderer(SimplifiedChordRenderer())
+        } else {
+            Text(attributed).font(font)
+        }
+        #endif
     }
 
     /// The text in one string. iOS 17 can't draw dots of our own in text that wraps, so it gets the system's.
@@ -349,7 +398,7 @@ private struct PlainBlock: View {
         for (start, end, name, original) in chordSpans.sorted(by: { $0.0 < $1.0 }) where start >= cursor && end <= utf16.count {
             pieces.append((linked(String(decoding: utf16[cursor..<start], as: UTF16.self), lines: lines), false))
             var chord = AttributedString(notation.display(name))
-            chord.link = TabLineLayout.chordURL(name, original: original)
+            chord.link = TabLineLayout.chordURL(name, original: original, at: TabTextPosition(block: index, offset: start))
             #if os(tvOS)
             // tvOS doesn't color links
             chord.foregroundColor = .accentColor
@@ -381,7 +430,88 @@ private struct PlainBlock: View {
     }
 }
 
+private struct FollowsTapsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether taps on the tab say where the player is (`TabContentView.onFollowTap`)
+    fileprivate var followsTaps: Bool {
+        get { self[FollowsTapsKey.self] }
+        set { self[FollowsTapsKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// While following chords, a tap follows from the offset in block `block` that `offset` gives for its location.
+    /// Links in the view still get their own taps.
+    @ViewBuilder fileprivate func followsFrom(block: Int, offset: @escaping (CGPoint) -> Int) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        modifier(FollowTapTarget(block: block, offset: offset))
+        #endif
+    }
+
+    /// While following chords, when a tap doesn't open them, a long press lists `chords` to open
+    @ViewBuilder fileprivate func chordCharts(_ chords: [ChordPlacement], notation: ChordNotation) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        modifier(ChordChartsMenu(chords: chords, notation: notation))
+        #endif
+    }
+}
+
 #if !os(tvOS)
+/// `View.followsFrom`
+private struct FollowTapTarget: ViewModifier {
+    let block: Int
+    let offset: (CGPoint) -> Int
+    @Environment(\.followsTaps) private var followsTaps
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            // turned off with the mask, since adding and removing the gesture would lose tablature's sideways scroll
+            .gesture(
+                SpatialTapGesture().onEnded { tap in
+                    openURL(TabLineLayout.positionURL(TabTextPosition(block: block, offset: offset(tap.location))))
+                },
+                including: followsTaps ? .all : .subviews
+            )
+    }
+}
+
+/// `View.chordCharts`
+private struct ChordChartsMenu: ViewModifier {
+    let chords: [ChordPlacement]
+    let notation: ChordNotation
+    @Environment(\.followsTaps) private var followsTaps
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        // with nothing in it, there's no menu
+        content.contextMenu {
+            if followsTaps {
+                ForEach(distinct, id: \.self) { chord in
+                    // a link with no position opens the chord
+                    Button { openURL(TabLineLayout.chordURL(chord.name, original: chord.original)) } label: {
+                        Label(notation.display(chord.name), systemImage: "guitars")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Each different chord once, in order
+    private var distinct: [ChordPlacement] {
+        var seen = Set<String>()
+        return chords.filter { seen.insert($0.name).inserted }
+    }
+}
+
 /// Dots across the bottom of a simplified chord's name, spaced to start and end with it: the system's dotted underline
 /// has a fixed spacing, which looks like a dash and a dot under a narrow letter
 private struct SimplifiedChordDots: Shape {

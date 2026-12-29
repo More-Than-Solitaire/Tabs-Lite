@@ -126,6 +126,33 @@ final class TabLineLayoutTests: XCTestCase {
         XCTAssertEqual(TabLineLayout.chordOriginal(in: TabLineLayout.chordURL("D", original: "D/F#")), "D/F#")
     }
 
+    func testChordLinksSayWhereTheyAre() {
+        let position = TabTextPosition(block: 2, offset: 17)
+        let chord = TabLineLayout.chordURL("G/B", original: "G7/B", at: position)
+        XCTAssertEqual(TabLineLayout.position(in: chord), position)
+        XCTAssertEqual(TabLineLayout.chordName(in: chord), "G/B")
+        XCTAssertEqual(TabLineLayout.position(in: TabLineLayout.positionURL(position)), position)
+        XCTAssertNil(TabLineLayout.chordName(in: TabLineLayout.positionURL(position)))
+        XCTAssertNil(TabLineLayout.position(in: TabLineLayout.chordURL("G/B")))
+        XCTAssertNil(TabLineLayout.position(in: URL(string: "https://tabslite.com?block=1&offset=2")!))
+    }
+
+    /// Chords are followed by UTF-16 offsets in the block, but drawn by the characters of a line
+    func testColumnsTurnIntoOffsetsInTheBlock() {
+        let lines = TabLineLayout.lines(TabContentBlock(text: "🎸 one\ntwo", spans: [], tab: true))
+        XCTAssertEqual(lines[0].offset(ofColumn: 1), 2)
+        XCTAssertEqual(lines[1].start, 7)
+        XCTAssertEqual(lines[1].offset(ofColumn: 2), 9)
+        XCTAssertEqual(lines[1].offset(ofColumn: 50), 10)
+    }
+
+    /// A tap on a word follows from the last chord on it, and not from the next word's
+    func testAWordsLastOffsetIsAfterItsChords() {
+        XCTAssertEqual(LyricWord(text: "Amazing", chords: [WordChord(offset: 1, name: "G")]).lastOffset, 6)
+        XCTAssertEqual(LyricWord(text: "me", chords: [WordChord(offset: 2, name: "D")]).lastOffset, 2)
+        XCTAssertEqual(LyricWord(text: "").lastOffset, 0)
+    }
+
     func testSectionHeaders() {
         XCTAssertTrue(TabLineLayout.isSectionHeader("[Chorus]"))
         XCTAssertFalse(TabLineLayout.isSectionHeader("[a] and [b]"))
@@ -561,6 +588,39 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertNil(tab.state.chords.pinnedColumns)
         tab.onPinnedChordColumnsChange(columns: 3)
         XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-scarborough").state.chords.pinnedColumns, 3)
+    }
+
+    func testTheHeightOfThePinnedChordsAppliesToEveryTab() {
+        let store = FakeStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertNil(tab.state.chords.pinnedRows)
+        tab.onPinnedChordRowsChange(rows: 2)
+        XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-scarborough").state.chords.pinnedRows, 2)
+    }
+
+    func testVersionsAreMarkedWithWhatTheUserHasToDoWithThem() {
+        let store = FakeStore()
+        store.answerSubmissions()
+        let marks = FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state.versionMarks
+        XCTAssertEqual(marks["sample-amazing-grace"]?.isFavorite, true)
+        XCTAssertEqual(marks["sample-amazing-grace"]?.hasNewResponse, true)
+        XCTAssertEqual(marks["sample-amazing-grace"]?.isOwn, false)
+        XCTAssertEqual(marks["sample-amazing-grace-tab"]?.hasNewResponse, false)
+        XCTAssertEqual(FakeTabViewModel(store: store, tabId: SampleData.myPrivateTabId).state.versionMarks[SampleData.myPrivateTabId]?.isOwn, true)
+    }
+
+    /// The first chord tapped says how to open its chart, since a tap doesn't while following
+    func testTappingAChordMovesFollowingThere() {
+        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
+        tab.onFollowPositionTapped(eventIndex: 3, precision: .near)
+        XCTAssertEqual(tab.state.currentChord?.index, 3)
+        XCTAssertNil(tab.state.userMessage)
+        tab.onFollowPositionTapped(eventIndex: 1, precision: .exact)
+        XCTAssertEqual(tab.state.currentChord?.index, 1)
+        XCTAssertEqual(tab.state.userMessage?.message, .messageChordFollowTapTip)
+        tab.onUserMessageShown()
+        tab.onFollowPositionTapped(eventIndex: 2, precision: .exact)
+        XCTAssertNil(tab.state.userMessage)
     }
 
     /// `onZoom` multiplies the current size, as `TabViewModel.onZoom` does, so the screen sends each event's change
