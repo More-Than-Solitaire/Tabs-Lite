@@ -125,7 +125,7 @@ internal fun KeyMenuItems(state: KeyPickerState, onClick: (KeyChoice) -> Unit) {
             text = stringResource(R.string.tab_no_easier_key),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
     if (showAll) state.keys.every.filter { state.choices.none(it::isSameKeyAs) }.forEach { KeyItem(state, it, onClick) }

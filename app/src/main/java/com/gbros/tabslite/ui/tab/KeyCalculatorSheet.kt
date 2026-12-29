@@ -113,16 +113,16 @@ internal fun KeyCalculatorContent(calculator: KeyCalculator, notation: ChordNota
             }
         }
 
-        FlowRow(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(end = 16.dp)) {
+        Column {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.label_create_tab_capo), style = MaterialTheme.typography.titleMedium)
-                Note(stringResource(R.string.key_calculator_capo_hint))
+                CapoPicker(capo, highest = maxOf(HIGHEST_CAPO, calculator.tabCapo), onChange = { capo = it })
             }
-            CapoPicker(capo, highest = maxOf(HIGHEST_CAPO, calculator.tabCapo), onChange = { capo = it })
+            Note(stringResource(R.string.key_calculator_capo_hint))
         }
 
         Surface(
