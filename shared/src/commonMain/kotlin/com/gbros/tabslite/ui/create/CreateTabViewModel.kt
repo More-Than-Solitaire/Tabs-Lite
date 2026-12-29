@@ -31,23 +31,11 @@ import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
-import com.gbros.tabslite.data.tab.editor.ChordPlace
-import com.gbros.tabslite.data.tab.editor.ClipState
-import com.gbros.tabslite.data.tab.editor.DocLine
 import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.editor.FixSize
 import com.gbros.tabslite.data.tab.editor.DocPosition
-import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
-import com.gbros.tabslite.data.tab.editor.EditorContent
-import com.gbros.tabslite.data.tab.editor.EditorHistory
-import com.gbros.tabslite.data.tab.editor.EditorSnapshot
 import com.gbros.tabslite.data.tab.editor.TabInstrument
-import com.gbros.tabslite.data.tab.editor.TabMarkup
-import com.gbros.tabslite.data.tab.editor.EditorSection
-import com.gbros.tabslite.data.tab.editor.StaffCursor
-import com.gbros.tabslite.data.tab.editor.TabStaff
-import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
@@ -682,9 +670,6 @@ class CreateTabViewModel(
         if (form.value.songId == null && form.value.newSongGenre == null) songPicked(song)
     }
 
-    /** [CreateTabUiState.content] */
-    private val markup = MutableStateFlow("")
-
     /** The version description and fix summary; [revision] goes up when the ViewModel filled them in */
     private data class Details(val versionDescription: String = "", val summary: String = "", val revision: Int = 0)
 
@@ -727,38 +712,37 @@ class CreateTabViewModel(
     /** [form], [markup], [details] and [baseline] together, as [state] combines them */
     private data class Editing(val form: Form, val markup: String, val details: Details, val baseline: Snapshot)
 
-    /** What the editor shows; [writeEditorContent] copies its edits to [markup] */
-    private val editorState = MutableStateFlow(DocumentEditorState())
+    /** What the editor needs of the form */
+    private val editedTab = object : DocumentEditorModel.EditedTab {
+        override val isLoaded get() = form.value.tabLoad == TabLoad.Done
 
-    /** The change goes up a revision, so the screen's fields take it in. Only [selectedChord] is selected after it. */
-    private fun updateEditor(selectedChord: ChordPlace? = null, change: (DocumentEditorState) -> DocumentEditorState) = editorState.update { current ->
-        val changed = change(current).copy(selectedChord = selectedChord)
-        if (changed == current) changed else changed.copy(revision = current.revision + 1)
+        override var instrument: TabInstrument
+            get() = form.value.fields.instrument
+            set(value) = form.update { if (it.keepsWhatWasSent && it.fields.kind != value.kind) it else it.copy(fields = it.fields.writtenFor(value)) }
+
+        override val canChangeKind get() = canChangeType && !form.value.keepsWhatWasSent
+
+        override var capo: Int
+            get() = form.value.fields.capo
+            set(value) = capoUpdated(value)
+
+        override fun askForTuning(toInsertTablature: Boolean) = form.update {
+            when {
+                toInsertTablature -> it.copy(tuningRequest = TuningRequest.InsertTablature)
+                it.tuningRequest == null -> it.copy(tuningRequest = TuningRequest.Tablature)
+                else -> it
+            }
+        }
     }
 
-    /** The content as the editor shows it */
-    private val editor: EditorContent get() = editorState.value.content
+    /** The message for [CreateTabUiState.userMessage], or null */
+    private val userMessage = MutableStateFlow<UserMessage?>(null)
 
-    /** Where the cursor is in the editor, or null when it isn't placed */
-    private val editorSelection: DocSelection? get() = editorState.value.selection
+    /** Edits the content */
+    private val documentEditor = DocumentEditorModel(editedTab, clipboard, clock, userMessage)
 
-    /** What undo and redo go back to; [setHistory] shows whether there's anything */
-    private var history = EditorHistory()
-
-    /** Changes what can be undone and redone, which the fields don't show, so it needs no new revision */
-    private fun setHistory(changed: EditorHistory) {
-        history = changed
-        editorState.update { it.copy(canUndo = changed.canUndo, canRedo = changed.canRedo) }
-    }
-
-    /** The editor as it is now, for [history] */
-    private fun editorSnapshot() = EditorSnapshot(editor, editorSelection, content, editorState.value.staffAsText)
-
-    /** The last digit written with the fret pad, which a second digit can join to make a two-digit fret */
-    private data class LastDigit(val cursor: StaffCursor, val digit: Int, val time: Long)
-
-    /** The last fret pad digit, or null when the next digit can't join it */
-    private var lastDigit: LastDigit? = null
+    /** [CreateTabUiState.content] */
+    private val markup: StateFlow<String> get() = documentEditor.markup
 
     /** The content markup */
     private val content: String get() = markup.value
@@ -782,9 +766,6 @@ class CreateTabViewModel(
     /** As [CreateTabUiState.draftsToOffer], whatever is written */
     private val draftsToOffer = if (mode == CreateTabMode.NewTab && draftToOpen == null) tabs.drafts.map { it.size }.distinctUntilChanged() else flowOf(0)
 
-    /** The message for [CreateTabUiState.userMessage], or null */
-    private val userMessage = MutableStateFlow<UserMessage?>(null)
-
     /** The signed in account's parts of [state], and the message to show */
     private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val isAdmin: Boolean, val userMessage: UserMessage?)
 
@@ -792,7 +773,7 @@ class CreateTabViewModel(
     val state: StateFlow<CreateTabUiState> = combine(
         combine(form, markup, details, baseline, ::Editing),
         combine(preview, isBigFix, ::Pair),
-        combine(editorState, songPicker.state, ::Pair),
+        combine(documentEditor.state, songPicker.state, ::Pair),
         combine(settings.observe { it.fontStyle to it.tabGuideCardDismissed }, draftsToOffer, ::Pair),
         combine(account.signedInUid, account.currentUser, account.isPlus, account.isAdmin, userMessage, ::AccountPart),
     ) { (form, markup, details, baseline), (preview, isBigFix), (editorState, picker), (settingsPart, draftsToOffer), accountPart ->
@@ -865,7 +846,7 @@ class CreateTabViewModel(
 
     override fun onUserMessageAction(action: UserMessage.Action) {
         when (action) {
-            UserMessage.Action.UndoDelete -> if (lastEditIsImport) undo() else restoreDeletedStaff()
+            UserMessage.Action.UndoDelete -> documentEditor.undoDeleteOrImport()
             // the tab screen's
             UserMessage.Action.CalibrateChordFollowing, UserMessage.Action.UndoReloadReset, UserMessage.Action.TurnOffVolumeKeys,
             UserMessage.Action.GetPro, UserMessage.Action.TurnOffPageTurner -> Unit
@@ -945,394 +926,45 @@ class CreateTabViewModel(
         form.update { it.copy(songId = null, songName = new.songName, artistName = new.artistName, newSongGenre = new.genre, newSongArtistId = new.artistId) }
     }
 
-    override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
-        if (form.value.tabLoad != TabLoad.Done) return
-        val before = editorState.value
-        val snapshotBefore = editorSnapshot()
-        val section = before.content.sections.getOrNull(sectionIndex) ?: return
-        val textsBefore = before.content.sections.map(before.content::textOf)
-        val textChanged = text != textsBefore[sectionIndex]
-        if (textChanged) {
-            before.content.backspaceChord(sectionIndex, text, before.selection, selection.max)?.let { (content, cursor) ->
-                // the field deleted a character instead, so it needs a new revision even if the content's text is the same
-                editorState.value = before.copy(content = content, selection = DocSelection(cursor), selectedChord = null, composition = null, revision = before.revision + 1)
-                onEdited(snapshotBefore)
-                return
-            }
-        } else if (selection.min == selection.max && composition == null && section.kind == EditorSection.Kind.Text) {
-            val (content, cursor) = before.content.spreadChordRow(EditorContent.positionIn(text, section.start, selection.min))
-            if (content != before.content) {
-                // not written to the markup: moving the cursor isn't an edit
-                updateEditor(content.chordAt(cursor)) {
-                    it.copy(content = content, selection = DocSelection(cursor), composition = null, fretPadOpen = false, staffAsText = false)
-                }
-                return
-            }
-        }
-        // a word the keyboard is still composing was typed, even if it's the one that was copied
-        val clip = clipboard.copied?.takeIf { composition == null }?.let { ClipState(it, before.selection, selection.max) }
-        val deletedChord = before.selectedChord?.takeIf { textChanged && before.content.deletesLetterUnder(it, section, text, selection.max) }
-        val source = deletedChord?.let { before.content.removeChord(it.line, it.chordIndex) } ?: before.content
-        val content = if (textChanged) source.editSection(sectionIndex, text, clip, selection.max) else source
-        // the edited section's lines start where they did, so the field's selection maps onto them directly
-        val start = EditorContent.positionIn(text, section.start, selection.min)
-        val newSelection = DocSelection(start, EditorContent.positionIn(text, section.start, selection.max))
-        val cursorLeftSection = content.sectionIndexOf(start) != sectionIndex
-        // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
-        val movedIntoStaff = textChanged && cursorLeftSection
-        // the edit reshaped the sections (tablature moved into a staff, say): every field shows the new content
-        val expectedTexts = textsBefore.toMutableList().also { it[sectionIndex] = text }
-        val reshaped = content.sections.map(content::textOf) != expectedTexts || cursorLeftSection
-        editorState.value = before.copy(
-            content = content,
-            selection = newSelection,
-            selectedChord = when {
-                // the chord bar would take the place of the chords to insert while writing
-                textChanged -> null
-                // the keyboard reports the same cursor again as it starts composing the word there
-                newSelection == before.selection -> before.selectedChord
-                newSelection.start == newSelection.end -> content.chordAt(start)
-                else -> null
-            },
-            composition = if (movedIntoStaff) null else composition,
-            focusRequest = if (movedIntoStaff) before.focusRequest + 1 else before.focusRequest,
-            cursorFromHistory = before.cursorFromHistory && !movedIntoStaff,
-            fretPadOpen = false,
-            staffAsText = when {
-                movedIntoStaff -> true
-                section.kind == EditorSection.Kind.Text -> false
-                else -> before.staffAsText
-            },
-            // what the field reported is what it already shows, so it needs no new revision unless the edit changed more
-            revision = if (reshaped) before.revision + 1 else before.revision,
-        )
-        editorState.value.selection?.takeIf { it.start != it.end }?.let { lastSelected = content to it }
-        if (textChanged) {
-            onEdited(snapshotBefore) { typed(snapshotBefore, editorSnapshot(), isComposing = composition != null || before.composition != null) }
-            val stavesBefore = before.content.sections.count { it.kind == EditorSection.Kind.Staff }
-            val stavesAfter = content.sections.count { it.kind == EditorSection.Kind.Staff }
-            if (stavesAfter > stavesBefore && form.value.fields.tuning == null && form.value.fields.tunings.isNotEmpty()) {
-                form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
-            }
-        }
-    }
+    override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) = documentEditor.sectionTextChanged(sectionIndex, text, selection, composition)
 
-    /** The last text that was selected, and the content it was in: a copy or cut may be reported once nothing is selected any more */
-    private var lastSelected: Pair<EditorContent, DocSelection>? = null
+    override fun textCopied() = documentEditor.textCopied()
 
-    override fun textCopied() {
-        val (content, selection) = lastSelected ?: return
-        val text = content.copyText(selection)
-        clipboard.copied = text
-        // a cut reported afterwards was taken for deleting the text, which leaves its chords
-        if (text != null && editor == content.withoutText(selection)) {
-            editorState.update { it.copy(content = content.withoutText(selection, text)) }
-            writeEditorContent()
-        }
-    }
+    override fun staffCellTapped(sectionIndex: Int, line: Int, column: Int) = documentEditor.staffCellTapped(sectionIndex, line, column)
 
-    override fun staffCellTapped(sectionIndex: Int, line: Int, column: Int) {
-        val section = editor.sections.getOrNull(sectionIndex)?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
-        val lines = staffLines(section)
-        lastDigit = null
-        if (lines.getOrNull(line)?.let(TabStaff::isStringLine) != true) {
-            // a line that isn't a string of a staff can only be edited as text
-            editStaffAsText(sectionIndex)
-            return
-        }
-        val cursor = TabStaff.clamp(lines, StaffCursor(line, column))
-        updateEditor {
-            it.copy(
-                selection = DocSelection(DocPosition(section.start + cursor.line, cursor.column)),
-                composition = null,
-                staffAsText = false,
-                fretPadOpen = true,
-            )
-        }
-    }
+    override fun fretPadKey(key: FretPadKey) = documentEditor.fretPadKey(key)
 
-    override fun fretPadKey(key: FretPadKey) {
-        val position = editorSelection?.start ?: return
-        val section = editor.sectionIndexOf(position)?.let { editor.sections[it] }?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
-        val lines = staffLines(section)
-        val cursor = StaffCursor(position.line - section.start, position.column)
-        val before = editorSnapshot()
-        var joinsLastEdit = false
-        val edit = when (key) {
-            is FretPadKey.Digit -> {
-                val now = clock()
-                val previous = lastDigit
-                // a second digit tapped quickly on the same cell makes a two-digit fret
-                val twoDigits = previous != null && previous.cursor == cursor && now - previous.time < TWO_DIGIT_WINDOW_MS && previous.digit in 1..2
-                joinsLastEdit = twoDigits
-                TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit).also { edit ->
-                    // where the digit went: making room for it beside another fret moves it
-                    lastDigit = if (twoDigits) null else LastDigit(edit.cursor, key.digit, now)
-                }
-            }
-            is FretPadKey.Symbol -> TabStaff.writeSymbol(lines, cursor, key.symbol)
-            FretPadKey.Clear -> TabStaff.clear(lines, cursor)
-            FretPadKey.Left -> TabStaff.move(lines, cursor, columns = -1)
-            FretPadKey.Right -> TabStaff.move(lines, cursor, columns = 1)
-            FretPadKey.Up -> TabStaff.move(lines, cursor, columns = 0, strings = -1)
-            FretPadKey.Down -> TabStaff.move(lines, cursor, columns = 0, strings = 1)
-            FretPadKey.InsertColumn -> TabStaff.insertColumn(lines, cursor)
-            FretPadKey.DeleteColumn -> TabStaff.deleteColumn(lines, cursor)
-            FretPadKey.Bar -> TabStaff.addBar(lines, cursor)
-        }
-        if (key !is FretPadKey.Digit) lastDigit = null
-        val linesChanged = edit.lines != lines
-        updateEditor {
-            it.copy(
-                content = if (linesChanged) it.content.replaceLines(section.start, edit.lines) else it.content,
-                selection = DocSelection(DocPosition(section.start + edit.cursor.line, edit.cursor.column)),
-            )
-        }
-        if (linesChanged) onEdited(before) { if (joinsLastEdit) joined() else edited(before) }
-    }
+    override fun closeFretPad() = documentEditor.closeFretPad()
 
-    override fun closeFretPad() {
-        // the field calls this whenever it takes the focus, as when a chord in it is tapped
-        updateEditor(editorState.value.selectedChord) { it.copy(fretPadOpen = false) }
-        lastDigit = null
-    }
+    override fun editStaffAsText(sectionIndex: Int) = documentEditor.editStaffAsText(sectionIndex)
 
-    override fun editStaffAsText(sectionIndex: Int) {
-        val section = editor.sections.getOrNull(sectionIndex) ?: return
-        val position = editorSelection?.start
-        val cursorIsElsewhere = position == null || editor.sectionIndexOf(position) != sectionIndex
-        updateEditor {
-            it.copy(
-                selection = if (cursorIsElsewhere) DocSelection(DocPosition(section.start, 0)) else it.selection,
-                composition = null,
-                fretPadOpen = false,
-                staffAsText = true,
-                focusRequest = it.focusRequest + 1,
-                cursorFromHistory = false,
-            )
-        }
-    }
+    override fun deleteStaff(sectionIndex: Int) = documentEditor.deleteStaff(sectionIndex)
 
-    override fun deleteStaff(sectionIndex: Int) {
-        val section = editor.sections.getOrNull(sectionIndex)?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
-        val removed = editor.lines.subList(section.start, section.end)
-        val remaining = editor.removeLines(section.start, section.end)
-        val before = editorSnapshot()
-        updateEditor {
-            it.copy(
-                content = remaining,
-                selection = null,
-                composition = null,
-                fretPadOpen = false,
-                staffAsText = false,
-            )
-        }
-        onEdited(before)
-        deletedStaff = DeletedStaff(section.start, removed, remaining)
-        userMessage.value = UserMessage(Message.TablatureDeleted, action = UserMessage.Action.UndoDelete)
-    }
+    override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) = documentEditor.changeStaffTuning(sectionIndex, kind, tuning, wholeTab)
 
-    override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) {
-        val current = form.value
-        // a chords tab with a staff in it is for guitar already
-        val fields = current.fields
-        val newKind = if (kind == NewTabKind.GuitarTabs && fields.kind == NewTabKind.Chords) fields.kind else kind
-        val changesKind = newKind != fields.kind
-        val type = if (changesKind) newKind.type else fields.type
-        val instrumentId = if (changesKind) newKind.instrumentId else fields.instrumentId
-        if (wholeTab && changesKind && (!canChangeType || current.keepsWhatWasSent)) return
-        if (editor.sections.getOrNull(sectionIndex)?.kind != EditorSection.Kind.Staff) return
-        val tunings = TabTuning.forInstrument(instrumentId)
-        if (tunings.isNotEmpty() && tuning !in tunings) return
-        val newTuning = tuning?.takeIf { it in tunings }
+    override fun addChordAtCursor(name: String) = documentEditor.addChordAtCursor(name)
 
-        val renamed = editor.renameStrings(staffStrings(fields.instrumentId, fields.tuning), staffStrings(instrumentId, newTuning), sectionIndex.takeUnless { wholeTab })
-        val before = editorSnapshot().let { if (wholeTab) it.copy(instrument = fields.instrument) else it }
-        if (wholeTab) updateFields { it.writtenFor(TabInstrument(newKind, type, instrumentId, newTuning)) }
-        updateEditor { it.copy(content = renamed, selection = null, composition = null, fretPadOpen = false, staffAsText = false) }
-        lastDigit = null
-        onEdited(before)
-    }
+    override fun placeCursorAtEnd() = documentEditor.placeCursorAtEnd()
 
-    /** The strings of a staff in a tab for [instrumentId], lowest first: the kit's lines for drums, and none until there's a [tuning] */
-    private fun staffStrings(instrumentId: String, tuning: TabTuning?): List<String> =
-        if (TabTuning.forInstrument(instrumentId).isEmpty()) TabStaff.DRUM_LINES else tuning?.strings.orEmpty()
+    override fun selectChord(line: Int, chordIndex: Int) = documentEditor.selectChord(line, chordIndex)
 
-    /** [lines] that were at [index], and the content without them, to tell where they go if it's edited since */
-    private data class DeletedStaff(val index: Int, val lines: List<DocLine>, val remaining: EditorContent)
+    override fun deselectChord() = documentEditor.deselectChord()
 
-    /** The staff deleted last, or null once it's back */
-    private var deletedStaff: DeletedStaff? = null
+    override fun renameChord(line: Int, chordIndex: Int, name: String) = documentEditor.renameChord(line, chordIndex, name)
 
-    /** Puts [deletedStaff] back, keeping any edits made since it was deleted */
-    private fun restoreDeletedStaff() {
-        val deleted = deletedStaff ?: return
-        deletedStaff = null
-        val before = editorSnapshot()
-        val (restored, at) = editor.restoreLines(deleted.index, deleted.lines, deleted.remaining)
-        fun moved(position: DocPosition) = if (position.line >= at) position.copy(line = position.line + deleted.lines.size) else position
-        updateEditor { it.copy(content = restored, selection = it.selection?.let { cursor -> DocSelection(moved(cursor.start), moved(cursor.end)) }) }
-        onEdited(before)
-    }
+    override fun moveChord(line: Int, chordIndex: Int, delta: Int) = documentEditor.moveChord(line, chordIndex, delta)
 
-    /** The text of each line of [section] */
-    private fun staffLines(section: EditorSection): List<String> = (section.start until section.end).map { editor.lines[it].line.text }
+    override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) = documentEditor.moveChordTo(line, chordIndex, to)
 
-    override fun addChordAtCursor(name: String) {
-        if (form.value.tabLoad != TabLoad.Done || sanitizeChordName(name).isEmpty()) return
-        val snapshotBefore = editorSnapshot()
-        val before = cursorOrEnd()
-        val (withLine, at) = editor.withTextLineAt(before)
-        val (content, cursor) = withLine.addChordAtCursor(at, name)
-        updateEditor {
-            when {
-                cursor == before -> it.copy(content = content)
-                // still on its line, past the chord
-                at == before -> it.copy(content = content, selection = DocSelection(cursor))
-                // the cursor goes along to the line below the staff, so the next chord goes there too
-                else -> it.copy(content = content, selection = DocSelection(cursor), composition = null, staffAsText = false)
-            }
-        }
-        onEdited(snapshotBefore)
-    }
+    override fun removeChord(line: Int, chordIndex: Int) = documentEditor.removeChord(line, chordIndex)
 
-    override fun placeCursorAtEnd() {
-        updateEditor {
-            val (content, cursor) = it.content.spreadChordRow(it.content.end())
-            it.withCursorMovedTo(cursor, content).copy(fretPadOpen = false, staffAsText = false)
-        }
-        lastDigit = null
-    }
+    override fun insertSectionHeader(name: String) = documentEditor.insertSectionHeader(name)
 
-    // the fields don't show which chord is selected, so it needs no new revision
-    override fun selectChord(line: Int, chordIndex: Int) = editorState.update {
-        val chord = ChordPlace(line, chordIndex)
-        it.copy(selectedChord = chord.takeIf { _ -> it.content.cursorAt(chord) != null })
-    }
+    override fun insertTablature() = documentEditor.insertTablature()
 
-    override fun deselectChord() = editorState.update { it.copy(selectedChord = null) }
+    override fun undo() = documentEditor.undo()
 
-    /** [ChordPlace] of chord [chordIndex] of [line] if it's the selected one, otherwise null */
-    private fun selected(line: Int, chordIndex: Int) = editorState.value.selectedChord?.takeIf { it == ChordPlace(line, chordIndex) }
-
-    override fun renameChord(line: Int, chordIndex: Int, name: String) = editEditor(selected(line, chordIndex)) { it.renameChord(line, chordIndex, name) }
-
-    override fun moveChord(line: Int, chordIndex: Int, delta: Int) = editEditor(selected(line, chordIndex)) { it.moveChord(line, chordIndex, delta) }
-
-    override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) = editEditor { it.moveChordTo(line, chordIndex, to) }
-
-    override fun removeChord(line: Int, chordIndex: Int) = editEditor { it.removeChord(line, chordIndex) }
-
-    override fun insertSectionHeader(name: String) {
-        if (form.value.tabLoad != TabLoad.Done) return
-        val before = editorSnapshot()
-        val (newContent, cursor) = editor.insertSectionHeader(cursorOrEnd().line, name)
-        updateEditor { it.withCursorMovedTo(cursor, newContent) }
-        onEdited(before)
-    }
-
-    override fun insertTablature() {
-        if (form.value.tabLoad != TabLoad.Done) return
-        // the staff's strings are named after the tuning, so choose that first; drums have none, so their lines are the kit's
-        val lines = if (form.value.fields.tunings.isEmpty()) {
-            TabStaff.DRUM_LINES
-        } else {
-            (form.value.fields.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }).strings
-        }
-        val staff = TabStaff.emptyStaff(TabStaff.stringNames(lines))
-        val before = editorSnapshot()
-        val (newContent, cursor) = editor.insertStaff(cursorOrEnd().line, staff)
-        val firstCell = cursor.copy(column = TabStaff.firstColumn(staff.first()))
-        updateEditor { it.withCursorMovedTo(firstCell, newContent).copy(staffAsText = false, fretPadOpen = true) }
-        onEdited(before)
-        lastDigit = null
-    }
-
-    /** The editor showing [newContent] with the cursor moved to [cursor], which takes the focus */
-    private fun DocumentEditorState.withCursorMovedTo(cursor: DocPosition, newContent: EditorContent) =
-        copy(content = newContent, selection = DocSelection(cursor), composition = null, focusRequest = focusRequest + 1, cursorFromHistory = false)
-
-    /** The cursor in the editor, or the end of the content if it hasn't been placed */
-    private fun cursorOrEnd(): DocPosition = editorSelection?.start ?: editor.lines.lastIndex.coerceAtLeast(0).let { line ->
-        DocPosition(line, editor.lines.getOrNull(line)?.line?.text?.length ?: 0)
-    }
-
-    /** Applies [edit] to the editor's content, and writes it to the markup. The cursor goes with [selectedChord], which stays selected. */
-    private fun editEditor(selectedChord: ChordPlace? = null, edit: (EditorContent) -> EditorContent) {
-        val before = editorSnapshot()
-        updateEditor(selectedChord) {
-            val content = edit(it.content)
-            it.copy(content = content, selection = selectedChord?.let(content::cursorAt)?.let { cursor -> DocSelection(cursor) } ?: it.selection)
-        }
-        onEdited(before)
-    }
-
-    /** Writes the editor's content to the markup, and [record]s how to undo it, unless it's still as it was [before] */
-    private fun onEdited(before: EditorSnapshot, record: EditorHistory.() -> EditorHistory = { edited(before) }) {
-        if (editor == before.content) return
-        writeEditorContent()
-        forgetImport()
-        setHistory(history.record())
-    }
-
-    /** Whether the last step of the history is an import, which its message's Undo takes back */
-    private var lastEditIsImport = false
-
-    /** Takes the import's message away, as its Undo would take back another edit */
-    private fun forgetImport() {
-        lastEditIsImport = false
-        userMessage.update { message -> message?.takeUnless { it.message == Message.TabImported } }
-    }
-
-    override fun undo() = goTo(history.undo(fullSnapshot()))
-
-    override fun redo() = goTo(history.redo(fullSnapshot()))
-
-    /** The editor as it is now, with what else a step of the history can change */
-    private fun fullSnapshot() = editorSnapshot().copy(instrument = form.value.fields.instrument, capo = form.value.fields.capo)
-
-    /** Shows the editor as it was at a [step] of the history, if there is one */
-    private fun goTo(step: Pair<EditorSnapshot, EditorHistory>?) {
-        val (snapshot, historyThen) = step ?: return
-        val sectionBefore = editorSelection?.start?.let(editor::sectionIndexOf)
-        val section = snapshot.selection?.start?.let(snapshot.content::sectionIndexOf)
-        val isInStaff = section != null && snapshot.content.sections[section].kind == EditorSection.Kind.Staff
-        lastDigit = null
-        forgetImport()
-        // the message's button would put the staff back a second time
-        deletedStaff = null
-        userMessage.update { message -> message?.takeUnless { it.action == UserMessage.Action.UndoDelete } }
-        updateEditor {
-            it.copy(
-                content = snapshot.content,
-                selection = snapshot.selection,
-                composition = null,
-                fretPadOpen = it.fretPadOpen && isInStaff,
-                staffAsText = snapshot.staffAsText && isInStaff && !it.fretPadOpen,
-                // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
-                focusRequest = if (section != sectionBefore && !it.fretPadOpen) it.focusRequest + 1 else it.focusRequest,
-                cursorFromHistory = true,
-            )
-        }
-        snapshot.instrument?.let { instrument ->
-            form.update { if (it.keepsWhatWasSent && it.fields.kind != instrument.kind) it else it.copy(fields = it.fields.writtenFor(instrument)) }
-        }
-        snapshot.capo?.let { capo -> updateFields { it.copy(capo = capo) } }
-        markup.value = snapshot.markup
-        setHistory(historyThen)
-    }
-
-    /** Replaces the content with [text], and shows it in the editor, with nothing to undo */
-    private fun startEditing(text: String) {
-        markup.value = text
-        setHistory(EditorHistory())
-        updateEditor { it.copy(content = EditorContent.fromMarkup(text), selection = null, composition = null, fretPadOpen = false) }
-    }
-
-    /** Replaces the markup with the editor's content */
-    private fun writeEditorContent() {
-        markup.value = TabMarkup.serialize(editor.toDocument())
-    }
+    override fun redo() = documentEditor.redo()
 
     override fun submitTab() {
         val current = form.value
@@ -1628,7 +1260,7 @@ class CreateTabViewModel(
         val before = baseline.value
         val wasAsSaved = snapshotOf(form.value, markup.value, details.value) == form.value.saved
         if (content == before.content) {
-            startEditing(filled.content)
+            documentEditor.startEditing(filled.content)
         }
         details.update {
             Details(
@@ -1733,7 +1365,7 @@ class CreateTabViewModel(
             val imported = TabFile.read(text)
             val before = baseline.value
             if (content == before.content) {
-                startEditing(imported.content)
+                documentEditor.startEditing(imported.content)
             }
             updateFields { current ->
                 if (current.capo != before.fields.capo) current else current.copy(capo = imported.capo?.takeIf { it in CAPO_RANGE } ?: current.capo)
@@ -1758,17 +1390,7 @@ class CreateTabViewModel(
                 val imported = TabFile.read(text)
                 if (!canImport()) return@launch
                 if (form.value.songId == null && form.value.newSongGenre == null) TabFile.songOf(text)?.let(songPicker::prefill)
-                val before = editorSnapshot().copy(capo = form.value.fields.capo)
-                markup.value = imported.content
-                updateEditor {
-                    it.copy(content = EditorContent.fromMarkup(imported.content), selection = null, composition = null, fretPadOpen = false, staffAsText = false)
-                }
-                updateFields { it.copy(capo = imported.capo?.takeIf { capo -> capo in CAPO_RANGE } ?: it.capo) }
-                lastDigit = null
-                deletedStaff = null
-                setHistory(history.edited(before))
-                lastEditIsImport = true
-                userMessage.value = UserMessage(Message.TabImported, action = UserMessage.Action.UndoDelete)
+                documentEditor.importContent(imported.content, imported.capo?.takeIf { it in CAPO_RANGE })
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -1853,7 +1475,7 @@ class CreateTabViewModel(
         if (form.value.submissionStatus is LoadingState.Loading || form.value.submissionStatus is LoadingState.Success) return
         viewModelScope.launch {
             deleteSavedDraft()
-            deletedStaff = null
+            documentEditor.forgetDeletedStaff()
             val latest = snapshotOf(tab)
             form.update {
                 it.copy(
@@ -1870,7 +1492,7 @@ class CreateTabViewModel(
                 )
             }
             details.update { Details(latest.versionDescription, latest.summary, it.revision + 1) }
-            startEditing(latest.content)
+            documentEditor.startEditing(latest.content)
             baseline.value = latest
         }
     }
@@ -2123,7 +1745,7 @@ class CreateTabViewModel(
             tabLoad = if (changesExistingTab && draft.original == null) TabLoad.Loading else TabLoad.Done,
         )
         details.value = Details(editing.versionDescription, editing.summary, revision = 1)
-        startEditing(editing.content)
+        documentEditor.startEditing(editing.content)
     }
 
     /**
@@ -2201,9 +1823,6 @@ class CreateTabViewModel(
 
         /** Reads and writes the drafts and [UnansweredTab], ignoring fields it doesn't know */
         private val draftJson = Json { ignoreUnknownKeys = true }
-
-        /** How soon, in milliseconds, a second digit has to follow the first to make a two-digit fret */
-        private const val TWO_DIGIT_WINDOW_MS = 1000L
 
         /** How long submitting waits to find out whether it replaces an earlier fix; offline, the fix is sent without knowing */
         private val EARLIER_FIX_TIMEOUT = 5.seconds
