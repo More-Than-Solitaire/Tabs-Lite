@@ -3,7 +3,7 @@
  * `SearchText` and `SearchTextButton` in the app; change them together). Anything that isn't syntax is a word, so no text is an error.
  */
 
-/** Where a word or phrase typed after `artist:`, `song:` or `lyrics:` must match */
+/** Where a word or phrase typed after `artist:`, `title:` or `lyrics:` must match */
 export type SearchScope = 'song' | 'artist' | 'lyrics';
 
 /** What can be typed before a colon; any other `word:` is only text, as in "Re: Stacks" */
@@ -78,7 +78,7 @@ function toClause(raw: string, phrase: boolean, scope: SearchScope | undefined, 
 }
 
 /**
- * Reads what was typed: `artist:` or `by:`, `song:` or `title:` and `lyrics:` say where the next word or "quoted phrase" must
+ * Reads what was typed: `artist:` or `by:`, `title:` or `song:` and `lyrics:` say where the next word or "quoted phrase" must
  * match, and a leading `-` leaves out songs that match.
  */
 export function parseSearchText(text: string): Clause[] {
@@ -154,11 +154,11 @@ export function findByText<T>(items: readonly T[], text: string, song: (item: T)
 }
 
 /** The buttons that type a part of the syntax for the user, by what metrics call them */
-export const TEXT_BUTTONS = { song: 'Song', artist: 'Artist', lyrics: 'Lyrics', phrase: 'Exact phrase', leave_out: 'Leave out' } as const;
+export const TEXT_BUTTONS = { song: 'Title', artist: 'Artist', lyrics: 'Lyrics', phrase: 'Exact phrase', leave_out: 'Leave out' } as const;
 export type TextButton = keyof typeof TEXT_BUTTONS;
 
 /** What each button types; quotes go around the words instead */
-const PREFIXES: Record<TextButton, string> = { song: 'song:', artist: 'artist:', lyrics: 'lyrics:', phrase: '', leave_out: '-' };
+const PREFIXES: Record<TextButton, string> = { song: 'title:', artist: 'artist:', lyrics: 'lyrics:', phrase: '', leave_out: '-' };
 
 /**
  * What a tap on `button` leaves of `text`, with `start` to `end` selected (equal for a cursor), and where the cursor goes. It's put

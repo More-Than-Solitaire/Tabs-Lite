@@ -17,7 +17,7 @@ class SearchTextButtonTest {
     fun aScopeIsTypedWithTheCursorAfterIt() {
         assertEquals("artist:|", SearchTextButton.Artist.typed("|"))
         assertEquals("wonderwall artist:|", SearchTextButton.Artist.typed("wonderwall|"))
-        assertEquals("wonderwall song:|", SearchTextButton.Song.typed("wonderwall |"))
+        assertEquals("wonderwall title:|", SearchTextButton.Song.typed("wonderwall |"))
         assertEquals("a lyrics:| b", SearchTextButton.Lyrics.typed("a |b"))
     }
 

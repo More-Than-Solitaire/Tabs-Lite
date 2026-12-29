@@ -73,8 +73,8 @@ data class Settings(
     /** From 0 to 1. A Tabs Lite Pro setting, so read it with [autoscrollButtonOpacity] (isPlus). */
     val autoscrollButtonOpacity: Float = DEFAULT_AUTOSCROLL_BUTTON_OPACITY,
 
-    /** A Tabs Lite Pro setting, so read it with [immersiveMode] (isPlus) */
-    val immersiveMode: Boolean = false,
+    /** When the system bars are hidden on the tab screen. [ImmersiveMode.Always] needs Pro, so read it with [immersiveMode] (isPlus). */
+    val immersiveMode: ImmersiveMode = DEFAULT_IMMERSIVE_MODE,
     /** Whether the volume keys change the autoscroll speed while autoscroll runs. Android phones and tablets only. */
     val volumeKeysSetSpeed: Boolean = true,
     /** Whether the message that the volume keys change the autoscroll speed, which offers to turn that off, has been shown */
@@ -137,8 +137,9 @@ data class Settings(
     fun autoscrollButtonOpacity(isPlus: Boolean): Float =
         if (isPlus) autoscrollButtonOpacity else DEFAULT_AUTOSCROLL_BUTTON_OPACITY
 
-    /** Whether the system bars are hidden while a tab is open: as chosen with Tabs Lite Pro, and never without it */
-    fun immersiveMode(isPlus: Boolean): Boolean = isPlus && immersiveMode
+    /** The default in place of a mode that needs Pro without it; the choice is kept, so it's back if Pro is */
+    fun immersiveMode(isPlus: Boolean): ImmersiveMode =
+        if (immersiveMode.needsPro && !isPlus) DEFAULT_IMMERSIVE_MODE else immersiveMode
 
     companion object {
         /** Log tag */
@@ -146,6 +147,9 @@ data class Settings(
 
         /** The autoscroll button's opacity until one is chosen, and always without Tabs Lite Pro */
         private const val DEFAULT_AUTOSCROLL_BUTTON_OPACITY = 0.5f
+
+        /** When the system bars are hidden until the user chooses, and in place of a mode that needs Pro without it */
+        private val DEFAULT_IMMERSIVE_MODE = ImmersiveMode.WhileAutoscrolling
 
         /** Settings from stored values keyed by [Preference] name; a missing or unreadable value is the default */
         fun fromPreferences(values: Map<String, String>): Settings {
@@ -172,8 +176,7 @@ data class Settings(
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
                 autoscrollButtonOpacity = values[Preference.AUTOSCROLL_BUTTON_OPACITY]?.toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
                     ?: defaults.autoscrollButtonOpacity,
-                immersiveMode = values[Preference.IMMERSIVE_MODE]?.toBooleanStrictOrNull()
-                    ?: defaults.immersiveMode,
+                immersiveMode = parseImmersiveMode(values[Preference.IMMERSIVE_MODE]) ?: defaults.immersiveMode,
                 volumeKeysSetSpeed = values[Preference.VOLUME_KEYS_SET_SPEED]?.toBooleanStrictOrNull() ?: defaults.volumeKeysSetSpeed,
                 volumeKeysTipShown = values[Preference.VOLUME_KEYS_TIP_SHOWN]?.toBooleanStrictOrNull() ?: defaults.volumeKeysTipShown,
                 tunerTuningId = values[Preference.TUNER_TUNING_ID],
@@ -221,6 +224,13 @@ data class Settings(
         /** The constant named by this, or [default] if there's none */
         private inline fun <reified T : Enum<T>> String?.toEnumOr(default: T): T =
             enumValues<T>().firstOrNull { it.name == this } ?: default
+
+        /** Null if it's missing or unknown. Up to 5.2.0 it was on or off, which people who chose one of them still have stored. */
+        private fun parseImmersiveMode(value: String?): ImmersiveMode? = when (value) {
+            "true" -> ImmersiveMode.Always
+            "false" -> ImmersiveMode.Off
+            else -> ImmersiveMode.entries.firstOrNull { it.name == value }
+        }
 
         /** Null if it names none */
         private fun parseTabTypes(names: String?): Set<TabType>? {
@@ -343,7 +353,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setAutoscrollButtonOpacity(opacity: Float) =
         save(Preference.AUTOSCROLL_BUTTON_OPACITY, opacity.coerceIn(0f, 1f).toString())
     /** Saves [Settings.immersiveMode] */
-    suspend fun setImmersiveMode(immersive: Boolean) = save(Preference.IMMERSIVE_MODE, immersive.toString())
+    suspend fun setImmersiveMode(mode: ImmersiveMode) = save(Preference.IMMERSIVE_MODE, mode.name)
     /** Saves [Settings.volumeKeysSetSpeed] */
     suspend fun setVolumeKeysSetSpeed(on: Boolean) = save(Preference.VOLUME_KEYS_SET_SPEED, on.toString())
     /** Saves [Settings.volumeKeysTipShown] */

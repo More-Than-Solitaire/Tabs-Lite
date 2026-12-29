@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.proxy
 
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
@@ -37,7 +38,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     /** Answers search, suggestions and Popular */
     private val tabsLiteSearch = TabsLiteSearch(api)
 
-    override suspend fun searchSuggest(query: String): SearchSuggestions? = tabsLiteSearch.searchSuggest(query)
+    override suspend fun searchSuggest(query: String, scope: SearchScope?): SearchSuggestions? = tabsLiteSearch.searchSuggest(query, scope)
 
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType =
         tabsLiteSearch.search(title, artistId, page, types)

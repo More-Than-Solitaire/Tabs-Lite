@@ -54,8 +54,8 @@ struct TabSearchModifier: ViewModifier {
                     }
                 }
                 ForEach(viewModel.suggestions.searches, id: \.self) { search in
-                    Label(search, systemImage: "magnifyingglass")
-                        .searchCompletion(search)
+                    Label(search.label, systemImage: "magnifyingglass")
+                        .searchCompletion(search.query)
                 }
             }
             .onSubmit(of: .search, search)

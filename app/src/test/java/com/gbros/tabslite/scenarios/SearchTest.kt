@@ -167,7 +167,52 @@ class SearchTest {
 
         val screen = newArtistSongs(oasis.artistId, oasis.artistName)
 
-        assertEquals("Oasis", screen.searchBar.query)
+        assertEquals("artist:\"Oasis\"", screen.searchBar.query)
+    }
+
+    @Test
+    fun afterAKeywordTheSearchBarSuggestsNamesThatFinishTheSearch() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 5)
+        backend.addTab(songName = "Wonderwall", artistName = "Ryan Adams", votes = 9)
+        backend.addTab(songName = "Oats", artistName = "Someone Else")
+        val searchBar = newSearch("Creep").searchBar
+
+        searchBar.type("artist:oa")
+        assertEquals(listOf("artist:\"Oasis\"" to "\u2026Oasis"), searchBar.suggestions.shown().searches.map { it.query to it.label })
+
+        // only artists with a song like the rest of the search
+        searchBar.type("wonderwall artist:")
+        assertEquals(
+            listOf("wonderwall artist:\"Ryan Adams\"", "wonderwall artist:\"Oasis\""), searchBar.suggestions.shown().searches.map { it.query },
+        )
+
+        searchBar.type("artist:\"Oasis\" title:won")
+        assertEquals(listOf("artist:\"Oasis\" title:\"Wonderwall\""), searchBar.suggestions.shown().searches.map { it.query })
+    }
+
+    @Test
+    fun aKeywordAloneSuggestsTheDownloadedSongsNames() = app.scenario {
+        val oasis = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 5)
+        val creep = backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 9)
+        listOf(oasis, creep).forEach { newTabScreen(it.tabId).state.shown() }
+        val searchBar = newSearch("Creep").searchBar
+
+        searchBar.type("artist:")
+        assertEquals(listOf("\u2026Radiohead", "\u2026Oasis"), searchBar.suggestions.shown().searches.map { it.label })
+        searchBar.type("title:")
+        assertEquals(listOf("\u2026Creep", "\u2026Wonderwall"), searchBar.suggestions.shown().searches.map { it.label })
+    }
+
+    @Test
+    fun downloadedSongsAreOnlySuggestedWhereTheKeywordSays() = app.scenario {
+        val byCreeper = backend.addTab(songName = "Suzanne", artistName = "Creeper")
+        val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        listOf(byCreeper, creep).forEach { newTabScreen(it.tabId).state.shown() }
+        val searchBar = newSearch("Oasis").searchBar
+
+        searchBar.type("artist:creep")
+
+        assertEquals(listOf("Suzanne"), searchBar.suggestions.shown().tabs.map { it.tab.songName })
     }
 
     @Test
@@ -188,7 +233,7 @@ class SearchTest {
         searchBar.type("wonderw")
 
         assertEquals("wonderw", searchBar.query)
-        assertEquals(listOf("Wonderwall", "Oasis"), searchBar.suggestions.shown().searches)
+        assertEquals(listOf("Wonderwall", "Oasis"), searchBar.suggestions.shown().searches.map { it.label })
     }
 
     @Test

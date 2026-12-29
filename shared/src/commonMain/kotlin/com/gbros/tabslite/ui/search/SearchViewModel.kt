@@ -20,6 +20,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -127,7 +128,7 @@ class SearchViewModel(
     private val settings: SettingsRepository,
     /** Says whether this edition has accounts */
     private val account: AccountRepository,
-    /** Shown in the search bar when listing an artist's songs, since there is no query */
+    /** The search bar shows a search for this name when listing an artist's songs */
     artistName: String = "",
     /** The ID of the saved search to open instead of searching for [definition], or null */
     savedSearchId: Int? = null,
@@ -239,9 +240,20 @@ class SearchViewModel(
         }
     }
 
-    /** The search bar, starting with the query (or the artist's name when listing their songs) */
+    /** What the search bar shows for the artist whose songs are listed, or null for a search */
+    private val artistQuery: String? = if (artistId == null || artistName.isBlank()) null else SearchScope.Artist.textFor(artistName)
+
+    /** Whether [definition] is the artist whose songs are listed, which the ID finds more accurately than the name */
+    fun isThisArtist(definition: SearchDefinition): Boolean = !definition.isLocal && definition.query.trim() == artistQuery
+
+    /** Lists the artist's songs again, of the kinds the user has picked since */
+    fun searchArtistAgain() {
+        viewModelScope.launch { startSearch(SearchDefinition(kinds = settings.current().searchTabTypes)) }
+    }
+
+    /** The search bar, starting with the query (or a search for the artist when listing their songs) */
     val tabSearchBarViewModel = TabSearchBarViewModel(
-        initialQuery = definition.query.ifBlank { artistName }, tabs = tabs, tags = songTags, localSearch = localSearch,
+        initialQuery = artistQuery ?: definition.query, tabs = tabs, tags = songTags, localSearch = localSearch,
         settings = settings, scope = viewModelScope, initialTagIds = definition.tagIds, initialRecent = definition.recent,
     )
 

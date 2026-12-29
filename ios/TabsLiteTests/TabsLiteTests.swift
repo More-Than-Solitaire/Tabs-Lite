@@ -894,6 +894,19 @@ final class ProGatingTests: XCTestCase {
         XCTAssertFalse(settings.state.hasPlayHistory)
     }
 
+    func testImmersiveModeIsFreeWhileAutoscrollingAndNeedsProForAlways() {
+        for pro in [false, true] {
+            let store = store(pro: pro)
+            let settings = FakeAdvancedSettingsViewModel(store: store)
+            let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+            XCTAssertEqual(tab.state.immersiveMode, .whileAutoscrolling)
+            settings.setImmersiveMode(mode: .always)
+            XCTAssertEqual(tab.state.immersiveMode, pro ? .always : .whileAutoscrolling)
+            settings.setImmersiveMode(mode: .off)
+            XCTAssertEqual(tab.state.immersiveMode, .off)
+        }
+    }
+
     func testPageTurnerPressWithoutProSaysItNeedsPro() {
         for pro in [false, true] {
             let store = store(pro: pro)

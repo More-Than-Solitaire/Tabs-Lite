@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -142,7 +142,7 @@ fun ChordModalBottomSheet(
     val sheetWidth = minOf(windowSize.width, windowSize.height, 640.dp)
     // where the window is wide, the sheet sits at the end, so the tab stays in view beside it, but clear of the
     // navigation buttons or a cutout there
-    val endPadding = WindowInsets.safeDrawing.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
+    val endPadding = TabInsets.safeDrawing.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
     val startPadding = if (windowSize.isWide) (windowSize.width - sheetWidth - 16.dp - endPadding).coerceAtLeast(0.dp) else 0.dp
 
     ModalBottomSheet(
@@ -151,6 +151,7 @@ fun ChordModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetMaxWidth = sheetWidth
     ) {
+        KeepSystemBarsHidden()
         content(DEFAULT_DIAGRAM_HEIGHT, null)
     }
 }
@@ -172,7 +173,7 @@ private fun ChordDetailsPanel(
         BoxWithConstraints(
             modifier = Modifier
                 // clear of the status bar, and of the navigation buttons or a cutout at the end
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                .windowInsetsPadding(TabInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
                 .width(width),
         ) {
             // the header's two rows, the dots and the gaps around the diagram take this much; measured outside

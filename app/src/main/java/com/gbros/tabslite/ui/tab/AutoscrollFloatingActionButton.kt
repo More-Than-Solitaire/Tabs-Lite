@@ -18,16 +18,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -170,16 +166,16 @@ fun AutoscrollFloatingActionButton(
                 .padding(
                     // in landscape the navigation bar can be on either side; leave room between it and the button
                     start = max(
-                        WindowInsets.navigationBars.asPaddingValues().calculateStartPadding(layoutDirection) + 16.dp,
-                        WindowInsets.safeContent.asPaddingValues().calculateStartPadding(layoutDirection)
+                        TabInsets.navigationBars.asPaddingValues().calculateStartPadding(layoutDirection) + 16.dp,
+                        TabInsets.safeContent.asPaddingValues().calculateStartPadding(layoutDirection)
                     ),
                     end = if (!atScreenEnd) 16.dp else max(
-                        WindowInsets.navigationBars.asPaddingValues().calculateEndPadding(layoutDirection) + 16.dp,
-                        WindowInsets.safeContent.asPaddingValues().calculateEndPadding(layoutDirection)
+                        TabInsets.navigationBars.asPaddingValues().calculateEndPadding(layoutDirection) + 16.dp,
+                        TabInsets.safeContent.asPaddingValues().calculateEndPadding(layoutDirection)
                     ),
-                    top = max(16.dp, WindowInsets.safeContent.asPaddingValues().calculateTopPadding()),
-                    bottom = max(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 16.dp,
-                        WindowInsets.safeContent.asPaddingValues().calculateBottomPadding())
+                    top = max(16.dp, TabInsets.safeContent.asPaddingValues().calculateTopPadding()),
+                    bottom = max(TabInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 16.dp,
+                        TabInsets.safeContent.asPaddingValues().calculateBottomPadding())
                 )
 
         ) {

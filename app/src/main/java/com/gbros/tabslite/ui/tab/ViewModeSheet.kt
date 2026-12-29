@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -54,6 +55,7 @@ private fun TabViewMode.descriptionResId(available: Boolean): Int = when (this) 
 @Composable
 internal fun ViewModeSheet(selected: TabViewMode, available: Set<TabViewMode>, onSelect: (TabViewMode) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        KeepSystemBarsHidden()
         ViewModeContent(selected, available, onSelect)
     }
 }

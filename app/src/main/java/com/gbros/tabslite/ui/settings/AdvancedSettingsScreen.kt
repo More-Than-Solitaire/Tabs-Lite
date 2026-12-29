@@ -64,6 +64,7 @@ import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -127,7 +128,7 @@ fun AdvancedSettingsScreen(
     onAppThemeChange: (ThemeSelection) -> Unit,
     onAutoscrollModeChange: (AutoscrollMode) -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
-    onImmersiveModeChange: (Boolean) -> Unit,
+    onImmersiveModeChange: (ImmersiveMode) -> Unit,
     onVolumeKeysSetSpeedChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -171,21 +172,22 @@ fun AdvancedSettingsScreen(
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
+            // a TV has no bars to hide
+            if (!LocalIsTv.current) {
+                ImmersiveModeSetting(
+                    mode = state.immersiveMode,
+                    modes = state.immersiveModes,
+                    isPro = state.isPlus,
+                    onModeChange = onImmersiveModeChange,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
             // Pro settings, left out without Pro in this edition
             if (state.showProSettings) {
                 AutoscrollButtonOpacitySetting(
                     opacity = state.autoscrollButtonOpacity,
                     isPro = state.isPlus,
                     onOpacityChange = onAutoscrollButtonOpacityChange,
-                    onNavigateToAccount = onNavigateToAccount,
-                    modifier = Modifier.padding(top = 24.dp)
-                )
-                ProSwitchSetting(
-                    title = stringResource(id = R.string.immersive_mode_title),
-                    description = stringResource(id = R.string.immersive_mode_description),
-                    checked = state.immersiveMode,
-                    isPro = state.isPlus,
-                    onCheckedChange = onImmersiveModeChange,
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
@@ -342,7 +344,7 @@ private fun SmartScrollSetting(
     }
 }
 
-/** A setting that's on or off, with [description] under its title; see [ProSwitchSetting] for one that needs Pro */
+/** A setting that's on or off, with [description] under its title */
 @Composable
 private fun SwitchSetting(
     title: String,
@@ -451,6 +453,40 @@ private fun ChordNotationSetting(
     }
 }
 
+/** When the system bars are hidden on the tab screen, out of [modes]; one that needs Pro is marked and can't be picked without it */
+@Composable
+private fun ImmersiveModeSetting(
+    mode: ImmersiveMode,
+    modes: List<ImmersiveMode>,
+    isPro: Boolean,
+    onModeChange: (ImmersiveMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(text = stringResource(id = R.string.immersive_mode_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(id = R.string.immersive_mode_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        SettingDropdown(
+            selected = mode,
+            options = modes,
+            labelResId = ImmersiveMode::labelResId,
+            onSelected = onModeChange,
+            isLocked = { !isPro && it.needsPro },
+        )
+    }
+}
+
+/** The string resource that names this mode in the settings dropdown */
+private fun ImmersiveMode.labelResId(): Int = when (this) {
+    ImmersiveMode.Off -> R.string.immersive_mode_off
+    ImmersiveMode.WhileAutoscrolling -> R.string.immersive_mode_while_autoscrolling
+    ImmersiveMode.Always -> R.string.immersive_mode_always
+}
+
 /**
  * What a Bluetooth page turner or foot pedal press does on the tab screen; a Pro setting, so without Pro
  * the modes that need it are marked Pro and disabled, and a button gets Pro.
@@ -548,44 +584,6 @@ private fun AutoscrollButtonOpacitySetting(
 }
 
 /**
- * A Tabs Lite Pro setting that's on or off. Without Pro it shows as off and locked, and tapping it
- * opens the Pro account screen.
- */
-@Composable
-private fun ProSwitchSetting(
-    title: String,
-    description: String,
-    checked: Boolean,
-    isPro: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isPro) {
-                        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                    } else {
-                        Modifier.clickable(onClick = onNavigateToAccount)
-                    }
-                )
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                ProSettingHeader(title = title, description = description, isPro = isPro)
-            }
-            // the whole row toggles it, so the switch itself takes no clicks
-            Switch(checked = checked && isPro, onCheckedChange = null, enabled = isPro)
-        }
-        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
-    }
-}
-
-/**
  * The title of a Tabs Lite Pro setting, marked Pro, over what it does. Emits them into the column
  * it's called from.
  */
@@ -646,7 +644,7 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, immersiveMode = true, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, showAdminMode = true),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, immersiveMode = ImmersiveMode.Always, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, showAdminMode = true),
             hasMicrophone = true,
             onNavigateBack = {},
             onAppThemeChange = {},

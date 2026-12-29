@@ -9,6 +9,8 @@ import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
+import com.gbros.tabslite.data.filter.SearchScope
+import com.gbros.tabslite.data.filter.SearchText
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -373,27 +375,29 @@ class FakeTabsBackend : TabsBackend {
     }
 
     /** The versions of [types] of each song whose name contains [title], song by song, each song's most voted first */
-    private fun matchingSongs(title: String, artistId: String?, types: Set<TabType>): List<List<Tab>> =
-        tabs.values
+    private fun matchingSongs(title: String, artistId: String?, types: Set<TabType>): List<List<Tab>> {
+        val syntax = SearchText.parse(title)
+        return tabs.values
             .filter { tab ->
                 tab.status == "approved" &&
                     tab.tabType in types &&
-                    tab.songName.contains(title, ignoreCase = true) &&
+                    (if (syntax.hasSyntax) syntax.matches(tab.songName, tab.artistName) { tab.content } else tab.songName.contains(title, ignoreCase = true)) &&
                     (artistId.isNullOrBlank() || artistId == "0" || tab.artistId == artistId)
             }
             .groupBy { it.songId }
             .values
             .map { versions -> versions.sortedByDescending { it.votes } }
+    }
 
     /** Every query search suggestions were asked for, in order */
     val suggestionRequests = mutableListOf<String>()
 
-    override suspend fun searchSuggest(query: String): SearchSuggestions? = respond {
+    override suspend fun searchSuggest(query: String, scope: SearchScope?): SearchSuggestions? = respond {
         suggestionRequests += query
         val key = TabRepository.suggestionKey(query)
         if (key.isBlank()) return@respond null
         val suggestions = suggestionsByQuery[key]
-            ?: songs.values.map { it.song_name }.filter { it.contains(key, ignoreCase = true) }.distinct().take(SUGGESTIONS_PER_QUERY)
+            ?: songs.values.map { if (scope == SearchScope.Artist) it.artist_name else it.song_name }.filter { it.contains(key, ignoreCase = true) }.distinct().take(SUGGESTIONS_PER_QUERY)
         SearchSuggestions(key, suggestions)
     }
 

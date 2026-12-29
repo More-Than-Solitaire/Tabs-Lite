@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -247,7 +246,7 @@ fun TabsSearchBar(
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         inputField = {
             Box(propagateMinConstraints = true) {
-                SearchBarDefaults.InputField(
+                SearchField(
                     modifier = Modifier
                         .tvFieldKeys { keyboard?.show() }
                         .focusProperties { canFocus = canFocusText }
@@ -315,12 +314,12 @@ fun TabsSearchBar(
                     }
                     items(items = suggestions.searches) { searchSuggestion ->
                         SearchSuggestion(
-                            suggestionText = searchSuggestion,
+                            suggestionText = searchSuggestion.label,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (searchSuggestion.isNotBlank()) {
+                            if (searchSuggestion.query.isNotBlank()) {
                                 UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.SUGGESTION)
-                                leave { onSearch(SearchDefinition(searchSuggestion)) }
+                                leave { onSearch(SearchDefinition(searchSuggestion.query)) }
                             }
                         }
                     }
@@ -426,7 +425,7 @@ fun TabsSearchBarPreview() {
                 query = "Test query",
                 suggestions = SearchSuggestionsUiState(
                     tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
-                    searches = listOf("suggestion1", "suggestion 2"),
+                    searches = listOf(SuggestedSearch("suggestion1"), SuggestedSearch("suggestion 2")),
                 ),
             ),
             onSearch = {},
