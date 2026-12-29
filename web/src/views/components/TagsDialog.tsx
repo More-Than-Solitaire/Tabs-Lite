@@ -19,7 +19,7 @@ const ABOUT_TAGS = 'Tags are your own labels for songs, like Campfire or Easy. Y
 /**
  * The user's tags as chips to pick, checked if the songs `tabIds` have them, under a field that finds a tag or names a new one, which its plus
  * button makes. Nothing changes until
- * Done, after which `onChanged` is called. A dash left alone stays as it is. `from` is where it was opened, for metrics.
+ * Done (closing it leaves them as they were), after which `onChanged` is called. A dash left alone stays as it is. `from` is where it was opened, for metrics.
  */
 export function TagsDialog({ tabIds, from, onChanged, onClose }: { tabIds: readonly string[]; from: 'tab' | 'selection'; onChanged?: () => void; onClose: () => void }) {
   const tags = byName(useTags());
@@ -93,6 +93,7 @@ export function TagsDialog({ tabIds, from, onChanged, onClose }: { tabIds: reado
           </button>
         )
       }
+      class="tags-dialog"
       onClose={onClose}
     >
       <form
@@ -147,9 +148,6 @@ export function TagsDialog({ tabIds, from, onChanged, onClose }: { tabIds: reado
         {newName && !found.length && <p class="hint">Press + to make a tag called “{newName}”.</p>}
         {!tags.length && !created.length && !newName && <p class="hint">{ABOUT_TAGS}</p>}
         <div class="actions checklist-actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
           <button type="submit" class="primary">
             Done
           </button>

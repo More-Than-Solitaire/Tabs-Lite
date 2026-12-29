@@ -81,6 +81,14 @@ function reportUsage(): void {
   }
 }
 
+/** The tab screen's More menu's items, with the app's names (`UsageMetrics.TabMenuItem`) where it has the same */
+export type TabMenuItem = 'playlists' | 'share' | 'key_calculator' | 'text_and_layout' | 'edit' | 'publish' | 'submit_for_review' | 'take_back' | 'feedback';
+
+/** The user picked `item` in the tab screen's More menu, whether or not they go on to use what it opens */
+export function tabMenuItemPicked(item: TabMenuItem): void {
+  countMetric('tab.menu.picked', { item });
+}
+
 /** What's known about a tab as it's opened, as `tab.opened` attributes */
 export type TabOpenContext = {
   source: string;
