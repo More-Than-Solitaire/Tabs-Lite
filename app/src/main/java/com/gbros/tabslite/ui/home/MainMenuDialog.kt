@@ -408,17 +408,6 @@ private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClick
                 }
             }
         }
-        if (onImportTabClicked != null) {
-            Text(
-                text = stringResource(id = R.string.menu_description_import_tab),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-            )
-        }
     }
 }
 

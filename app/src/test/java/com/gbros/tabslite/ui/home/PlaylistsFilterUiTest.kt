@@ -1,0 +1,92 @@
+package com.gbros.tabslite.ui.home
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.ui.common.SongSelectionActions
+import com.gbros.tabslite.ui.search.TabsSearchBarState
+import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Filter button and field above Playlists, on a phone */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w384dp-h832dp-port-xhdpi")
+class PlaylistsFilterUiTest {
+    /** Shows Home */
+    @get:Rule
+    val compose = createComposeRule()
+
+    /** What Home asked its ViewModel to find */
+    private var query by mutableStateOf("")
+
+    /** Shows the Playlists page with [playlists] */
+    private fun showPlaylists(playlists: List<Playlist>) {
+        compose.setContent {
+            AppTheme {
+                val items = playlists.filter { query in it.title }.map(PlaylistsItem::OfPlaylist)
+                HomeScreen(
+                    HomeUiState(playlists = playlists, playlistItems = items, playlistCount = playlists.size, playlistQuery = query),
+                    TabsSearchBarState(query = ""), HomeActions(onSearchPlaylists = { query = it }), SongSelectionActions(), HomeNavigation(),
+                )
+            }
+        }
+        compose.onNode(hasText("Playlists") and hasClickAction()).performClick()
+    }
+
+    /** A playlist called [title] */
+    private fun playlist(id: Int, title: String) = Playlist(id, true, title, 0, 0, "")
+
+    @Test
+    fun theFieldTakesTheSortsPlaceUntilBackShowsEverything() {
+        showPlaylists(listOf(playlist(1, "Campfire"), playlist(2, "Wedding")))
+        compose.onNodeWithText("Filter").performClick()
+        val field = compose.onNodeWithContentDescription("Search playlists")
+        field.assertIsFocused()
+        field.performTextInput("Camp")
+        compose.onNodeWithText("Campfire").assertIsDisplayed()
+        compose.onNodeWithText("Wedding").assertDoesNotExist()
+
+        field.performTextInput("s")
+        compose.onNodeWithText("No playlists match your search.").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals("", query)
+        compose.onNodeWithText("Wedding").assertIsDisplayed()
+        compose.onNodeWithText("Filter").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSystemsBackClosesTheField() {
+        showPlaylists(listOf(playlist(1, "Campfire")))
+        compose.onNodeWithText("Filter").performClick()
+        compose.onNodeWithContentDescription("Search playlists").performTextInput("x")
+        Espresso.closeSoftKeyboard()
+        Espresso.pressBack()
+        compose.onNodeWithContentDescription("Search playlists").assertDoesNotExist()
+        assertEquals("", query)
+    }
+
+    @Test
+    fun thereIsNoFilterWithNothingToFind() {
+        showPlaylists(emptyList())
+        compose.onNodeWithText("Filter").assertDoesNotExist()
+    }
+}

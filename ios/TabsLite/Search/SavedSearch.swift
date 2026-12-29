@@ -183,7 +183,7 @@ private struct SavedSearchDialogs: ViewModifier {
             )) {
                 Button(L.s("generic_action_ok")) {}
             } message: {
-                Text([L.s("saved_searches_explanation"), L.s("saved_searches_how_to"), L.s("saved_searches_offline")].joined(separator: "\n\n"))
+                Text(L.s("saved_searches_explanation"))
             }
     }
 }
