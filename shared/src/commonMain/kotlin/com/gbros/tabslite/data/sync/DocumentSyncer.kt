@@ -136,21 +136,10 @@ abstract class DocumentSyncer<A : Any>(
     }
 
     /** Firestore's listener reporting an error ends its flow, so without retries syncing would stop until the next sign-in */
-    private suspend fun syncAccountWithRetries(uid: String) {
-        var retryDelay = RESTART_MIN_MS
-        while (true) {
-            try {
-                syncAccount(uid)
-                return
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Syncing ${what}s stopped, trying again in ${retryDelay / 1000}s", ex)
-                delay(retryDelay)
-                retryDelay = (retryDelay * 2).coerceAtMost(RESTART_MAX_MS)
-            }
+    private suspend fun syncAccountWithRetries(uid: String) =
+        retryWithBackoff(onFailure = { ex, waitMs -> AppLog.w(TAG, "Syncing ${what}s stopped, trying again in ${waitMs / 1000}s", ex) }) {
+            syncAccount(uid)
         }
-    }
 
     /** Syncs [uid]'s documents whenever the server's copy or the local ones change; throws if the server's listener fails */
     @OptIn(FlowPreview::class)
@@ -195,7 +184,7 @@ abstract class DocumentSyncer<A : Any>(
                 // the listener may not have noticed a short loss of connection, or be slow, so sync
                 // again after a while anyway, a few times
                 if ((Outcome.CONFLICT in outcomes || Outcome.OFFLINE in outcomes) && retriesInARow < MAX_RETRIES) {
-                    val wait = (RETRY_MIN_MS shl retriesInARow).coerceAtMost(RESTART_MAX_MS)
+                    val wait = (RETRY_MIN_MS shl retriesInARow).coerceAtMost(MAX_BACKOFF_MS)
                     retriesInARow++
                     launch {
                         delay(wait)
@@ -363,10 +352,6 @@ abstract class DocumentSyncer<A : Any>(
     companion object {
         /** How long local changes must settle before they start a sync, in milliseconds */
         private const val LOCAL_CHANGE_DEBOUNCE_MS = 1000L
-        /** The first wait before retrying a stopped sync, in milliseconds; it doubles each time */
-        internal const val RESTART_MIN_MS = 5_000L
-        /** The longest wait between those retries, and between extra syncs, in milliseconds */
-        internal const val RESTART_MAX_MS = 5 * 60_000L
         /** The first wait before an extra sync after a conflict or going offline, in milliseconds; it doubles each time */
         private const val RETRY_MIN_MS = 5_000L
         /** The most extra syncs in a row after conflicts or going offline */

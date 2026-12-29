@@ -48,7 +48,7 @@ class SavedSearchSyncer(
      * deleted on another device isn't a conflict, and one deleted here before signing in is deleted from the account.
      */
     override suspend fun loadStates(): List<PlaylistSync.SyncedState> {
-        val states = dataAccess.getSearchSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
+        val states = dataAccess.getSearchSyncStates().map { it.toSyncedState() }
         val wasAdded = dataAccess.getPreferenceValue(Preference.RECENTLY_PLAYED_ADDED) != null
         if (!wasAdded || states.any { it.syncId == SavedSearch.RECENTLY_PLAYED_SYNC_ID }) return states
         val content = RemoteSavedSearches.contentOf(SavedSearch.recentlyPlayed(now = 0))

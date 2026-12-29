@@ -7,9 +7,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
 /** Syncs Favorites and the user's playlists with their account */
@@ -40,20 +38,10 @@ class PlaylistSyncer(
      * A transaction, so two devices syncing for the first time agree on one. Needs the server, so it
      * retries until it's reached.
      */
-    private suspend fun resolveFavoritesId(uid: String): String {
-        var retryDelay = RESTART_MIN_MS
-        while (true) {
-            try {
-                return store.getOrCreateFavoritesId(uid, RemotePlaylists::newId)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't load the account's Favorites ID", ex)
-                delay(retryDelay)
-                retryDelay = (retryDelay * 2).coerceAtMost(RESTART_MAX_MS)
-            }
+    private suspend fun resolveFavoritesId(uid: String): String =
+        retryWithBackoff(onFailure = { ex, _ -> AppLog.w(TAG, "Couldn't load the account's Favorites ID", ex) }) {
+            store.getOrCreateFavoritesId(uid, RemotePlaylists::newId)
         }
-    }
 
     override fun observeRemote(account: Account): Flow<RemotePlaylistStore.Snapshot> = store.observeOwned(account.uid)
 
@@ -102,7 +90,7 @@ class PlaylistSyncer(
     override fun canDelete(syncId: String): Boolean = syncId != PlaylistSync.FAVORITES_SYNC_ID
 
     override suspend fun loadStates(): List<PlaylistSync.SyncedState> =
-        dataAccess.getSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
+        dataAccess.getSyncStates().map { it.toSyncedState() }
 
     override suspend fun saveState(syncId: String, content: PlaylistSync.Content) = dataAccess.upsert(SyncState.of(syncId, content))
 
