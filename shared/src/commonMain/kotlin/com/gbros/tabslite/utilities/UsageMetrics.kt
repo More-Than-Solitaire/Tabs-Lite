@@ -48,6 +48,21 @@ object UsageMetrics {
         }
     }
 
+    /** An item of the tab screen's three-dot menu; one added to the menu needs an entry here, to be compared with the others */
+    enum class TabMenuItem(
+        /** The `item` attribute's value */
+        val value: String,
+    ) {
+        PLAYLISTS("playlists"),
+        VIEW_MODE("view_mode"),
+        USE_FLATS("use_flats"),
+        TEXT_AND_LAYOUT("text_and_layout"),
+        EXPORT("export"),
+        EDIT("edit"),
+        RELOAD("reload"),
+        FEEDBACK("feedback"),
+    }
+
     /** [cached]: its content was already on the device, so it opened without a download */
     data class TabOpenContext(
         /** Where it was opened from */
@@ -137,6 +152,11 @@ object UsageMetrics {
             null,
             context.attributes() + outcomeAttributes(outcome) + listOfNotNull(tabType?.let { "tab_type" to it }),
         )
+    }
+
+    /** The user picked [item] in the tab screen's menu, whether or not they went on to use what it opens */
+    fun tabMenuItemPicked(item: TabMenuItem) {
+        count("tab.menu.picked", null, mapOf("item" to item.value))
     }
 
     /** [from] is "home", "tab" (the add to playlist dialog) or "selection" (adding picked songs) */

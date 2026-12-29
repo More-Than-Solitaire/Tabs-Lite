@@ -63,13 +63,12 @@ class TagsDialogTest {
     }
 
     @Test
-    fun cancelAndNoChangesDoNothing() {
+    fun changingNothingDoesNothing() {
         show()
-        tap("Practice")
-        tap("Cancel")
+        // Back or a tap outside closes it
+        compose.onNodeWithText("Cancel").assertDoesNotExist()
         repeat(2) { tap("Easy") }
-        // the test keeps the dialog open after Cancel, so this unticks it again
-        tap("Practice")
+        repeat(2) { tap("Practice") }
         tap("Done")
         assertEquals(emptyList<Any>(), changes)
     }

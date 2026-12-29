@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import com.gbros.tabslite.data.tag.SongTag
@@ -29,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -105,6 +108,8 @@ internal fun TabHeader(
     onReportProblem: () -> Unit,
     /** Replaces the Back button */
     navigationIcon: (@Composable () -> Unit)?,
+    /** The box the user writes their note in was laid out here, or closed (null) */
+    onNoteEditorMoved: (LayoutCoordinates?) -> Unit,
 ) {
     val isTv = LocalIsTv.current
     val tab = state.tab
@@ -166,80 +171,87 @@ internal fun TabHeader(
         }
     }
 
-    if (tab != null && !isTv) TagsAndAddNote(state, onTagsClick = { sheets.tags = true }, onAddNoteClick = { sheets.note = true })
-
-    // notes need a keyboard, so the TV leaves them to the phone
-    if (!isTv && state.canEditNote) {
-        val note = state.myNote
-        if (state.noteState == NoteState.Failed) {
-            // not "no note": one may be there, which a new note would replace
-            NoteLoadFailed(onRetry = actions.onRetryNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-        } else if (note != null) {
-            TabNote(
-                note = note,
-                onClick = { sheets.note = true },
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    // notes and tags need a keyboard, so the TV leaves them to the phone
+    if (tab != null && !isTv) {
+        TabTagsAndNote(
+            tags = state.tagChecklist.onAll,
+            onTagsClick = { sheets.tags = true },
+            noteChip = when {
+                !state.showNote || state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
+                !state.canEditNote -> NoteChip(stringResource(R.string.tab_sign_in_to_add_note), navigation.toSignIn)
+                state.myNote == null -> NoteChip(stringResource(R.string.tab_add_note)) { sheets.openNote(null) }
+                else -> null
+            },
+        )
+        if (state.canEditNote) {
+            TabNoteArea(
+                note = state.myNote,
+                noteState = state.noteState,
+                draft = sheets.noteDraft,
+                onDraftChange = { sheets.noteDraft = it },
+                onEdit = { sheets.openNote(state.myNote) },
+                onSave = { text ->
+                    sheets.noteDraft = null
+                    actions.onSaveNote(text)
+                },
+                onCancel = { sheets.noteDraft = null },
+                onRetry = actions.onRetryNote,
+                onEditorMoved = onNoteEditorMoved,
             )
         }
     }
 }
 
-/** The user's tags on the tab with a chip to add one, and across from them a chip to write a note if they can and have none */
-@Composable
-private fun TagsAndAddNote(state: TabUiState, onTagsClick: () -> Unit, onAddNoteClick: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.weight(1f)) { TabTags(state.tagChecklist.onAll, onClick = onTagsClick) }
-        if (state.canEditNote && state.noteState == NoteState.Loaded && state.myNote == null) {
-            val addNote = stringResource(R.string.tab_add_note)
-            AddChip(
-                text = stringResource(R.string.tab_add_note_chip),
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button, onClick = onAddNoteClick)
-                    .padding(vertical = CHIPS_PADDING)
-                    .clearAndSetSemantics { contentDescription = addNote },
-            )
-        }
-    }
-}
+/** The chip to write a note, which screen readers call [description] */
+private class NoteChip(val description: String, val onClick: () -> Unit)
 
 /** The room above and below the chips; little, since it pushes the music down, and Compose widens where they take touches */
 private val CHIPS_PADDING = 2.dp
 
-/** The user's [tags] on the tab and a chip to add one, all of which open to change them */
+/** The user's [tags] on the tab, each of which opens them to change, then a chip to add one with [noteChip] (null if there's none) always beside it */
 @Composable
-private fun TabTags(tags: List<SongTag>, onClick: () -> Unit) {
-    val description = if (tags.isEmpty()) stringResource(R.string.action_add_tag) else stringResource(R.string.song_tags_description, tags.joinToString { it.name })
-    val editLabel = if (tags.isEmpty()) null else stringResource(R.string.action_edit_tags)
+private fun TabTagsAndNote(tags: List<SongTag>, onTagsClick: () -> Unit, noteChip: NoteChip?) {
+    val editTags = stringResource(R.string.action_edit_tags)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick)
-            .padding(vertical = CHIPS_PADDING)
-            .clearAndSetSemantics { contentDescription = description },
+        modifier = Modifier.padding(vertical = CHIPS_PADDING),
     ) {
-        for (tag in tags) TagLabel(tag.name, tag.color)
-        AddChip(stringResource(R.string.action_add_tag_chip))
+        for (tag in tags) {
+            TagLabel(
+                name = tag.name,
+                color = tag.color,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = editTags, role = Role.Button, onClick = onTagsClick),
+            )
+        }
+        // one item of the row, so the note chip never wraps to a line of its own
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            AddChip(Icons.Default.Add, stringResource(R.string.action_add_tag_chip), stringResource(R.string.action_add_tag), onTagsClick)
+            if (noteChip != null) {
+                AddChip(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.tab_add_note_chip), noteChip.description, noteChip.onClick)
+            }
+        }
     }
 }
 
-/** A chip the size of a tag, with a plus before its [text] */
+/** A chip the size of a tag, with an [icon] before its [text], which screen readers call [description] */
 @Composable
-private fun AddChip(text: String, modifier: Modifier = Modifier) {
+private fun AddChip(icon: ImageVector, text: String, description: String, onClick: () -> Unit) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, modifier = Modifier.padding(start = 2.dp))
-        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = description }
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+            .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, modifier = Modifier.padding(start = 2.dp))
     }
 }
 
@@ -304,21 +316,10 @@ private fun HeaderTopBar(
         onFavoriteButtonClick = actions.onFavorite,
         onCreatePlaylist = actions.onCreatePlaylist,
         onPlaylistsChanged = actions.onPlaylistsChanged,
-        onTagsClick = { sheets.tags = true },
         onExport = actions.onExport,
         onChordsPinnedToggled = { chordActions.onPinnedToggled(it, landscape) },
         onEditTabClick = {
             if (tab != null) sheets.editChoice = true else AppLog.w(LOG_TAG, "onEditTabClick called before the tab loaded")
-        },
-        hasNote = state.myNote != null,
-        canEditNote = state.canEditNote,
-        noteState = state.noteState,
-        onNoteClick = {
-            when {
-                !state.canEditNote -> navigation.toSignIn()
-                state.noteState == NoteState.Failed -> actions.onRetryNote()
-                state.noteState == NoteState.Loaded -> sheets.note = true
-            }
         },
         hasChords = state.showsChords,
         viewMode = state.viewMode,
@@ -328,7 +329,6 @@ private fun HeaderTopBar(
         onTextAndLayoutClick = { sheets.textAndLayout = true },
         besideCamera = LocalTabTakesBarRoom.current,
         onReportProblemClick = onReportProblem,
-        showNote = state.showNote,
     )
 }
 

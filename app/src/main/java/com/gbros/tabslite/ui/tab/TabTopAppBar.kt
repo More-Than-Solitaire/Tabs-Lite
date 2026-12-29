@@ -1,6 +1,5 @@
 package com.gbros.tabslite.ui.tab
 
-import androidx.compose.material.icons.automirrored.filled.Label
 import android.app.Activity.RESULT_OK
 import android.content.Context
 import android.content.Intent
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -57,6 +54,8 @@ import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.UsageMetrics
+import com.gbros.tabslite.utilities.UsageMetrics.TabMenuItem
 import com.gbros.tabslite.utilities.launchFilePicker
 import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
 import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
@@ -106,21 +105,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onReloadClick: () -> Unit,
                  onCreatePlaylist: (title: String, description: String) -> Unit,
                  onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit,
-                 /** Opens the user's tags, to change which of them the tab has */
-                 onTagsClick: () -> Unit = {},
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
                  onExport: (format: TabFileFormat, exportFile: String) -> Unit,
                  onEditTabClick: () -> Unit,
-                 /** Whether the user has a note on this tab */
-                 hasNote: Boolean = false,
-                 /** Whether the user can write a note (they're signed in), rather than being asked to sign in */
-                 canEditNote: Boolean = false,
-                 /** Whether the user's note is loading, loaded or failed: the note item is disabled while loading, and reloads after a failure */
-                 noteState: NoteState = NoteState.Loaded,
-                 /** Whether the menu has notes at all (an edition without accounts has none) */
-                 showNote: Boolean = true,
-                 onNoteClick: () -> Unit = {},
                  /** Whether the tab has chords, to pin and to write with flats */
                  hasChords: Boolean = true,
                  useFlats: Boolean = false,
@@ -139,6 +127,13 @@ fun TabTopAppBar(isFavorite: Boolean,
                  navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+
+    /** Closes the menu, counts [item] as picked and does what it's for */
+    fun pick(item: TabMenuItem, action: () -> Unit) {
+        showMenu = false
+        UsageMetrics.tabMenuItemPicked(item)
+        action()
+    }
 
     val context = LocalContext.current
     var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
@@ -222,148 +217,33 @@ fun TabTopAppBar(isFavorite: Boolean,
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = null,
-                                )
-                                Text(text = stringResource(R.string.title_add_to_playlist_dialog), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            showPlaylistsDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.Label, contentDescription = null)
-                                Text(text = stringResource(R.string.title_tags), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            onTagsClick()
-                        }
-                    )
-                    if (showNote) {
+                    /** An item of the menu, which closes it, counts [item] as picked and calls [onClick] */
+                    @Composable
+                    fun Item(item: TabMenuItem, icon: ImageVector, text: String, enabled: Boolean = true, onClick: () -> Unit) {
                         DropdownMenuItem(
-                            enabled = !canEditNote || noteState != NoteState.Loading,
+                            enabled = enabled,
                             text = {
-                                val noteLabel = stringResource(
-                                    when {
-                                        !canEditNote -> R.string.tab_sign_in_to_add_note
-                                        noteState == NoteState.Loading -> R.string.tab_note_loading
-                                        noteState == NoteState.Failed -> R.string.tab_note_reload
-                                        hasNote -> R.string.tab_edit_note
-                                        else -> R.string.tab_add_note
-                                    }
-                                )
                                 Row {
-                                    Icon(imageVector = Icons.AutoMirrored.Filled.Notes, contentDescription = null)
-                                    Text(text = noteLabel, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                    Icon(imageVector = icon, contentDescription = null)
+                                    Text(text = text, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                                 }
                             },
-                            onClick = {
-                                showMenu = false
-                                onNoteClick()
-                            }
+                            onClick = { pick(item, onClick) },
                         )
                     }
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(imageVector = Icons.Default.Visibility, contentDescription = null)
-                                Text(
-                                    text = stringResource(viewMode.nameResId()),
-                                    modifier = Modifier.padding(top = 2.dp, start = 4.dp),
-                                )
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            onViewModeClick()
-                        }
-                    )
+
+                    Item(TabMenuItem.PLAYLISTS, ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog)) {
+                        showPlaylistsDialog = true
+                    }
+                    Item(TabMenuItem.VIEW_MODE, Icons.Default.Visibility, stringResource(viewMode.nameResId()), onClick = onViewModeClick)
                     if (hasChords) {
-                        UseFlatsMenuItem(
-                            useFlats = useFlats,
-                            onClick = {
-                                showMenu = false
-                                onUseFlatsToggled(!useFlats)
-                            }
-                        )
+                        UseFlatsMenuItem(useFlats = useFlats, onClick = { pick(TabMenuItem.USE_FLATS) { onUseFlatsToggled(!useFlats) } })
                     }
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(imageVector = Icons.Default.FormatSize, contentDescription = null)
-                                Text(text = stringResource(R.string.tab_text_and_layout), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            onTextAndLayoutClick()
-                        }
-                    )
-                    DropdownMenuItem(
-                        enabled = canExport,
-                        text = {
-                            Row {
-                                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null)
-                                Text(text = stringResource(R.string.label_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            showExportDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                )
-                                Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            onEditTabClick()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = null,
-                                )
-                                Text(text = stringResource(R.string.generic_action_reload), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            onReloadClick()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                Icon(imageVector = Icons.Default.Feedback, contentDescription = null)
-                                Text(text = stringResource(R.string.tab_action_report_problem), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            onReportProblemClick()
-                        }
-                    )
+                    Item(TabMenuItem.TEXT_AND_LAYOUT, Icons.Default.FormatSize, stringResource(R.string.tab_text_and_layout), onClick = onTextAndLayoutClick)
+                    Item(TabMenuItem.EXPORT, Icons.Default.FileDownload, stringResource(R.string.label_export), enabled = canExport) { showExportDialog = true }
+                    Item(TabMenuItem.EDIT, Icons.Default.Edit, stringResource(R.string.action_edit_tab), onClick = onEditTabClick)
+                    Item(TabMenuItem.RELOAD, Icons.Default.Refresh, stringResource(R.string.generic_action_reload), onClick = onReloadClick)
+                    Item(TabMenuItem.FEEDBACK, Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), onClick = onReportProblemClick)
                 }
             }
             CameraGap(0)
