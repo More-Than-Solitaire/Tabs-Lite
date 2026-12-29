@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -29,8 +33,11 @@ class KeyCalculatorSheetTest {
     /** Shows the calculator for a tab with these [chords] */
     private fun show(chords: String, key: String, capo: Int = 0, transpose: Int = 0) {
         val content = if (chords.isEmpty()) "la la" else chords.split(' ').joinToString(" ") { "{ch:$it}" }
-        val calculator = KeyCalculator.of(content, key, capo, transpose, useFlats = true)!!
-        compose.setContent { AppTheme { KeyCalculatorContent(calculator, ChordNotation.English) } }
+        compose.setContent {
+            var steps by remember { mutableIntStateOf(transpose) }
+            val calculator = KeyCalculator.of(content, key, capo, steps, useFlats = true)!!
+            AppTheme { KeyCalculatorContent(calculator, ChordNotation.English, onTransposeDown = { steps-- }, onTransposeUp = { steps++ }) }
+        }
     }
 
     /** Checks that the results say the chords [played] and the key it [sounds] in */
@@ -48,6 +55,19 @@ class KeyCalculatorSheetTest {
         assertResult("G major", "Bb major")
         compose.onNodeWithText("Capo 2 for original key").assertIsDisplayed()
         compose.onNodeWithText("The key on this tab looks wrong").assertDoesNotExist()
+    }
+
+    @Test
+    fun transposingMovesBothKeysAndKeepsTheCapoTried() {
+        show("Bb F Gm Eb Bb", key = "Bb")
+        compose.onNodeWithContentDescription("Raise capo").performClick()
+        compose.onNodeWithContentDescription("Transpose down").performClick()
+        compose.onNodeWithText("-1").assertIsDisplayed()
+        compose.onNodeWithText("Capo 1").assertIsDisplayed()
+        assertResult("A major", "Bb major")
+        compose.onNodeWithText("This is the tab's original key").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Transpose up").performClick()
+        assertResult("Bb major", "B major")
     }
 
     @Test
@@ -71,5 +91,6 @@ class KeyCalculatorSheetTest {
         show("", key = "Em")
         compose.onNodeWithText("This tab has no chords to check its key against.").assertIsDisplayed()
         assertResult("E minor", "E minor")
+        compose.onNodeWithContentDescription("Transpose up").assertDoesNotExist()
     }
 }

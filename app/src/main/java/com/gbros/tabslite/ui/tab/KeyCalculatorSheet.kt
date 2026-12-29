@@ -53,24 +53,33 @@ private const val MOST_CHORDS_LISTED = 8
 /** The highest fret the calculator's capo goes on, unless the tab's own is higher; the next is the same key as no capo */
 private const val HIGHEST_CAPO = 11
 
-/** Wide enough for the capo's value not to move its buttons */
-private val CAPO_VALUE_MIN_WIDTH = 72.dp
+/** Wide enough for the values not to move their buttons */
+private val STEPPER_VALUE_MIN_WIDTH = 72.dp
 
-/** A sheet that works out which key the tab is played and heard in, with a capo the user can try without changing the tab's */
+/** A sheet that works out which key the tab is played and heard in. Its transposition is the tab's, but the capo is only to try: the tab keeps its own. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun KeyCalculatorSheet(calculator: KeyCalculator, notation: ChordNotation, onDismiss: () -> Unit) {
+internal fun KeyCalculatorSheet(
+    calculator: KeyCalculator,
+    notation: ChordNotation,
+    onTransposeDown: () -> Unit,
+    onTransposeUp: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         KeepSystemBarsHidden()
-        KeyCalculatorContent(calculator, notation)
+        KeyCalculatorContent(calculator, notation, onTransposeDown, onTransposeUp)
     }
 }
 
 /** What's in [KeyCalculatorSheet] */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun KeyCalculatorContent(calculator: KeyCalculator, notation: ChordNotation) {
+internal fun KeyCalculatorContent(calculator: KeyCalculator, notation: ChordNotation, onTransposeDown: () -> Unit, onTransposeUp: () -> Unit) {
     var capo by rememberSaveable(calculator.tabCapo) { mutableIntStateOf(calculator.tabCapo) }
+
+    // as on the tab itself, which has no transpose buttons without chords
+    val canTranspose = calculator.chords.isNotEmpty()
 
     @Composable
     fun name(key: MusicalKey) = stringResource(
@@ -98,7 +107,7 @@ internal fun KeyCalculatorContent(calculator: KeyCalculator, notation: ChordNota
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Fact(R.string.key_calculator_written, if (written == null) stringResource(R.string.key_calculator_not_given) else name(written))
-            Fact(R.string.key_calculator_transposed, signed(calculator.transpose))
+            if (!canTranspose && calculator.transpose != 0) Fact(R.string.key_calculator_transposed, signed(calculator.transpose))
             if (calculator.chords.isNotEmpty()) {
                 val more = if (calculator.chords.size > MOST_CHORDS_LISTED) " …" else ""
                 Fact(R.string.key_calculator_chords, calculator.chords.take(MOST_CHORDS_LISTED).joinToString("  ") { notation.display(it) } + more)
@@ -113,17 +122,26 @@ internal fun KeyCalculatorContent(calculator: KeyCalculator, notation: ChordNota
             }
         }
 
-        Column {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.label_create_tab_capo), style = MaterialTheme.typography.titleMedium)
-                CapoPicker(capo, highest = maxOf(HIGHEST_CAPO, calculator.tabCapo), onChange = { capo = it })
-            }
-            Note(stringResource(R.string.key_calculator_capo_hint))
+        if (canTranspose) {
+            Stepper(
+                label = R.string.key_calculator_transposed,
+                value = signed(calculator.transpose),
+                hint = R.string.key_calculator_transpose_hint,
+                lowerLabel = R.string.tab_transpose_down,
+                raiseLabel = R.string.tab_transpose_up,
+                onLower = onTransposeDown,
+                onRaise = onTransposeUp,
+            )
         }
+        Stepper(
+            label = R.string.label_create_tab_capo,
+            value = if (capo == 0) stringResource(R.string.filter_no_capo) else stringResource(R.string.song_version_capo, capo),
+            hint = R.string.key_calculator_capo_hint,
+            lowerLabel = R.string.action_lower_capo,
+            raiseLabel = R.string.action_raise_capo,
+            onLower = if (capo > 0) { { capo-- } } else null,
+            onRaise = if (capo < maxOf(HIGHEST_CAPO, calculator.tabCapo)) { { capo++ } } else null,
+        )
 
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
@@ -187,22 +205,26 @@ private fun Result(label: Int, key: String) {
     }
 }
 
-/** The [capo] fret, with buttons that move it between none and [highest] */
+/** A [label] with its [value] between buttons that lower and raise it, and a [hint] below; a null [onLower] or [onRaise] is as far as it goes */
 @Composable
-private fun CapoPicker(capo: Int, highest: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalIconButton(onClick = { onChange(capo - 1) }, enabled = capo > 0) {
-            Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.action_lower_capo))
+private fun Stepper(label: Int, value: String, hint: Int, lowerLabel: Int, raiseLabel: Int, onLower: (() -> Unit)?, onRaise: (() -> Unit)?) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            FilledTonalIconButton(onClick = { onLower?.invoke() }, enabled = onLower != null) {
+                Icon(Icons.Default.Remove, contentDescription = stringResource(lowerLabel))
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp).widthIn(min = STEPPER_VALUE_MIN_WIDTH),
+            )
+            FilledTonalIconButton(onClick = { onRaise?.invoke() }, enabled = onRaise != null) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(raiseLabel))
+            }
         }
-        Text(
-            text = if (capo == 0) stringResource(R.string.filter_no_capo) else stringResource(R.string.song_version_capo, capo),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp).widthIn(min = CAPO_VALUE_MIN_WIDTH),
-        )
-        FilledTonalIconButton(onClick = { onChange(capo + 1) }, enabled = capo < highest) {
-            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.action_raise_capo))
-        }
+        Note(stringResource(hint))
     }
 }
 
@@ -218,5 +240,5 @@ private fun WrongKeyPreview() = CalculatorPreview("{ch:C} {ch:G} {ch:Am} {ch:F} 
 @Composable
 private fun CalculatorPreview(content: String, key: String, capo: Int) {
     val calculator = KeyCalculator.of(content, key, capo, transpose = 0, useFlats = true) ?: return
-    AppTheme { Surface { KeyCalculatorContent(calculator, ChordNotation.English) } }
+    AppTheme { Surface { KeyCalculatorContent(calculator, ChordNotation.English, onTransposeDown = {}, onTransposeUp = {}) } }
 }

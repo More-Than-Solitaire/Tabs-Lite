@@ -126,7 +126,13 @@ internal fun TabSheetsHost(
 
     val keyCalculator = state.keyCalculator
     if (sheets.keyCalculator && keyCalculator != null) {
-        KeyCalculatorSheet(keyCalculator, state.chords.chordNotation, onDismiss = { sheets.keyCalculator = false })
+        KeyCalculatorSheet(
+            calculator = keyCalculator,
+            notation = state.chords.chordNotation,
+            onTransposeDown = chordActions.onTransposeDown,
+            onTransposeUp = chordActions.onTransposeUp,
+            onDismiss = { sheets.keyCalculator = false },
+        )
     }
 
     if (sheets.viewMode) {

@@ -5699,7 +5699,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try any fret. This doesn't change the tab."
+            "value": "Try any fret. The tab keeps its own capo."
           }
         }
       }
@@ -5848,8 +5848,20 @@
         }
       }
     },
+    "key_calculator_transpose_hint": {
+      "comment": "Under the buttons in the key calculator that transpose the tab, unlike the ones for the capo",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This changes the chords on the tab too."
+          }
+        }
+      }
+    },
     "key_calculator_transposed": {
-      "comment": "Label in the key calculator, before how many half steps the tab is transposed by, like +2, -3 or 0",
+      "comment": "Label in the key calculator, before how many half steps the tab is transposed by, like +2, -3 or 0, usually with buttons to change it",
       "extractionState": "manual",
       "localizations": {
         "en": {
