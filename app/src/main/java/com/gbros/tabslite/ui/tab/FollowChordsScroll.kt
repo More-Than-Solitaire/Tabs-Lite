@@ -92,7 +92,6 @@ fun FollowChordsScroll(
     val currentSequence by rememberUpdatedState(sequence)
     val currentOnFollowPositionSet by rememberUpdatedState(onFollowPositionSet)
     val currentOnLastVisibleChanged by rememberUpdatedState(onLastVisibleChanged)
-    val currentFollowedChord by rememberUpdatedState(currentChord)
     // the effects below outlive a composition, and pinning or unpinning chords shifts these indexes
     val currentFirstBlockItemIndex by rememberUpdatedState(firstBlockItemIndex)
     val currentReadingFraction by rememberUpdatedState(readingFraction)

@@ -44,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.data.tab.TabLink
-import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.LocalIsTv
@@ -118,7 +116,7 @@ internal fun TabHeader(
         Spacer(Modifier.height(TV_TOP_BAR_HEIGHT))
     } else {
         Box(modifier = Modifier.focusGroup()) {
-            HeaderTopBar(state, title.toString(), chordsPinned, landscape, sheets, navigation, actions, chordActions, onReportProblem, navigationIcon)
+            TabTopAppBar(state, title.toString(), chordsPinned, landscape, sheets, navigation, actions, chordActions, onReportProblem, navigationIcon)
         }
     }
 
@@ -279,57 +277,8 @@ internal fun PlaylistNavigation(playlist: TabPlaylistUiState, navigation: TabNav
         title = playlist.title,
         nextSongButtonEnabled = playlist.nextEntryId != null,
         previousSongButtonEnabled = playlist.previousEntryId != null,
-        onNextSongClick = navigation.toNextSong,
-        onPreviousSongClick = navigation.toPreviousSong,
-    )
-}
-
-/** The [TabTopAppBar] for [state], opening its dialogs from [sheets] */
-@Composable
-private fun HeaderTopBar(
-    state: TabUiState,
-    title: String,
-    chordsPinned: Boolean,
-    landscape: Boolean,
-    sheets: TabSheets,
-    navigation: TabNavigation,
-    actions: TabActions,
-    chordActions: TabChordActions,
-    onReportProblem: () -> Unit,
-    navigationIcon: (@Composable () -> Unit)?,
-) {
-    val tab = state.tab
-    TabTopAppBar(
-        title = title,
-        playlistChecklist = state.playlistChecklist,
-        shareUrl = TabLink.link(tab?.tabId.orEmpty()),
-        onShareClick = if (state.sharesPrivateTab) actions.onSharePrivateTab else null,
-        canShare = tab != null,
-        canExport = state.canExport,
-        isFavorite = state.isFavorite,
-        chordsPinned = chordsPinned,
-        onNavigateBack = navigation.onBack,
-        castButton = if (state.cast.available) { { EditionServices.CastButton() } } else null,
-        canFavorite = !state.isCopyFromPhone,
-        navigationIcon = navigationIcon,
-        onReloadClick = actions.onReload,
-        onFavoriteButtonClick = actions.onFavorite,
-        onCreatePlaylist = actions.onCreatePlaylist,
-        onPlaylistsChanged = actions.onPlaylistsChanged,
-        onExport = actions.onExport,
-        onChordsPinnedToggled = { chordActions.onPinnedToggled(it, landscape) },
-        onEditTabClick = {
-            if (tab != null) sheets.editChoice = true else AppLog.w(LOG_TAG, "onEditTabClick called before the tab loaded")
-        },
-        hasChords = state.showsChords,
-        viewMode = state.viewMode,
-        onViewModeClick = { sheets.viewMode = true },
-        useFlats = state.chords.useFlats,
-        onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
-        onKeyCalculatorClick = if (state.keyCalculator != null) { { sheets.keyCalculator = true } } else null,
-        onTextAndLayoutClick = { sheets.textAndLayout = true },
-        besideCamera = LocalTabTakesBarRoom.current,
-        onReportProblemClick = onReportProblem,
+        onNextSongClick = { navigation.toNextSong(playlist) },
+        onPreviousSongClick = { navigation.toPreviousSong(playlist) },
     )
 }
 

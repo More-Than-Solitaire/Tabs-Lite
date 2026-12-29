@@ -63,7 +63,7 @@ class TabRemoteTest {
                     ),
                     expanded = open,
                     onExpandedChange = { open = it },
-                    menu = TabRemoteMenuActions(onFavorite = { asked += "favorite" }),
+                    tabActions = TabActions(onFavorite = { asked += "favorite" }),
                 )
             }
         }

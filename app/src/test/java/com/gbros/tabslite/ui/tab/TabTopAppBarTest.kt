@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -9,7 +10,9 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
+import com.gbros.tabslite.data.tab.KeyCalculator
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.testing.RecordingMetrics
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.MetricsSink
@@ -30,25 +33,38 @@ class TabTopAppBarTest {
     @get:Rule
     val compose = createComposeRule()
 
+    /** A tab with every item in its menu */
+    private val loaded = "{ch:G}Amazing {ch:C}grace".let { content ->
+        TabUiState(
+            tab = Tab("1", content = content),
+            content = TabContent(content).contentBlocks,
+            hasChords = true,
+            keyCalculator = KeyCalculator.of(content, key = "G", capo = 0, transpose = 0, useFlats = false),
+        )
+    }
+
+    /** The top bar for [state], with an empty button for the Cast button, which needs the edition's services */
+    @Composable
+    private fun TopBar(state: TabUiState) {
+        TabTopAppBar(
+            state = state,
+            title = "",
+            chordsPinned = false,
+            landscape = false,
+            sheets = rememberTabSheets(),
+            navigation = TabNavigation(),
+            actions = TabActions(),
+            chordActions = TabChordActions(),
+            onReportProblem = {},
+            castButton = { IconButton(onClick = {}) {} },
+        )
+    }
+
     @Test
     fun theMenuOpensUnderItsButtonWhenThereIsACastButton() {
         compose.setContent {
             AppTheme {
-                TabTopAppBar(
-                    isFavorite = false,
-                    title = "",
-                    shareUrl = "",
-                    playlistChecklist = PlaylistChecklistUiState(),
-                    chordsPinned = false,
-                    onNavigateBack = {},
-                    castButton = { IconButton(onClick = {}) {} },
-                    onReloadClick = {},
-                    onCreatePlaylist = { _, _ -> },
-                    onPlaylistsChanged = { _, _ -> },
-                    onFavoriteButtonClick = {},
-                    onExport = { _, _ -> },
-                    onEditTabClick = {},
-                )
+                TopBar(TabUiState(cast = TabCastUiState(available = true)))
             }
         }
         val button = compose.onNodeWithContentDescription("More")
@@ -62,20 +78,7 @@ class TabTopAppBarTest {
     fun reloadIsSecondFromTheBottomAndTheViewModeGoesByItsName() {
         compose.setContent {
             AppTheme {
-                TabTopAppBar(
-                    isFavorite = false,
-                    title = "",
-                    shareUrl = "",
-                    playlistChecklist = PlaylistChecklistUiState(),
-                    chordsPinned = false,
-                    onNavigateBack = {},
-                    onReloadClick = {},
-                    onCreatePlaylist = { _, _ -> },
-                    onPlaylistsChanged = { _, _ -> },
-                    onFavoriteButtonClick = {},
-                    onExport = { _, _ -> },
-                    onEditTabClick = {},
-                )
+                TopBar(TabUiState())
             }
         }
         compose.onNodeWithContentDescription("More").performClick()
@@ -92,21 +95,7 @@ class TabTopAppBarTest {
         try {
             compose.setContent {
                 AppTheme {
-                    TabTopAppBar(
-                        isFavorite = false,
-                        title = "",
-                        shareUrl = "",
-                        playlistChecklist = PlaylistChecklistUiState(),
-                        chordsPinned = false,
-                        onNavigateBack = {},
-                        onReloadClick = {},
-                        onCreatePlaylist = { _, _ -> },
-                        onPlaylistsChanged = { _, _ -> },
-                        onFavoriteButtonClick = {},
-                        onExport = { _, _ -> },
-                        onEditTabClick = {},
-                        onKeyCalculatorClick = {},
-                    )
+                    TopBar(loaded)
                 }
             }
             // the ones that open a dialog over the menu's button come last

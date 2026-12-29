@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 
@@ -41,10 +40,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -56,83 +51,31 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.data.chord.ChordNotation
-import com.gbros.tabslite.data.chord.ChordTuning
-import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
-import com.gbros.tabslite.data.chord.PianoChordVoicing
-import com.gbros.tabslite.data.tab.TabContentBlock
-import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.currentWindowSize
 
 /**
- * The shapes of a chord the user tapped, with the instrument and chord settings: a bottom sheet, or if [docked] a
- * panel to put at the end of the screen's row, beside the tab.
+ * The shapes of the chord the user tapped ([details]), with the instrument and chord settings: a bottom sheet, or if
+ * [docked] a panel to put at the end of the screen's row, beside the tab.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChordModalBottomSheet(
-    title: String,
-    chordVariations: List<ChordVariation>,
-    pianoVoicings: List<PianoChordVoicing>,
-    instrument: Instrument,
-    tuning: ChordTuning?,
-    isPlus: Boolean,
-    useFlats: Boolean,
-    loadingState: LoadingState,
-    onDismiss: () -> Unit,
-    onInstrumentSelected: (Instrument) -> Unit,
-    onTuningSelected: (ChordTuning) -> Unit,
+internal fun ChordModalBottomSheet(
+    details: ChordDetailsUiState,
+    chords: TabChordsUiState,
+    actions: TabChordActions,
     onNavigateToAccount: () -> Unit,
-    onUseFlatsToggled: (Boolean) -> Unit,
-    notation: ChordNotation = ChordNotation.English,
-    onNotationChange: (ChordNotation) -> Unit = {},
-    simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
-    /** Null to leave simplifying chords out of the sheet's settings */
-    onSimplifyClick: (() -> Unit)? = null,
-    /** The instruments and tunings offered ([TabChordsUiState.instrumentOptions], [TabChordsUiState.tuningOptions]) */
-    instrumentOptions: List<Instrument> = Instrument.entries,
-    tuningOptions: List<ChordTuning> = ChordTuning.forInstrument(instrument),
-    /** The chord [chordVariations] are shapes of when there are none for this one ([ChordDetailsUiState.simplerChord]) */
-    simplerChord: String? = null,
-    missingReported: Boolean = false,
-    /** The two chords to switch between if the one tapped is simplified ([ChordDetailsUiState.simplified]) */
-    simplified: SimplifiedChordUiState? = null,
-    onOriginalChange: (showOriginal: Boolean) -> Unit = {},
+    onSimplifyClick: () -> Unit,
     docked: Boolean = false,
-    modifier: Modifier = Modifier,
-){
+) {
+    val onDismiss = actions.onDetailsDismiss
     val content = @Composable { diagramHeight: Dp, headerEnd: (@Composable () -> Unit)? ->
-        ChordDetailsContent(
-            title = title,
-            chordVariations = chordVariations,
-            pianoVoicings = pianoVoicings,
-            instrument = instrument,
-            tuning = tuning,
-            isPlus = isPlus,
-            useFlats = useFlats,
-            loadingState = loadingState,
-            onInstrumentSelected = onInstrumentSelected,
-            onTuningSelected = onTuningSelected,
-            onNavigateToAccount = onNavigateToAccount,
-            onUseFlatsToggled = onUseFlatsToggled,
-            notation = notation,
-            onNotationChange = onNotationChange,
-            simplify = simplify,
-            onSimplifyClick = onSimplifyClick,
-            instrumentOptions = instrumentOptions,
-            tuningOptions = tuningOptions,
-            simplerChord = simplerChord,
-            missingReported = missingReported,
-            simplified = simplified,
-            onOriginalChange = onOriginalChange,
-            diagramHeight = diagramHeight,
-            headerEnd = headerEnd,
-        )
+        ChordDetailsContent(details, chords, actions, onNavigateToAccount, onSimplifyClick, diagramHeight, headerEnd)
     }
     if (docked) {
-        ChordDetailsPanel(onDismiss = onDismiss, modifier = modifier, content = content)
+        ChordDetailsPanel(onDismiss = onDismiss, content = content)
         return
     }
 
@@ -160,7 +103,6 @@ fun ChordModalBottomSheet(
 @Composable
 private fun ChordDetailsPanel(
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
     content: @Composable (diagramHeight: Dp, headerEnd: (@Composable () -> Unit)?) -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
@@ -168,7 +110,7 @@ private fun ChordDetailsPanel(
     val width = (currentWindowSize().width * 0.36f).coerceIn(CHORD_PANEL_MIN_WIDTH, CHORD_PANEL_MAX_WIDTH)
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.fillMaxHeight(),
+        modifier = Modifier.fillMaxHeight(),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -203,48 +145,34 @@ private val CHORD_PANEL_MAX_WIDTH = 296.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChordDetailsContent(
-    title: String,
-    chordVariations: List<ChordVariation>,
-    pianoVoicings: List<PianoChordVoicing>,
-    instrument: Instrument,
-    tuning: ChordTuning?,
-    isPlus: Boolean,
-    useFlats: Boolean,
-    loadingState: LoadingState,
-    onInstrumentSelected: (Instrument) -> Unit,
-    onTuningSelected: (ChordTuning) -> Unit,
+    details: ChordDetailsUiState,
+    chords: TabChordsUiState,
+    actions: TabChordActions,
     onNavigateToAccount: () -> Unit,
-    onUseFlatsToggled: (Boolean) -> Unit,
-    notation: ChordNotation,
-    onNotationChange: (ChordNotation) -> Unit,
-    simplify: SimplifyChordsUiState,
-    onSimplifyClick: (() -> Unit)?,
-    instrumentOptions: List<Instrument>,
-    tuningOptions: List<ChordTuning>,
-    simplerChord: String?,
-    missingReported: Boolean,
-    simplified: SimplifiedChordUiState?,
-    onOriginalChange: (showOriginal: Boolean) -> Unit,
+    onSimplifyClick: () -> Unit,
     diagramHeight: Dp,
     headerEnd: (@Composable () -> Unit)?,
 ) {
+    val instrument = chords.instrument
+    val notation = chords.chordNotation
+    val simplified = details.simplified
     // the English chord name, written in the chosen notation
-    val shownTitle = notation.display(title)
-    val shownSimplerChord = simplerChord?.let(notation::display)
-    val fretted = instrument != Instrument.Piano && loadingState is LoadingState.Success
-    val missingNote = if (fretted) missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported) else null
+    val shownTitle = notation.display(details.chord)
+    val shownSimplerChord = details.simplerChord?.let(notation::display)
+    val fretted = instrument != Instrument.Piano && details.loadingState is LoadingState.Success
+    val missingNote = if (fretted) missingChordNote(shownTitle, details.variations.isEmpty(), shownSimplerChord, details.missingReported) else null
     // with nothing to draw there's room to say why; otherwise the diagram needs it
-    val missingInfo = missingNote.takeIf { chordVariations.isNotEmpty() }
+    val missingInfo = missingNote.takeIf { details.variations.isNotEmpty() }
     // the switch already names the chord, unless the diagrams are of another one
     val titleShown = if (headerEnd == null) simplified == null || shownSimplerChord != null else simplified != null && shownSimplerChord != null
     val settingsButton = @Composable {
         ChordSettingsButton(
-            useFlats = useFlats,
-            onUseFlatsToggled = onUseFlatsToggled,
-            simplify = simplify,
+            useFlats = chords.useFlats,
+            onUseFlatsToggled = { actions.onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
+            simplify = chords.simplify,
             onSimplifyClick = onSimplifyClick,
             notation = notation,
-            onNotationChange = onNotationChange,
+            onNotationChange = actions.onNotationChange,
         )
     }
     Column {
@@ -258,13 +186,13 @@ private fun ChordDetailsContent(
         ) {
             InstrumentSelector(
                 instrument = instrument,
-                tuning = tuning,
-                isPlus = isPlus,
-                onInstrumentSelected = onInstrumentSelected,
-                onTuningSelected = onTuningSelected,
+                tuning = chords.tuning,
+                isPlus = chords.isPlus,
+                onInstrumentSelected = actions.onInstrumentSelected,
+                onTuningSelected = actions.onTuningSelected,
                 onNavigateToAccount = onNavigateToAccount,
-                instruments = instrumentOptions,
-                tunings = tuningOptions,
+                instruments = chords.instrumentOptions,
+                tunings = chords.tuningOptions,
             )
             if (headerEnd == null) settingsButton()
         }
@@ -273,7 +201,7 @@ private fun ChordDetailsContent(
                 settingsButton()
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
                     if (simplified != null) {
-                        SimplifiedChordSwitch(simplified, notation, onOriginalChange, compact = true)
+                        SimplifiedChordSwitch(simplified, notation, actions.onDetailsOriginalChange, compact = true)
                     } else {
                         Text(
                             text = shownSimplerChord ?: shownTitle,
@@ -288,15 +216,15 @@ private fun ChordDetailsContent(
                 headerEnd()
             }
         } else if (simplified != null) {
-            SimplifiedChordSwitch(simplified, notation, onOriginalChange, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
+            SimplifiedChordSwitch(simplified, notation, actions.onDetailsOriginalChange, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
         }
         val pagerModifier = Modifier.padding(bottom = if (headerEnd == null) 8.dp else 0.dp)
-        if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
+        if (instrument == Instrument.Piano && details.pianoVoicings.isNotEmpty()) {
             // piano chords are generated locally, so there's no loading state to wait for
             PianoChordPager(
                 title = shownTitle,
-                voicings = pianoVoicings,
-                useFlats = useFlats,
+                voicings = details.pianoVoicings,
+                useFlats = chords.useFlats,
                 notation = notation,
                 modifier = pagerModifier,
                 diagramHeight = diagramHeight,
@@ -306,10 +234,10 @@ private fun ChordDetailsContent(
             ChordPager(
                 // the chord the diagrams are of; the info icon says which one was tapped
                 title = shownSimplerChord ?: shownTitle,
-                chordVariations = chordVariations,
+                chordVariations = details.variations,
                 modifier = pagerModifier,
                 info = missingInfo,
-                note = missingNote.takeIf { chordVariations.isEmpty() },
+                note = missingNote.takeIf { details.variations.isEmpty() },
                 diagramHeight = diagramHeight,
                 titleShown = titleShown,
             )
@@ -323,7 +251,7 @@ private fun ChordDetailsContent(
                 contentAlignment = Alignment.Center
             ) {
                 // a piano chord with no voicings means we couldn't understand the chord name
-                if (loadingState is LoadingState.Error || instrument == Instrument.Piano) {
+                if (details.loadingState is LoadingState.Error || instrument == Instrument.Piano) {
                     ErrorCard(
                         text = String.format(
                             stringResource(id = R.string.message_chord_load_failed),
@@ -382,49 +310,17 @@ private fun missingChordNote(chord: String, noShapes: Boolean, simplerChord: Str
     return if (reported) missing + " " + stringResource(R.string.chord_missing_reported) else missing
 }
 
-/** Preview of the chord sheet for Am, open if [showModal]. */
+/** Preview of the chord sheet open for Am. */
+@Preview
 @Composable
-private fun ChordModalBottomSheetPreview (showModal: Boolean) {
+private fun ChordModalBottomSheetPreview() {
     AppTheme {
-        val testCase1 = TabText("""
-        [tab]     [ch]C[/ch]                   [ch]Am[/ch] 
-        That David played and it pleased the Lord[/tab]
-    """.trimIndent())
-        var bottomSheetTrigger by remember { mutableStateOf(showModal) }
-        var chordToShow by remember { mutableStateOf("Am") }
-        val blocks = listOf(TabContentBlock(testCase1, tab = true))
-
-        if (bottomSheetTrigger) {
-            ChordModalBottomSheet(
-                title = chordToShow,
-                chordVariations = List(3) { SampleAm },
-                pianoVoicings = emptyList(),
-                instrument = Instrument.Guitar,
-                tuning = ChordTuning.standard(Instrument.Guitar),
-                isPlus = false,
-                useFlats = false,
-                loadingState = LoadingState.Success,
-                onDismiss = { },
-                onInstrumentSelected = { },
-                onTuningSelected = { },
-                onNavigateToAccount = { },
-                onUseFlatsToggled = { }
-            )
-        }
+        ChordModalBottomSheet(
+            details = ChordDetailsUiState("Am", variations = List(3) { SampleAm }, loadingState = LoadingState.Success),
+            chords = TabChordsUiState(),
+            actions = TabChordActions(),
+            onNavigateToAccount = {},
+            onSimplifyClick = {},
+        )
     }
 }
-
-/** Preview of the chord sheet open. */
-@Preview
-@Composable
-private fun ChordModalBottomSheetExpandedPreview() {
-    ChordModalBottomSheetPreview(true)
-}
-
-/** Preview of the chord sheet closed. */
-@Preview
-@Composable
-private fun ChordModalBottomSheetClosedPreview() {
-    ChordModalBottomSheetPreview(false)
-}
-

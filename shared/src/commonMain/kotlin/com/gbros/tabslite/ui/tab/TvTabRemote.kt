@@ -25,7 +25,7 @@ interface TvTabScroller {
 
 /**
  * Lets the phone control [viewModel]'s tab on this TV ([tabId], whether or not it loads) and tells it what the screen
- * shows, until [close]. For TV apps without Compose; the Android TV app does the same in `rememberTvRemote`.
+ * shows, until [close]. The Android TV app makes one in `rememberTvRemote`, the Apple TV app in `TVTabModel`.
  */
 class TvTabRemote(
     /** The TV's end of casting */
@@ -85,6 +85,11 @@ class TvTabRemote(
     /** The screen is scrolled [progress] (0 to 1) of the way, to the content [position] ([contentPosition]) */
     fun onScrolled(progress: Float, position: Float) {
         scroll.value = progress to position
+    }
+
+    /** The screen is scrolled [progress] (0 to 1) of the way, with nothing at its top to say the content position of */
+    fun onScrolled(progress: Float) {
+        scroll.value = progress to null
     }
 
     /** The screen closed: the TV shows no tab, unless another screen has opened since */

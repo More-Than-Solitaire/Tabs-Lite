@@ -50,16 +50,17 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabFileFormat
-import com.gbros.tabslite.data.tab.TabViewMode
+import com.gbros.tabslite.data.tab.TabLink
+import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.UsageMetrics.TabMenuItem
 import com.gbros.tabslite.utilities.launchFilePicker
 import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
-import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
 
 /** Shares [shareUrl] with another app, or calls [onShareClick] instead if it isn't null (as for a private tab) */
 @Composable
@@ -84,51 +85,39 @@ internal fun Context.shareTabLink(title: String, shareUrl: String) {
     startActivity(Intent.createChooser(sendIntent, null))
 }
 
-/** The tab screen's top bar on a phone or tablet (a TV has [TvTabTopBar]): Back, Cast, pin chords, Favorite, Share and a menu of the rest, with their dialogs. */
+/** What the top bar logs under */
+private const val LOG_TAG = "TabTopAppBar"
+
+/**
+ * The tab screen's top bar on a phone or tablet (a TV has [TvTabTopBar]): Back, Cast, pin chords, Favorite, Share and a
+ * menu of the rest, with their dialogs, or the [sheets] they open.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TabTopAppBar(isFavorite: Boolean,
-                 title: String,
-                 shareUrl: String,
-                 /** Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead */
-                 onShareClick: (() -> Unit)? = null,
-                 /** Whether there's a tab to share yet */
-                 canShare: Boolean = true,
-                 /** Whether the tab has content to export yet */
-                 canExport: Boolean = true,
-                 playlistChecklist: PlaylistChecklistUiState,
-                 chordsPinned: Boolean,
-                 onNavigateBack: () -> Unit,
-                 /** The Cast button, when the tab can be shown on a TV */
-                 castButton: (@Composable () -> Unit)? = null,
-                 /** Whether the tab can go in Favorites: not one a phone sent to this TV, which isn't stored */
-                 canFavorite: Boolean = true,
-                 onReloadClick: () -> Unit,
-                 onCreatePlaylist: (title: String, description: String) -> Unit,
-                 onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit,
-                 onFavoriteButtonClick: () -> Unit,
-                 onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
-                 onExport: (format: TabFileFormat, exportFile: String) -> Unit,
-                 onEditTabClick: () -> Unit,
-                 /** Whether the tab has chords, to pin and to write with flats */
-                 hasChords: Boolean = true,
-                 useFlats: Boolean = false,
-                 onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
-                 /** Opens the key calculator; null for a tab with neither a key nor chords, whose menu leaves it out */
-                 onKeyCalculatorClick: (() -> Unit)? = null,
-                 /** Opens the sheet with the columns, text size and font */
-                 onTextAndLayoutClick: () -> Unit = {},
-                 /** How much of the tab is shown, which names the menu item that opens the picker */
-                 viewMode: TabViewMode = TabViewMode.Default,
-                 /** Opens the view mode picker */
-                 onViewModeClick: () -> Unit = {},
-                 /** Whether to go up beside the camera, as the status bar is always hidden */
-                 besideCamera: Boolean = false,
-                 /** Report a problem with this tab */
-                 onReportProblemClick: () -> Unit = {},
-                 /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
-                 navigationIcon: (@Composable () -> Unit)? = null,
+internal fun TabTopAppBar(
+    state: TabUiState,
+    title: String,
+    /** Whether the chords are pinned in this orientation */
+    chordsPinned: Boolean,
+    landscape: Boolean,
+    sheets: TabSheets,
+    navigation: TabNavigation,
+    actions: TabActions,
+    chordActions: TabChordActions,
+    onReportProblem: () -> Unit,
+    /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
+    navigationIcon: (@Composable () -> Unit)? = null,
+    /** The Cast button, shown when the tab can be shown on a TV */
+    castButton: @Composable () -> Unit = { EditionServices.CastButton() },
 ) {
+    val tabId = state.tab?.tabId
+    val hasChords = state.showsChords
+    val canCast = state.cast.available
+    // not a tab a phone sent to this TV, which isn't stored
+    val canFavorite = !state.isCopyFromPhone
+    // the status bar is always hidden, so there's room beside the camera
+    val besideCamera = LocalTabTakesBarRoom.current
+
     var showMenu by remember { mutableStateOf(false) }
 
     /** Closes the menu, counts [item] as picked and does what it's for */
@@ -146,11 +135,11 @@ fun TabTopAppBar(isFavorite: Boolean,
     var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
-            onExport(exportFormat, result.data!!.data!!.toString())
+            actions.onExport(exportFormat, result.data!!.data!!.toString())
         }
     }
 
-    val buttonCount = listOf(castButton != null, hasChords, canFavorite, true, true).count { it }
+    val buttonCount = listOf(canCast, hasChords, canFavorite, true, true).count { it }
     // the whole window until it's laid out, which is where it is on a phone
     val windowWidth = LocalWindowInfo.current.containerSize.width.toFloat()
     var toolbarBounds by remember(windowWidth) { mutableStateOf(0f to windowWidth) }
@@ -174,11 +163,11 @@ fun TabTopAppBar(isFavorite: Boolean,
         // the song's name is right under the bar, which scrolls away with it
         title = {},
         navigationIcon = navigationIcon ?: {
-            BackButton(onClick = onNavigateBack)
+            BackButton(onClick = navigation.onBack)
         },
         actions = {
             val buttonsAfterChords = if (canFavorite) 3 else 2
-            if (castButton != null) {
+            if (canCast) {
                 CameraGap(buttonCount)
                 castButton()
             }
@@ -186,7 +175,7 @@ fun TabTopAppBar(isFavorite: Boolean,
             if (hasChords) {
                 CameraGap(buttonsAfterChords + 1)
                 // a toggle, so a screen reader says whether the chords are pinned
-                IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
+                IconToggleButton(checked = chordsPinned, onCheckedChange = { chordActions.onPinnedToggled(it, landscape) }) {
                     Icon(
                         imageVector = ImageVector.vectorResource(if (chordsPinned) R.drawable.ic_chords_pinned else R.drawable.ic_chords),
                         contentDescription = stringResource(R.string.tab_pin_chords),
@@ -197,9 +186,9 @@ fun TabTopAppBar(isFavorite: Boolean,
             if (canFavorite) {
                 CameraGap(3)
                 // a toggle too, so a screen reader says whether the tab is in Favorites
-                IconToggleButton(checked = isFavorite, onCheckedChange = { onFavoriteButtonClick() }) {
+                IconToggleButton(checked = state.isFavorite, onCheckedChange = { actions.onFavorite() }) {
                     Icon(
-                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        imageVector = if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
                         tint = FAVORITE_RED
                     )
@@ -207,7 +196,7 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
 
             CameraGap(2)
-            ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick, enabled = canShare)
+            ShareTabButton(title = title, shareUrl = TabLink.link(tabId.orEmpty()), onShareClick = if (state.sharesPrivateTab) actions.onSharePrivateTab else null, enabled = tabId != null)
 
             // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
             CameraGap(1)
@@ -238,18 +227,21 @@ fun TabTopAppBar(isFavorite: Boolean,
                     Item(TabMenuItem.PLAYLISTS, ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog)) {
                         showPlaylistsDialog = true
                     }
-                    Item(TabMenuItem.VIEW_MODE, Icons.Default.Visibility, stringResource(viewMode.nameResId()), onClick = onViewModeClick)
+                    Item(TabMenuItem.VIEW_MODE, Icons.Default.Visibility, stringResource(state.viewMode.nameResId()), onClick = { sheets.viewMode = true })
                     if (hasChords) {
-                        UseFlatsMenuItem(useFlats = useFlats, onClick = { pick(TabMenuItem.USE_FLATS) { onUseFlatsToggled(!useFlats) } })
+                        val useFlats = state.chords.useFlats
+                        UseFlatsMenuItem(useFlats = useFlats, onClick = { pick(TabMenuItem.USE_FLATS) { chordActions.onUseFlatsToggled(!useFlats, UseFlatsToggleLocation.Menu) } })
                     }
-                    if (onKeyCalculatorClick != null) {
-                        Item(TabMenuItem.KEY_CALCULATOR, Icons.Default.Calculate, stringResource(R.string.key_calculator), onClick = onKeyCalculatorClick)
+                    if (state.keyCalculator != null) {
+                        Item(TabMenuItem.KEY_CALCULATOR, Icons.Default.Calculate, stringResource(R.string.key_calculator), onClick = { sheets.keyCalculator = true })
                     }
-                    Item(TabMenuItem.TEXT_AND_LAYOUT, Icons.Default.FormatSize, stringResource(R.string.tab_text_and_layout), onClick = onTextAndLayoutClick)
-                    Item(TabMenuItem.EXPORT, Icons.Default.FileDownload, stringResource(R.string.label_export), enabled = canExport) { showExportDialog = true }
-                    Item(TabMenuItem.EDIT, Icons.Default.Edit, stringResource(R.string.action_edit_tab), onClick = onEditTabClick)
-                    Item(TabMenuItem.RELOAD, Icons.Default.Refresh, stringResource(R.string.generic_action_reload), onClick = onReloadClick)
-                    Item(TabMenuItem.FEEDBACK, Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), onClick = onReportProblemClick)
+                    Item(TabMenuItem.TEXT_AND_LAYOUT, Icons.Default.FormatSize, stringResource(R.string.tab_text_and_layout), onClick = { sheets.textAndLayout = true })
+                    Item(TabMenuItem.EXPORT, Icons.Default.FileDownload, stringResource(R.string.label_export), enabled = state.canExport) { showExportDialog = true }
+                    Item(TabMenuItem.EDIT, Icons.Default.Edit, stringResource(R.string.action_edit_tab)) {
+                        if (tabId != null) sheets.editChoice = true else AppLog.w(LOG_TAG, "Edit picked before the tab loaded")
+                    }
+                    Item(TabMenuItem.RELOAD, Icons.Default.Refresh, stringResource(R.string.generic_action_reload), onClick = actions.onReload)
+                    Item(TabMenuItem.FEEDBACK, Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), onClick = onReportProblem)
                 }
             }
             CameraGap(0)
@@ -258,9 +250,9 @@ fun TabTopAppBar(isFavorite: Boolean,
 
     if (showPlaylistsDialog) {
         PlaylistChecklistDialog(
-            checklist = playlistChecklist,
-            onChange = onPlaylistsChanged,
-            onCreatePlaylist = onCreatePlaylist,
+            checklist = state.playlistChecklist,
+            onChange = actions.onPlaylistsChanged,
+            onCreatePlaylist = actions.onCreatePlaylist,
             onDismiss = { showPlaylistsDialog = false }
         )
     }
@@ -285,23 +277,17 @@ fun TabTopAppBar(isFavorite: Boolean,
 /** Preview of the top bar of a favorite tab. */
 @Composable @Preview
 private fun TabTopAppBarPreview() {
-    val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")
-    val list = List(5) { playlistForTest.copy(playlistId = it + 1) }
     AppTheme {
         TabTopAppBar(
-            isFavorite = true,
-            shareUrl = "https://tabslite.com/tab/1234",
-            playlistChecklist = PlaylistChecklistUiState(list),
-            chordsPinned = false,
-            onCreatePlaylist = {_, _->},
-            onFavoriteButtonClick = {},
-            onPlaylistsChanged = { _, _ -> },
-            onNavigateBack = {},
-            onReloadClick = {},
-            onChordsPinnedToggled = {},
-            onExport = { _, _ -> },
+            state = TabUiState(tab = Tab("1234"), isFavorite = true, hasChords = true),
             title = "",
-            onEditTabClick = {}
+            chordsPinned = false,
+            landscape = false,
+            sheets = rememberTabSheets(),
+            navigation = TabNavigation(),
+            actions = TabActions(),
+            chordActions = TabChordActions(),
+            onReportProblem = {},
         )
     }
 }
