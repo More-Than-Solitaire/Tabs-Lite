@@ -103,6 +103,22 @@ class ChordFollowCalibratorTest {
     }
 
     @Test
+    fun expectsNoCapoWhereTheCapoFitsAsWell() {
+        // three frets up, a diminished seventh has the same four notes, so both keys tell these chords apart as well
+        val diminished = ChordSequence.from(TabContent("{ch:Cdim7} {ch:C#dim7} {ch:Ddim7} {ch:Cdim7} {ch:C#dim7} {ch:Ddim7}").contentBlocks)
+        val recording = ChordCalibrationRecording(diminished, 0)
+        for ((index, chord) in diminished.events.withIndex()) {
+            if (index > 0) recording.next()
+            repeat(70) { f ->
+                val chroma = DoubleArray(12) { if (it in chord.pitchClasses) 0.5 else 0.0 }
+                recording.add(ChromaFrame(chroma, rms = 0.05, flux = 0.0, flatness = 0.05), (index * 70 + f) * frameMs)
+            }
+        }
+        // most players play the chords as written, without the capo the tab asks for
+        assertEquals(0, assertNotNull(ChordFollowCalibrator.fit(recording, capo = 3, current = ChordFollowCalibration.DEFAULT)).keyOffset)
+    }
+
+    @Test
     fun weighsOvertonesAsThisInstrumentSoundsThem() {
         val result = assertNotNull(ChordFollowCalibrator.fit(record(3.0, flatness = 0.05, fifth = 0.6), 0, ChordFollowCalibration.DEFAULT))
         assertTrue(result.calibration.fifthAboveWeight >= 0.4, "fifth weight ${result.calibration.fifthAboveWeight}")
