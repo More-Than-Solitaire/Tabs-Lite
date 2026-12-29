@@ -19,10 +19,12 @@ import kotlin.test.Test
 class SettingsTest {
     @Test
     fun onlyFavoritesAreSortedByWhenSongsWerePlayed() {
-        val settings = Settings.fromPreferences(mapOf(Preference.FAVORITES_SORT to "NotPlayedRecently", Preference.POPULAR_SORT to "NotPlayedRecently"))
+        for (sortBy in listOf(SortBy.NotPlayedRecently, SortBy.MostPlayed)) {
+            val settings = Settings.fromPreferences(mapOf(Preference.FAVORITES_SORT to sortBy.name, Preference.POPULAR_SORT to sortBy.name))
 
-        assertEquals(SortBy.NotPlayedRecently, settings.favoritesSort)
-        assertEquals(SortBy.Popularity, settings.popularSort)
+            assertEquals(sortBy, settings.favoritesSort)
+            assertEquals(SortBy.Popularity, settings.popularSort)
+        }
     }
 
     @Test

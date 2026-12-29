@@ -49,6 +49,7 @@ struct SongListScreen: View {
                     SongRow(
                         tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tags: state.tagsOfTabs[song.tab.tabId] ?? [],
                         detail: songList.lastPlayed.map { L.lastPlayed($0[song.tab.tabId], addedAt: song.entry.dateAdded) }
+                            ?? songList.timesPlayed.map { L.timesPlayed($0[song.tab.tabId] ?? 0) }
                     )
                         .tabMenu(song.tab) { menuItems(song) }
                 }

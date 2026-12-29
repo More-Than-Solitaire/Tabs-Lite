@@ -294,6 +294,7 @@ internal object PortableSettings {
         SortBy.ArtistName -> "artist"
         SortBy.Popularity -> "popularity"
         SortBy.NotPlayedRecently -> "notPlayedRecently"
+        SortBy.MostPlayed -> "mostPlayed"
     }
 
     /** The playlist order's name in a backup */

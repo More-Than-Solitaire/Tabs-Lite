@@ -45,8 +45,8 @@ class PlayHistoryRepository(
     /** Whether tabs are being added to the history: the user wants one, and this device has one */
     val keepsHistory: Flow<Boolean> get() = settings.observe { available && it.keepPlayHistory }
 
-    /** When songs were last played */
-    val lastPlays: Flow<LastPlays> get() = dataAccess.observeLastPlays().map { LastPlays(it.toSet()) }.distinctUntilChanged()
+    /** When songs were last played, and how often */
+    val songPlays: Flow<SongPlays> get() = dataAccess.observePlaysOfTabs().map { SongPlays(it.toSet()) }.distinctUntilChanged()
 
     /** Forgets everything that was opened or played */
     suspend fun clear() = dataAccess.clearPlayHistory()
