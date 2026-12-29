@@ -10,6 +10,7 @@ public struct FakeSettings: Hashable {
     public var playlistSort: PlaylistsSortBy = .dateModified
     public var appTheme: ThemeSelection = .system
     public var fontStyle: FontStyle = .modern
+    public var viewMode = TabViewMode.default
     public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
     public var immersiveMode = false

@@ -46,7 +46,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchHiddenTabsBySongId(songId: String): List<Tab> = throw AccountsUnavailableException()
 
-    override suspend fun fetchTopTabs(): List<Tab> = tabsLiteSearch.fetchTopTabs()
+    override suspend fun fetchTopTabs(page: Int): SearchRequestType = tabsLiteSearch.fetchTopTabs(page)
 
     // this edition sends nothing about what the user reads
     override suspend fun recordTabView(songId: String) = Unit

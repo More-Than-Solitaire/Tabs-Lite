@@ -362,8 +362,15 @@ extension SharedStubs.SongListUiState {
             sortOptions: state.sortOptions.map { $0.sameCase(in: SharedStubs.SortBy.self) },
             lastPlayed: state.lastPlayed.map { played in played.mapValues { Date(timeIntervalSince1970: Double($0.int64Value) / 1000) } },
             timesPlayed: state.timesPlayed.map { times in times.mapValues { $0.intValue } },
-            filter: state.filter.map(SharedStubs.SongFilterUiState.init)
+            filter: state.filter.map(SharedStubs.SongFilterUiState.init),
+            more: state.more.map(SharedStubs.MoreSongsUiState.init)
         )
+    }
+}
+
+extension SharedStubs.MoreSongsUiState {
+    init(_ more: Shared.MoreSongsUiState) {
+        self.init(loadingState: SharedStubs.LoadingState(more.loadingState), loadsAtEnd: more.loadsAtEnd)
     }
 }
 
@@ -629,7 +636,10 @@ extension SharedStubs.TabUiState {
         loadingState = SharedStubs.LoadingState(state.loadingState)
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)
+        viewMode = state.viewMode.sameCase(in: SharedStubs.TabViewMode.self)
+        availableViewModes = Set(state.availableViewModes.map { $0.sameCase(in: SharedStubs.TabViewMode.self) })
         hasChords = state.hasChords
+        showsChords = state.showsChords
         transpose = Int(state.transpose)
         isFavorite = state.isFavorite
         isCopyFromPhone = state.isCopyFromPhone
@@ -672,6 +682,7 @@ extension SharedStubs.TabUiState {
         autoscroll.followStatus = state.autoscroll.followStatus.map { $0.sameCase(in: SharedStubs.ChordFollowStatus.self) }
         autoscroll.buttonOpacity = Double(state.autoscroll.buttonOpacity)
         autoscroll.delayMs = state.autoscroll.delayMs.map { Double($0.floatValue) }
+        autoscroll.shownDelayMs = state.autoscroll.shownDelayMs.map { Double($0.floatValue) }
         self.autoscroll = autoscroll
 
         var chords = SharedStubs.TabChordsUiState()
