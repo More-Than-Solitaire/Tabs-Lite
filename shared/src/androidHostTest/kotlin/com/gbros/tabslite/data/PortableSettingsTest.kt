@@ -39,6 +39,7 @@ class PortableSettingsTest {
         "keepPlayHistory" to "keepPlayHistory",
         "customTunings" to "customTunings",
         "tunerTuningId" to "tunerTuning",
+        "favoriteTuningIds" to "favoriteTunings",
         "tunerMode" to "tunerMode",
         "tunerA4Hz" to "tunerA4",
         "tunerHaptics" to "tunerHaptics",

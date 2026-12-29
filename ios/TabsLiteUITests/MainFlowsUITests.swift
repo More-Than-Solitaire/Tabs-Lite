@@ -145,6 +145,22 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(simplify)
     }
 
+    /// Picking an easier key from the one under the title transposes the tab and says the capo for the original key
+    func testPickingAnEasierKey() {
+        launch("-route", "tabslite://tab/sample-when-the-saints")
+        let key = app.buttons["tab-key"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: Self.wait))
+        XCTAssertEqual(key.label, "Key: B · Easier: A")
+        key.tap()
+        let easier = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Key of A (-2)")).firstMatch
+        XCTAssertTrue(easier.waitForExistence(timeout: Self.wait))
+        keepScreenshot("easier-keys")
+        easier.tap()
+        waitUntilGone(easier)
+        XCTAssertEqual(key.label, "Key: A · Capo 2 for B")
+        keepScreenshot("easier-key-picked")
+    }
+
     /// The menu's view modes leave out the chords, and say which one is chosen
     func testShowingOnlyTheLyrics() throws {
         // CI's iPad simulator can close a menu before its submenu is found

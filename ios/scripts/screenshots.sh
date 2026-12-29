@@ -66,6 +66,7 @@ tablet_shots() {
   shoot tablet-10-search-tab -fakes -tab search
   shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
   shoot tablet-07b-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
+  shoot tablet-11-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
   shoot tablet-08-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
 }
 
@@ -121,6 +122,8 @@ shoot 18e-cast-remote-bar -fakes -pro -casting -route tabslite://tab/sample-home
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
 shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
 shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
+shoot 18j-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
+shoot 18k-tab-with-easier-keys -fakes -route tabslite://tab/sample-when-the-saints
 shoot 18l-lyrics-only -fakes -viewMode lyricsOnly -route tabslite://tab/sample-amazing-grace
 shoot 18m-chord-map -fakes -viewMode chordMap -route tabslite://tab/sample-amazing-grace
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings

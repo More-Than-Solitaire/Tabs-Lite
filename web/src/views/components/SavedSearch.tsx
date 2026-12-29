@@ -25,7 +25,6 @@ import { getSavedSearches, updateSavedSearches } from '../../store/savedSearches
 import { usePreferences } from '../../store/settings';
 import { getTags, useTags, useTagsByTab } from '../../store/tags';
 import { savedSearchUrl, tabUrl } from '../routes';
-import { inThisPlace } from '../text';
 import { ActionRow } from './ActionRow';
 import { askToConfirm } from './ConfirmDialog';
 import { Icon } from './Icon';
@@ -172,12 +171,7 @@ function AboutSavedSearches({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Saved searches" onClose={onClose}>
       <div class="modal-text">
-        <p>
-          A saved search looks like a playlist, but it finds its songs again each time you open it, so it's always up to date. Recently played is one: it lists the songs you've
-          played {inThisPlace()}.
-        </p>
-        <p>To make your own, search for songs, pick filters such as Played, and choose Save search.</p>
-        <p>Searches of your recent or tagged songs work offline. Others need an internet connection.</p>
+        <p>A saved search finds its songs again each time you open it. To make your own, search for songs and choose Save search.</p>
       </div>
       <div class="actions">
         <button type="button" class="primary" onClick={onClose}>
