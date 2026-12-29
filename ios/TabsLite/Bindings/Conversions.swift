@@ -519,7 +519,7 @@ extension SharedStubs.ReviewResponsesUiState {
 
 extension SharedStubs.SearchSuggestionsUiState {
     init(_ state: Shared.SearchSuggestionsUiState) {
-        self.init(tabs: state.tabs.map(SharedStubs.TabSuggestion.init), searches: state.searches)
+        self.init(tabs: state.tabs.map(SharedStubs.TabSuggestion.init), searches: state.searches.map { SharedStubs.SuggestedSearch(query: $0.query, label: $0.label) })
     }
 }
 

@@ -96,7 +96,7 @@ describe('typeButton', () => {
   it.each<[TextButton, string, string]>([
     ['artist', '|', 'artist:|'],
     ['artist', 'wonderwall|', 'wonderwall artist:|'],
-    ['song', 'wonderwall |', 'wonderwall song:|'],
+    ['song', 'wonderwall |', 'wonderwall title:|'],
     ['lyrics', 'a |b', 'a lyrics:| b'],
     ['phrase', '|', '"|"'],
     ['phrase', 'artist:|', 'artist:"|"'],

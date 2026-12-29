@@ -160,6 +160,14 @@ interface DataAccess {
             "GROUP BY song_id ORDER BY song_rank DESC LIMIT 7")
     fun findMatchingSongs(query: String): Flow<List<TabSuggestion>>
 
+    /** The artists of the downloaded songs, the one with the most voted song first */
+    @Query("SELECT artist_name FROM tabs WHERE content != '' GROUP BY artist_name ORDER BY MAX(votes) DESC LIMIT 1000")
+    fun observeArtistNames(): Flow<List<String>>
+
+    /** The titles of the downloaded songs, the most voted first */
+    @Query("SELECT song_name FROM tabs WHERE content != '' GROUP BY song_name ORDER BY MAX(votes) DESC LIMIT 1000")
+    fun observeSongNames(): Flow<List<String>>
+
     /** Not Favorites or Popular */
     @Query("SELECT * FROM playlist WHERE id >= $FIRST_USER_PLAYLIST_ID")
     fun observePlaylists(): Flow<List<Playlist>>

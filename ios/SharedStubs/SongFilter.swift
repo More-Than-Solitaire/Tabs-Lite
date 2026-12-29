@@ -84,7 +84,7 @@ public enum SearchTextButton: CaseIterable, Hashable, Sendable {
         if let last = before.last, !last.isWhitespace, last != ":", last != "-" { before += " " }
         let after = String(whole.substring(from: end).drop(while: \.isWhitespace))
         let prefix = switch self {
-        case .song: "song:"
+        case .song: "title:"
         case .artist: "artist:"
         case .lyrics: "lyrics:"
         case .leaveOut: "-"

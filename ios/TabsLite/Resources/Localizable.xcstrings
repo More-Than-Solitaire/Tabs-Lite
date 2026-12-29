@@ -10231,6 +10231,18 @@
         }
       }
     },
+    "search_suggestions_below": {
+      "comment": "Read by screen readers when the search field is open and suggestions are listed under it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions below"
+          }
+        }
+      }
+    },
     "search_text_artist": {
       "comment": "Button above the keyboard while searching: the next words must be in the artist's name",
       "extractionState": "manual",
@@ -10280,13 +10292,13 @@
       }
     },
     "search_text_song": {
-      "comment": "Button above the keyboard while searching: the next words must be in the song's title",
+      "comment": "Button above the keyboard while searching: the next words must be in the song's title, not the artist's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Song"
+            "value": "Title"
           }
         }
       }

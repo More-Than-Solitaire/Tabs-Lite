@@ -20,7 +20,8 @@ class SearchTextTest {
     fun wordsAndPhrasesAreScoped() {
         assertEquals("+artist:oasis +wonderwall", read("artist:oasis wonderwall"))
         assertEquals("+artist:\"meir ariel\"", read("by:\"meir ariel\""))
-        assertEquals("+song:wonder", read("Title: wonder"))
+        assertEquals("+title:wonder", read("Title: wonder"))
+        assertEquals("+title:wonder", read("song:wonder"))
         assertEquals("+lyrics:\"backbeat the word\"", read("lyrics:\"backbeat the word\""))
     }
 
@@ -39,6 +40,14 @@ class SearchTextTest {
         assertEquals("", read("artist:"))
         assertEquals("+a +b", read("a - b"))
         assertEquals("", read("  "))
+    }
+
+    @Test
+    fun partsSayWhereEachKeywordAndItsWordsAre() {
+        val text = "wonder  artist: \"pink floyd\" -title:live lyrics:"
+        val parts = SearchText.parts(text)
+        assertEquals(listOf("wonder", "artist: \"pink floyd\"", "-title:live", "lyrics:"), parts.map { text.substring(it.start, it.end) })
+        assertEquals(listOf("wonder", "\"pink floyd\"", "live", ""), parts.map { text.substring(it.valueStart, it.end) })
     }
 
     @Test

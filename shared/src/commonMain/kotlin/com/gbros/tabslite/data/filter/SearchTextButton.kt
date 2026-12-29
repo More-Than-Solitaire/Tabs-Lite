@@ -28,9 +28,9 @@ enum class SearchTextButton(
         val before = text.substring(0, start).let { if (it.isEmpty() || it.last().isWhitespace() || it.last() == ':' || it.last() == '-') it else "$it " }
         val after = text.substring(end).trimStart()
         val prefix = when (this) {
-            Song -> "song:"
-            Artist -> "artist:"
-            Lyrics -> "lyrics:"
+            Song -> "${SearchScope.Song.key}:"
+            Artist -> "${SearchScope.Artist.key}:"
+            Lyrics -> "${SearchScope.Lyrics.key}:"
             LeaveOut -> "-"
             Phrase -> ""
         }

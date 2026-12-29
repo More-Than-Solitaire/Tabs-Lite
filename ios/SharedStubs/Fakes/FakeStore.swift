@@ -341,7 +341,7 @@ public final class FakeStore {
                 let entry = entries.first { $0.tabId == tab.tabId }
                 return TabSuggestion(tab: tab, entryId: entry?.entryId, playlistId: entry?.playlistId)
             }
-        return SearchSuggestionsUiState(tabs: Array(tabSuggestions), searches: SampleData.searches.filter { $0.contains(q) && $0 != q })
+        return SearchSuggestionsUiState(tabs: Array(tabSuggestions), searches: SampleData.searches.filter { $0.contains(q) && $0 != q }.map { SuggestedSearch(query: $0) })
     }
 
     // MARK: tuner
