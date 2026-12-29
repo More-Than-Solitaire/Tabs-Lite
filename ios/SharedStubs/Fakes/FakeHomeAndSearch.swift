@@ -58,6 +58,8 @@ public final class FakeHomeViewModel: HomeViewModeling {
     private var selectedEntryIds: Set<Int> = []
     /// What Favorites is filtered by, or nil while the filter is closed
     private var favoritesFilter: (text: String, picked: Set<FilterValue>)?
+    /// What the playlists and saved searches are filtered by; empty shows them all
+    private var playlistQuery = ""
 
     public init(store: FakeStore = .shared, storage: StorageStatus = FakeStorageStatus(), feedback: FeedbackSender = FakeFeedbackSender()) {
         self.store = store
@@ -72,8 +74,13 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.favorites = store.favorites()
         if let favoritesFilter { state.favorites = filtered(state.favorites, by: favoritesFilter) }
         state.popular = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.topTabsPlaylistId), by: settings.popularSort), sortBy: settings.popularSort)
-        state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort)
-        state.playlistItems = store.savedSearchDetails.map(PlaylistsItem.ofSearch) + state.playlists.map(PlaylistsItem.ofPlaylist)
+        let searches = store.savedSearchDetails
+        state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort).filter { matchesPlaylistQuery([$0.title, $0.description]) }
+        state.playlistItems = searches.filter { matchesPlaylistQuery($0.tagNames + [$0.name ?? "Recently played", $0.definition.query]) }.map(PlaylistsItem.ofSearch)
+            + state.playlists.map(PlaylistsItem.ofPlaylist)
+        state.playlistQuery = playlistQuery
+        state.playlistCount = store.playlists.count
+        state.savedSearchCount = searches.count
         state.playlistsSortBy = settings.playlistSort
         state.sharedPlaylistSyncIds = store.sharedSyncIds
         state.playlistsSharedWithPeople = Set(store.playlistMembers.filter { !$0.value.isEmpty }.keys)
@@ -154,6 +161,11 @@ public final class FakeHomeViewModel: HomeViewModeling {
     }
     public func sortPopular(sortBy: SortBy) { store.settings.popularSort = sortBy }
     public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }
+    public func searchPlaylists(query: String) { playlistQuery = query }
+    /// Whether every word of `playlistQuery` is in one of `texts`, as Kotlin's `filterPlaylists` and `filterSearches` check
+    private func matchesPlaylistQuery(_ texts: [String]) -> Bool {
+        playlistQuery.split(whereSeparator: \.isWhitespace).allSatisfy { word in texts.contains { $0.localizedCaseInsensitiveContains(word) } }
+    }
     public func createPlaylist(title: String, description: String) { store.createPlaylist(title: title, description: description) }
 
     public func deleteSavedSearch(id: Int) { store.deleteSearch(id: id) }

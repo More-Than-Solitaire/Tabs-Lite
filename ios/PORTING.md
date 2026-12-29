@@ -27,7 +27,7 @@ navigate only through `Router`.
 | Android screen (route) | SwiftUI view | UI state fields used | Events | Status |
 | --- | --- | --- | --- | --- |
 | `HomeScreen` Favorites and Popular pages (`HomeRoute`) | `SongListScreen` (`Home/HomeScreens.swift`, `Home/FavoritesFilter.swift`) | `HomeUiState.favorites` / `.popular` (`SongListUiState.songs`, `.sortBy`, `.sortOptions`, `.lastPlayed`, `.timesPlayed`, `.filter`), `selection` (`SongSelectionUiState.selectedEntryIds`, `checklist`, `isSelecting`), `importProgress`, `storageFull`, `userMessage` | `openFavoritesFilter`, `closeFavoritesFilter`, `setFavoritesFilterText`, `toggleFavoritesFilter`, `clearFavoritesFilter`, `onShown`, `sortFavorites`, `sortPopular`, `toggleSongSelected`, `clearSongSelection`, `createPlaylistForSelectedSongs`, `changeSelectedSongsPlaylists`, `addSelectedSongsToFavorites`, `removeSelectedSongs`, `removeFavorite` (swipe), `refreshPopular` (pull down), `onStorageFullTryAgain`, `onUserMessageShown` | Done |
-| `HomeScreen` Playlists page (`PlaylistListView`, `SavedSearchListItem`) | `PlaylistsScreen`, `SavedSearchRow` (`Search/SavedSearch.swift`) | `playlistItems` (`PlaylistsItem`), `playlistsSortBy`, `sharedPlaylistSyncIds`, `userMessage` with Undo | `sortPlaylists`, `createPlaylist`, `deletePlaylist` and `deleteSavedSearch` (swipe), `onUserMessageAction` | Done |
+| `HomeScreen` Playlists page (`PlaylistListView`, `SavedSearchListItem`) | `PlaylistsScreen`, `SavedSearchRow` (`Search/SavedSearch.swift`) | `playlistItems` (`PlaylistsItem`), `playlistQuery`, `playlistCount`, `savedSearchCount`, `playlistsSortBy`, `sharedPlaylistSyncIds`, `userMessage` with Undo | `searchPlaylists` (the filter, `FindField`), `sortPlaylists`, `createPlaylist`, `deletePlaylist` and `deleteSavedSearch` (swipe), `onUserMessageAction` | Done |
 | `AboutDialog` (home menu) | `SettingsScreen` (a sheet, `Router.showingSettings`) | `fontStyle`, `isPlus`, `importProgress`, `isSignedIn`, `folderImport`, `askToRestoreSettings` | `setTextStyle`, `exportPlaylists`, `importPlaylists`, `confirmImport`, `cancelImport`, `scanFolder`, `importFolder`, `cancelFolderImport`, `onFolderImportClosed`, `sendFeedback` | Done. Leave a review and donate aren't included yet. |
 | `FeedbackSheet` | `FeedbackSheet` | – | `sendFeedback(message, email)` | Done, without the screenshot Android attaches |
 | `TabsSearchBar` (`TabSearchBarViewModel`) | `.tabSearch` modifier (`Common/TabSearch.swift`) | `query`, `kinds`, `tags`, `recent`, `hasPlayHistory`, `SearchSuggestionsUiState.tabs`, `.searches` | `onQueryChange`, `onKindToggled`, `onTagToggled`, `onRecentToggled` | Done. The filter row is above the suggestions, not the keyboard. |
@@ -44,6 +44,7 @@ navigate only through `Router`.
 | `SimplifyChordsSheet` | `SimplifyChordsSheet` (`Tab/TabSheets.swift`) | `SimplifyChordsUiState.level`, `customize`, `customization`, `isPlus`, `active` | `onSimplifyLevelChange`, `onSimplifyCustomizeToggled`, `onSimplifyQualityToggled`, `onSimplifyKeepBassToggled`, `onSimplifyKeepRepeatsToggled` | Done |
 | `ChordSettingsMenu`, `InstrumentSelector` (`InstrumentTuningPicker`) | `ChordSettingsMenu` (`InstrumentTuningPickers`, `Common/InstrumentTuningPickers.swift`) | `TabChordsUiState` | as above, plus `onChordNotationChange`, `onChordsPinnedToggled` | Done |
 | `TabSummary`, `TabDescription`, `TabRating`, `TabNote` | `TabHeader` | `tab`, `versionGroups`, `myRating`, `canRate`, `myNote`, `canEditNote` | `onRate`, `onSaveNote` | Done |
+| `TextAndLayoutSheet` | `TextAndLayoutSheet`, `TabColumns`, `SongFitter` | `songColumns`, `fitSongOnPage`, `songTooLongToFit`, `compactSpacing`, `fontStyle` | `onSongColumnsChange`, `onFitSongOnPageChange`, `onFitTextSize`, `onCompactSpacingChange`, `onFontStyleChange` | Done. Each column is the whole tab, further up. What's above the song is only in the first column, so if it's taller than the screen, the next column starts empty. The font is in the settings too. The Apple TV app only has compact spacing, as Android TV. |
 | `KeyPicker` | `KeyPickerState`, `KeyChoiceLabel` (`Tab/KeyPicker.swift`), which the Apple TV app's settings panel uses too, and `KeyList` (`Tab/KeyList.swift`), a sheet or popover from the key in `TabHeader` | `keys`, `keyChoices` | `onKeyChosen` | Done |
 | `ViewModeSheet` | A submenu of the tab's menu (`TabScreen.viewModeMenu`) | `viewMode`, `availableViewModes`, `autoscroll.shownDelayMs` | `onViewModeChange` | Done. As on Android TV, the Apple TV app has no picker. |
 | `TabTransposeSection` | `TransposeBar` | `transpose`, `chords.simplify.active` | transpose events | Done |
@@ -74,10 +75,6 @@ navigate only through `Router`.
 - **Feedback screenshots**: Android attaches a screenshot of the screen to feedback. That isn't done on iOS.
 - **Storage full**: iOS doesn't watch for full storage (`IosViewModels.home()` passes
   `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.
-- **Songs in columns** (`TabUiState.songColumns`, `onSongColumnsChange`), fitting songs on the page (`TabUiState.fitSongOnPage`, `onFitSongOnPageChange`, `onFitTextSize`) and the "Text and layout" sheet they're picked in
-  aren't on iOS yet; the font is picked in its settings.
-- **Compact spacing** (`TabUiState.compactSpacing`, `onCompactSpacingChange`), picked in the same sheet, isn't on iOS yet:
-  `TabContentView`'s lines and gaps are between Android's normal and compact ones.
 
 ## Tabs Lite Pro
 

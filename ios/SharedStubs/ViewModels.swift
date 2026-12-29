@@ -52,6 +52,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func onFavoritesTextButtonUsed(button: SearchTextButton)
     func sortPopular(sortBy: SortBy)
     func sortPlaylists(sortBy: PlaylistsSortBy)
+    /// Show only the playlists and saved searches with every word of `query`; all of them if it's blank
+    func searchPlaylists(query: String)
     func createPlaylist(title: String, description: String)
     func deletePlaylist(playlistId: Int)
     /// Delete a saved search, which `HomeUiState.userMessage` then offers to undo
@@ -263,6 +265,14 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// A keyboard shortcut changed the autoscroll speed a step, here or on the TV that shows this tab; it's saved too
     func onKeyboardSpeedStep(faster: Bool)
     func onFontStyleChange(style: FontStyle)
+    /// Shows every tab in `columns`, where there's room
+    func onSongColumnsChange(columns: SongColumns)
+    /// Sizes every song to fit on the page, or shows each at the size saved for it. Zooming turns it off.
+    func onFitSongOnPageChange(fit: Bool)
+    /// The size, in sp, at which the whole song fits on the page, or nil if it doesn't at any
+    func onFitTextSize(fontSizeSp: Double?)
+    /// Shows every tab with less space between its lines and sections, or the usual space
+    func onCompactSpacingChange(compact: Bool)
     /// Shows every tab in `mode`, as far as it has something to show in it
     func onViewModeChange(mode: TabViewMode)
     func onInstrumentSelected(instrument: Instrument)

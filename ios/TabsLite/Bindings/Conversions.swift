@@ -425,7 +425,10 @@ extension SharedStubs.HomeUiState {
         favorites = SharedStubs.SongListUiState(state.favorites)
         popular = SharedStubs.SongListUiState(state.popular)
         playlists = state.playlists.map(SharedStubs.Playlist.init)
+        playlistQuery = state.playlistQuery
         playlistItems = state.playlistItems.map { SharedStubs.PlaylistsItem($0) }
+        playlistCount = Int(state.playlistCount)
+        savedSearchCount = Int(state.savedSearchCount)
         playlistsSortBy = state.playlistsSortBy.sameCase(in: SharedStubs.PlaylistsSortBy.self)
         sharedPlaylistSyncIds = state.sharedPlaylistSyncIds
         playlistsSharedWithPeople = state.playlistsSharedWithPeople
@@ -686,6 +689,10 @@ extension SharedStubs.TabUiState {
         }
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        fitSongOnPage = state.fitSongOnPage
+        songTooLongToFit = state.songTooLongToFit
+        songColumns = state.songColumns.sameCase(in: SharedStubs.SongColumns.self)
+        compactSpacing = state.compactSpacing
         immersiveMode = state.immersiveMode.sameCase(in: SharedStubs.ImmersiveMode.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         pageTurnerNeedsPro = state.pageTurnerNeedsPro
