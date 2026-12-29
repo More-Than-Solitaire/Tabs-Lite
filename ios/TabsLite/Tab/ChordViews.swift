@@ -227,7 +227,7 @@ extension View {
     }
 }
 
-/// The pinned chords down the side of the screen in landscape, where a strip would take height from the tab
+/// The pinned chords down the side of the screen in landscape or beside columns, where a strip would take height from the tab
 /// (`ChordRail` in `PinnedChords.kt`). The user drags the handle on its edge to make it more or fewer chords wide,
 /// or shut to unpin them; until they do, it's one chord wide, or up to two on an iPad if one column doesn't fit.
 struct ChordRail: View {
@@ -253,6 +253,9 @@ struct ChordRail: View {
     private static let gap: CGFloat = 12
     private static let padding: CGFloat = 12
     private static let handleWidth: CGFloat = 32
+
+    /// How wide it is with one chord across
+    static func narrowestWidth(_ instrument: Instrument) -> CGFloat { PinnedChordButtons.width(instrument) + 2 * padding }
 
     private var chordWidth: CGFloat { PinnedChordButtons.width(chords.instrument) }
     private var chordCount: Int { chords.instrument == .piano ? chords.pinnedPianoChords.count : chords.pinnedVariations.count }

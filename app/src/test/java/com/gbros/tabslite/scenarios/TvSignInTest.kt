@@ -33,7 +33,7 @@ class TvSignInTest {
 
     /** The TV's account screen, for as long as the returned job runs */
     private fun TestApp.showOnTv(): Pair<AccountViewModel, Job> {
-        val viewModel = AccountViewModel(account, sponsorships)
+        val viewModel = AccountViewModel(account, sponsorships, feedback = { _, _ -> true })
         val job = TestScope(dispatcher).launch { viewModel.tvSignIn.collect { statesShown += it } }
         pass(seconds = 1)
         return viewModel to job

@@ -613,6 +613,8 @@ struct JSONPlaceholderDocument: FileDocument {
 /// Send feedback to the developer (`FeedbackSheet.kt`), without the screenshot Android can attach
 struct FeedbackSheet: View {
     let title: String
+    /// The address the email field starts with, or nil to leave it empty
+    var defaultEmail: String?
     let onSend: (_ message: String, _ email: String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var message = ""
@@ -639,6 +641,7 @@ struct FeedbackSheet: View {
                     Text(L.s("feedback_disclosure")).font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .onAppear { if email.isEmpty { email = defaultEmail ?? "" } }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
