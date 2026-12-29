@@ -26,6 +26,7 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
+import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.data.sync.SharingRules
@@ -37,7 +38,11 @@ import kotlinx.coroutines.flow.first
  * An in-memory stand-in for the internet: put songs, tabs and chords online with [addTab] and [addChord], and break the network with [failure].
  * It behaves like the real servers rather than recording calls: tests check what the user sees, not what was requested.
  */
-class FakeTabsBackend : TabsBackend {
+class FakeTabsBackend :
+    TabsBackend,
+    TabSharingBackend {
+
+    override val sharing: TabSharingBackend get() = this
 
     /**
      * Ways the network can go wrong. While [failure] is set, every request fails this way.
@@ -185,6 +190,19 @@ class FakeTabsBackend : TabsBackend {
         )
         tabs[tab.tabId] = tab
         return tab
+    }
+
+    /** Put [online] online in place of every tab there is, with their IDs, songs and artists as they are; songs without a tab stay */
+    @Synchronized
+    fun replaceTabs(online: List<Tab>) {
+        tabs.clear()
+        for (tab in online) {
+            tabs[tab.tabId] = tab
+            artists[tab.artistId] = tab.artistName
+            songs.getOrPut(tab.songId) {
+                SongRequestType(song_id = tab.songId, song_name = tab.songName, artist_name = tab.artistName, artist_id = tab.artistId, status = "approved")
+            }
+        }
     }
 
     /**

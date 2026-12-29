@@ -31,7 +31,7 @@ class CastScrollFollowerTest {
 
     @Test
     fun theGuessStopsShortOfRunningAway() {
-        val follower = CastScrollFollower(maxGuessMs = 400)
+        val follower = CastScrollFollower()
         follower.onTvPosition(1f, nowMs = 0, autoscrolling = true)
         follower.onTvPosition(1.1f, nowMs = 100, autoscrolling = true)
         assertEquals(1.5f, follower.target(10_000)!!, 0.001f)
@@ -63,7 +63,7 @@ class CastScrollFollowerTest {
 
     @Test
     fun aTvThatNeverCatchesUpIsFollowedAgainAfterAWhile() {
-        val follower = CastScrollFollower(graceMs = 1_000)
+        val follower = CastScrollFollower()
         follower.onUserScrolled(6f, nowMs = 0)
         follower.onTvPosition(2f, nowMs = 1_500, autoscrolling = false)
         assertNotNull(follower.target(1_500))

@@ -52,11 +52,4 @@ class BridgedRemotePlaylistStoreTest {
         runCurrent()
         assertEquals(1, firestore.removedListeners)
     }
-
-    @Test
-    fun peopleAPlaylistIsSharedWithAreReadUpToTheMostItCanHave() = runTest {
-        store.readAccess("p1")
-
-        assertEquals(FirestoreQuery("playlists/p1/access", FirestoreFilter.GreaterThan("joinedAt", FirestoreFieldValue.Timestamp(0)), limit = 50) to true, firestore.queries.single())
-    }
 }

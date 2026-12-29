@@ -643,58 +643,6 @@ final class FakeViewModelTests: XCTestCase {
         tuner.stopListening()
         XCTAssertFalse(tuner.isListening)
     }
-
-    func testCreateTabInsertsAtTheCursor() {
-        let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-new")
-        create.sectionTextChanged(sectionIndex: 0, text: "Hello world", selection: TextSelection(6), composition: nil)
-        create.addChordAtCursor(name: "G")
-        XCTAssertEqual(create.state.content, "[tab]Hello {ch:G}world[/tab]")
-        XCTAssertFalse(create.state.problems.contains(.noContent))
-    }
-
-    func testNewTabPicksAFoundSong() {
-        let create = FakeCreateTabViewModel(store: FakeStore(), songId: nil, songQuery: "amazing")
-        XCTAssertTrue(create.state.canChangeSong)
-        XCTAssertEqual(create.state.problems.first, .noSong)
-        XCTAssertEqual(create.state.songPicker.query, "amazing")
-        let found = try! XCTUnwrap(create.state.songPicker.results.first { $0.songName == "Amazing Grace" })
-        create.songPicked(song: found)
-        XCTAssertEqual(create.state.songName, "Amazing Grace")
-        XCTAssertEqual(create.state.artistName, "John Newton")
-        XCTAssertFalse(create.state.songIsNew)
-        XCTAssertFalse(create.state.problems.contains(.noSong))
-    }
-
-    func testNewSongIsAddedOnlyWithTheTab() {
-        let store = FakeStore()
-        let create = FakeCreateTabViewModel(store: store, songId: nil)
-        create.newSongUpdated(songName: "New Song", artistName: "John Newton", genre: .other)
-        XCTAssertFalse(create.state.songPicker.canPickNewSong)
-        create.newSongUpdated(songName: "New Song", artistName: "John Newton", genre: .folk)
-        XCTAssertTrue(create.state.songPicker.canPickNewSong)
-        XCTAssertEqual(create.state.songPicker.artistMatch, .existing)
-        create.newSongUpdated(songName: "New Song", artistName: "Someone New", genre: .folk)
-        XCTAssertEqual(create.state.songPicker.artistMatch, .new)
-        create.newSongPicked()
-        XCTAssertTrue(create.state.songIsNew)
-        XCTAssertEqual(create.state.songName, "New Song")
-        XCTAssertTrue(store.newSongs.isEmpty)
-
-        create.sectionTextChanged(sectionIndex: 0, text: "Hello", selection: TextSelection(5), composition: nil)
-        create.difficultyUpdated(difficulty: .novice)
-        create.tuningUpdated(tuning: TabTuning.allCases[0])
-        XCTAssertTrue(create.state.canSubmit)
-        create.submitTab()
-        XCTAssertEqual(store.newSongs.values.map(\.name), ["New Song"])
-        let tab = try! XCTUnwrap(create.state.createdTabId.flatMap { store.tabs[$0] })
-        XCTAssertEqual(store.newSongs[tab.songId]?.artist, "Someone New")
-    }
-
-    func testVersionsKeepTheirSong() {
-        let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace", tabId: "sample-amazing-grace")
-        XCTAssertFalse(create.state.canChangeSong)
-        XCTAssertEqual(create.state.songName, "Amazing Grace")
-    }
 }
 
 final class RouterTests: XCTestCase {
@@ -919,9 +867,9 @@ final class ProGatingTests: XCTestCase {
             tab.onSimplifyCustomizeToggled(customize: true)
             XCTAssertTrue(tab.state.chords.simplify.customize)
             tab.onSimplifyQualityToggled(quality: .dom7, keep: false)
-            tab.onSimplifyKeepRepeatsToggled(keep: true)
-            XCTAssertEqual(tab.state.chords.simplify.customization.removed.contains(.dom7), pro)
-            XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro ? true : nil)
+            tab.onSimplifyKeepRepeatsToggled(keep: false)
+            XCTAssertEqual(tab.state.chords.simplify.kept.contains(.dom7), !pro)
+            XCTAssertEqual(tab.state.chords.simplify.keepsRepeats, !pro)
         }
     }
 

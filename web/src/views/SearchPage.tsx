@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, reportError } from '../sentry';
 import { fetchSearchPage } from '../data/search';
-import { isExpected, OfflineError } from '../model/errors';
+import { OfflineError } from '../model/errors';
 import { searchSaved } from '../model/savedSearch';
 import { withoutSyntax } from '../model/searchText';
 import type { Tab } from '../model/tab';
@@ -215,7 +215,7 @@ function SongsFound({ query, kinds, isSaved, onAllKinds }: { query: string; kind
       },
       (e: unknown) => {
         countMetric('search.page.requested', { outcome: failureOutcome(e), page });
-        if (!isExpected(e, navigator.onLine)) reportError(e, 'search.load');
+        reportError(e, 'search.load');
         if (current.current === search) throw e;
         return null;
       },

@@ -6,10 +6,13 @@ mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, t
 `SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
 fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
 fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
-command line, see `ViewModelSource`).
+command line of a debug build, see `ViewModelSource`). The tab editor isn't faked in Swift: `-fakes` opens the Kotlin one,
+over fake servers and a database in memory (section 3, "The tab editor of `-fakes`").
 
-Only `Bindings`, `Platform` and a few tests import `Shared`. Rules the screens and `Router` ask
-Kotlin for directly, such as links to tabs, are in `Bindings/SharedRules.swift`. Section 4 lists what implements each platform
+In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
+Kotlin's layout code: `CastScrollSync`, `FitSong` and `TabColumns`. In the Apple TV app, `TabsLiteTVApp`, `TVTabModel`,
+`TVAccountModel`, `TVTabScrolling` and `BonjourLineServer` do. Other rules the screens and `Router` ask Kotlin for directly,
+such as links to tabs and where pinned chords go, are in `Bindings/SharedRules.swift`. Section 4 lists what implements each platform
 interface.
 
 ### Two editions: `TabsLite` and `TabsLiteFree`
@@ -74,9 +77,12 @@ pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module n
 
 ## 1. The `Shared` framework
 
-`shared/build.gradle.kts` builds `:shared` for iOS and tvOS devices and Apple Silicon simulators as the static framework
-`Shared`, exporting kotlinx.coroutines so Swift sees the `StateFlow` types. Both app targets build it in a
-pre-build script (`ios/scripts/build-shared-framework.sh`, which runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`). There's no
+`apple/build.gradle.kts` (the `:apple` module) builds `:shared` for iOS and tvOS devices and Apple Silicon simulators as the
+static framework `Shared`, exporting kotlinx.coroutines so Swift sees the `StateFlow` types. A debug framework also has
+`SampleApp` from `:testing`, for `-fakes`. A release one can't: when Xcode builds the Release configuration, `:apple` has neither the
+dependency on `:testing` nor the source that uses it, and only then does it have a release framework to link. It's a module
+of its own because `:testing` depends on `:shared`, which therefore can't export it. Both app targets build it in a
+pre-build script (`ios/scripts/build-shared-framework.sh`, which runs `./gradlew :apple:embedAndSignAppleFrameworkForXcode`). There's no
 `iosX64`: the multiplatform `androidx.lifecycle` the ViewModels use doesn't publish it, so Intel Macs can't run
 the simulator build.
 
@@ -128,14 +134,18 @@ What keeps the mirrors honest:
 - **Enums map by position** (`sameCase(in:)`), so a mirror enum has the Kotlin cases in the Kotlin order.
   `KotlinMirrorAgreementTests` checks every pair by name, that every Kotlin `Message` has a `MessageKey`
   (whose raw value is the Android string name, the key in the string catalog), and that the few Swift copies of
-  Kotlin rules the app itself uses (Pro instruments, chord qualities, tab links) agree with Kotlin. Add new
+  Kotlin rules the app itself uses (Pro instruments, tag names and colors, tunings) agree with Kotlin. Add new
   pairs there.
 - **Resource IDs become names.** Kotlin exposes string names where Android uses `R.string` IDs
   (`TuningName.key`, `Message.key`); the Swift types hold the name (`nameKey`).
 
-The Swift port of the tab editor (`SharedStubs/Editor`) is only run by the fake editor, which the screenshots
-and UI tests use; on the Kotlin code the editor state is converted and Kotlin does the editing.
-`TabEditorTests` ports the Kotlin editor tests to keep the port alike.
+### The tab editor of `-fakes`
+
+`SampleEditor` (`ios/TabsLite/Bindings`, debug builds only) opens Kotlin's `CreateTabViewModel` in a `SampleApp`
+(`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer` and a Room database in memory. Each time an
+editor opens, it copies the `FakeStore`'s tabs, drafts and account there, and the tabs and drafts the editor saves are put back in the
+store, where the ViewModels still faked in Swift show them. So sample data stays in `SampleData.swift`. Unlike the Swift fakes, it
+loads in the background, so tests wait for what they expect. `SharedStubs/Editor` only has the types the editor's screens draw.
 
 ## 4. Platform services
 
@@ -199,7 +209,7 @@ the app's associated domains.
 
 ## 6. Building
 
-The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
+The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only compile them. `.github/workflows/ios.yml` does both on a
 `macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
 `TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit

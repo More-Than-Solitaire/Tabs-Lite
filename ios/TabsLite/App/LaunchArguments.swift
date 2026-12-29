@@ -15,7 +15,7 @@ struct LaunchArguments {
 
     init(_ arguments: [String]) { self.arguments = arguments }
 
-    /// `-fakes`: use the fake ViewModels over sample data instead of the Kotlin ones
+    /// `-fakes`: use the fake ViewModels over sample data instead of the Kotlin ones; does nothing in a release build
     var fakes: Bool { has("-fakes") }
 
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one

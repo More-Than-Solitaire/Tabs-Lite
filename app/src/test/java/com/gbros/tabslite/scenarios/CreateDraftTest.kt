@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
@@ -559,6 +560,81 @@ class CreateDraftTest {
         restored.newSongUpdated("First Song", "Brand New Band", SongGenre.Folk)
         restored.newSongPicked()
         assertFalse(SubmitProblem.NoSong in restored.state.shown().problems)
+    }
+
+    @Test
+    fun aNewVersionsDraftKeepsItsFormat() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        // drafts on devices have this format, so it must still open
+        val saved = """{"editing":{"content":"Today","versionDescription":"Easier","summary":"Changed","type":"Tabs","kind":"BanjoTabs",""" +
+            """"instrumentId":"banjo","difficulty":"novice","tuning":"DropD","capo":3,"songId":"${wonderwall.songId}"},""" +
+            """"baseline":{"type":"Bass","kind":"BassTabs","instrumentId":"bass","difficulty":"advanced","tuning":"BassDropD","capo":1,"songId":"${wonderwall.songId}"},""" +
+            """"baselineContent":"Yesterday","original":null,"originalContent":null,"songName":"Wonderwall","artistName":"Oasis",""" +
+            """"newSongArtistId":null,"keepPrivate":false,"hasPendingFix":false,"submitted":false,"createdTabId":null}"""
+        val savedState = SavedStateHandle(mapOf("create_tab_draft" to saved))
+        val screen = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId, savedState = savedState)
+
+        val shown = screen.state.shown()
+        assertEquals("Today", shown.content)
+        assertEquals("Easier", shown.versionDescription)
+        assertEquals("Changed", shown.summary)
+        assertEquals(TabType.Tabs, shown.type)
+        assertEquals(NewTabKind.BanjoTabs, shown.kind)
+        assertEquals("banjo", shown.instrumentId)
+        assertEquals(TabDifficulty.novice, shown.difficulty)
+        assertEquals(TabTuning.DropD, shown.tuning)
+        assertEquals(3, shown.capo)
+        assertFalse(shown.keepPrivate)
+        assertTrue(shown.hasUnsavedChanges)
+        // written again as it was read
+        assertEquals(saved, savedState.get<String>("create_tab_draft"))
+    }
+
+    @Test
+    fun aNewSongsDraftKeepsItsFormat() = app.scenario {
+        val saved = """{"editing":{"content":"Hello","instrumentId":"guitar","newSongGenre":"Folk","newSongName":"First Song","newSongArtist":"Brand New Band"},""" +
+            """"baseline":{"instrumentId":"guitar"},"baselineContent":"","original":null,"originalContent":null,"songName":"First Song","artistName":"Brand New Band",""" +
+            """"newSongArtistId":"12","keepPrivate":true,"hasPendingFix":false,"submitted":false,"createdTabId":null}"""
+        val savedState = SavedStateHandle(mapOf("create_tab_draft" to saved))
+        val shown = newCreateTab(savedState = savedState).state.shown()
+        assertEquals("First Song" to "Brand New Band", shown.songName to shown.artistName)
+        assertTrue(shown.songIsNew)
+        assertEquals("guitar", shown.instrumentId)
+        assertEquals(saved, savedState.get<String>("create_tab_draft"))
+    }
+
+    @Test
+    fun aFixsDraftKeepsItsFormat() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today", capo = 2, difficulty = "intermediate")
+        val saved = """{"editing":{"content":"Today is","summary":"Added a word","instrumentId":"guitar","difficulty":"novice","tuning":"DropD","capo":4,"songId":"${wonderwall.songId}"},""" +
+            """"baseline":{"instrumentId":"guitar","difficulty":"intermediate","tuning":"Standard","capo":2,"songId":"${wonderwall.songId}"},"baselineContent":"Today",""" +
+            """"original":{"content":"","versionDescription":"","difficulty":"intermediate","tuning":"Standard","capo":2},"originalContent":null,""" +
+            """"songName":"Wonderwall","artistName":"Oasis","newSongArtistId":null,"keepPrivate":true,"hasPendingFix":false,"submitted":false,"createdTabId":null}"""
+        val savedState = SavedStateHandle(mapOf("create_tab_draft" to saved))
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId, savedState = savedState)
+        val shown = screen.state.shown()
+        assertEquals(TabDifficulty.novice, shown.difficulty)
+        assertEquals(TabTuning.DropD, shown.tuning)
+        assertEquals(4, shown.capo)
+        assertTrue(shown.canSubmit)
+        assertFalse(shown.tabChangedSinceDraft)
+        assertEquals(saved, savedState.get<String>("create_tab_draft"))
+    }
+
+    @Test
+    fun aDraftFromBeforeInstrumentsWereKeptHasItsKinds() = app.scenario {
+        // OtherTabs was saved as guitar, and a chords tab's instrument was its type's
+        for ((fields, expected) in listOf(
+            """"type":"Tabs","kind":"OtherTabs"""" to (NewTabKind.GuitarTabs to "guitar"),
+            """"type":"Bass","kind":"BassTabs"""" to (NewTabKind.BassTabs to "bass"),
+            """"type":"Ukulele"""" to (NewTabKind.Chords to "ukulele"),
+        )) {
+            val saved = """{"editing":{"content":"Hello",$fields},"baseline":{},"baselineContent":"","original":null,"originalContent":null,"songName":"","artistName":"",""" +
+                """"newSongArtistId":null,"keepPrivate":true,"hasPendingFix":false,"submitted":false,"createdTabId":null}"""
+            val shown = newCreateTab(savedState = SavedStateHandle(mapOf("create_tab_draft" to saved))).state.shown()
+            assertEquals("Hello", shown.content)
+            assertEquals(expected, shown.kind to shown.instrumentId)
+        }
     }
 
     @Test

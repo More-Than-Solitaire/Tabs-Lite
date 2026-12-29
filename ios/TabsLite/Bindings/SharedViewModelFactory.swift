@@ -70,18 +70,25 @@ final class SharedApp {
     func onBackground() { container.onAppBackground() }
 }
 
-/// Which ViewModels the app uses: the shared Kotlin ones, or the fakes over sample data (`SharedStubs`) for
-/// SwiftUI previews, UI tests (`-fakes`) and unit tests
+/// Which ViewModels the app uses: the shared Kotlin ones, or in debug builds the fakes over sample data (`SharedStubs`,
+/// and `SampleEditor`) for SwiftUI previews, UI tests (`-fakes`) and unit tests
 enum ViewModelSource {
     /// `-fakes` on the command line, or running unit tests (whose host app shouldn't touch the network)
     static var useFakes: Bool {
+        #if DEBUG
         LaunchArguments.current.fakes || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #else
+        false
+        #endif
     }
 
     static func makeFactory() -> any ViewModelFactory {
-        useFakes
-            ? FakeViewModelFactory(services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()))
-            : SharedViewModelFactory(app: .shared)
+        #if DEBUG
+        if useFakes {
+            return FakeViewModelFactory(services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()), makeEditor: SampleEditor.shared.open)
+        }
+        #endif
+        return SharedViewModelFactory(app: .shared)
     }
 }
 

@@ -205,13 +205,19 @@ object PlaylistSync {
     private fun <T> pick(base: T?, local: T, remote: T): T = if (base != null && local == base) remote else local
 
     /** A playlist's sync state with one account: the [hash] and, if known, a copy of the [content] when they last matched */
-    data class SyncedState(val syncId: String, val hash: String, val content: Content?)
+    data class SyncedState(val syncId: String, val hash: String, val content: Content?) {
+        /** [content] as it's stored, or null if there's none */
+        fun encodedContent(): String? = content?.let(::encode)
+    }
 
     /**
      * [localSyncId] is null if the playlist had already been deleted here when this device left the account,
      * so its deletion may not have reached the account yet; [hash] is null if it hadn't been in sync yet.
      */
-    data class SavedState(val syncId: String, val localSyncId: String?, val hash: String?, val content: Content?)
+    data class SavedState(val syncId: String, val localSyncId: String?, val hash: String?, val content: Content?) {
+        /** [content] as it's stored, or null if there's none */
+        fun encodedContent(): String? = content?.let(::encode)
+    }
 
     /** The [SavedState.localSyncId]s other accounts' saved states have must be renamed as in [renames]. */
     data class AccountSwitch(val renames: Map<String, String>, val syncStates: List<SyncedState>, val saved: List<SavedState>)

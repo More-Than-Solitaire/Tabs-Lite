@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { isExpected } from '../model/errors';
 import { useEntryState } from '../router';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
@@ -219,7 +218,7 @@ function usePopularSongs() {
     fetchTopSongs().then(
       (songs) => !cancelled && setPopular(songs.slice(0, POPULAR_SHOWN)),
       (e: unknown) => {
-        if (!isExpected(e, navigator.onLine)) reportError(e, 'home.popular');
+        reportError(e, 'home.popular');
         if (!cancelled) setPopular('error');
       },
     );

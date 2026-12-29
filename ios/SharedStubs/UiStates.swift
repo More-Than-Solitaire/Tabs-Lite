@@ -337,7 +337,12 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
     /// 0 (beginner) to 4 (every chord as written)
     public var level = 4
     public var customize = false
-    public var customization = ChordCustomization()
+    /// Kotlin's: the kinds of chord the customize options show as kept: the level's, with a Pro user's changes on top
+    public var kept = Set(ChordQuality.allCases)
+    /// Kotlin's: whether those options show slash chords' bass notes as kept
+    public var keepsBass = true
+    /// Kotlin's: whether those options show repeated chords as kept
+    public var keepsRepeats = true
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, customizing is hidden
     public var proAvailable = true
@@ -829,7 +834,7 @@ public struct TextSelection: Hashable, Sendable {
 /// shows that staff as text to type in instead. `revision` goes up when the ViewModel changed the content or
 /// selection itself, rather than taking in what was typed.
 public struct DocumentEditorState: Hashable, Sendable {
-    public var content = EditorContent.fromMarkup("")
+    public var content = EditorContent.empty
     public var selection: DocSelection? = nil
     /// The chord the bar can change, move or delete, as the cursor was put at it; nil while typing. Deleting the letter
     /// under it deletes it too.

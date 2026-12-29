@@ -6,14 +6,7 @@ import kotlin.math.abs
  * Where a phone showing the tab the TV shows should be scrolled to, in content positions ([contentPosition]), between the TV's updates.
  * While the user scrolls the phone it leads, and states the TV sent before catching up are ignored. Times are in ms, from any one clock.
  */
-class CastScrollFollower(
-    /** How long after the user last scrolled the TV's states are ignored, unless one shows the TV has caught up */
-    private val graceMs: Long = 1_500,
-    /** How close, in content blocks, a TV state must be to where the user scrolled to show the TV has caught up */
-    private val caughtUpBlocks: Float = 0.5f,
-    /** How far ahead of the TV's last state to guess, at most; past it the TV has probably stopped */
-    private val maxGuessMs: Long = 400,
-) {
+class CastScrollFollower {
     /** The TV's last position taken, or null before the first or while the user leads */
     private var tvPosition: Float? = null
 
@@ -36,7 +29,7 @@ class CastScrollFollower(
     fun onTvPosition(position: Float, nowMs: Long, autoscrolling: Boolean) {
         val sent = userPosition
         if (sent != null) {
-            if (abs(position - sent) > caughtUpBlocks && nowMs - userAtMs < graceMs) return
+            if (abs(position - sent) > CAUGHT_UP_BLOCKS && nowMs - userAtMs < GRACE_MS) return
             userPosition = null
             tvPosition = null
         }
@@ -66,11 +59,20 @@ class CastScrollFollower(
     fun target(nowMs: Long): Float? {
         if (userPosition != null) return null
         val position = tvPosition ?: return null
-        val ahead = (nowMs - tvAtMs).coerceIn(0, maxGuessMs)
+        val ahead = (nowMs - tvAtMs).coerceIn(0, MAX_GUESS_MS)
         return position + velocity * ahead
     }
 
     private companion object {
+        /** How long after the user last scrolled the TV's states are ignored, unless one shows the TV has caught up */
+        const val GRACE_MS = 1_500L
+
+        /** How close, in content blocks, a TV state must be to where the user scrolled to show the TV has caught up */
+        const val CAUGHT_UP_BLOCKS = 0.5f
+
+        /** How far ahead of the TV's last state to guess, at most; past it the TV has probably stopped */
+        const val MAX_GUESS_MS = 400L
+
         /** Weight of each new measurement of the TV's speed, which arrives a little unevenly */
         const val SMOOTHING = 0.4f
 

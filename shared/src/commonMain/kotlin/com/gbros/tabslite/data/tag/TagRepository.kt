@@ -92,9 +92,6 @@ class TagRepository(
     suspend fun changeTags(tabIds: Collection<String>, change: Change): Boolean =
         dataAccess.changeTags(tabIds.distinct(), change.add, change.remove, cleaned(change.create), now())
 
-    /** The tag [name] would be the same as, or null if there's none; [exceptTagId] doesn't count */
-    suspend fun findByName(name: String, exceptTagId: Int? = null): SongTag? = dataAccess.findTagByName(name, exceptTagId)
-
     /** [tags] as they're stored, without the ones that have no name */
     private fun cleaned(tags: List<NewTag>): List<NewTag> =
         tags.map { NewTag(SongTag.cleanName(it.name), TagColor.parse(it.color)) }.filter { it.name.isNotEmpty() }

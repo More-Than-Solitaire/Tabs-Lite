@@ -259,8 +259,3 @@ enum EditorFont {
 
     static func charWidth(_ font: UIFont) -> CGFloat { ("0" as NSString).size(withAttributes: [.font: font]).width }
 }
-
-#Preview("Visual editor") {
-    let viewModel = FakeCreateTabViewModel(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
-    return DocumentEditorView(state: viewModel.state, actions: viewModel)
-}
