@@ -807,19 +807,17 @@ fun TabScreen(
         val maxChordRailWidth = if (layout.landscape) maxWidth / 2 else maxWidth - layout.minSideMargin * 2 - SongColumnsLayout.narrowestFor(2).dp
         val maxPinnedChordsHeight = maxHeight / 2
         val chordSheet: @Composable (docked: Boolean) -> Unit = { docked ->
-            TabChordSheet(
-                state = state,
-                onDismiss = chordActions.onDetailsDismiss,
-                onOriginalChange = chordActions.onDetailsOriginalChange,
-                onInstrumentSelected = chordActions.onInstrumentSelected,
-                onTuningSelected = chordActions.onTuningSelected,
-                onNavigateToAccount = navigation.toAccount,
-                onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
-                onNotationChange = chordActions.onNotationChange,
-                // opens on top of the chord sheet, so closing it comes back to the chord
-                onSimplifyClick = { sheets.openSimplify(chordActions.simplify) },
-                docked = docked,
-            )
+            state.chordDetails?.let { details ->
+                ChordModalBottomSheet(
+                    details = details,
+                    chords = state.chords,
+                    actions = chordActions,
+                    onNavigateToAccount = navigation.toAccount,
+                    // opens on top of the chord sheet, so closing it comes back to the chord
+                    onSimplifyClick = { sheets.openSimplify(chordActions.simplify) },
+                    docked = docked,
+                )
+            }
         }
         RestoreTabPlace(placeKeeper, contentShown = state.content.isNotEmpty(), chordsInList = layout.chordsInHeader, autoscrollActions.onContinue)
         if (startAtContent) StartAtContent(scrollState, contentShown = state.content.isNotEmpty(), layout)

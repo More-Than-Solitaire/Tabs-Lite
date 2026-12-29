@@ -45,8 +45,7 @@ fun ChordSettingsButton(
     useFlats: Boolean,
     onUseFlatsToggled: (Boolean) -> Unit,
     simplify: SimplifyChordsUiState,
-    /** Null to leave simplifying chords out of the menu */
-    onSimplifyClick: (() -> Unit)?,
+    onSimplifyClick: () -> Unit,
     notation: ChordNotation,
     onNotationChange: (ChordNotation) -> Unit,
     modifier: Modifier = Modifier,
@@ -60,28 +59,26 @@ fun ChordSettingsButton(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             // stays open, so the chords can be seen changing behind it
             UseFlatsMenuItem(useFlats = useFlats, onClick = { onUseFlatsToggled(!useFlats) })
-            if (onSimplifyClick != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.simplify_title)) },
-                    trailingIcon = {
-                        Row {
-                            if (simplify.active) {
-                                Text(
-                                    text = stringResource(simplify.shortLabelResId()),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 2.dp, end = 4.dp),
-                                )
-                            }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.simplify_title)) },
+                trailingIcon = {
+                    Row {
+                        if (simplify.active) {
+                            Text(
+                                text = stringResource(simplify.shortLabelResId()),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 2.dp, end = 4.dp),
+                            )
                         }
-                    },
-                    onClick = {
-                        expanded = false
-                        onSimplifyClick()
-                    },
-                )
-            }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                onClick = {
+                    expanded = false
+                    onSimplifyClick()
+                },
+            )
             HorizontalDivider()
             Text(
                 text = stringResource(R.string.chord_notation_title),
