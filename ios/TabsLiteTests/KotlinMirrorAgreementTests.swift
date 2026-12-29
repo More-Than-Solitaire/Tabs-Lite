@@ -33,6 +33,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.PlaylistsSortBy.self, SharedStubs.PlaylistsSortBy.self)
         assertSameCases(Shared.Recent.self, SharedStubs.Recent.self)
         assertSameCases(Shared.ReviewOutcome.self, SharedStubs.ReviewOutcome.self)
+        assertSameCases(Shared.SeekPrecision.self, SharedStubs.SeekPrecision.self)
         assertSameCases(Shared.SearchTextButton.self, SharedStubs.SearchTextButton.self)
         assertSameCases(Shared.SongGenre.self, SharedStubs.SongGenre.self)
         assertSameCases(Shared.SortBy.self, SharedStubs.SortBy.self)
@@ -132,6 +133,29 @@ final class KotlinMirrorAgreementTests: XCTestCase {
 
     func testCalibrationNeedsKotlinsChordChanges() {
         XCTAssertEqual(SharedStubs.ChordCalibrationUiState().minChordChanges, Int(Shared.ChordCalibrationRecording.companion.MIN_CHORD_CHANGES))
+    }
+
+    func testTheChordAtATapIsKotlins() {
+        let places = [(1, 0), (1, 9), (3, 4)]
+        let kotlin = Shared.ChordSequence(
+            events: places.enumerated().map { index, place in
+                Shared.ChordEvent(
+                    index: Int32(index), blockIndex: Int32(place.0), charOffset: Int32(place.1), name: "G",
+                    root: 7, bass: nil, pitchClasses: [KotlinInt(int: 7)], line: Int32(place.0)
+                )
+            },
+            sectionStarts: []
+        )
+        let mirror = SharedStubs.ChordSequence(kotlin)
+        for block in 0...4 {
+            for offset in [0, 4, 8, 9, 20] {
+                XCTAssertEqual(
+                    mirror.eventAt(blockIndex: block, charOffset: offset)?.index,
+                    kotlin.eventAt(blockIndex: Int32(block), charOffset: Int32(offset)).map { Int($0.index) },
+                    "\(block) \(offset)"
+                )
+            }
+        }
     }
 
     func testEasierKeysOfTheSampleSongsAreKotlins() {

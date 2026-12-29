@@ -214,4 +214,9 @@ public struct ChordSequence: Hashable, Sendable {
         self.sectionStarts = sectionStarts
     }
     public static let empty = ChordSequence(events: [], sectionStarts: [])
+
+    /// The last chord at or before `charOffset` in the block, or else the next one in the tab; nil if there are no more
+    public func eventAt(blockIndex: Int, charOffset: Int) -> ChordEvent? {
+        events.last { $0.blockIndex == blockIndex && $0.charOffset <= charOffset } ?? events.first { $0.blockIndex >= blockIndex }
+    }
 }

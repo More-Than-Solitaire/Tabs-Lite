@@ -654,6 +654,9 @@ extension SharedStubs.TabUiState {
         versionGroups = state.versionGroups.map {
             SharedStubs.VersionGroup(kind: $0.kind.sameCase(in: SharedStubs.NewTabKind.self), versions: $0.versions.map(SharedStubs.Tab.init))
         }
+        versionMarks = state.versionMarks.mapValues {
+            SharedStubs.VersionMarks(isOwn: $0.isOwn, isFavorite: $0.isFavorite, inPlaylist: $0.inPlaylist, hasNewResponse: $0.hasNewResponse)
+        }
         playlist = state.playlist.map { playlist in
             SharedStubs.TabPlaylistUiState(
                 title: playlist.title,
@@ -710,6 +713,7 @@ extension SharedStubs.TabUiState {
         chords.pinnedInPortrait = state.chords.pinnedInPortrait
         chords.pinnedInLandscape = state.chords.pinnedInLandscape
         chords.pinnedColumns = state.chords.pinnedColumns.map { Int($0.intValue) }
+        chords.pinnedRows = state.chords.pinnedRows.map { Int($0.intValue) }
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
         chords.instrumentOptions = state.chords.instrumentOptions.map { $0.sameCase(in: SharedStubs.Instrument.self) }

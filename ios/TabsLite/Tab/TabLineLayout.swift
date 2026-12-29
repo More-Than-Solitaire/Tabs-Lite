@@ -21,6 +21,17 @@ struct TabLine: Hashable {
     var text = ""
     var chords: [ChordPlacement] = []
     var links: [LinkPlacement] = []
+    /// The UTF-16 offset of its first character in the block's text
+    var start = 0
+
+    /// The UTF-16 offset in the block's text of the character at a column, or the line's end if it's past that
+    func offset(ofColumn column: Int) -> Int { start + text.prefix(max(column, 0)).utf16.count }
+}
+
+/// A place in the tab's content: a block, and a UTF-16 offset in its text, as `ChordEvent` has them
+struct TabTextPosition: Hashable {
+    var block: Int
+    var offset: Int
 }
 
 /// A chord in a `LyricWord`, by its character offset from the word's start
@@ -36,6 +47,12 @@ struct WordChord: Hashable {
 struct LyricWord: Hashable {
     var text: String
     var chords: [WordChord] = []
+
+    /// The UTF-16 offset in the word of a chord on it
+    func offset(of chord: WordChord) -> Int { text.prefix(chord.offset).utf16.count }
+
+    /// The UTF-16 offset in the word that comes after all its chords and before the next word's
+    var lastOffset: Int { max(text.utf16.count - 1, chords.last.map { offset(of: $0) } ?? 0) }
 }
 
 /// Lays out tab content blocks for drawing: turns UTF-16 span offsets into lines and columns, keeps chord names
@@ -53,7 +70,7 @@ enum TabLineLayout {
             positions[offset] = (lines.count, column)
             if character.isNewline {
                 lines.append(current)
-                current = TabLine()
+                current = TabLine(start: offset + character.utf16.count)
                 column = 0
             } else {
                 current.text.append(character)
@@ -165,13 +182,31 @@ enum TabLineLayout {
     }
 
     /// The link a chord name is drawn with, so tapping it opens the chord sheet through `openURL`. `original` is the
-    /// chord the tab has there if `name` is a simpler one.
-    static func chordURL(_ name: String, original: String? = nil) -> URL {
+    /// chord the tab has there if `name` is a simpler one, and `position` where it is, to follow the chords from.
+    static func chordURL(_ name: String, original: String? = nil, at position: TabTextPosition? = nil) -> URL {
+        chordLink("chord", [URLQueryItem(name: "name", value: name), URLQueryItem(name: "original", value: original)] + items(position))
+    }
+
+    /// Opened when the text at `position` is tapped, to follow the chords from there
+    static func positionURL(_ position: TabTextPosition) -> URL { chordLink("position", items(position)) }
+
+    private static func items(_ position: TabTextPosition?) -> [URLQueryItem] {
+        guard let position else { return [] }
+        return [URLQueryItem(name: "block", value: String(position.block)), URLQueryItem(name: "offset", value: String(position.offset))]
+    }
+
+    private static func chordLink(_ host: String, _ items: [URLQueryItem]) -> URL {
         var components = URLComponents()
         components.scheme = "tabslite-chord"
-        components.host = "chord"
-        components.queryItems = [URLQueryItem(name: "name", value: name)] + (original.map { [URLQueryItem(name: "original", value: $0)] } ?? [])
+        components.host = host
+        components.queryItems = items.filter { $0.value != nil }
         return components.url!
+    }
+
+    /// Where a link made by `chordURL` or `positionURL` is, or nil if it doesn't say or is another link
+    static func position(in url: URL) -> TabTextPosition? {
+        guard let block = queryItem("block", in: url).flatMap({ Int($0) }), let offset = queryItem("offset", in: url).flatMap({ Int($0) }) else { return nil }
+        return TabTextPosition(block: block, offset: offset)
     }
 
     /// The chord name in a link made by `chordURL`, or nil for other links
