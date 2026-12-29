@@ -458,6 +458,29 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
     }
 
+    /// Only the playlists that match what's typed stay, until Cancel shows them all again
+    func testFindingAPlaylist() {
+        launch("-tab", "playlists")
+        let filter = app.buttons["Filter"].firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: Self.wait), "the Playlists page has no Filter button")
+        filter.tap()
+        let field = app.textFields["Search playlists"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.typeText("easy")
+        let wedding = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch
+        waitUntilGone(wedding)
+        XCTAssertTrue(campfireRow().exists)
+        keepScreenshot("playlists-filter")
+
+        field.typeText("x")
+        XCTAssertTrue(app.staticTexts["No playlists match your search."].firstMatch.waitForExistence(timeout: Self.wait))
+        keepScreenshot("playlists-filter-no-results")
+
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(wedding.waitForExistence(timeout: Self.wait), "Cancel didn't show every playlist again")
+        XCTAssertFalse(field.exists)
+    }
+
     /// Recently played opens from the Playlists page, and deleting it can be undone there
     func testDeletingRecentlyPlayedCanBeUndone() {
         launch("-tab", "playlists")

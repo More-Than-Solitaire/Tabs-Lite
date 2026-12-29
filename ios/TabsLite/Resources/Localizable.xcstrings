@@ -5680,6 +5680,246 @@
         }
       }
     },
+    "key_calculator": {
+      "comment": "Item in the tab screen's menu, and the title of the sheet it opens, which works out which key (in music) the user is playing in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key calculator"
+          }
+        }
+      }
+    },
+    "key_calculator_capo_hint": {
+      "comment": "Under the capo in the key calculator, which the user can change to try others",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try any fret. The tab keeps its own capo."
+          }
+        }
+      }
+    },
+    "key_calculator_chords": {
+      "comment": "Label in the key calculator, before the names of the song's chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chords"
+          }
+        }
+      }
+    },
+    "key_calculator_chords_fit": {
+      "comment": "Label in the key calculator, before the key or keys the song's chords belong to, like G major",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chords fit"
+          }
+        }
+      }
+    },
+    "key_calculator_guess": {
+      "comment": "In the key calculator, for a song with only one or two different chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With so few chords, the key is a guess."
+          }
+        }
+      }
+    },
+    "key_calculator_major": {
+      "comment": "The name of a major key; %s is its note, like G",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ major"
+          }
+        }
+      }
+    },
+    "key_calculator_minor": {
+      "comment": "The name of a minor key; %s is its note, like E",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ minor"
+          }
+        }
+      }
+    },
+    "key_calculator_no_chords": {
+      "comment": "In the key calculator, for a tab without chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab has no chords to check its key against."
+          }
+        }
+      }
+    },
+    "key_calculator_not_given": {
+      "comment": "In the key calculator, in place of the tab's key when its author didn't give one",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not given"
+          }
+        }
+      }
+    },
+    "key_calculator_or": {
+      "comment": "Keys the song could be in, like: G major or E minor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ or %2$@"
+          }
+        }
+      }
+    },
+    "key_calculator_playing": {
+      "comment": "Label in the key calculator, above the key of the chord shapes the user's fingers make, like G major",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You play the chords of"
+          }
+        }
+      }
+    },
+    "key_calculator_same_notes": {
+      "comment": "In the key calculator, when the song's key is given as one of these keys but its chords fit the other best. Both are keys, like G major and E minor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@ use the same notes, so the same chords fit both."
+          }
+        }
+      }
+    },
+    "key_calculator_sounding": {
+      "comment": "Label in the key calculator, above the key that's heard with the capo on, like A major",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It sounds in"
+          }
+        }
+      }
+    },
+    "key_calculator_sounds_original": {
+      "comment": "In the key calculator, when the transposition and capo make the song sound in the key it was written in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the tab's original key"
+          }
+        }
+      }
+    },
+    "key_calculator_transpose_hint": {
+      "comment": "Under the buttons in the key calculator that transpose the tab, unlike the ones for the capo",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This changes the chords on the tab too."
+          }
+        }
+      }
+    },
+    "key_calculator_transposed": {
+      "comment": "Label in the key calculator, before how many half steps the tab is transposed by, like +2, -3 or 0, usually with buttons to change it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transposed by"
+          }
+        }
+      }
+    },
+    "key_calculator_written": {
+      "comment": "Label in the key calculator, before the key the tab's author gave, like G major",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key on the tab"
+          }
+        }
+      }
+    },
+    "key_calculator_wrong": {
+      "comment": "Warning in the key calculator. %1$@ is the key given for the tab and %2$@ the one its chords fit, like G major",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tab says %1$@, but its chords as written fit %2$@. The keys below come from the chords."
+          }
+        }
+      }
+    },
+    "key_calculator_wrong_title": {
+      "comment": "Title of a warning in the key calculator: the key given for the tab doesn't match its chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The key on this tab looks wrong"
+          }
+        }
+      }
+    },
+    "key_calculator_wrong_with_capo": {
+      "comment": "Warning in the key calculator for a tab with a capo. %1$@ is the key given for the tab, %2$@ the one its chords fit, %3$lld the capo's fret and %4$@ the key heard with it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tab says %1$@, but its chords as written fit %2$@, or %4$@ with its capo on fret %3$lld. The keys below come from the chords."
+          }
+        }
+      }
+    },
     "label_create_tab_artist_name": {
       "comment": "The label for the Artist Name field when creating a new tab",
       "extractionState": "manual",
@@ -11870,7 +12110,7 @@
       }
     },
     "tab_add_note": {
-      "comment": "Menu item and small button on the tab screen that open a dialog to write a private note on the tab",
+      "comment": "Read by screen readers for the small Note button above a tab, which opens a box to write a private note on the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -11882,7 +12122,7 @@
       }
     },
     "tab_add_note_chip": {
-      "comment": "Small button after a plus sign, above a tab, that adds a private note to it. As short as possible.",
+      "comment": "Small button after a note icon, above a tab, that adds a private note to it. As short as possible.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12065,7 +12305,7 @@
       }
     },
     "tab_edit_note": {
-      "comment": "Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab",
+      "comment": "Accessibility description of what a tap on the user's private note above a tab does: opens a box to change it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12406,7 +12646,7 @@
       }
     },
     "tab_note_loading": {
-      "comment": "Menu item on the tab screen, greyed out, shown while the user's private note on the tab is loading",
+      "comment": "Shown greyed out on the tab screen while the user's private note on the tab is loading (iOS)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12417,20 +12657,8 @@
         }
       }
     },
-    "tab_note_reload": {
-      "comment": "Menu item on the tab screen, shown when the user's private note on the tab couldn't be loaded, that tries loading it again",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Load your note again"
-          }
-        }
-      }
-    },
     "tab_note_title": {
-      "comment": "Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen",
+      "comment": "Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12777,8 +13005,32 @@
         }
       }
     },
+    "tab_show_all_keys": {
+      "comment": "Last row in the menu of easier keys that opens from a tab's key: adds every other key to the menu",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all keys"
+          }
+        }
+      }
+    },
+    "tab_show_fewer_keys": {
+      "comment": "Replaces Show all keys once every key is in the menu: goes back to only the easier keys",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer keys"
+          }
+        }
+      }
+    },
     "tab_sign_in_to_add_note": {
-      "comment": "Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab",
+      "comment": "Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14118,7 +14370,7 @@
       }
     },
     "title_tags": {
-      "comment": "The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them",
+      "comment": "The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the buttons that open it or filter songs by them",
       "extractionState": "manual",
       "localizations": {
         "en": {

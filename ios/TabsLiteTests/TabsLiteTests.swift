@@ -564,6 +564,23 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(L.lastPlayed(nil, addedAt: 0), "No recorded plays")
     }
 
+    func testPlaylistsAreFilteredByEveryWordTyped() {
+        let home = FakeHomeViewModel(store: FakeStore())
+        let all = home.state.playlistItems
+        home.searchPlaylists(query: "EASY camp")
+        XCTAssertEqual(home.state.playlistItems.count, 1)
+        XCTAssertEqual(home.state.playlists.map(\.title), ["Campfire"])
+
+        home.searchPlaylists(query: "recently")
+        XCTAssertEqual(home.state.playlistItems.count, 1)
+        XCTAssertEqual(home.state.playlists, [])
+        XCTAssertGreaterThan(home.state.playlistCount, 0)
+        XCTAssertEqual(home.state.savedSearchCount, 1)
+
+        home.searchPlaylists(query: " ")
+        XCTAssertEqual(home.state.playlistItems, all)
+    }
+
     func testADeletedSavedSearchCanBeBroughtBack() {
         let store = FakeStore()
         let home = FakeHomeViewModel(store: store)
