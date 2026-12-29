@@ -2,6 +2,7 @@ package com.gbros.tabslite
 
 import com.gbros.tabslite.utilities.NetworkConditions
 import com.gbros.tabslite.data.ChordFollowRecordingStore
+import com.gbros.tabslite.data.ChordFollowUploads
 import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.NoStoreReview
 import com.gbros.tabslite.data.SponsorshipRepository
@@ -138,7 +139,7 @@ open class AppContainer(
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
     /** Tabs, search, song versions, chord shapes and creating songs and tabs */
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, clock, scope = appScope, remoteSettings = remoteSettings, network = network, recordingStore = recordingStore, isAdmin = { account.awaitIsAdmin() }) }
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, clock, scope = appScope, chordFollowUploads = ChordFollowUploads(backend, appScope, remoteSettings, network, recordingStore), isAdmin = { account.awaitIsAdmin() }) }
 
     /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {
