@@ -7,7 +7,6 @@ import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.servertypes.SearchRequestType
-import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
@@ -38,6 +37,9 @@ enum class OwnTabStatus(
 
 /** Methods only fetch or send: none of them write to the local database. Callers decide what to store. */
 interface TabsBackend {
+    /** Sharing private tabs with specific people; without accounts, every call throws */
+    val sharing: TabSharingBackend
+
     /**
      * [page] is 1-indexed and [types] must not be empty; a blank [title] with an [artistId] lists the
      * artist's songs. [SearchRequestType.hasMore] is false on the last page.
@@ -162,42 +164,6 @@ interface TabsBackend {
 
     /** As [markReviewResponseRead]. Does nothing if there's none. */
     suspend fun deleteReviewResponse(tabId: String, isFix: Boolean)
-
-    /** @throws AccessDeniedException if the server refuses */
-    suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite)
-
-    /** The invite [secret] to the tab [tabId], or null if there's no such invite */
-    suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite?
-
-    /** @throws AccessDeniedException if the server refuses */
-    suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>)
-
-    /** @throws AccessDeniedException if the server refuses */
-    suspend fun removeTabReader(tabId: String, uid: String)
-
-    /** @throws AccessDeniedException if the server refuses */
-    suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean
-
-    /** People who joined stay. Throws [AccessDeniedException] if the server refuses. */
-    suspend fun cancelTabInvites(tabId: String, nowMs: Long)
-
-    /**
-     * So [uid] can't use one to come back once they're removed. Throws [AccessDeniedException] if
-     * the server refuses.
-     */
-    suspend fun cancelTabInvitesBy(tabId: String, uid: String)
-
-    /** @throws AccessDeniedException if the server refuses */
-    suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access>
-
-    /** How [uid] joined the tab [tabId], or null if there's no record of it */
-    suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access?
-
-    /**
-     * So the playlist's members can join the tab. Throws [AccessDeniedException] if the server
-     * refuses.
-     */
-    suspend fun shareTabVia(tabId: String, playlistId: String)
 
     /**
      * Adds what a chord following calibration found as a new report, to improve the defaults; needs a signed-in user,
