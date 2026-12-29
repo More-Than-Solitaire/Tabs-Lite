@@ -68,7 +68,7 @@ navigate only through `Router`.
 ### Android only
 
 - **Immersive mode** hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and
-  the menu) only while it autoscrolls. A tap on the tab shows them, and the faded autoscroll button, for a moment.
+  the menu) only while it autoscrolls. A tap on the tab shows them, and autoscroll's controls (otherwise only a faded pause button), for a moment.
 - **Feedback screenshots**: Android attaches a screenshot of the screen to feedback. That isn't done on iOS.
 - **Storage full**: iOS doesn't watch for full storage (`IosViewModels.home()` passes
   `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.

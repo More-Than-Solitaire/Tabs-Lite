@@ -3,13 +3,16 @@ package com.gbros.tabslite.ui.tab
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -42,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,11 +52,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -70,8 +81,6 @@ import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
 
 /** Longest gap between frames, in ms, that autoscroll scrolls for; a longer one counts as this long, so the tab doesn't jump. */
 private const val MAX_AUTOSCROLL_FRAME_MS = 100f
@@ -107,7 +116,7 @@ class AutoscrollPacer(private val pxPerReferencePx: Float = 1f) {
 
 /**
  * Autoscroll's play/pause button; while running, a vertical speed slider (0 to 1, up is faster) in timed mode and a [mode]
- * toggle if [canFollowChords], drawn at [runningOpacity] unless [revealed] or touched (at 0 they're left out).
+ * toggle if [canFollowChords]. Unless [revealed] or in use, only the pause button is left, at [runningOpacity] (at 0, not even that).
  */
 @Composable
 fun AutoscrollFloatingActionButton(
@@ -122,7 +131,7 @@ fun AutoscrollFloatingActionButton(
     followStatus: ChordFollowStatus? = null,
     onModeChange: (AutoscrollMode) -> Unit = {},
     runningOpacity: Float = 0.5f,
-    revealed: Boolean = false,
+    revealed: Boolean = true,
     /** Whether its end is the screen's, where it keeps clear of the navigation bar and cutouts, rather than a panel's */
     atScreenEnd: Boolean = true,
 ) {
@@ -131,11 +140,12 @@ fun AutoscrollFloatingActionButton(
     var sliderIsTouched by remember { mutableStateOf(false) }
     val layoutDirection = LocalLayoutDirection.current
 
-    val targetOpacity = when {
-        buttonIsTouched || sliderIsTouched || paused -> 1f
-        revealed -> 1f
-        else -> runningOpacity
-    }
+    // a keyboard has no other way to bring the controls back; a touch can leave the focus behind, so only count it for keys
+    var hasFocus by remember { mutableStateOf(false) }
+    val focusedByKeys = hasFocus && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val showAll = revealed || sliderIsTouched || focusedByKeys
+
+    val targetOpacity = if (paused || showAll || buttonIsTouched) 1f else runningOpacity
     val animatedOpacity = remember { Animatable(targetOpacity) }
     LaunchedEffect(targetOpacity) {
         val fadeMs = if (targetOpacity > animatedOpacity.value) FADE_IN_MS else FADE_OUT_MS
@@ -154,6 +164,7 @@ fun AutoscrollFloatingActionButton(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
+                .onFocusChanged { hasFocus = it.hasFocus }
                 .alpha(opacity)
                 .align(alignment)
                 .padding(
@@ -172,7 +183,14 @@ fun AutoscrollFloatingActionButton(
                 )
 
         ) {
-            if (!paused && mode == AutoscrollMode.Timed) {
+            AnimatedVisibility(
+                visible = !paused && showAll && mode == AutoscrollMode.Timed,
+                // shorter where there's little height (a phone in landscape), rather than
+                // leaving none for the button under it
+                modifier = Modifier.weight(1f, fill = false),
+                enter = fadeIn(tween(FADE_IN_MS)),
+                exit = fadeOut(tween(FADE_OUT_MS)),
+            ) {
                 // Laid out left to right whatever the language, or right to left the rotation would put fast at the bottom
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     val speedDescription = stringResource(R.string.autoscroll_speed)
@@ -188,9 +206,6 @@ fun AutoscrollFloatingActionButton(
                             onValueChangeFinished()
                         },
                         modifier = Modifier
-                            // shorter where there's little height (a phone in landscape), rather than
-                            // leaving none for the button under it
-                            .weight(1f, fill = false)
                             .graphicsLayer {
                                 rotationZ = 270f
                                 transformOrigin = TransformOrigin(0f, 0f)
@@ -215,7 +230,11 @@ fun AutoscrollFloatingActionButton(
                 }
             }
 
-            if (!paused && canFollowChords) {
+            AnimatedVisibility(
+                visible = !paused && showAll && canFollowChords,
+                enter = fadeIn(tween(FADE_IN_MS)),
+                exit = fadeOut(tween(FADE_OUT_MS)),
+            ) {
                 AutoscrollModeToggle(mode = mode, followStatus = followStatus, onModeChange = onModeChange)
             }
 
@@ -236,8 +255,8 @@ fun AutoscrollFloatingActionButton(
     }
 }
 
-/** How long the button stays revealed after scrolling by hand stops, in ms. */
-private const val REVEAL_AFTER_SCROLL_MS = 1_000L
+/** How long the controls stay after autoscroll starts, or after the tab or they are touched, in ms (as on the website). */
+private const val CONTROLS_SHOWN_MS = 3_000L
 /** How long the controls take to fade in, in ms. */
 private const val FADE_IN_MS = 150
 /** How long the controls take to fade out, in ms. */
@@ -249,41 +268,53 @@ private val SLIDER_LENGTH = 200.dp
 /** Length of the autoscroll speed slider on a tablet, for finer control of the speed. */
 private val TABLET_SLIDER_LENGTH = 320.dp
 
-/** Whether, while [enabled], the user is dragging [scrollState] or its scroll ended less than a second ago; app scrolling doesn't count. */
-@Composable
-fun rememberRevealOnManualScroll(scrollState: LazyListState, enabled: Boolean): Boolean {
-    var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(scrollState, enabled) {
-        revealed = false
-        if (!enabled) return@LaunchedEffect
-        scrollState.interactionSource.interactions
-            .filterIsInstance<DragInteraction>()
-            .collectLatest { interaction ->
-                when (interaction) {
-                    is DragInteraction.Start -> revealed = true
-                    is DragInteraction.Stop, is DragInteraction.Cancel -> {
-                        // let a fling finish, then keep showing the button for a moment
-                        snapshotFlow { scrollState.isScrollInProgress }.first { !it }
-                        delay(REVEAL_AFTER_SCROLL_MS)
-                        revealed = false
-                    }
-                }
-            }
+/** Whether autoscroll's controls are all shown, rather than only its pause button, and what shows them for a moment. */
+class AutoscrollControlsReveal {
+    /** Whether they're all shown */
+    var revealed by mutableStateOf(true)
+        internal set
+
+    /** Goes up each time [reveal] is called, which starts the wait to hide them again */
+    internal var uses by mutableIntStateOf(0)
+        private set
+
+    /** Shows the controls, or keeps them there for longer */
+    fun reveal() {
+        uses++
     }
-    return revealed
 }
 
-/** Whether to show the autoscroll button for a moment, with the new speed on its slider, because [steps] just went up */
+/** Autoscroll's controls, which hide a moment after it starts [running] and after each [AutoscrollControlsReveal.reveal]; they stay for TalkBack. */
 @Composable
-fun rememberRevealOnSpeedStep(steps: Int): Boolean {
-    var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(steps) {
-        if (steps == 0) return@LaunchedEffect
-        revealed = true
-        delay(REVEAL_AFTER_SCROLL_MS)
-        revealed = false
+fun rememberAutoscrollControlsReveal(running: Boolean): AutoscrollControlsReveal {
+    val reveal = remember { AutoscrollControlsReveal() }
+    val context = LocalContext.current
+    // Android's "Time to take action" setting can ask for longer
+    val shownMs = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(CONTROLS_SHOWN_MS, containsIcons = true, containsControls = true)
+        ?: CONTROLS_SHOWN_MS
+    LaunchedEffect(running, shownMs) {
+        reveal.revealed = true
+        if (!running) return@LaunchedEffect
+        // read here rather than while composing, so dragging the tab doesn't recompose the screen on every move
+        snapshotFlow { reveal.uses }.collectLatest {
+            reveal.revealed = true
+            delay(shownMs)
+            // TalkBack takes the touches that would bring them back
+            val touchExploration = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            if (!touchExploration) reveal.revealed = false
+        }
     }
-    return revealed
+    return reveal
+}
+
+/** Calls [AutoscrollControlsReveal.reveal] for every touch, drag or mouse wheel turn on this, which still gets them; autoscroll's own scrolling doesn't count. */
+fun Modifier.revealsAutoscrollControls(reveal: AutoscrollControlsReveal): Modifier = pointerInput(reveal) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Scroll || event.changes.any { it.pressed || it.previousPressed }) reveal.reveal()
+        }
+    }
 }
 
 /** Two stacked buttons to pick timed or chord-following autoscroll; the mic pulses while following hasn't found its place. */
