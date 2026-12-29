@@ -211,6 +211,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
     private var isBusy = false
     private var errorMessage: String?
     private var emailLinkSentTo: String?
+    private var userMessage: UserMessage?
     private var purchaseFailed = false
     private var nothingToRestore = false
     private var passkeys = [PasskeyItem(id: "1", name: "Chrome on Windows", createdAt: Date(timeIntervalSince1970: Double(SampleData.now) / 1000), lastUsedAt: nil)]
@@ -240,6 +241,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
         state.passkeys = store.isSignedIn ? passkeys : nil
         state.isBusy = isBusy
         state.errorMessage = errorMessage
+        state.userMessage = userMessage
         return state
     }
 
@@ -279,6 +281,8 @@ public final class FakeAccountViewModel: AccountViewModeling {
     public func retryLink() {}
     public func signOut() { store.signedInEmail = nil; store.isPlus = false }
     public func deleteAccount() { signOut() }
+    public func sendFeedback(message: String, email: String?) { userMessage = UserMessage(.messageFeedbackSent) }
+    public func onUserMessageShown() { userMessage = nil }
     public func dismissError() { errorMessage = nil; purchaseFailed = false; nothingToRestore = false }
 }
 
