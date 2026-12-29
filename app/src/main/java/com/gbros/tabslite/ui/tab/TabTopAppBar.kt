@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -125,6 +126,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  hasChords: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
+                 /** Opens the key calculator; null for a tab with neither a key nor chords, whose menu leaves it out */
+                 onKeyCalculatorClick: (() -> Unit)? = null,
                  /** Opens the sheet with the columns, text size and font */
                  onTextAndLayoutClick: () -> Unit = {},
                  /** How much of the tab is shown, which names the menu item that opens the picker */
@@ -294,6 +297,20 @@ fun TabTopAppBar(isFavorite: Boolean,
                             onClick = {
                                 showMenu = false
                                 onUseFlatsToggled(!useFlats)
+                            }
+                        )
+                    }
+                    if (onKeyCalculatorClick != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Row {
+                                    Icon(imageVector = Icons.Default.Calculate, contentDescription = null)
+                                    Text(text = stringResource(R.string.key_calculator), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                }
+                            },
+                            onClick = {
+                                showMenu = false
+                                onKeyCalculatorClick()
                             }
                         )
                     }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,18 +115,11 @@ internal fun KeyPicker(state: KeyPickerState, modifier: Modifier = Modifier) {
     }
 }
 
-/** A row for each key to choose from, with the one shown marked */
+/** A row for each key to choose from, with the one shown marked, and one that adds the rest of the twelve keys below them */
 @Composable
 internal fun KeyMenuItems(state: KeyPickerState, onClick: (KeyChoice) -> Unit) {
-    state.choices.forEach { choice ->
-        val current = choice.isSameKeyAs(state.keys.current)
-        DropdownMenuItem(
-            text = { KeyOption(state, choice) },
-            leadingIcon = { if (current) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            onClick = { onClick(choice) },
-            modifier = Modifier.widthIn(min = KEY_MENU_MIN_WIDTH).semantics { selected = current },
-        )
-    }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    state.choices.forEach { KeyItem(state, it, onClick) }
     if (state.noEasierKey) {
         Text(
             text = stringResource(R.string.tab_no_easier_key),
@@ -134,6 +128,25 @@ internal fun KeyMenuItems(state: KeyPickerState, onClick: (KeyChoice) -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
+    if (showAll) state.keys.every.filter { state.choices.none(it::isSameKeyAs) }.forEach { KeyItem(state, it, onClick) }
+    // stays once all are shown, since a TV's remote would lose its place if the row it's on went away
+    DropdownMenuItem(
+        text = { Text(stringResource(if (showAll) R.string.tab_show_fewer_keys else R.string.tab_show_all_keys), color = MaterialTheme.colorScheme.primary) },
+        onClick = { showAll = !showAll },
+        modifier = Modifier.widthIn(min = KEY_MENU_MIN_WIDTH),
+    )
+}
+
+/** The row that picks [choice], marked if it's the key shown */
+@Composable
+private fun KeyItem(state: KeyPickerState, choice: KeyChoice, onClick: (KeyChoice) -> Unit) {
+    val current = choice.isSameKeyAs(state.keys.current)
+    DropdownMenuItem(
+        text = { KeyOption(state, choice) },
+        leadingIcon = { if (current) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        onClick = { onClick(choice) },
+        modifier = Modifier.widthIn(min = KEY_MENU_MIN_WIDTH).semantics { selected = current },
+    )
 }
 
 /** What the menu says about [choice]: the key, its chords with the harder ones outlined, and the capo for the original key */
@@ -184,7 +197,7 @@ private fun ChordName(chord: String, harder: Boolean) {
 }
 
 /** [halfSteps] with a plus if it's up, as the transpose control shows it */
-private fun signed(halfSteps: Int): String = if (halfSteps > 0) "+$halfSteps" else "$halfSteps"
+internal fun signed(halfSteps: Int): String = if (halfSteps > 0) "+$halfSteps" else "$halfSteps"
 
 /** Preview of the header's text and the menu's rows for a song in Bb. */
 @Composable @Preview(showBackground = true, widthDp = 320)

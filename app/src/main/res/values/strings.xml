@@ -538,6 +538,8 @@
     <string name="tab_easier_key" translation_description="Under a tab's title, after its key: the key it's easiest to play in (like G), or how many half steps to transpose it by (like -3). Tapping it opens a menu of easier keys. Keep it short.">Easier: %s</string>
     <string name="tab_easier_keys" translation_description="Row in the TV's settings panel that shows the keys a tab is easier to play in">Easier keys</string>
     <string name="tab_no_easier_key" translation_description="In the menu that opens from a tab's key, when no other key has chords that are clearly easier to play on a guitar">No other key is clearly easier on guitar</string>
+    <string name="tab_show_all_keys" translation_description="Last row in the menu of easier keys that opens from a tab's key: adds every other key to the menu">Show all keys</string>
+    <string name="tab_show_fewer_keys" translation_description="Replaces Show all keys once every key is in the menu: goes back to only the easier keys">Show fewer keys</string>
     <string name="tab_choose_key" translation_description="Accessibility description of what tapping a tab's key does: opens a menu of easier keys">Choose a key</string>
     <string name="tab_capo_for_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key. %1$d is the fret, %2$s the original key, like Bb. Keep it short.">Capo %1$d for %2$s</string>
     <string name="tab_capo_for_original_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key, for a tab whose key isn't known. Keep it short.">Capo %d for original key</string>
@@ -547,6 +549,25 @@
     <string name="tab_key_transposed" translation_description="A row in the menu of easier keys. %1$s is the key, like G, and %2$s how many half steps it transposes the tab by, like +2 or -3">Key of %1$s (%2$s)</string>
     <string name="tab_key_all_easy" translation_description="In the menu of easier keys, under a key whose chords all have an easy open shape on a guitar">All easy chords</string>
     <string name="tab_key_harder_chords" translation_description="In the menu of easier keys, under a key's chords: the ones without an easy open shape on a guitar, like Bb, F">Harder: %s</string>
+    <string name="key_calculator" translation_description="Item in the tab screen's menu, and the title of the sheet it opens, which works out which key (in music) the user is playing in">Key calculator</string>
+    <string name="key_calculator_major" translation_description="The name of a major key; %s is its note, like G">%s major</string>
+    <string name="key_calculator_minor" translation_description="The name of a minor key; %s is its note, like E">%s minor</string>
+    <string name="key_calculator_or" translation_description="Keys the song could be in, like: G major or E minor">%1$s or %2$s</string>
+    <string name="key_calculator_written" translation_description="Label in the key calculator, before the key the tab's author gave, like G major">Key on the tab</string>
+    <string name="key_calculator_not_given" translation_description="In the key calculator, in place of the tab's key when its author didn't give one">Not given</string>
+    <string name="key_calculator_transposed" translation_description="Label in the key calculator, before how many half steps the tab is transposed by, like +2, -3 or 0">Transposed by</string>
+    <string name="key_calculator_chords" translation_description="Label in the key calculator, before the names of the song's chords">Chords</string>
+    <string name="key_calculator_chords_fit" translation_description="Label in the key calculator, before the key or keys the song's chords belong to, like G major">Chords fit</string>
+    <string name="key_calculator_guess" translation_description="In the key calculator, for a song with only one or two different chords">With so few chords, the key is a guess.</string>
+    <string name="key_calculator_same_notes" translation_description="In the key calculator, when the song's key is given as one of these keys but its chords fit the other best. Both are keys, like G major and E minor">%1$s and %2$s use the same notes, so the same chords fit both.</string>
+    <string name="key_calculator_no_chords" translation_description="In the key calculator, for a tab without chords">This tab has no chords to check its key against.</string>
+    <string name="key_calculator_wrong_title" translation_description="Title of a warning in the key calculator: the key given for the tab doesn't match its chords">The key on this tab looks wrong</string>
+    <string name="key_calculator_wrong" translation_description="Warning in the key calculator. %1$s is the key given for the tab and %2$s the one its chords fit, like G major">The tab says %1$s, but its chords as written fit %2$s. The keys below come from the chords.</string>
+    <string name="key_calculator_wrong_with_capo" translation_description="Warning in the key calculator for a tab with a capo. %1$s is the key given for the tab, %2$s the one its chords fit, %3$d the capo's fret and %4$s the key heard with it">The tab says %1$s, but its chords as written fit %2$s, or %4$s with its capo on fret %3$d. The keys below come from the chords.</string>
+    <string name="key_calculator_capo_hint" translation_description="Under the capo in the key calculator, which the user can change to try others">Try any fret. This doesn\'t change the tab.</string>
+    <string name="key_calculator_playing" translation_description="Label in the key calculator, above the key of the chord shapes the user's fingers make, like G major">You play the chords of</string>
+    <string name="key_calculator_sounding" translation_description="Label in the key calculator, above the key that's heard with the capo on, like A major">It sounds in</string>
+    <string name="key_calculator_sounds_original" translation_description="In the key calculator, when the transposition and capo make the song sound in the key it was written in">This is the tab\'s original key</string>
     <string name="tab_transpose_reset" translation_description="Accessibility description of the button beside the transposition that sets it back to 0">Reset transposition</string>
     <string name="tab_transpose_down" translation_description="Accessibility description of the button that transposes the tab down a half step">Transpose down</string>
     <string name="tab_transpose_up" translation_description="Accessibility description of the button that transposes the tab up a half step">Transpose up</string>
