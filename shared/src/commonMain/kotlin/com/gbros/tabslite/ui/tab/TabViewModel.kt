@@ -1165,24 +1165,10 @@ class TabViewModel(
 
     /** What the screen shows that isn't about this tab: the user's settings, account and playlists */
     private data class UserPart(
-        /** The font tabs are shown in */
-        val fontStyle: FontStyle,
-        /** [TabUiState.songColumns] */
-        val songColumns: SongColumns,
-        /** [TabUiState.compactSpacing] */
-        val compactSpacing: Boolean,
-        /** [TabUiState.fitSongOnPage] */
-        val fitSongOnPage: Boolean,
-        /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
-        val autoscrollButtonOpacity: Float,
-        /** [TabUiState.immersiveMode] */
-        val immersiveMode: ImmersiveMode,
-        /** Whether the volume keys change the autoscroll speed while it runs */
-        val volumeKeysSetSpeed: Boolean,
-        /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
-        val pageTurnerMode: PageTurnerMode,
-        /** Whether only the lack of Pro keeps a page turner press from doing anything */
-        val pageTurnerNeedsPro: Boolean,
+        /** The user's settings */
+        val settings: Settings,
+        /** Whether the user has Tabs Lite Pro, which some settings need to do anything */
+        val isPlus: Boolean,
         /** The signed-in user's ID, or null */
         val signedInUid: String?,
         /** The signed-in account's email address, or null */
@@ -1211,15 +1197,8 @@ class TabViewModel(
         account.currentUser,
     ) { settings, isPlus, (uid, isAdmin, hasAdminRole), (checklist, tagChecklist), user ->
         UserPart(
-            fontStyle = settings.fontStyle,
-            songColumns = settings.songColumns,
-            compactSpacing = settings.compactSpacing,
-            fitSongOnPage = settings.fitSongOnPage,
-            autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
-            immersiveMode = settings.immersiveMode(isPlus),
-            volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
-            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
-            pageTurnerNeedsPro = !isPlus && account.proAvailable && settings.pageTurnerMode != PageTurnerMode.Off,
+            settings = settings,
+            isPlus = isPlus,
             signedInUid = uid,
             email = user?.email,
             isAdmin = isAdmin,
@@ -1280,6 +1259,7 @@ class TabViewModel(
     /** What the screen shows, but for casting */
     private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
         val signedIn = user.signedInUid != null
+        val settings = user.settings
         val tab = tabPart.state.tab
         tabPart.state.copy(
             // content means the tab loaded, even if a reload is in progress or failed
@@ -1302,21 +1282,21 @@ class TabViewModel(
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.shownFontSizeSp,
-            fitSongOnPage = user.fitSongOnPage,
-            songTooLongToFit = user.fitSongOnPage && screen.tooLongToFit,
-            fontStyle = user.fontStyle,
-            songColumns = user.songColumns,
-            compactSpacing = user.compactSpacing,
-            immersiveMode = user.immersiveMode,
-            pageTurnerMode = user.pageTurnerMode,
-            pageTurnerNeedsPro = user.pageTurnerNeedsPro,
+            fitSongOnPage = settings.fitSongOnPage,
+            songTooLongToFit = settings.fitSongOnPage && screen.tooLongToFit,
+            fontStyle = settings.fontStyle,
+            songColumns = settings.songColumns,
+            compactSpacing = settings.compactSpacing,
+            immersiveMode = settings.immersiveMode(user.isPlus),
+            pageTurnerMode = if (user.isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            pageTurnerNeedsPro = !user.isPlus && account.proAvailable && settings.pageTurnerMode != PageTurnerMode.Off,
             autoscroll = screen.autoscroll.copy(
                 heightRatio = tabPart.state.autoscroll.heightRatio,
                 mode = follow.mode,
                 canFollowChords = follow.canFollow,
                 followStatus = follow.session.shownFollowState?.status,
-                buttonOpacity = user.autoscrollButtonOpacity,
-                volumeKeysSetSpeed = user.volumeKeysSetSpeed,
+                buttonOpacity = settings.autoscrollButtonOpacity(user.isPlus),
+                volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             ),
             chords = chordsPart.chords,
             chordDetails = chordsPart.details,
