@@ -610,6 +610,9 @@ class TestAccountScreen internal constructor(
      */
     fun dismissError() = viewModel.dismissError()
 
+    /** Write [message] to priority support and tap Send */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
+
     /**
      * Tap Sign in with Google and pick the account the device offers
      */
@@ -772,6 +775,9 @@ class TestCreateTabScreen internal constructor(
         val text = clipboard.copied!!.text
         viewModel.sectionTextChanged(0, text, TextSelection(text.length), composition = null)
     }
+
+    /** Pick a tab file, which [readFile] reads, with the menu's Import from a file */
+    fun importFile(readFile: suspend () -> String) = viewModel.importFile(readFile)
 
     /**
      * Write [text] in the visual editor, replacing what's there, and leave the cursor at [cursor]
@@ -1153,7 +1159,7 @@ class TestTabScreen internal constructor(
     fun cancelCalibrating() = viewModel.onCalibrationCancel()
 
     /**
-     * Export the tab in [format] to a new file named [file], as from the menu's Import / export, and return its name
+     * Export the tab in [format] to a new file named [file], as from the menu's Export, and return its name
      */
     fun export(format: TabFileFormat, file: String = "tab.${format.name.lowercase()}"): String {
         viewModel.onExport(format, documents.create(file))

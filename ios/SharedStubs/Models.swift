@@ -458,6 +458,22 @@ public enum ThemeSelection: String, CaseIterable, Hashable, Sendable { case syst
 /// `com.gbros.tabslite.data.FontStyle`
 public enum FontStyle: String, CaseIterable, Hashable, Sendable { case mono, modern }
 
+/// `com.gbros.tabslite.data.SongColumns`: how many columns a song is shown in where there's room
+public enum SongColumns: CaseIterable, Hashable, Sendable {
+    case one, two, three
+    /// As many as suit the song
+    case auto
+
+    /// The most columns there are with it
+    public var most: Int {
+        switch self {
+        case .one: 1
+        case .two: 2
+        case .three, .auto: 3
+        }
+    }
+}
+
 /// `com.gbros.tabslite.data.AutoscrollMode`
 public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case timed, followChords }
 

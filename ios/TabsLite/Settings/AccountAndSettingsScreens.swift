@@ -177,6 +177,8 @@ struct AccountScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var email = ""
     @State private var confirmingDelete = false
+    @State private var showingBenefits = false
+    @State private var contactingSupport = false
     @State private var removingPasskey: PasskeyItem?
     @State private var appleNonce = ""
     @Environment(\.colorScheme) private var colorScheme
@@ -228,6 +230,15 @@ struct AccountScreen: View {
         } message: { passkey in
             Text(L.s("passkeys_remove_message", passkey.name))
         }
+        .alert(L.s("plus_title"), isPresented: $showingBenefits) {
+            Button(L.s("generic_action_close"), role: .cancel) {}
+        } message: {
+            Text(SponsorNoticeModifier.benefits)
+        }
+        .sheet(isPresented: $contactingSupport) {
+            FeedbackSheet(title: L.s("account_action_contact_support"), defaultEmail: state.signedInEmail) { viewModel.sendFeedback(message: $0, email: $1) }
+        }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
     }
 
     /// What the screen starts with in an edition without Pro: what an account is for, or for a Pro subscriber, that
@@ -285,6 +296,10 @@ struct AccountScreen: View {
                 }
             }
             .padding(.vertical, 4)
+
+            if state.isPlus {
+                Button(L.s("sponsor_notice_whats_included")) { showingBenefits = true }
+            }
 
             // subscribing happens after signing in, so the purchase belongs to the account
             if state.isSignedIn && !state.isPlus {
@@ -445,9 +460,10 @@ struct AccountScreen: View {
             if let email = state.signedInEmail {
                 Text(L.s("account_signed_in_as", email))
             }
-            // priority support is a Pro benefit, so only Pro accounts get the button (as on Android)
+            // priority support is a Pro benefit, so only Pro accounts get the buttons (as on Android)
             if state.isPlus {
-                Button(L.s("account_action_contact_support")) {
+                Button(L.s("account_action_contact_support")) { contactingSupport = true }
+                Button(L.s("account_action_email_support", "support@tabslite.com")) {
                     if let url = URL(string: "mailto:support@tabslite.com") { openURL(url) }
                 }
             }

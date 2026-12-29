@@ -19,6 +19,8 @@ data class EditorSnapshot(
     val staffAsText: Boolean = false,
     /** What the whole tab was written for, or null if the edit left that alone */
     val instrument: TabInstrument? = null,
+    /** The capo fret, or null if the edit left that alone */
+    val capo: Int? = null,
 )
 
 /** What undo and redo go back to in the tab editor. The same as `web/src/model/editorHistory.ts`: change both together. */
@@ -73,8 +75,9 @@ data class EditorHistory(
     fun redo(current: EditorSnapshot): Pair<EditorSnapshot, EditorHistory>? =
         redoSteps.lastOrNull()?.let { it to EditorHistory(undoSteps + current.asChangedWith(it), redoSteps.dropLast(1)) }
 
-    /** This, leaving the instrument alone unless the step to [other] changes it */
-    private fun EditorSnapshot.asChangedWith(other: EditorSnapshot) = if (other.instrument == null) copy(instrument = null) else this
+    /** This, leaving the instrument and the capo alone unless the step to [other] changes them */
+    private fun EditorSnapshot.asChangedWith(other: EditorSnapshot) =
+        copy(instrument = instrument.takeIf { other.instrument != null }, capo = capo.takeIf { other.capo != null })
 
     /** The text [removed] at offset [start] of the document and what was [inserted] there; [startsWord] if a word begins in it */
     private data class TextChange(val start: Int, val removed: String, val inserted: String, val startsWord: Boolean) {

@@ -29,6 +29,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.FeedbackSent -> R.string.message_feedback_sent
     Message.FixFailed -> R.string.message_fix_failed
     Message.ImportFailed -> R.string.message_import_failed
+    Message.TabImported -> R.string.message_tab_imported
     Message.NoteFailed -> R.string.message_note_failed
     Message.PdfExportFailed -> R.string.message_pdf_export_failed
     Message.PdfExportSuccess -> R.string.message_pdf_export_success

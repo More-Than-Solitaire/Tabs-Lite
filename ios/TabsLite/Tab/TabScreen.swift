@@ -37,6 +37,13 @@ struct TabScreen: View {
     @State private var exportFormat = TabFileFormat.pdf
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
+    /// The part of it the tab scrolls in, clear of the pinned chords and of the bars, even while those are hidden
+    @State private var page = CGSize.zero
+    /// How tall what's above the song is, which the columns after the first leave as much room for
+    @State private var headerHeight: CGFloat = 0
+    /// The ID of the tab that has its size, when songs are fitted on the page (`SongFitter`)
+    @State private var sizedTabId: String?
+    @State private var showingTextAndLayout = false
     @FocusState private var focused: Bool
     /// Whether Tab was pressed here, which page turners and foot pedals don't have
     @State private var usesKeyboard = false
@@ -109,6 +116,7 @@ struct TabScreen: View {
             }
             if let mode = LaunchArguments.current.viewMode { viewModel.onViewModeChange(mode: mode) }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
+            if LaunchArguments.current.sheet == .textAndLayout { showingTextAndLayout = true }
             if LaunchArguments.current.sheet == .editTab { showingEditChoice = true }
             if LaunchArguments.current.sheet == .tags { showingTags = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
@@ -169,6 +177,9 @@ struct TabScreen: View {
                 showingSimplify = false
                 router.push(.account)
             }
+        }
+        .sheet(isPresented: $showingTextAndLayout) {
+            TextAndLayoutSheet(viewModel: viewModel, mostColumns: TabColumnsLayout.mostColumns(width: widthBesideChords))
         }
         .proNeededAlert($proNeeded) { router.push(.account) }
         .sheet(isPresented: $showingPlaylists) {
@@ -302,7 +313,34 @@ struct TabScreen: View {
     /// Portrait and landscape each remember whether the chords are pinned
     private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
     private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.showsChords }
-    private var chordsInRail: Bool { chordsPinned && TabPageLayout.chordsInRail(width: space.width, height: space.height) }
+    /// Whether the pinned chords go down the side: in landscape, and beside columns, which leave no place for them on top
+    private var chordsInRail: Bool {
+        chordsPinned && (TabPageLayout.chordsInRail(width: space.width, height: space.height)
+            || (state.songColumns != .one && TabColumnsLayout.mostColumns(width: widthBesideChords) > 1))
+    }
+    /// The margins at the sides of the tab
+    private static let sideMargin: CGFloat = 16
+    /// The width left for the tab beside the narrowest rail of pinned chords, or without one if none are pinned
+    private var widthBesideChords: CGFloat {
+        space.width - 2 * Self.sideMargin - (chordsPinned ? ChordRail.narrowestWidth(state.chords.instrument) : 0)
+    }
+    private var spacing: TabSpacing { state.compactSpacing ? .compact : .normal }
+    /// The room for the song on the page
+    private var songPage: CGSize { CGSize(width: max(page.width - 2 * Self.sideMargin, 0), height: page.height) }
+    /// The columns the song is in. Counted for the text size before a pinch until that ends, so they don't jump under the fingers.
+    private var columns: TabColumnsLayout {
+        let textSize = TabContentView.pointSize(state.fontSizeSp)
+        return TabColumnsLayout(
+            chosen: state.songColumns,
+            page: songPage,
+            textSize: textSize,
+            countedTextSize: pinch.startSize.map { TabContentView.pointSize($0) },
+            longestFixedLine: state.songColumns == .auto ? TabLineLayout.longestFixedLine(state.content) : 0,
+            overlap: spacing.chordLineHeight(textSize)
+        )
+    }
+    /// Whether the song is still waiting for its size to fit on the page, so shouldn't be seen yet
+    private var isSizing: Bool { state.fitSongOnPage && sizedTabId != state.tab?.tabId && !state.content.isEmpty }
 
     private func content(_ tab: Tab) -> some View {
         ScrollViewReader { proxy in
@@ -334,76 +372,119 @@ struct TabScreen: View {
         .barsStayOpaque(chordsInRail)
     }
 
-    private func scrollingContent(_ tab: Tab) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                TabHeader(
-                    state: state,
-                    tab: tab,
+    /// What's above the song: its details, its place in review, and transposing it
+    private func aboveSong(_ tab: Tab) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TabHeader(
+                state: state,
+                tab: tab,
+                viewModel: viewModel,
+                onArtist: { router.push(.artistSongs(artistId: tab.artistId)) },
+                onVersion: { router.swapToTab(tabId: $0.tabId) },
+                onDraft: { router.openDraft($0) },
+                onSignIn: { router.push(.signIn) },
+                onEditNote: { showingNote = true },
+                onEditTags: { showingTags = true }
+            )
+            if let card = state.reviewCard {
+                ReviewResponseCard(
+                    card: card,
+                    isBusy: state.isChangingStatus,
                     viewModel: viewModel,
-                    onArtist: { router.push(.artistSongs(artistId: tab.artistId)) },
-                    onVersion: { router.swapToTab(tabId: $0.tabId) },
-                    onDraft: { router.openDraft($0) },
-                    onSignIn: { router.push(.signIn) },
-                    onEditNote: { showingNote = true },
-                    onEditTags: { showingTags = true }
+                    onResubmit: {
+                        router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: card.outcome == .tabDeclined))
+                    },
+                    showsOwnFix: state.ownFix == .declined
                 )
-                if let card = state.reviewCard {
-                    ReviewResponseCard(
-                        card: card,
-                        isBusy: state.isChangingStatus,
-                        viewModel: viewModel,
-                        onResubmit: {
-                            router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: card.outcome == .tabDeclined))
-                        },
-                        showsOwnFix: state.ownFix == .declined
-                    )
-                } else if state.isOwnTab, let status = tab.reviewStatus {
-                    status.font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                }
-                if state.ownFix == .pending {
-                    Label(L.s(state.isReviewSlow ? "message_own_fix_slow_review" : "message_own_fix_pending"), systemImage: "info.circle")
-                        .font(.footnote).foregroundStyle(.secondary)
-                } else if state.isReviewSlow {
-                    Label(L.s("message_own_tab_slow_review"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
-                }
-                if state.sharesPrivateTab && tab.isSharedWithOthers {
-                    // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
-                    Button { showingShare = true } label: {
-                        Label(L.plural("label_shared_with_count", tab.readers.count - 1), systemImage: "person.2.fill")
-                            .font(.footnote.weight(.medium))
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
-                    .disabled(makeSharing == nil)
-                }
-                if state.showsChords {
-                    TransposeBar(state: state, viewModel: viewModel) { viewModel.onSimplifyOpened(); showingSimplify = true }
-                }
-                Divider()
-                TabContentView(
-                    blocks: state.content,
-                    fontSize: state.fontSizeSp,
-                    fontStyle: state.fontStyle,
-                    notation: state.chords.chordNotation,
-                    onChordClick: { viewModel.onChordClick(chord: $0, original: $1) },
-                    onBlockFrames: { [followChords, castSync] in
-                        followChords.blockFrames = $0
-                        castSync.blockFrames = $0
-                    }
-                )
-                Spacer(minLength: 96)
+            } else if state.isOwnTab, let status = tab.reviewStatus {
+                status.font(.footnote.weight(.medium)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            // the scroll view's content coordinates, where the blocks report their frames
-            .coordinateSpace(.named(TabContentView.coordinateSpace))
-            .background(ScrollViewFinder { autoscroll.scrollView = $0 })
+            if state.ownFix == .pending {
+                Label(L.s(state.isReviewSlow ? "message_own_fix_slow_review" : "message_own_fix_pending"), systemImage: "info.circle")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else if state.isReviewSlow {
+                Label(L.s("message_own_tab_slow_review"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+            }
+            if state.sharesPrivateTab && tab.isSharedWithOthers {
+                // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
+                Button { showingShare = true } label: {
+                    Label(L.plural("label_shared_with_count", tab.readers.count - 1), systemImage: "person.2.fill")
+                        .font(.footnote.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .disabled(makeSharing == nil)
+            }
+            if state.showsChords {
+                TransposeBar(state: state, viewModel: viewModel) { viewModel.onSimplifyOpened(); showingSimplify = true }
+            }
+            Divider()
         }
+    }
+
+    /// The whole tab, as it is in a column of `layout`. Only the first has what's above the song, and says where its lines are.
+    private func strip(_ tab: Tab, column: Int, layout: TabColumnsLayout) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if column == 0 {
+                aboveSong(tab).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+            } else {
+                Color.clear.frame(height: headerHeight)
+            }
+            TabContentView(
+                blocks: state.content,
+                fontSize: state.fontSizeSp,
+                fontStyle: state.fontStyle,
+                notation: state.chords.chordNotation,
+                onChordClick: { viewModel.onChordClick(chord: $0, original: $1) },
+                spacing: spacing,
+                smallestTablature: layout.count > 1 || state.fitSongOnPage ? TabContentMeasurer.smallestTablature : 1,
+                knownWidth: layout.count > 1 || state.fitSongOnPage ? layout.width : nil,
+                column: column,
+                onBlockFrames: column == 0 ? takeBlockFrames : nil
+            )
+            .opacity(isSizing ? 0 : 1)
+            Spacer(minLength: 96)
+        }
+        .padding(.vertical, 8)
+        // the scroll view's content coordinates, where the blocks report their frames
+        .coordinateSpace(.named(TabContentView.coordinateSpace))
+    }
+
+    /// Keeps where each block is, for scrolling to them
+    private func takeBlockFrames(_ frames: [Int: CGRect]) {
+        followChords.blockFrames = frames
+        castSync.blockFrames = frames
+    }
+
+    /// The tab in its scroll view, in columns
+    private func scrollView(_ tab: Tab) -> some View {
+        let layout = columns
+        return ScrollView {
+            InTabColumns(layout: layout) { strip(tab, column: $0, layout: layout) }
+                .padding(.horizontal, Self.sideMargin)
+                // the scroll view is as wide as this, and the columns as wide as it lets them be, so without this neither would
+                // change when the list beside the tab is hidden or shown
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+                .background(ScrollViewFinder { autoscroll.scrollView = $0 })
+        }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            CGSize(width: proxy.size.width.rounded(.down), height: proxy.size.height.rounded(.down))
+        } action: { size in
+            // the page grows when autoscroll hides the bars, which would resize a fitted song and move the columns after the first
+            if !barsHidden || size.width != page.width { page = size }
+        }
+        .onChange(of: layout.heightAfterFirst, initial: true) { _, height in autoscroll.heightInOtherColumns = height }
+        .modifier(SongFitter(viewModel: viewModel, page: songPage, autoscroll: autoscroll, blockFrames: { [followChords] in followChords.blockFrames }, sizedTabId: $sizedTabId))
+        .overlay { TabColumnEdges(layout: layout).padding(.horizontal, Self.sideMargin) }
+    }
+
+    private func scrollingContent(_ tab: Tab) -> some View {
+        scrollView(tab)
         .simultaneousGesture(
             MagnifyGesture()
                 .updating($pinch) { value, pinch, _ in
+                    if pinch.startSize == nil { pinch.startSize = state.fontSizeSp }
                     viewModel.onZoom(zoomFactor: pinch.factor(magnification: Double(value.magnification)))
                 }
                 .onEnded { _ in viewModel.onZoomFinished() }
@@ -565,6 +646,7 @@ struct TabScreen: View {
                 Button { showingEditChoice = true } label: { Label(L.s("action_edit_tab"), systemImage: "square.and.pencil") }
             }
             Divider()
+            Button { showingTextAndLayout = true } label: { Label(L.s("tab_text_and_layout"), systemImage: "textformat.size") }
             ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { proNeeded = $0 }
             viewModeMenu
             // only a tab with chords to follow can be followed; Android hides the switch otherwise
@@ -703,6 +785,8 @@ struct TabScreen: View {
 /// Turns `MagnifyGesture`'s magnification, which is since the pinch started, into each event's change, since
 /// `onZoom` multiplies the current font size (`TabViewModel.onZoom`). Each pinch starts with a new one.
 struct PinchZoom {
+    /// The text size when the pinch started, or nil when there's none
+    var startSize: Double?
     private var last: Double = 1
 
     mutating func factor(magnification: Double) -> Double {

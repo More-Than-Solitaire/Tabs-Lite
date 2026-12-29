@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -170,7 +171,10 @@ class CreateDraftTest {
     fun openingThePreviewClosesTheFretPad() {
         val state = mutableStateOf(writingAStaff)
         showScreen({ state.value }, onClosePad = { state.value = state.value.copy(editor = state.value.editor.copy(fretPadOpen = false)) })
-        compose.onNodeWithContentDescription("Preview").performClick()
+        // the first is the top bar's; the other is the editor's toolbar's
+        compose.onAllNodesWithContentDescription("More")[0].performClick()
+        compose.onNodeWithText("Import from a file").assertIsDisplayed()
+        compose.onNodeWithText("Preview").performClick()
         compose.onNodeWithText("Review and submit").assertIsDisplayed()
     }
 

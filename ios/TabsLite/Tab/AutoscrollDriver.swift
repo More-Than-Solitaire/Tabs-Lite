@@ -83,7 +83,18 @@ final class AutoscrollDriver: NSObject, UIGestureRecognizerDelegate {
         max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height, -scrollView.adjustedContentInset.top)
     }
 
-    var pageHeight: CGFloat { (scrollView?.bounds.height ?? 600) * 0.85 }
+    /// How much more of the tab is on the screen than the scroll view is tall, in the columns after the first
+    var heightInOtherColumns: CGFloat = 0
+
+    var pageHeight: CGFloat { ((scrollView?.bounds.height ?? 600) + heightInOtherColumns) * 0.85 }
+
+    /// Scrolls so that `frame`, in the scroll view's content, starts at the top of the screen, under the bars
+    func scrollToTop(of frame: CGRect) {
+        guard let scrollView else { return }
+        let top = -scrollView.adjustedContentInset.top
+        scrollView.contentOffset.y = max(min(frame.minY + top, Self.maxOffsetY(scrollView)), top)
+        position = Double(scrollView.contentOffset.y)
+    }
 
     @objc private func step(_ link: CADisplayLink) {
         guard let scrollView else { return }

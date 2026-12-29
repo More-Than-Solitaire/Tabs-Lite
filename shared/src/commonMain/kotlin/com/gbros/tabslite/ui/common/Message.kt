@@ -54,6 +54,7 @@ enum class Message(val key: String) {
     StorageStillFull("message_storage_still_full"),
     TablatureDeleted("message_tablature_deleted"),
     TabAccessLost("message_tab_access_lost"),
+    TabImported("message_tab_imported"),
     TabCreationFailed("message_tab_creation_failed"),
     TabCreationFailedMissingArguments("message_tab_creation_failed_missing_arguments"),
     TabLoadFromPlaylistUnexpectedError("message_tab_load_from_playlist_unexpected_error"),

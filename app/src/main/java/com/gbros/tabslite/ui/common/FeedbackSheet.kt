@@ -63,8 +63,8 @@ import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /**
- * The Send feedback form as a bottom sheet. It screenshots the screen behind it on opening, which the
- * user can choose not to send, so only open it on screens without personal data (`SentryScreens.isPrivate`).
+ * The Send feedback form as a bottom sheet. It screenshots the screen behind it on opening, which the user can choose
+ * not to send; pass false for [offersScreenshot] on screens with personal data (`SentryScreens.isPrivate`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,13 +72,14 @@ fun FeedbackSheet(
     title: String,
     defaultEmail: String? = null,
     isPro: Boolean = false,
+    offersScreenshot: Boolean = true,
     onSend: (message: String, email: String?, screenshot: Screenshot?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     // the screen behind: the sheet is a window of its own, so it isn't in the screenshot
     val view = LocalView.current
     var screenshot by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(view) { screenshot = captureScreenshot(view) }
+    LaunchedEffect(view) { if (offersScreenshot) screenshot = captureScreenshot(view) }
 
     var message by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf(defaultEmail.orEmpty()) }

@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -345,7 +345,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
             Item(Icons.Default.Add, stringResource(R.string.title_add_to_playlist_dialog), actions.onPlaylists)
         }
         Item(Icons.Default.Refresh, stringResource(R.string.generic_action_reload), actions.onReload)
-        Item(Icons.Default.Flag, stringResource(R.string.tab_action_report_problem), actions.onReportProblem)
+        Item(Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), actions.onReportProblem)
 
         // last, since a popular song has dozens
         if (state.versionGroups.any { group -> group.versions.any { it.tabId != state.tab?.tabId } }) {

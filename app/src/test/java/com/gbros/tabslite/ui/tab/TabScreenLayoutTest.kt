@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.tab.DraftSummary
@@ -216,14 +217,14 @@ class TabScreenLayoutTest {
     fun theHeaderLeavesMostOfTheScreenToTheMusic() {
         open()
         compose.onNodeWithText("Intermediate · Capo 2 · Key: G · E A D G B E").assertIsDisplayed()
-        assertTrue("music from ${musicTop()}", musicTop() < 230.dp)
+        assertTrue("music from ${musicTop()}", musicTop() < 260.dp)
     }
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-land")
     fun theMusicStartsHalfwayDownInLandscape() {
         open()
-        assertTrue("music from ${musicTop()}", musicTop() < 205.dp)
+        assertTrue("music from ${musicTop()}", musicTop() < 225.dp)
     }
 
     /** Where the first verse starts */
@@ -280,6 +281,55 @@ class TabScreenLayoutTest {
     }
 
     @Test
+    fun aTagAndANoteCanBeAddedAboveTheTab() {
+        state = loaded.copy(canEditNote = true, noteState = NoteState.Loaded)
+        open()
+        val tag = compose.onNode(hasContentDescription("Add tag") and hasClickAction()).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val note = compose.onNode(hasContentDescription("Add note") and hasClickAction()).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(tag.top, note.top, 1f)
+        assertTrue("$tag is left of $note", tag.right < note.left)
+    }
+
+    @Test
+    fun theNoteChipIsOnlyThereToAddANote() {
+        // signed out
+        state = loaded
+        open()
+        compose.onNodeWithContentDescription("Add tag").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Add note").assertDoesNotExist()
+
+        state = loaded.copy(canEditNote = true, noteState = NoteState.Loading)
+        compose.onNodeWithContentDescription("Add note").assertDoesNotExist()
+
+        state = loaded.copy(canEditNote = true, noteState = NoteState.Loaded, myNote = "Capo 2 with Sam")
+        compose.onNodeWithContentDescription("Add note").assertDoesNotExist()
+        compose.onNodeWithText("Capo 2 with Sam").assertIsDisplayed()
+    }
+
+    @Test
+    fun openingASectionOfTheVersionMenuClosesTheOther() {
+        val tab = loaded.tab!!
+        fun versions(kind: NewTabKind, ids: IntRange) = VersionGroup(kind, ids.map { tab.copy(tabId = "$it", version = it) })
+        state = loaded.copy(versionGroups = listOf(versions(NewTabKind.Chords, 1..30), versions(NewTabKind.GuitarTabs, 41..42)))
+        open()
+        compose.onNode(hasText("Version", substring = true) and hasClickAction()).performClick()
+        val chords = compose.onNode(hasText("Chords", substring = true) and hasText("30", substring = true) and hasClickAction())
+        val guitar = compose.onNode(hasText("Guitar", substring = true) and hasClickAction())
+        compose.onNode(hasText("Version 5") and hasClickAction()).assertExists()
+
+        guitar.performScrollTo().performClick()
+
+        guitar.assertIsDisplayed()
+        compose.onNode(hasText("Version 41") and hasClickAction()).assertExists()
+        compose.onNode(hasText("Version 5") and hasClickAction()).assertDoesNotExist()
+
+        // the open one closes too
+        guitar.performClick()
+        compose.onNode(hasText("Version 41") and hasClickAction()).assertDoesNotExist()
+        chords.assertIsDisplayed()
+    }
+
+    @Test
     fun aTabThatDidntLoadCanBeTriedAgain() {
         state = notLoaded(Message.TabLoadNoInternet)
         open()
@@ -288,8 +338,7 @@ class TabScreenLayoutTest {
         // there's nothing to share or export yet
         compose.onNodeWithContentDescription("Share").assertIsNotEnabled()
         compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Import / export").performClick()
-        compose.onNode(hasText("PDF", substring = true) and hasClickAction()).assertIsNotEnabled()
+        compose.onNodeWithText("Export").assertIsNotEnabled()
     }
 
     @Test

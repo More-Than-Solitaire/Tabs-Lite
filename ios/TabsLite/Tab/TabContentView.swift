@@ -5,6 +5,40 @@ import SwiftUI
 struct FollowAnchor: Hashable {
     var block: Int
     var line: Int
+    /// The column it's in, as every column of a song has all of its lines
+    var column = 0
+}
+
+/// The space between a song's lines and sections, in points (`TabUiState.compactSpacing`)
+struct TabSpacing: Equatable {
+    /// Between blocks
+    var block: CGFloat
+    /// Above a new section, as a part of the text size
+    var section: Double
+    /// Between a block's lines
+    var line: CGFloat
+    /// Between the rows a line wraps to
+    var wrap: CGFloat
+    /// Between chords and their lyrics, as a part of the text size; negative as a line of text has room above and below its letters
+    var chords: CGFloat
+    /// How tall an empty line of plain text is, as a part of the text size
+    var emptyLine: CGFloat
+
+    /// The usual space
+    static let normal = TabSpacing(block: 4, section: 0.8, line: 4, wrap: 2, chords: 0, emptyLine: 1)
+    /// Less of it, to fit more on the screen
+    static let compact = TabSpacing(block: 1, section: 0.4, line: 1, wrap: 0, chords: -0.2, emptyLine: 0.5)
+
+    /// The gap above a block
+    func above(first: Bool, section: Bool, fontSize: Double) -> CGFloat {
+        (first ? 0 : block) + (section ? CGFloat(fontSize * self.section) : 0)
+    }
+
+    /// The gap between chords and their lyrics, for text `size` points big
+    func chord(_ size: CGFloat) -> CGFloat { chords * size }
+
+    /// About how tall a line of lyrics with its chords is, for text `size` points big
+    func chordLineHeight(_ size: CGFloat) -> CGFloat { 2.4 * size + chord(size) + line }
 }
 
 /// Where each block of tab content is, by its index (`TabContentView.onBlockFrames`)
@@ -26,8 +60,14 @@ struct TabContentView: View {
     let notation: ChordNotation
     /// A chord was tapped, with the one the tab has there if the chord is simplified
     let onChordClick: (String, String?) -> Void
-    /// Shrinks tablature that's wider than the view to fit it, for a TV, where nothing can scroll it sideways
-    var fitsTablature = false
+    var spacing = TabSpacing.normal
+    /// How far tablature that's wider than the view shrinks to fit it, as a part of the text size; past that it scrolls
+    /// sideways. 0 on a TV, where nothing can scroll it.
+    var smallestTablature: Double = 1
+    /// How wide the view will be, where that's known before it's laid out
+    var knownWidth: CGFloat? = nil
+    /// Which column of the song this is, for its lines' ids
+    var column = 0
     /// Where each block is in the `TabContentView.coordinateSpace`, for following chords (`FollowChordsScroller`)
     var onBlockFrames: (([Int: CGRect]) -> Void)? = nil
     @Environment(\.openURL) private var openURL
@@ -63,71 +103,80 @@ struct TabContentView: View {
     /// The gap before `block`: none for one with nothing to show in the view mode
     private func spaceAbove(_ block: TabContentBlock, index: Int) -> CGFloat {
         if block.text.isEmpty { return 0 }
-        return (index == 0 ? 0 : 4) + (block.spaceBefore ? fontSize * 0.8 : 0)
+        return spacing.above(first: index == 0, section: block.spaceBefore, fontSize: fontSize)
     }
 
     /// Each line has a `FollowAnchor` id, which `ScrollViewReader` scrolls to while following chords
     @ViewBuilder private func blockView(_ block: TabContentBlock, index: Int) -> some View {
         if block.text.isEmpty {
             // kept, since blocks are counted by their index, but takes no room
-            Color.clear.frame(height: 0).id(FollowAnchor(block: index, line: 0))
+            Color.clear.frame(height: 0).id(FollowAnchor(block: index, line: 0, column: column))
         } else if block.tab && block.monospace {
-            MonospacedBlock(lines: TabLineLayout.lines(block), index: index, size: scaledSize, fits: fitsTablature, notation: notation)
+            MonospacedBlock(
+                lines: TabLineLayout.lines(block), index: index, column: column, size: scaledSize,
+                smallest: smallestTablature, knownWidth: knownWidth, notation: notation
+            )
         } else if block.tab {
             // a VStack, so the block is one view for its frame (`onBlockFrames`)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: spacing.line) {
                 ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { line, content in
-                    LyricLine(line: content, font: textFont, chordFont: chordFont, notation: notation)
-                        .id(FollowAnchor(block: index, line: line))
+                    LyricLine(line: content, font: textFont, chordFont: chordFont, chordGap: spacing.chord(scaledSize), wrapGap: spacing.wrap, notation: notation)
+                        .id(FollowAnchor(block: index, line: line, column: column))
                 }
             }
         } else {
             // plain text wraps as one Text, so its lines can't be told apart
-            PlainBlock(block: block, font: textFont, notation: notation)
-                .id(FollowAnchor(block: index, line: 0))
+            PlainBlock(block: block, font: textFont, emptyLineFont: emptyLineFont, notation: notation)
+                .id(FollowAnchor(block: index, line: 0, column: column))
         }
     }
 
-    private var scaledSize: CGFloat { UIFontMetrics.default.scaledValue(for: fontSize) }
+    /// How big text of `fontSize` is in points, with the user's text size setting
+    static func pointSize(_ fontSize: Double) -> CGFloat { UIFontMetrics.default.scaledValue(for: fontSize) }
+
+    private var scaledSize: CGFloat { Self.pointSize(fontSize) }
+    /// The font of plain text's empty lines, or nil for that of the others
+    private var emptyLineFont: Font? { spacing.emptyLine == 1 ? nil : .system(size: scaledSize * spacing.emptyLine) }
     private var monospaced: Font { .system(size: scaledSize, design: .monospaced) }
     private var textFont: Font { fontStyle == .mono ? monospaced : .system(size: scaledSize) }
     private var chordFont: Font { (fontStyle == .mono ? Font.system(size: scaledSize, design: .monospaced) : .system(size: scaledSize)).bold() }
 }
 
-/// Tablature or a chord chart, which scrolls sideways if it's wider than the view, or shrinks if it `fits`
+/// Tablature or a chord chart, which scrolls sideways if it's wider than the view, after shrinking as far as `smallest`
 private struct MonospacedBlock: View {
     let lines: [TabLine]
     let index: Int
+    let column: Int
     let size: CGFloat
-    let fits: Bool
+    /// The smallest it gets, as a part of `size`
+    let smallest: Double
+    let knownWidth: CGFloat?
     let notation: ChordNotation
     @State private var width: CGFloat = 0
 
     var body: some View {
-        let font = Font.system(size: fits ? fittedSize : size, design: .monospaced)
+        let font = Font.system(size: smallest < 1 ? fittedSize : size, design: .monospaced)
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { line, content in
                     MonospacedLine(line: content, font: font, notation: notation)
-                        .id(FollowAnchor(block: index, line: line))
+                        .id(FollowAnchor(block: index, line: line, column: column))
                 }
             }
-            .padding(.trailing, fits ? 0 : nil)
+            .padding(.trailing, smallest < 1 ? 0 : nil)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width = $0 }
     }
 
     private var fittedSize: CGFloat {
-        let longest = lines.map { max($0.text.trimmingCharacters(in: .newlines).count, chordRowLength($0)) }.max() ?? 0
+        let longest = TabLineLayout.longestLine(lines, notation: notation)
+        let width = knownWidth ?? self.width
         guard width > 0, longest > 0 else { return size }
         // every character is as wide as the others
         let character = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: size, weight: .regular)]).width
         // a little less, so rounding doesn't cut off the last one
-        return min(size, size * width / (character * CGFloat(longest)) * 0.98)
-    }
-
-    private func chordRowLength(_ line: TabLine) -> Int {
-        TabLineLayout.chordRow(line.chords, display: notation.display).last.map { $0.column + notation.display($0.name).count } ?? 0
+        let fitting: CGFloat = size * width / (character * CGFloat(longest)) * 0.98
+        return max(min(size, fitting), size * CGFloat(smallest))
     }
 }
 
@@ -208,6 +257,8 @@ private struct LyricLine: View {
     let line: TabLine
     let font: Font
     let chordFont: Font
+    /// The gaps between chords and their lyrics, and between the rows the line wraps to
+    let chordGap: CGFloat, wrapGap: CGFloat
     let notation: ChordNotation
 
     var body: some View {
@@ -216,9 +267,9 @@ private struct LyricLine: View {
         } else {
             let words = TabLineLayout.words(line)
             let hasChords = words.contains { !$0.chords.isEmpty }
-            FlowLayout(spacing: 0, lineSpacing: 2) {
+            FlowLayout(spacing: 0, lineSpacing: wrapGap) {
                 ForEach(Array(words.enumerated()), id: \.offset) { _, word in
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: chordGap) {
                         if !word.chords.isEmpty {
                             WordChords(word: word, font: font, chordFont: chordFont, notation: notation)
                         } else if hasChords {
@@ -302,6 +353,8 @@ private struct WordChords: View {
 private struct PlainBlock: View {
     let block: TabContentBlock
     let font: Font
+    /// The font of empty lines, which sets how tall they are, or nil for `font`
+    let emptyLineFont: Font?
     let notation: ChordNotation
 
     var body: some View {
@@ -375,6 +428,17 @@ private struct PlainBlock: View {
                     attributed[range].link = link
                     break
                 }
+            }
+        }
+        if let emptyLineFont {
+            var previous: Character?
+            for index in attributed.characters.indices {
+                let character = attributed.characters[index]
+                // the end of an empty line, which is all there is on it
+                if character == "\n" && previous == "\n" {
+                    attributed[index..<attributed.characters.index(after: index)].font = emptyLineFont
+                }
+                previous = character
             }
         }
         return attributed
