@@ -288,9 +288,10 @@ object ChordFollowCalibrator {
 
         val default = ChordFollowCalibration.DEFAULT
         val keyOffset = (0 until 12).maxBy { offset ->
+            // in the order of ChordFollower.logPrior, or following would start out expecting a key calibrating didn't find
             val prior = when (offset) {
-                ((capo % 12) + 12) % 12 -> 0.02
-                0 -> 0.01
+                0 -> 0.02
+                ((capo % 12) + 12) % 12 -> 0.01
                 else -> 0.0
             }
             classify(usable, sequence, chordOf, offset, default).accuracy + prior
