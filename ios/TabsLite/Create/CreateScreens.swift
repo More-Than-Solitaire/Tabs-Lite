@@ -14,6 +14,8 @@ struct CreateTabContentScreen: View {
     @State private var reviewAfterSignIn = false
     /// Asked when leaving with changes (`CreateTabContentScreen.kt`'s `DiscardChangesDialog`)
     @State private var askToDiscard = false
+    /// Asked before the tab as it is now replaces what's written
+    @State private var askToLoadLatest = false
     @State private var pickingSong = false
     @State private var showingGuide = false
     /// So the review sheet only opens by itself once, not on coming back from another screen
@@ -33,7 +35,7 @@ struct CreateTabContentScreen: View {
     private var state: CreateTabUiState { viewModel.state }
 
     /// Whether something about this tab or draft shows above the editor, which the guide's and the fix's cards leave the room to
-    private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.declinedReason != nil }
+    private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.tabChangedSinceDraft || state.declinedReason != nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -52,16 +54,7 @@ struct CreateTabContentScreen: View {
                     .padding(.horizontal)
                     .padding(.vertical, 6)
             }
-            if state.isSavedDraft && state.submissionStatus != .success {
-                HStack {
-                    Label(L.s("message_saved_draft"), systemImage: "info.circle")
-                    Spacer()
-                    Button(L.s("action_discard_tab_changes")) { askToDiscard = true }
-                }
-                .font(.footnote)
-                .padding(.horizontal)
-                .padding(.vertical, 6)
-            }
+            draftNotice
             if let reason = state.declinedReason {
                 Label(reason.isEmpty ? L.s("label_tab_not_approved") : L.s("message_declined_reason", reason), systemImage: "info.circle")
                     .font(.footnote)
@@ -226,6 +219,31 @@ struct CreateTabContentScreen: View {
                 fixAfterReview = problem
                 reviewing = false
             })
+        }
+    }
+
+    /// Says that a saved draft is open, or that its tab has changed since, which says it's a draft too
+    @ViewBuilder
+    private var draftNotice: some View {
+        if state.submissionStatus != .success && (state.tabChangedSinceDraft || state.isSavedDraft) {
+            HStack {
+                Label(L.s(state.tabChangedSinceDraft ? "message_tab_changed_since_draft" : "message_saved_draft"), systemImage: "info.circle")
+                Spacer()
+                if state.tabChangedSinceDraft {
+                    Button(L.s("action_load_latest_version")) { askToLoadLatest = true }
+                        .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToLoadLatest, titleVisibility: .visible) {
+                            Button(L.s("action_discard_tab_changes"), role: .destructive) { viewModel.loadLatestVersion() }
+                            Button(L.s("action_keep_editing"), role: .cancel) {}
+                        } message: {
+                            Text(L.s("message_discard_tab_changes"))
+                        }
+                } else {
+                    Button(L.s("action_discard_tab_changes")) { askToDiscard = true }
+                }
+            }
+            .font(.footnote)
+            .padding(.horizontal)
+            .padding(.vertical, 6)
         }
     }
 

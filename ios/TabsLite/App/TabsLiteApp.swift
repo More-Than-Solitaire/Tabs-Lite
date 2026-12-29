@@ -13,6 +13,8 @@ struct TabsLiteApp: App {
         if LaunchArguments.current.pro { FakeStore.shared.isPlus = true }
         if LaunchArguments.current.responses { FakeStore.shared.answerSubmissions() }
         if LaunchArguments.current.drafts { FakeStore.shared.addDrafts() }
+        FakeStore.shared.tabsChangedSinceDrafts = LaunchArguments.current.tabChangedSinceDraft
+        FakeStore.shared.songLoadFails = LaunchArguments.current.songLoadFails
         if LaunchArguments.current.signedOut { FakeStore.shared.signedInEmail = nil }
         if LaunchArguments.current.casting {
             FakeStore.shared.castingTo = "Living Room TV"

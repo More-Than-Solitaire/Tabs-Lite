@@ -60,13 +60,11 @@ struct ReviewSheet: View {
                         }
                         ForEach(state.problems, id: \.self) { problem in
                             if problem.canBeFixed {
-                                LabeledContent {
-                                    Button(L.s("action_fix_problem")) { onFix(problem) }
-                                } label: {
-                                    Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
-                                }
+                                problemRow(problem, action: "action_fix_problem") { onFix(problem) }
+                            } else if state.songLoadFailed && problem == .songNotLoaded {
+                                problemRow(problem, action: "generic_action_try_again") { viewModel.retrySongDetails() }
                             } else {
-                                Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                                problemLabel(problem)
                             }
                         }
                     }
@@ -130,6 +128,19 @@ struct ReviewSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// What's wrong, with a button to do something about it
+    private func problemRow(_ problem: SubmitProblem, action: String, perform: @escaping () -> Void) -> some View {
+        LabeledContent {
+            Button(L.s(action), action: perform)
+        } label: {
+            problemLabel(problem)
+        }
+    }
+
+    private func problemLabel(_ problem: SubmitProblem) -> some View {
+        Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
     }
 
     private var successTitleKey: String {

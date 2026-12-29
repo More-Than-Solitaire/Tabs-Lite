@@ -255,6 +255,36 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "carrying on from your saved draft").waitForExistence(timeout: Self.wait), "the draft didn't open")
     }
 
+    /// A draft of a tab that has changed since can be replaced with the tab as it is now, once the user says so
+    func testLoadingTheLatestVersionOfADraftsTab() {
+        launch("-drafts", "-tabChangedSinceDraft", "-route", "tabslite://settings/drafts")
+        let draft = text(containing: "Fix to a tab")
+        XCTAssertTrue(draft.waitForExistence(timeout: Self.wait), "the drafts didn't open")
+        draft.tap()
+        let load = app.buttons["Load latest version"].firstMatch
+        XCTAssertTrue(load.waitForExistence(timeout: Self.wait), "the draft didn't say its tab changed")
+        keepScreenshot("editor-tab-changed")
+        load.tap()
+        let discard = app.buttons["Discard"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("editor-load-latest")
+        discard.tap()
+        waitUntilGone(load)
+    }
+
+    /// The review sheet loads the song's details again after they failed to load
+    func testRetryingTheSongsDetails() {
+        launch("-songLoadFails", "-route", "tabslite://create/song-amazing-grace/sample-amazing-grace")
+        let review = app.buttons["Review and submit"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: Self.wait))
+        review.tap()
+        let tryAgain = app.buttons["Try again"].firstMatch
+        XCTAssertTrue(tryAgain.waitForExistence(timeout: Self.wait))
+        keepScreenshot("editor-song-not-loaded")
+        tryAgain.tap()
+        waitUntilGone(tryAgain)
+    }
+
     /// The song's other kinds of tab are in closed sections under the versions of the tab's own kind
     func testVersionsOfOtherKindsCanBeOpened() {
         launch("-route", "tabslite://tab/sample-amazing-grace", "-openSheet", "versions")

@@ -885,6 +885,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var isSavedDraft = false
     /// How many drafts to offer instead of a new tab: 0 once something is written, and for anything but a new tab
     public var draftsToOffer = 0
+    /// The tab has changed since the draft was written; `loadLatestVersion` starts again from it as it is now
+    public var tabChangedSinceDraft = false
     /// Submitting sends the user's own declined tab for review again, rather than just saving the change
     public var isResubmission: Bool { mode == .editOwn && declinedReason != nil }
     public var hasUnsavedChanges = false
@@ -921,6 +923,8 @@ public struct CreateTabUiState: Hashable, Sendable {
         case .editOwn: !isOwnTabPrivate
         }
     }
+    /// The song's name and artist couldn't be loaded; `retrySongDetails` tries again
+    public var songLoadFailed = false
     /// Set once `makeNewVersion(openReview:)` has kept the draft: the screen goes on in the new version's editor
     public var newVersionOf: NewVersionOf? = nil
     /// A message to show, such as the Undo for a deleted staff

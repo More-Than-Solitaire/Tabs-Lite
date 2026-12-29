@@ -415,6 +415,10 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     func makeNewVersion(openReview: Bool)
     /// Try again to load the tab being changed, after `TabLoad.failed`
     func retryTabLoad()
+    /// Try again to load the song's name and artist, after `songLoadFailed`
+    func retrySongDetails()
+    /// Replace the draft with the tab as it is now; ignored unless `tabChangedSinceDraft`
+    func loadLatestVersion()
     func difficultyUpdated(difficulty: TabDifficulty)
     /// What a new tab or version is; ignored for a fix or a change to the user's own tab
     func kindUpdated(kind: NewTabKind)

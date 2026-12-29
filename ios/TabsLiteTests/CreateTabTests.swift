@@ -174,6 +174,33 @@ final class FakeCreateTabTests: XCTestCase {
         XCTAssertFalse(state.publishes)
     }
 
+    func testTheLatestVersionReplacesADraftOfAChangedTab() {
+        let store = FakeStore()
+        store.addDrafts()
+        store.tabsChangedSinceDrafts = true
+        let edit = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", editTabId: "sample-amazing-grace", draft: "fix:sample-amazing-grace")
+        XCTAssertTrue(edit.state.tabChangedSinceDraft)
+        XCTAssertFalse(edit.state.problems.contains(.nothingChanged))
+        let revision = edit.state.detailsRevision
+        edit.loadLatestVersion()
+        XCTAssertFalse(edit.state.tabChangedSinceDraft)
+        XCTAssertFalse(edit.state.isSavedDraft)
+        XCTAssertTrue(edit.state.problems.contains(.nothingChanged))
+        XCTAssertGreaterThan(edit.state.detailsRevision, revision)
+    }
+
+    func testSongDetailsThatFailedToLoadAreTriedAgain() {
+        let store = FakeStore()
+        store.songLoadFails = true
+        let version = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        XCTAssertTrue(version.state.songLoadFailed)
+        XCTAssertTrue(version.state.problems.contains(.songNotLoaded))
+        version.retrySongDetails()
+        XCTAssertFalse(version.state.songLoadFailed)
+        XCTAssertFalse(version.state.problems.contains(.songNotLoaded))
+        XCTAssertEqual(version.state.songName, "Amazing Grace")
+    }
+
     func testTheUsersOwnTabIsChangedInPlace() {
         let store = FakeStore()
         let edit = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", editTabId: "sample-amazing-grace", editOwn: true)
