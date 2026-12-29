@@ -498,9 +498,9 @@
     </plurals>
     <string name="tab_not_rated" translation_description="What a screen reader says for the stars of a tab nobody has rated">Not rated yet</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
-    <string name="tab_add_note" translation_description="Menu item and small button on the tab screen that open a dialog to write a private note on the tab">Add note</string>
-    <string name="tab_add_note_chip" translation_description="Small button after a plus sign, above a tab, that adds a private note to it. As short as possible.">Note</string>
-    <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
+    <string name="tab_add_note" translation_description="Read by screen readers for the small Note button above a tab, which opens a box to write a private note on the tab">Add note</string>
+    <string name="tab_add_note_chip" translation_description="Small button after a note icon, above a tab, that adds a private note to it. As short as possible.">Note</string>
+    <string name="tab_edit_note" translation_description="Accessibility description of what a tap on the user's private note above a tab does: opens a box to change it">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
     <string name="tab_use_monospace" translation_description="Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
     <string name="tab_text_and_layout" translation_description="Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font">Text and layout</string>
@@ -526,10 +526,9 @@
     <string name="tab_view_mode_chord_map_description" translation_description="Describes the Chord map view mode">Just each section\'s chords, for when you know the words</string>
     <string name="tab_view_mode_chord_map_unavailable" translation_description="Under the Chord map view mode, which can\'t be picked for a tab without chords">This tab has no chords</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
-    <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
-    <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
-    <string name="tab_note_loading" translation_description="Menu item on the tab screen, greyed out, shown while the user's private note on the tab is loading">Loading your note…</string>
-    <string name="tab_note_reload" translation_description="Menu item on the tab screen, shown when the user's private note on the tab couldn't be loaded, that tries loading it again">Load your note again</string>
+    <string name="tab_sign_in_to_add_note" translation_description="Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
+    <string name="tab_note_title" translation_description="Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
+    <string name="tab_note_loading" translation_description="Shown greyed out on the tab screen while the user's private note on the tab is loading (iOS)">Loading your note…</string>
     <string name="tab_note_load_failed" translation_description="Shown above the tab, in place of the user's private note, when it couldn't be loaded (for example with no internet); a Try again button is next to it">Couldn\'t load your note</string>
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
@@ -1231,7 +1230,7 @@
     <string name="search_text_phrase" translation_description="Button above the keyboard while searching: types quotation marks, for words that must be next to each other">Exact phrase</string>
     <string name="search_text_leave_out" translation_description="Button above the keyboard while searching: songs with the next word are left out of the results">Leave out</string>
     <!-- a tag is a personal label the user puts on songs, like Campfire; it isn't a guitar tab -->
-    <string name="title_tags" translation_description="The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them">Tags</string>
+    <string name="title_tags" translation_description="The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the buttons that open it or filter songs by them">Tags</string>
     <string name="tags_find_or_create" translation_description="Label of the field in the list of the user's own labels for songs (NOT guitar tabs), which finds one by its name or names a new one">Find or create a tag</string>
     <string name="tags_about" translation_description="Shown in the list of the user's own labels for songs (NOT guitar tabs) while there are none">Tags are your own labels for songs, like Campfire or Easy. You can filter Favorites and search by them.</string>
     <string name="title_new_tag" translation_description="Title of the dialog that asks for the color of a new label for songs (NOT a guitar tab), and the accessibility description of the plus button that opens it">New tag</string>

@@ -12110,7 +12110,7 @@
       }
     },
     "tab_add_note": {
-      "comment": "Menu item and small button on the tab screen that open a dialog to write a private note on the tab",
+      "comment": "Read by screen readers for the small Note button above a tab, which opens a box to write a private note on the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12122,7 +12122,7 @@
       }
     },
     "tab_add_note_chip": {
-      "comment": "Small button after a plus sign, above a tab, that adds a private note to it. As short as possible.",
+      "comment": "Small button after a note icon, above a tab, that adds a private note to it. As short as possible.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12305,7 +12305,7 @@
       }
     },
     "tab_edit_note": {
-      "comment": "Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab",
+      "comment": "Accessibility description of what a tap on the user's private note above a tab does: opens a box to change it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12646,7 +12646,7 @@
       }
     },
     "tab_note_loading": {
-      "comment": "Menu item on the tab screen, greyed out, shown while the user's private note on the tab is loading",
+      "comment": "Shown greyed out on the tab screen while the user's private note on the tab is loading (iOS)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12657,20 +12657,8 @@
         }
       }
     },
-    "tab_note_reload": {
-      "comment": "Menu item on the tab screen, shown when the user's private note on the tab couldn't be loaded, that tries loading it again",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Load your note again"
-          }
-        }
-      }
-    },
     "tab_note_title": {
-      "comment": "Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen",
+      "comment": "Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13042,7 +13030,7 @@
       }
     },
     "tab_sign_in_to_add_note": {
-      "comment": "Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab",
+      "comment": "Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14382,7 +14370,7 @@
       }
     },
     "title_tags": {
-      "comment": "The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them",
+      "comment": "The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the buttons that open it or filter songs by them",
       "extractionState": "manual",
       "localizations": {
         "en": {
