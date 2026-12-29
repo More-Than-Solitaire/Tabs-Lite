@@ -16,9 +16,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /** Send feedback in the tuner's menu: the form, or an email in the edition without accounts. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // the form takes a screenshot, which draws the screen
 class TunerFeedbackTest {
     /** Draws the tuner. */
     @get:Rule
