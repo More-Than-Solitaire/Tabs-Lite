@@ -32,6 +32,8 @@ data class KeyChoices(
     val current: KeyChoice,
     /** Keys clearly easier than [written] on a guitar in standard tuning, the easiest first; can be empty */
     val easier: List<KeyChoice>,
+    /** All twelve keys, from the lowest transposition to the highest */
+    val every: List<KeyChoice>,
 ) {
     /** Whether the tab is shown in another key than it's written in */
     val isTransposed: Boolean get() = !current.isSameKeyAs(written)
@@ -106,7 +108,7 @@ data class KeyChoices(
                 .entries.sortedBy { (steps, cost) -> cost + abs(steps) * COST_PER_STEP }
                 .take(MOST_EASIER)
                 .map { choice(it.key) }
-            return KeyChoices(written, if (transpose.mod(OCTAVE) == 0) written else choice(transpose), easier)
+            return KeyChoices(written, if (transpose.mod(OCTAVE) == 0) written else choice(transpose), easier, STEPS.map { if (it == 0) written else choice(it) })
         }
 
         /** How hard [chord]'s easiest shape is, from 0 for an open one to 1; the bass of a slash chord doesn't count */

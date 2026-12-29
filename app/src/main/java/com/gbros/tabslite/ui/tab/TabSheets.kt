@@ -32,6 +32,7 @@ internal class TabSheets(
     tvSettings: MutableState<Boolean>,
     tvPlaylists: MutableState<Boolean>,
     textAndLayout: MutableState<Boolean>,
+    keyCalculator: MutableState<Boolean>,
 ) {
     /** The simplify chords sheet; open it with [openSimplify] */
     var simplify by simplify
@@ -53,6 +54,9 @@ internal class TabSheets(
 
     /** The columns, fitting the text to the page, and the font */
     var textAndLayout by textAndLayout
+
+    /** The key calculator */
+    var keyCalculator by keyCalculator
 
     /** The TV's settings panel */
     var tvSettings by tvSettings
@@ -79,7 +83,8 @@ internal fun rememberTabSheets(): TabSheets {
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvPlaylists = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, note, tags, editChoice, feedback, tvSettings, tvPlaylists, textAndLayout) }
+    val keyCalculator = rememberSaveable { mutableStateOf(false) }
+    return remember { TabSheets(simplify, viewMode, note, tags, editChoice, feedback, tvSettings, tvPlaylists, textAndLayout, keyCalculator) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -116,6 +121,17 @@ internal fun TabSheetsHost(
             onCompactSpacingChange = actions.onCompactSpacingChange,
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
+        )
+    }
+
+    val keyCalculator = state.keyCalculator
+    if (sheets.keyCalculator && keyCalculator != null) {
+        KeyCalculatorSheet(
+            calculator = keyCalculator,
+            notation = state.chords.chordNotation,
+            onTransposeDown = chordActions.onTransposeDown,
+            onTransposeUp = chordActions.onTransposeUp,
+            onDismiss = { sheets.keyCalculator = false },
         )
     }
 
