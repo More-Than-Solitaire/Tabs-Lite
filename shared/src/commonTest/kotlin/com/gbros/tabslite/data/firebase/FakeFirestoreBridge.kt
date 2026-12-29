@@ -12,6 +12,8 @@ internal class FakeFirestoreBridge : FirestoreBridge {
     var documentError: FirebaseBridgeError? = null
     /** If set, [setDocument] fails with it (after recording the write) */
     var writeError: FirebaseBridgeError? = null
+    /** If set, [updateDocument] and [commitBatch] fail with it (after recording the writes) */
+    var changeError: FirebaseBridgeError? = null
     /** Each [getDocument] call's path and whether it was server-only, in order */
     val reads = mutableListOf<Pair<String, Boolean>>()
     /** Each [getQuery] call's query and whether it was server-only, in order */
@@ -53,6 +55,7 @@ internal class FakeFirestoreBridge : FirestoreBridge {
 
     override fun updateDocument(path: String, fields: Map<String, Any?>, callback: FirestoreWriteCallback) {
         updates += path to fields
+        changeError?.let { return callback.onError(it) }
         callback.onDone()
     }
 
@@ -66,6 +69,7 @@ internal class FakeFirestoreBridge : FirestoreBridge {
 
     override fun commitBatch(writes: List<FirestoreWrite>, callback: FirestoreWriteCallback) {
         batches += writes
+        changeError?.let { return callback.onError(it) }
         callback.onDone()
     }
 
