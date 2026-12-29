@@ -6,7 +6,6 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.AccountsUnavailableException
-import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -61,12 +59,6 @@ class ProxyBackendTest {
     private val backend = ProxyTabsBackend(api)
     /** The [ProxyRemotePlaylistStore] under test */
     private val playlists = ProxyRemotePlaylistStore(api)
-
-    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
-    @AfterTest
-    fun stopReporting() {
-        ErrorReports.reporter = ErrorReporter.None
-    }
 
     /** A 200 OK answer with [body] */
     private fun ok(body: String) = HttpStatusCode.OK to body

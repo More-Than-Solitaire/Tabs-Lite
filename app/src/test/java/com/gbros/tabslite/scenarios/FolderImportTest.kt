@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.songsIn
 import com.gbros.tabslite.data.FolderImportState
 import com.gbros.tabslite.data.FolderImportState.Stage
 import com.gbros.tabslite.data.FolderImporter
@@ -36,12 +37,6 @@ class FolderImportTest {
         assertEquals(Stage.Ready, home.state.shown().folderImport.stage)
         home.confirmFolderImport()
         return home.state.shown().folderImport
-    }
-
-    /** The songs of the playlist titled [title], in order */
-    private fun TestApp.songsIn(title: String): List<String> {
-        val playlist = newHome().state.shown().playlists.single { it.title == title }
-        return newPlaylistScreen(playlist.playlistId).state.shown().songs.map { it.tab.songName }
     }
 
     @Test
