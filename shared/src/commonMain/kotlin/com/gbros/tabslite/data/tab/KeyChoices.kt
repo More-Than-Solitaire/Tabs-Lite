@@ -79,7 +79,8 @@ data class KeyChoices(
          */
         fun of(content: String, key: String, capo: Int, transpose: Int, useFlats: Boolean, simplify: ChordProfile?): KeyChoices? {
             val played = TabMarkupSyntax.CHORD_TAG.findAll(content).map { it.groupValues[1] }
-                .filter { ChordSimplifier.parse(it) != null }
+                // transposing by nothing reads a German H as B
+                .filter { ChordSimplifier.parse(Chord.transposeChord(it, 0, useFlats)) != null }
                 .groupingBy { it }.eachCount()
             if (played.isEmpty()) return null
             val total = played.values.sum().toDouble()

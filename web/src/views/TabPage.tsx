@@ -41,7 +41,11 @@ import { usePhone } from './components/usePhone';
 import { SignInLink } from './components/SignInLink';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
 import { displayChord, normalizeTranspose, transposeChord, transposeContent, type ChordNotation } from '../model/chord';
+import { keyCalculator } from '../model/keyCalculator';
+import { keyChoices } from '../model/keyChoices';
 import { customizes, effectiveProfile, simplifyContent } from '../model/chordSimplify';
+import { KeyCalculatorDialog } from './components/KeyCalculatorDialog';
+import { KeyPicker } from './components/KeyPicker';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { DEFAULT_TV_FONT_SIZE_SP } from '../model/tvView';
@@ -61,7 +65,7 @@ import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
 import { autoscrollPxPerSecond, autoscrollSpeedStep, autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
-import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
+import { chordChoice, FIRESTORE_IDS, isStringInstrument, standardTuning } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
 import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
 import { useCastScrollSync, useTabCast, type CastProblem } from './components/useTabCast';
@@ -274,6 +278,7 @@ function TabView({
   const showChord = useCallback((chord: string, original?: string) => setOpenChord({ chord, original }), []);
   const [scrolling, setScrolling] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
+  const [calculatingKey, setCalculatingKey] = useState(false);
   /** The tab's shared rating, which changes when the user rates it */
   const [rating, setRating] = useState<Rating>({ rating: tab.rating, votes: tab.votes });
 
@@ -313,6 +318,16 @@ function TabView({
     return parseTabContent(simplified.content, simplified.originals);
   }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
   const hasChords = parsed.chords.length > 0;
+  const keys = useMemo(
+    () => keyChoices(tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify),
+    [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus],
+  );
+  // the chords as written, since simplified ones say less about the key
+  const calculator = useMemo(
+    () => keyCalculator(tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats),
+    [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats],
+  );
+  const openKeyCalculator = calculator && (() => setCalculatingKey(true));
 
   // Tablets get bigger text by default; in landscape, pinned chords go in a rail at the right of the tab.
   const viewport = useViewport();
@@ -482,9 +497,31 @@ function TabView({
   });
 
   const versionPicker = isPlus && tab.songId ? <VersionPicker tab={tab} uid={uid} phone={phone !== null} /> : null;
+  const keyPicker = keys && (
+    <KeyPicker
+      state={{
+        keys,
+        writtenKey: tab.tonality.trim(),
+        canChoose: choice.tuning === standardTuning('guitar'),
+        showCapo: choice.tuning !== null,
+        notation: prefs.chordNotation,
+        onKeyChosen: (steps) => setTranspose(() => steps),
+      }}
+      phone={phone !== null}
+    />
+  );
   const dialogs = (
     <>
       {actions.dialogs}
+      {calculatingKey && calculator && (
+        <KeyCalculatorDialog
+          calculator={calculator}
+          writtenKey={tab.tonality.trim()}
+          notation={prefs.chordNotation}
+          onTranspose={setTranspose}
+          onClose={() => setCalculatingKey(false)}
+        />
+      )}
       {simplifying && <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={updatePrefs} onClose={() => setSimplifying(false)} />}
       {openChord && (
         <ChordDialog
@@ -518,6 +555,8 @@ function TabView({
             {reviewResponse}
           </>
         }
+        keyPicker={keyPicker}
+        onKeyCalculator={openKeyCalculator}
         versionPicker={versionPicker}
         isPlus={isPlus}
         actions={actions}
@@ -576,11 +615,12 @@ function TabView({
         transpose={transpose}
         useFlats={prefs.useFlats}
         notation={prefs.chordNotation}
+        keyPicker={keyPicker}
         versionPicker={versionPicker}
       />
       {reviewResponse}
       <TabTags tabId={tab.id} onClick={actions.chooseTags} />
-      <TabActions tab={tab} actions={actions} />
+      <TabActions tab={tab} actions={actions} onKeyCalculator={openKeyCalculator} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
@@ -649,6 +689,7 @@ function TabHeader({
   transpose,
   useFlats,
   notation,
+  keyPicker,
   versionPicker,
 }: {
   tab: Tab;
@@ -660,12 +701,14 @@ function TabHeader({
   useFlats: boolean;
   /** How the key is written, like the tab's chords */
   notation: ChordNotation;
+  /** Shows the key and capo and chooses another key, or null for a tab without chords, whose details say them */
+  keyPicker: ComponentChildren;
   /** Switches to the song's other versions, or null without Pro */
   versionPicker: ComponentChildren;
 }) {
   const ratingText = isPrivate(tab) ? null : shortRating(rating.rating, rating.votes);
   const facts = tabFacts(tab, transpose, useFlats, notation);
-  const details = [facts.type, facts.capo, facts.tuning && `Tuning: ${facts.tuning}`, facts.key && `Key: ${facts.key}`].filter(Boolean);
+  const details = [facts.type, !keyPicker && facts.capo, facts.tuning && `Tuning: ${facts.tuning}`, !keyPicker && facts.key && `Key: ${facts.key}`].filter(Boolean);
 
   return (
     <header class="tab-header">
@@ -685,6 +728,7 @@ function TabHeader({
       <TabStatus tab={tab} uid={uid} />
       <div class="tab-summary">
         <p class="details">{details.join(' · ')}</p>
+        {keyPicker}
         {versionPicker}
       </div>
       <TabDescription key={tab.id} text={tab.versionDescription} />
@@ -852,7 +896,16 @@ const CHANGE_FAILED = "Couldn't change the tab. Check your connection and try ag
 const NOT_PUBLISHED = "Couldn't publish the tab, so it's waiting for review. Try again later.";
 
 /** The buttons under the header, on tablets and computers. */
-function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
+function TabActions({
+  tab,
+  actions,
+  onKeyCalculator,
+}: {
+  tab: Tab;
+  actions: TabActionsState;
+  /** Opens the key calculator, or null for a tab without a key or chords */
+  onKeyCalculator: (() => void) | null;
+}) {
   return (
     <div class="tab-actions">
       <button type="button" aria-pressed={actions.favorite} onClick={actions.toggleFavorite}>
@@ -867,6 +920,11 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
       <button type="button" onClick={actions.share}>
         Share
       </button>
+      {onKeyCalculator && (
+        <button type="button" aria-haspopup="dialog" onClick={onKeyCalculator}>
+          Key calculator
+        </button>
+      )}
       {actions.editUrl && (
         <>
           <a class="button" href={actions.editUrl}>

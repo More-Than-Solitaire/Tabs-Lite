@@ -1233,7 +1233,7 @@ span.more-versions {
   cursor: pointer;
 }
 
-/* The tab's details, and the button that switches versions (VersionPicker.tsx) */
+/* The tab's details, and the buttons that choose its key and switch versions (MenuPicker.tsx) */
 .tab-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1245,7 +1245,7 @@ span.more-versions {
   min-width: 0;
 }
 
-.version-picker {
+.menu-picker {
   position: relative;
   flex: none;
 }
@@ -1256,13 +1256,164 @@ span.more-versions {
   padding: 0.25rem 0.4rem 0.25rem 0.8rem;
 }
 
-.version-button .icon {
+.version-button .icon,
+.key-button .icon {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
 }
 
+/* The key a tab is shown in, which opens a menu of the easier ones (KeyPicker.tsx) */
+.key-button {
+  display: flex;
+  align-items: center;
+  padding: 0.25rem 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--primary);
+  font-weight: 600;
+  text-align: left;
+}
+
+.key-summary {
+  color: var(--muted);
+}
+
+.key-chords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.25rem;
+  margin: 0.2rem 0;
+}
+
+/* Filled if it has an easy open shape, only outlined if it's harder */
+.key-chord {
+  padding: 0 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.key-chord.harder {
+  border-color: currentcolor;
+  background: none;
+  color: inherit;
+}
+
+.key-chords + small,
+.key-chords + small + small {
+  display: block;
+}
+
+.key-note {
+  margin: 0.5rem 0.75rem;
+}
+
+.version-option.key-show-all {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* The key calculator (KeyCalculatorDialog.tsx) */
+.key-calculator {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.key-calculator p {
+  margin: 0;
+}
+
+.key-wrong {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--error);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+}
+
+.key-wrong .icon {
+  flex: none;
+  color: var(--error);
+}
+
+.key-facts {
+  margin: 0;
+}
+
+.key-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.key-facts dt {
+  flex: none;
+  color: var(--muted);
+}
+
+.key-facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.key-stepper > div {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.key-stepper strong {
+  flex: 1;
+}
+
+.key-stepper button {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+/* wide enough for the values not to move the buttons */
+.key-stepper output {
+  min-width: 5rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.key-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.key-result-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+}
+
+.key-result-keys :is(span, strong) {
+  display: block;
+}
+
+.key-result-keys strong {
+  font-size: 1.4rem;
+}
+
 /* Over the toolbar and pinned chords, which stick */
-.version-menu {
+.picker-menu {
   position: absolute;
   z-index: 3;
   top: calc(100% + 0.25rem);
@@ -1385,7 +1536,7 @@ span.more-versions {
   flex: none;
 }
 
-.version-picker .status {
+.menu-picker .status {
   margin: 0.5rem 0.75rem;
 }
 
@@ -6089,6 +6240,12 @@ fieldset.card legend {
     min-width: 0;
   }
 
+  /* Always a row of its own upright, as transposing makes it longer, and wrapping then would move the buttons under the finger */
+  .tab-meta + :is(.menu-picker, .key-summary) {
+    flex: 1 0 100%;
+    margin-top: -0.6rem;
+  }
+
   .tab-meta span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6368,6 +6525,18 @@ fieldset.card legend {
   }
 }
 
+/* On a phone's side all of it fits one row, with transposing at its end, where the length of the key doesn't move it */
+@media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  .tab-meta + :is(.menu-picker, .key-summary) {
+    flex: none;
+    margin-top: 0;
+  }
+
+  .tab-key {
+    justify-content: flex-end;
+  }
+}
+
 /* The smallest phones: the tab's controls still fit their row */
 @media (max-width: 349.98px) {
   .tab-key .transpose .value {
@@ -6570,7 +6739,9 @@ fieldset.card legend {
   .tab-bar > :not(.tab-title),
   .tab-meta .icon,
   .version-button .icon,
-  .version-menu,
+  .key-button .icon,
+  .key-easier,
+  .picker-menu,
   .tab-note-card,
   .tab-key,
   .tab-float,
@@ -6597,10 +6768,12 @@ fieldset.card legend {
     position: static;
   }
 
-  .version-button {
+  .version-button,
+  .key-button {
     padding: 0;
     border: none;
     background: none;
+    color: inherit;
   }
 
   .chord-strip-list {
