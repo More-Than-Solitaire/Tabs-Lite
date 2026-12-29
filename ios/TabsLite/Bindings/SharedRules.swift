@@ -61,4 +61,20 @@ enum TabPageLayout {
     static func draggedChordRailColumns(startColumns: Int, distance: CGFloat, columnWidth: CGFloat, widest: Int) -> Int {
         Int(kotlin.draggedChordRailColumns(startColumns: Int32(startColumns), distance: Float(distance), columnWidth: Float(columnWidth), widest: Int32(widest)))
     }
+
+    /// The most rows the user can make the chords pinned in portrait, at least 1
+    static func tallestPinnedChords(availableHeight: CGFloat, rowHeight: CGFloat, gap: CGFloat, chordCount: Int) -> Int {
+        Int(kotlin.tallestPinnedChords(availableHeight: Float(availableHeight), rowHeight: Float(rowHeight), gap: Float(gap), chordCount: Int32(chordCount)))
+    }
+
+    /// How many chords go across each of `rows` rows, at least 1; only the last row can have fewer
+    static func pinnedChordsPerRow(rows: Int, chordCount: Int) -> Int {
+        Int(kotlin.pinnedChordsPerRow(rows: Int32(rows), chordCount: Int32(chordCount)))
+    }
+
+    /// How many rows the pinned chords become when their edge is dragged `distance` down (negative makes them shorter);
+    /// 0 is dragged shut, which unpins them. `rowHeight` includes the gap.
+    static func draggedPinnedChordRows(startRows: Int, distance: CGFloat, rowHeight: CGFloat, tallest: Int) -> Int {
+        Int(kotlin.draggedPinnedChordRows(startRows: Int32(startRows), distance: Float(distance), rowHeight: Float(rowHeight), tallest: Int32(tallest)))
+    }
 }
