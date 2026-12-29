@@ -73,6 +73,8 @@ public struct Tab: Identifiable, Hashable, Sendable {
     public static let statusPending = "pending"
     /// `Tab.STATUS_REJECTED`
     public static let statusRejected = "rejected"
+    /// `status` of a tab that was taken down, which only admins see
+    public static let statusTakedown = "takedown"
     /// `Tab.STATUS_GONE`: the user's own tab, which isn't on the server any more
     public static let statusGone = "gone"
 
@@ -478,6 +480,10 @@ public enum SongColumns: CaseIterable, Hashable, Sendable {
 
 /// `com.gbros.tabslite.data.AutoscrollMode`
 public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case timed, followChords }
+
+/// `com.gbros.tabslite.audio.SeekPrecision`: how the player told chord following where they are: tapped the chord,
+/// tapped near it, or scrolled there
+public enum SeekPrecision: String, CaseIterable, Hashable, Sendable { case exact, near, scrolled }
 
 /// `com.gbros.tabslite.ui.tab.NoteState`: whether the user's note on a tab has loaded
 public enum NoteState: String, CaseIterable, Hashable, Sendable { case loading, loaded, failed }

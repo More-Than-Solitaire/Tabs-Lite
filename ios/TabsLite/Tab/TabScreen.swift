@@ -447,7 +447,8 @@ struct TabScreen: View {
                 smallestTablature: layout.count > 1 || state.fitSongOnPage ? TabContentMeasurer.smallestTablature : 1,
                 knownWidth: layout.count > 1 || state.fitSongOnPage ? layout.width : nil,
                 column: column,
-                onBlockFrames: column == 0 ? takeBlockFrames : nil
+                onBlockFrames: column == 0 ? takeBlockFrames : nil,
+                onFollowTap: state.wantsMicrophone ? { followFrom($0, $1) } : nil
             )
             .opacity(isSizing ? 0 : 1)
             Spacer(minLength: 96)
@@ -497,7 +498,13 @@ struct TabScreen: View {
         )
         .safeAreaInset(edge: .top, spacing: 0) {
             if chordsPinned && !chordsInRail {
-                PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
+                PinnedChordsStrip(chords: state.chords, availableHeight: space.height) {
+                    viewModel.onChordClick(chord: $0)
+                } onRowsChange: {
+                    viewModel.onPinnedChordRowsChange(rows: $0)
+                } onUnpin: {
+                    viewModel.onChordsPinnedToggled(pinChords: false, landscape: landscape)
+                }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -545,6 +552,14 @@ struct TabScreen: View {
                 TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, besideChords: chordsInRail, expanded: $remoteExpanded)
             }
         }
+    }
+
+    /// Moves chord following to the chord at or near a tap on the tab
+    private func followFrom(_ position: TabTextPosition, _ precision: SeekPrecision) {
+        // offsets in the lyrics alone aren't those of the chords, so a tap there goes to the block's first chord
+        let offset = state.viewMode == .lyricsOnly ? 0 : position.offset
+        guard let event = state.chordSequence.eventAt(blockIndex: position.block, charOffset: offset) else { return }
+        viewModel.onFollowPositionTapped(eventIndex: event.index, precision: precision)
     }
 
     /// The autoscroll button and its speed slider

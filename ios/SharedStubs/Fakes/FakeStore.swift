@@ -29,6 +29,9 @@ public struct FakeSettings: Hashable {
     public var pinChords = false
     public var pinChordsInLandscape = true
     public var pinnedChordColumns: Int?
+    public var pinnedChordRows: Int?
+    /// Whether the tip about tapping a chord while following was shown
+    public var chordFollowTapTipShown = false
     public var chordSimplifyLevel = 4
     public var chordSimplifyCustom = false
     public var chordCustomization = ChordCustomization()

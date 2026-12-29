@@ -157,18 +157,164 @@ struct ChordSettingsMenu: View {
     }
 }
 
-/// The tab's chords pinned in a strip, for playing without tapping each one (`PinnedChords.kt`)
+/// The tab's chords pinned in a strip, for playing without tapping each one (`PinnedChords.kt`). The user drags the
+/// handle on its edge to make it more or fewer rows tall, or shut to unpin them.
 struct PinnedChordsStrip: View {
     let chords: TabChordsUiState
+    /// The height it shares with the tab. It takes at most half.
+    let availableHeight: CGFloat
     let onChordClick: (String) -> Void
+    /// The user made it this many rows tall
+    let onRowsChange: (Int) -> Void
+    /// The handle was dragged shut
+    let onUnpin: () -> Void
+
+    /// The height while the handle is dragged, kept until the saved one catches up
+    @State private var draggedRows: Int?
+    /// A chord's name and the space below it
+    @ScaledMetric(relativeTo: .caption) private var nameHeight: CGFloat = 18
+
+    private static let gap: CGFloat = 12
+    private static let padding: CGFloat = 6
+
+    private var rowHeight: CGFloat { PinnedChordButtons.diagramHeight(chords.instrument) + nameHeight }
+    private var tallest: Int {
+        TabPageLayout.tallestPinnedChords(
+            availableHeight: availableHeight / 2 - 2 * Self.padding,
+            rowHeight: rowHeight,
+            gap: Self.gap,
+            chordCount: chords.pinnedCount
+        )
+    }
+    private var rows: Int { min(max(draggedRows ?? chords.pinnedRows ?? 1, 1), tallest) }
 
     var body: some View {
+        let perRow = TabPageLayout.pinnedChordsPerRow(rows: rows, chordCount: chords.pinnedCount)
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) { PinnedChordButtons(chords: chords, onChordClick: onChordClick) }
-                .padding(.horizontal)
-                .padding(.vertical, 6)
+            VStack(alignment: .leading, spacing: Self.gap) {
+                ForEach(Array(stride(from: 0, to: chords.pinnedCount, by: perRow)), id: \.self) { start in
+                    HStack(spacing: Self.gap) {
+                        PinnedChordButtons(chords: chords.pinnedOnly(start..<min(start + perRow, chords.pinnedCount)), onChordClick: onChordClick)
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, Self.padding)
         }
         .background(.bar)
+        // dragged shut: letting go unpins it
+        .opacity(draggedRows == 0 ? 0.4 : 1)
+        .overlay(alignment: .bottom) {
+            PinnedChordsHandle(axis: .vertical, count: rows, most: tallest, step: rowHeight + Self.gap, dragged: $draggedRows, onChange: onRowsChange, onUnpin: onUnpin)
+                // centered on the edge
+                .offset(y: PinnedChordsHandle.thickness / 2)
+        }
+        .onChange(of: chords.pinnedRows) { _, _ in draggedRows = nil }
+    }
+}
+
+extension TabChordsUiState {
+    /// How many chords are pinned
+    fileprivate var pinnedCount: Int { instrument == .piano ? pinnedPianoChords.count : pinnedVariations.count }
+
+    /// The same with only the pinned chords in `range`, for one row of them
+    fileprivate func pinnedOnly(_ range: Range<Int>) -> TabChordsUiState {
+        var row = self
+        if instrument == .piano { row.pinnedPianoChords = Array(pinnedPianoChords[range]) } else { row.pinnedVariations = Array(pinnedVariations[range]) }
+        return row
+    }
+}
+
+/// The handle on the edge of the pinned chords, which makes them more or fewer chords wide (`.horizontal`, in
+/// landscape) or rows tall (`.vertical`), or shut to unpin them
+private struct PinnedChordsHandle: View {
+    let axis: Axis
+    /// How many columns or rows are shown
+    let count: Int
+    /// How many there can be at most
+    let most: Int
+    /// How far it's dragged for each column or row
+    let step: CGFloat
+    /// The number while dragging (0 if shut) and until the owner has the chosen one, or nil
+    @Binding var dragged: Int?
+    let onChange: (Int) -> Void
+    let onUnpin: () -> Void
+
+    /// How many there were when the drag started
+    @State private var start: Int?
+    /// Reset when the drag ends or is cancelled
+    @GestureState private var isDragging = false
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    /// How much room it takes across the edge
+    static let thickness: CGFloat = 32
+
+    var body: some View {
+        let across: CGFloat = isDragging ? 8 : 5
+        Capsule()
+            .fill(isDragging ? Color.primary : Color.secondary)
+            .frame(width: axis == .horizontal ? across : 44, height: axis == .horizontal ? 44 : across)
+            .frame(width: axis == .horizontal ? Self.thickness : 72, height: axis == .horizontal ? 72 : Self.thickness)
+            .contentShape(Rectangle())
+            .hoverEffect()
+            // in the window's coordinates, since the handle moves with the edge as it's dragged
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .updating($isDragging) { _, dragging, _ in dragging = true }
+                    .onChanged { drag in
+                        let from = start ?? count
+                        start = from
+                        let snapped = snappedCount(drag, from: from)
+                        if snapped != count { dragged = snapped }
+                    }
+                    .onEnded { drag in
+                        let from = start ?? count
+                        start = nil
+                        choose(snappedCount(drag, from: from), instead: from)
+                    }
+            )
+            .sensoryFeedback(.selection, trigger: dragged) { _, dragged in dragged != nil }
+            .onChange(of: isDragging) { _, dragging in
+                // a cancelled drag doesn't end, so put the size back
+                if !dragging, start != nil {
+                    start = nil
+                    dragged = nil
+                }
+            }
+            .accessibilityElement()
+            .accessibilityIdentifier(axis == .horizontal ? "pinned-chords-width" : "pinned-chords-height")
+            .accessibilityLabel(L.s(axis == .horizontal ? "pinned_chords_width_description" : "pinned_chords_height_description"))
+            .accessibilityValue(L.plural(axis == .horizontal ? "pinned_chords_width_value" : "pinned_chords_height_value", count))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: choose(min(count + 1, most), instead: count)
+                case .decrement: choose(max(count - 1, 1), instead: count)
+                @unknown default: break
+                }
+            }
+    }
+
+    private func snappedCount(_ drag: DragGesture.Value, from start: Int) -> Int {
+        switch axis {
+        case .horizontal:
+            // the rail is on the trailing side, so it grows towards the leading one
+            let distance = drag.translation.width * (layoutDirection == .rightToLeft ? 1 : -1)
+            return TabPageLayout.draggedChordRailColumns(startColumns: start, distance: distance, columnWidth: step, widest: most)
+        case .vertical:
+            return TabPageLayout.draggedPinnedChordRows(startRows: start, distance: drag.translation.height, rowHeight: step, tallest: most)
+        }
+    }
+
+    private func choose(_ chosen: Int, instead current: Int) {
+        if chosen == 0 {
+            dragged = nil
+            onUnpin()
+        } else if chosen == current {
+            dragged = nil
+        } else {
+            dragged = chosen
+            onChange(chosen)
+        }
     }
 }
 
@@ -178,6 +324,9 @@ private struct PinnedChordButtons: View {
     let onChordClick: (String) -> Void
 
     static func width(_ instrument: Instrument) -> CGFloat { instrument == .piano ? 96 : 56 }
+
+    /// How tall a chord's diagram is, without its name
+    static func diagramHeight(_ instrument: Instrument) -> CGFloat { width(instrument) / (instrument == .piano ? 2.4 : 0.8) }
 
     var body: some View {
         if chords.instrument == .piano {
@@ -243,29 +392,23 @@ struct ChordRail: View {
 
     /// The width while the handle is dragged, kept until the saved one catches up
     @State private var draggedColumns: Int?
-    /// How many chords wide it was when the drag started
-    @State private var startColumns: Int?
-    /// Reset when the drag ends or is cancelled
-    @GestureState private var isDragging = false
     @State private var gridHeight: CGFloat = 0
     @Environment(\.layoutDirection) private var layoutDirection
 
     private static let gap: CGFloat = 12
     private static let padding: CGFloat = 12
-    private static let handleWidth: CGFloat = 32
 
     /// How wide it is with one chord across
     static func narrowestWidth(_ instrument: Instrument) -> CGFloat { PinnedChordButtons.width(instrument) + 2 * padding }
 
     private var chordWidth: CGFloat { PinnedChordButtons.width(chords.instrument) }
-    private var chordCount: Int { chords.instrument == .piano ? chords.pinnedPianoChords.count : chords.pinnedVariations.count }
 
     private var widest: Int {
         TabPageLayout.widestChordRail(
             availableWidth: space.width / 2 - 2 * Self.padding,
             chordWidth: chordWidth,
             gap: Self.gap,
-            chordCount: chordCount
+            chordCount: chords.pinnedCount
         )
     }
 
@@ -277,8 +420,8 @@ struct ChordRail: View {
     /// The width until the user chooses one. The chords are all as high as each other, so the height of one column
     /// follows from a chord's.
     private var fittedColumns: Int {
-        let chordHeight = chordWidth / (chords.instrument == .piano ? 2.4 : 0.8) + nameHeight
-        let oneColumn = CGFloat(chordCount) * (chordHeight + Self.gap) - Self.gap
+        let chordHeight = PinnedChordButtons.diagramHeight(chords.instrument) + nameHeight
+        let oneColumn = CGFloat(chords.pinnedCount) * (chordHeight + Self.gap) - Self.gap
         return TabPageLayout.chordRailColumns(
             space: space,
             oneColumnHeight: oneColumn,
@@ -306,70 +449,9 @@ struct ChordRail: View {
         .overlay(alignment: .leading) { Rectangle().fill(Color(.separator)).frame(width: 1).ignoresSafeArea() }
         .overlay(alignment: .leading) {
             // centered on the edge; one chord wide, it can still be dragged shut
-            handle.offset(x: (layoutDirection == .rightToLeft ? 1 : -1) * Self.handleWidth / 2)
+            PinnedChordsHandle(axis: .horizontal, count: columns, most: widest, step: chordWidth + Self.gap, dragged: $draggedColumns, onChange: onColumnsChange, onUnpin: onUnpin)
+                .offset(x: (layoutDirection == .rightToLeft ? 1 : -1) * PinnedChordsHandle.thickness / 2)
         }
-        .sensoryFeedback(.selection, trigger: draggedColumns) { _, dragged in dragged != nil }
         .onChange(of: chords.pinnedColumns) { _, _ in draggedColumns = nil }
-        .onChange(of: isDragging) { _, dragging in
-            // a cancelled drag doesn't end, so put the width back
-            if !dragging, startColumns != nil {
-                startColumns = nil
-                draggedColumns = nil
-            }
-        }
-    }
-
-    private var handle: some View {
-        Capsule()
-            .fill(isDragging ? Color.primary : Color.secondary)
-            .frame(width: isDragging ? 8 : 5, height: 44)
-            .frame(width: Self.handleWidth, height: 72)
-            .contentShape(Rectangle())
-            .hoverEffect()
-            // in the window's coordinates, since the handle moves with the edge as it's dragged
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .updating($isDragging) { _, dragging, _ in dragging = true }
-                    .onChanged { drag in
-                        let start = startColumns ?? columns
-                        startColumns = start
-                        let snapped = snappedColumns(drag, from: start)
-                        if snapped != columns { draggedColumns = snapped }
-                    }
-                    .onEnded { drag in
-                        let start = startColumns ?? columns
-                        startColumns = nil
-                        choose(snappedColumns(drag, from: start), instead: start)
-                    }
-            )
-            .accessibilityElement()
-            .accessibilityIdentifier("pinned-chords-width")
-            .accessibilityLabel(L.s("pinned_chords_width_description"))
-            .accessibilityValue(L.plural("pinned_chords_width_value", columns))
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: choose(min(columns + 1, widest), instead: columns)
-                case .decrement: choose(max(columns - 1, 1), instead: columns)
-                @unknown default: break
-                }
-            }
-    }
-
-    private func snappedColumns(_ drag: DragGesture.Value, from start: Int) -> Int {
-        // the rail is on the trailing side, so it grows towards the leading one
-        let distance = drag.translation.width * (layoutDirection == .rightToLeft ? 1 : -1)
-        return TabPageLayout.draggedChordRailColumns(startColumns: start, distance: distance, columnWidth: chordWidth + Self.gap, widest: widest)
-    }
-
-    private func choose(_ chosen: Int, instead current: Int) {
-        if chosen == 0 {
-            draggedColumns = nil
-            onUnpin()
-        } else if chosen == current {
-            draggedColumns = nil
-        } else {
-            draggedColumns = chosen
-            onColumnsChange(chosen)
-        }
     }
 }

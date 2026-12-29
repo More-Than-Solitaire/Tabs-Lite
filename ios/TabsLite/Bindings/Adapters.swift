@@ -332,6 +332,9 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func startListening() { kotlin.startListening() }
     func stopListening() { kotlin.stopListening() }
     func onFollowPositionSet(eventIndex: Int) { kotlin.onFollowPositionSet(eventIndex: Int32(eventIndex)) }
+    func onFollowPositionTapped(eventIndex: Int, precision: SharedStubs.SeekPrecision) {
+        kotlin.onFollowPositionTapped(eventIndex: Int32(eventIndex), precision: precision.sameCase(in: Shared.SeekPrecision.self))
+    }
     func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) {
         kotlin.onFollowVisibleRangeChanged(lastVisibleEventIndex: lastVisibleEventIndex.map { KotlinInt(int: Int32($0)) })
     }
@@ -375,6 +378,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
         kotlin.onChordsPinnedToggled(pinChords: pinChords, landscape: landscape)
     }
     func onPinnedChordColumnsChange(columns: Int) { kotlin.onPinnedChordColumnsChange(columns: Int32(columns)) }
+    func onPinnedChordRowsChange(rows: Int) { kotlin.onPinnedChordRowsChange(rows: Int32(rows)) }
     func onSimplifyOpened() { kotlin.onSimplifyOpened() }
     func onSimplifyLevelChange(level: Int) { kotlin.onSimplifyLevelChange(level: Int32(level)) }
     func onSimplifyCustomizeToggled(customize: Bool) { kotlin.onSimplifyCustomizeToggled(customize: customize) }
