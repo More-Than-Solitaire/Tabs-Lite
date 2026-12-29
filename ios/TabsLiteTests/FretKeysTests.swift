@@ -22,6 +22,16 @@ final class FretKeysTests: XCTestCase {
         XCTAssertNil(key("x", modifiers: .control))
     }
 
+    func testOnlyPlainKeysAndSelectAllAreHeld() {
+        XCTAssertEqual(HeldKey(code: .keyboardEscape, modifiers: []), .escape)
+        XCTAssertEqual(HeldKey(code: .keyboardA, modifiers: .command), .selectAll)
+        XCTAssertEqual(HeldKey(code: .keyboardDeleteOrBackspace, modifiers: []), .delete)
+        XCTAssertEqual(HeldKey(code: .keyboardDeleteForward, modifiers: .alphaShift), .delete)
+        XCTAssertNil(HeldKey(code: .keyboardA, modifiers: []))
+        XCTAssertNil(HeldKey(code: .keyboardA, modifiers: [.command, .shift]))
+        XCTAssertNil(HeldKey(code: .keyboardDeleteOrBackspace, modifiers: .command))
+    }
+
     func testTypingHidesTheFretPadUnlessAskedFor() {
         XCTAssertEqual(FretPadDisplay.shown.afterTyping, .replaced)
         XCTAssertEqual(FretPadDisplay.kept.afterTyping, .kept)

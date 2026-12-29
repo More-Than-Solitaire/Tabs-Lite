@@ -15,6 +15,7 @@ struct DocumentEditorView: View {
     /// Whether a text field had the focus when undo or redo was last tapped: without, they'd open the keyboard
     @State private var wasTyping = true
     @State private var fretPadDisplay = FretPadDisplay.shown
+    @Environment(Router.self) private var router
 
     private var content: EditorContent { state.editor.content }
 
@@ -100,6 +101,8 @@ struct DocumentEditorView: View {
                 FretKeyCatcher(cursor: state.editor.selection) { key in
                     fretPadDisplay = fretPadDisplay.afterTyping
                     actions.fretPadKey(key: key)
+                } onEscape: {
+                    router.escape()
                 }
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
@@ -277,20 +280,6 @@ private enum ChordPickerRequest: Identifiable {
 
     var isRename: Bool { if case .rename = self { true } else { false } }
     var currentName: String { if case .rename(_, _, let current) = self { current } else { "" } }
-}
-
-private extension UIResponder {
-    /// The first responder, as `noteFirstResponder` found it
-    private static weak var firstResponder: UIResponder?
-
-    /// Whether a text field or view has the focus, and so the keyboard
-    static var isTyping: Bool {
-        firstResponder = nil
-        UIApplication.shared.sendAction(#selector(noteFirstResponder), to: nil, from: nil, for: nil)
-        return firstResponder is any UITextInput
-    }
-
-    @objc private func noteFirstResponder() { UIResponder.firstResponder = self }
 }
 
 /// Whether a text field should take or give up the focus. `request` goes up each time the editor moves the cursor

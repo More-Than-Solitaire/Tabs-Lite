@@ -662,18 +662,6 @@ extension View {
 
 // MARK: - Keyboard
 
-/// An invisible button that Esc presses
-struct EscapeButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(L.s("shortcut_back"), action: action)
-            .keyboardShortcut(.escape, modifiers: [])
-            .opacity(0)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Has Esc do `action` instead of going back while `isActive` and the view is on the screen
 private struct EscapeAction: ViewModifier {
     let isActive: Bool
@@ -698,6 +686,32 @@ private struct EscapeAction: ViewModifier {
     }
 }
 
+/// `songSelectionShortcuts` without Esc
+private struct SongSelectionShortcuts: ViewModifier {
+    let isSelecting: Bool
+    let canRemove: Bool
+    let onSelectAll: () -> Void
+    let onRemove: () -> Void
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        content.background {
+            if isSelecting {
+                KeyHolder { key in
+                    switch key {
+                    case .escape: router.escape()
+                    case .selectAll: onSelectAll()
+                    case .delete where canRemove: onRemove()
+                    case .delete: return false
+                    }
+                    return true
+                }
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 extension View {
     /// Has Esc do `action` instead of going back a screen, while `isActive`
     func onEscape(when isActive: Bool, perform action: @escaping () -> Void) -> some View {
@@ -705,21 +719,9 @@ extension View {
     }
 
     /// The keys for a list whose songs are being picked (`SongSelectionKeys`): ⌘A picks all of them, Delete asks to remove the
-    /// picked ones if `canRemove`, and Esc stops picking
+    /// picked ones if `canRemove`, and Esc stops picking, through `Router.escape()`
     func songSelectionShortcuts(isSelecting: Bool, canRemove: Bool, onSelectAll: @escaping () -> Void, onRemove: @escaping () -> Void, onDone: @escaping () -> Void) -> some View {
-        background {
-            if isSelecting {
-                Group {
-                    Button(L.s("shortcut_select_all"), action: onSelectAll).keyboardShortcut("a", modifiers: .command)
-                    if canRemove {
-                        Button(L.s("shortcut_remove_selected"), action: onRemove).keyboardShortcut(.delete, modifiers: [])
-                        Button(L.s("shortcut_remove_selected"), action: onRemove).keyboardShortcut(.deleteForward, modifiers: [])
-                    }
-                }
-                .opacity(0)
-                .accessibilityHidden(true)
-            }
-        }
+        modifier(SongSelectionShortcuts(isSelecting: isSelecting, canRemove: canRemove, onSelectAll: onSelectAll, onRemove: onRemove))
         .onEscape(when: isSelecting, perform: onDone)
     }
 }

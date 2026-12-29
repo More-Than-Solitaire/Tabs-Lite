@@ -234,6 +234,16 @@ struct TabScreen: View {
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { action in
             if action == .getPro { router.push(.account) } else { viewModel.onUserMessageAction(action: action) }
         }
+        .background {
+            if !takesPageTurner {
+                KeyHolder { key in
+                    guard key == .escape else { return false }
+                    router.escape()
+                    return true
+                }
+                .accessibilityHidden(true)
+            }
+        }
         .focusable(takesPageTurner)
         .focused($focused)
         .focusEffectDisabled()
@@ -243,6 +253,14 @@ struct TabScreen: View {
         .onKeyPress(.tab) {
             usesKeyboard = true
             return .ignored
+        }
+        .onKeyPress(.escape) {
+            router.escape()
+            return .handled
+        }
+        // picking songs in the list beside the tab took the keyboard
+        .onReceive(NotificationCenter.default.publisher(for: .keyHolderLeft)) { _ in
+            if takesPageTurner { focused = true }
         }
         // the page turner mode is loaded after the screen appears, and can change in settings
         .onChange(of: takesPageTurner, initial: true) { _, takes in focused = takes }

@@ -81,25 +81,32 @@ struct FretKeyCatcher: UIViewRepresentable {
     /// Where the cursor is: it takes the keyboard back when this changes, as when a staff is tapped after typing elsewhere
     let cursor: AnyHashable
     let onKey: (FretPadKey) -> Void
+    let onEscape: () -> Void
 
-    init(cursor: some Hashable, onKey: @escaping (FretPadKey) -> Void) {
+    init(cursor: some Hashable, onKey: @escaping (FretPadKey) -> Void, onEscape: @escaping () -> Void) {
         self.cursor = AnyHashable(cursor)
         self.onKey = onKey
+        self.onEscape = onEscape
     }
 
     func makeUIView(context: Context) -> CatcherView { CatcherView() }
 
     func updateUIView(_ view: CatcherView, context: Context) {
         view.onKey = onKey
+        view.onEscape = onEscape
         guard view.cursor != cursor else { return }
         view.cursor = cursor
         view.takeKeyboard()
     }
 
-    static func dismantleUIView(_ view: CatcherView, coordinator: ()) { view.stopRepeating() }
+    static func dismantleUIView(_ view: CatcherView, coordinator: ()) {
+        view.stopRepeating()
+        NotificationCenter.default.post(name: .keyHolderLeft, object: nil)
+    }
 
-    final class CatcherView: UIView {
+    final class CatcherView: UIView, HoldsKeyboard {
         var onKey: (FretPadKey) -> Void = { _ in }
+        var onEscape: () -> Void = {}
         var cursor: AnyHashable?
         /// Presses the key held down again and again, as the system only does for text fields
         private var repeating: Timer?
@@ -128,6 +135,10 @@ struct FretKeyCatcher: UIViewRepresentable {
         }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            if presses.contains(where: { $0.key?.keyCode == .keyboardEscape }) {
+                onEscape()
+                return
+            }
             guard let key = presses.compactMap(\.key).lazy.compactMap({ FretPadKey(code: $0.keyCode, characters: $0.characters, modifiers: $0.modifierFlags) }).first else {
                 super.pressesBegan(presses, with: event)
                 return

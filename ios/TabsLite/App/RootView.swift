@@ -49,10 +49,13 @@ struct RootView: View {
                 .accessibilityHidden(true)
         }
         .background {
-            EscapeButton {
+            KeyHolder(trigger: router.shownScreen, yields: true, isActive: !router.showsTab) { key in
                 // a sheet or menu over the screen closes by itself, and what's under it stays
-                if KeyWindow.current?.rootViewController?.presentedViewController == nil { router.escape() }
+                guard key == .escape, KeyWindow.current?.rootViewController?.presentedViewController == nil else { return false }
+                router.escape()
+                return true
             }
+            .accessibilityHidden(true)
         }
         .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
         .environment(\.makeManageTags, { factory.manageTags() })
@@ -202,7 +205,14 @@ private struct SettingsSheet: View {
                     RouteDestination(route: route, factory: factory).id(route)
                 }
         }
-        .background { EscapeButton { router.escape() } }
+        .background {
+            KeyHolder(trigger: router.settingsPath) { key in
+                guard key == .escape else { return false }
+                router.escape()
+                return true
+            }
+            .accessibilityHidden(true)
+        }
         .modifier(SignInNoticeModifier(inSettings: true))
         // a sheet doesn't follow the window when the theme changes while it's open
         .preferredColorScheme(home.state.appTheme.colorScheme)

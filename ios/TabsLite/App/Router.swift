@@ -186,6 +186,12 @@ final class Router {
 
     func popToRoot() { current = [] }
 
+    /// What's on the screen, which changes when another screen opens or this one closes
+    var shownScreen: [AnyHashable] { [selectedTab, current, details[selectedTab], listHidden] }
+
+    /// Whether a tab is on the screen, on its own or beside a list
+    var showsTab: Bool { details[selectedTab] != nil || current.last.map(Router.isTabRoute) == true }
+
     /// What Esc does instead of going back, by what asked for it; the last one in front goes first (`onEscape`)
     @ObservationIgnored private var escapeActions: [(id: UUID, action: () -> Void)] = []
 

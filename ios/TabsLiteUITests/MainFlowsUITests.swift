@@ -124,6 +124,18 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(app.buttons["Edit"].firstMatch)
     }
 
+    /// Esc closes a tab, whose page turner has the keyboard
+    func testEscapeClosesATab() throws {
+        // on an iPad the tab is beside the list
+        try XCTSkipIf(isPad)
+        launch("-tab", "favorites", "-route", "tabslite://tab/sample-amazing-grace")
+        let transpose = text(containing: "Transpose")
+        XCTAssertTrue(transpose.waitForExistence(timeout: Self.wait))
+        app.typeKey(.escape, modifierFlags: [])
+        waitUntilGone(transpose)
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait))
+    }
+
     func testSettingsOpenFromTheGearAndClose() {
         launch()
         let settings = app.buttons["Settings"].firstMatch
