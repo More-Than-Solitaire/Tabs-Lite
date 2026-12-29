@@ -107,6 +107,7 @@ struct TabScreen: View {
             if let chord = LaunchArguments.current.openChord {
                 viewModel.onChordClick(chord: chord, original: LaunchArguments.current.openChordOriginal)
             }
+            if let mode = LaunchArguments.current.viewMode { viewModel.onViewModeChange(mode: mode) }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
             if LaunchArguments.current.sheet == .editTab { showingEditChoice = true }
             if LaunchArguments.current.sheet == .tags { showingTags = true }
@@ -144,7 +145,7 @@ struct TabScreen: View {
         // switching to following chords stops timed scrolling, and refusing the microphone falls back to timed
         // scrolling while still playing
         .onChange(of: state.autoscroll.mode) { _, _ in updateAutoscroll() }
-        .onChange(of: state.autoscroll.delayMs) { _, delayMs in
+        .onChange(of: state.autoscroll.shownDelayMs) { _, delayMs in
             autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: delayMs)
         }
         .onChange(of: state.wantsMicrophone) { _, wants in
@@ -281,7 +282,7 @@ struct TabScreen: View {
 
     /// Portrait and landscape each remember whether the chords are pinned
     private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
-    private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.hasChords }
+    private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.showsChords }
     private var chordsInRail: Bool { chordsPinned && TabPageLayout.chordsInRail(width: space.width, height: space.height) }
 
     private func content(_ tab: Tab) -> some View {
@@ -358,7 +359,7 @@ struct TabScreen: View {
                     .controlSize(.small)
                     .disabled(makeSharing == nil)
                 }
-                if state.hasChords {
+                if state.showsChords {
                     TransposeBar(state: state, viewModel: viewModel) { viewModel.onSimplifyOpened(); showingSimplify = true }
                 }
                 Divider()
@@ -545,6 +546,7 @@ struct TabScreen: View {
             }
             Divider()
             ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { proNeeded = $0 }
+            viewModeMenu
             // only a tab with chords to follow can be followed; Android hides the switch otherwise
             if state.autoscroll.canFollowChords {
                 Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
@@ -571,6 +573,24 @@ struct TabScreen: View {
         }
     }
 
+    /// Picks how much of the tab is shown, for every tab. A mode with nothing of this tab to show can't be picked, and says why.
+    private var viewModeMenu: some View {
+        Menu {
+            Section(L.s("tab_view_mode_all_tabs")) {
+                ForEach(TabViewMode.allCases, id: \.self) { mode in
+                    let isAvailable = state.availableViewModes.contains(mode)
+                    Toggle(isOn: Binding(get: { state.viewMode == mode }, set: { _ in viewModel.onViewModeChange(mode: mode) })) {
+                        Text(mode.label)
+                        Text(mode.detail(isAvailable: isAvailable))
+                    }
+                    .disabled(!isAvailable)
+                }
+            }
+        } label: {
+            Label(L.s("tab_view_mode_item", state.viewMode.label), systemImage: "eye")
+        }
+    }
+
     private func export(as format: TabFileFormat) {
         exportFormat = format
         exporting = true
@@ -583,7 +603,7 @@ struct TabScreen: View {
 
     private func updateAutoscroll() {
         let paused = state.autoscroll.paused
-        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: state.autoscroll.delayMs)
+        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: state.autoscroll.shownDelayMs)
         // following chords moves the tab to the chord being played instead of at a set speed
         if !paused && state.autoscroll.mode == .timed {
             autoscroll.start()
@@ -621,15 +641,15 @@ struct TabScreen: View {
         return TabCommands(
             id: TabCommands.ID(
                 viewModel: ObjectIdentifier(viewModel),
-                canTranspose: state.hasChords,
+                canTranspose: state.showsChords,
                 nextEntryId: playlist?.nextEntryId,
                 previousEntryId: playlist?.previousEntryId
             ),
             biggerText: { viewModel.onZoom(zoomFactor: 1.1); viewModel.onZoomFinished() },
             smallerText: { viewModel.onZoom(zoomFactor: 1 / 1.1); viewModel.onZoomFinished() },
             resetText: { viewModel.onZoomReset() },
-            transposeUp: state.hasChords ? { viewModel.onTransposeUpClick() } : nil,
-            transposeDown: state.hasChords ? { viewModel.onTransposeDownClick() } : nil,
+            transposeUp: state.showsChords ? { viewModel.onTransposeUpClick() } : nil,
+            transposeDown: state.showsChords ? { viewModel.onTransposeDownClick() } : nil,
             toggleAutoscroll: { viewModel.onAutoscrollButtonClick() },
             stepAutoscrollSpeed: { viewModel.onKeyboardSpeedStep(faster: $0) },
             toggleFavorite: { viewModel.onFavoriteButtonClick() },

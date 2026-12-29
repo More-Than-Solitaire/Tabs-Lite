@@ -80,7 +80,7 @@ private struct TVTabContent: View {
     }
 
     private var speed: Double {
-        Autoscroll.pointsPerSecond(delayMs: state.autoscroll.delayMs) * state.fontSizeSp / Self.phoneFontSize
+        Autoscroll.pointsPerSecond(delayMs: state.autoscroll.shownDelayMs) * state.fontSizeSp / Self.phoneFontSize
     }
 
     private func header(_ tab: SharedStubs.Tab) -> some View {

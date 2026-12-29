@@ -10,6 +10,7 @@ public struct FakeSettings: Hashable {
     public var playlistSort: PlaylistsSortBy = .dateModified
     public var appTheme: ThemeSelection = .system
     public var fontStyle: FontStyle = .modern
+    public var viewMode = TabViewMode.default
     public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
     public var immersiveMode = false
@@ -300,8 +301,8 @@ public final class FakeStore {
         case .name: songs.sorted { $0.tab.songName.localizedCaseInsensitiveCompare($1.tab.songName) == .orderedAscending }
         case .popularity: songs.sorted { $0.tab.votes > $1.tab.votes }
         case .artistName: songs.sorted { $0.tab.artistName.localizedCaseInsensitiveCompare($1.tab.artistName) == .orderedAscending }
-        // `notPlayedRecently` needs the visits, so `favorites` sorts by it
-        case .dateAdded, .notPlayedRecently: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
+        // the last two need the visits, so `favorites` sorts by them
+        case .dateAdded, .notPlayedRecently, .mostPlayed: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
         }
     }
 

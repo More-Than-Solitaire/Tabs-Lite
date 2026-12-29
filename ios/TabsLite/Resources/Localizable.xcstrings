@@ -1068,6 +1068,18 @@
         }
       }
     },
+    "action_load_more": {
+      "comment": "Button at the end of the list of popular songs that adds more songs to the list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load more"
+          }
+        }
+      }
+    },
     "action_lower_capo": {
       "comment": "Accessibility label for the button in the create-tab editor that moves the capo down one fret",
       "extractionState": "manual",
@@ -11012,7 +11024,7 @@
       }
     },
     "song_no_plays": {
-      "comment": "Under a favorite song, in place of when it was last played, if the app has no record of it being played. The user may have played it before the app kept a record, so it doesn't say never.",
+      "comment": "Under a favorite song, in place of when it was last played or how many times, if the app has no record of it being played. The user may have played it before the app kept a record, so it doesn't say never.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -11119,6 +11131,30 @@
         }
       }
     },
+    "song_times_played": {
+      "comment": "Under a favorite song, when they are sorted by how often they were played. The app keeps a record of the past 365 days.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Played %lld time in the past year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Played %lld times in the past year"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "song_version_capo": {
       "comment": "Shown under a version of a song in the list of its versions: which fret the capo goes on",
       "extractionState": "manual",
@@ -11205,6 +11241,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date Modified"
+          }
+        }
+      }
+    },
+    "sort_by_most_played": {
+      "comment": "Used to pick what order to show the user's favorite songs in - the ones they played the most times first",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most Played"
           }
         }
       }

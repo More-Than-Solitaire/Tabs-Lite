@@ -66,6 +66,7 @@ fun SortBy.label(): String = stringResource(
         SortBy.ArtistName -> R.string.sort_by_artist_name
         SortBy.Name -> R.string.sort_by_title
         SortBy.NotPlayedRecently -> R.string.sort_by_not_played_recently
+        SortBy.MostPlayed -> R.string.sort_by_most_played
     }
 )
 

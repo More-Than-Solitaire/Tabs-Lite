@@ -59,6 +59,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func removeFavorite(entry: PlaylistEntry)
     /// Fetch the Popular list again, until it's done; a failure is shown in `HomeUiState.userMessage`
     func refreshPopular() async
+    /// Fetch more songs for the end of Popular (`SongListUiState.more`), also after that failed
+    func loadMorePopular()
     func toggleSongSelected(entryId: Int)
     func clearSongSelection()
     func createPlaylistForSelectedSongs(title: String, description: String)
@@ -120,6 +122,15 @@ public protocol SearchViewModeling: AnyObject, Observable {
     func clearPlayHistory()
     func setKeepPlayHistory(keep: Bool)
     func onUserMessageShown()
+}
+
+public extension HomeViewModeling {
+    /// Fetches more of Popular when one of its last songs is one of `visibleIds`, the playlist entries on screen. Not after an
+    /// error, which waits for Try again.
+    func loadMorePopular(ifNearEndOf visibleIds: Set<Int>) {
+        guard let more = state.popular.more, more.loadsAtEnd, more.loadingState == .notStarted else { return }
+        if state.popular.songs.suffix(10).contains(where: { visibleIds.contains($0.entry.entryId) }) { loadMorePopular() }
+    }
 }
 
 public extension SearchViewModeling {
@@ -252,6 +263,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// A keyboard shortcut changed the autoscroll speed a step, here or on the TV that shows this tab; it's saved too
     func onKeyboardSpeedStep(faster: Bool)
     func onFontStyleChange(style: FontStyle)
+    /// Shows every tab in `mode`, as far as it has something to show in it
+    func onViewModeChange(mode: TabViewMode)
     func onImmersiveModeChange(immersive: Bool)
     func onInstrumentSelected(instrument: Instrument)
     func onTuningSelected(tuning: ChordTuning)

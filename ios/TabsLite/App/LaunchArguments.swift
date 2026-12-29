@@ -67,6 +67,15 @@ struct LaunchArguments {
     /// `-simplifyLevel <0-4>`: simplify chords this far when a tab opens
     var simplifyLevel: Int? { value(after: "-simplifyLevel").flatMap { Int($0) } }
 
+    /// `-viewMode lyricsOnly|chordMap`: show tabs this way
+    var viewMode: TabViewMode? {
+        switch value(after: "-viewMode") {
+        case "lyricsOnly": .lyricsOnly
+        case "chordMap": .chordMap
+        default: nil
+        }
+    }
+
     /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
     var openFretPad: Bool { has("-fretPad") }
 

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.utilities.Screenshot
@@ -14,6 +15,7 @@ import com.gbros.tabslite.data.FolderImportState
 import com.gbros.tabslite.data.FolderImporter
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.PopularSongs
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
@@ -25,7 +27,7 @@ import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SavedSearchRepository
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ThemeSelection
-import com.gbros.tabslite.data.history.LastPlays
+import com.gbros.tabslite.data.history.SongPlays
 import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
@@ -74,6 +76,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
+/** The songs that can still be fetched for the end of a list */
+data class MoreSongsUiState(
+    /** [LoadingState.Loading] while they're being fetched, [LoadingState.Error] if that failed, otherwise [LoadingState.NotStarted] */
+    val loadingState: LoadingState = LoadingState.NotStarted,
+    /**
+     * Whether to fetch them as the user nears the end of the list. If not, there's a button for it: they don't go at the end, so the
+     * user would stay there and fetch every page.
+     */
+    val loadsAtEnd: Boolean = true,
+)
+
 /** One of the song lists on the home screen (Favorites or Popular) */
 data class SongListUiState(
     /** The songs, sorted by [sortBy] */
@@ -87,10 +100,14 @@ data class SongListUiState(
      * they're sorted by it. It's up to date, while the songs stay where they are for a while after they're played.
      */
     val lastPlayed: Map<String, Long>? = null,
+    /** How many times each song was played, by its tab's ID, also 0; null unless they're sorted by it. It's up to date, as [lastPlayed] is. */
+    val timesPlayed: Map<String, Int>? = null,
     /** What the user narrows [songs] down with, or null while they aren't */
     val filter: SongFilterUiState? = null,
     /** Every song in the list, whether or not it matches [filter] */
     val allSongs: List<PlaylistTab> = songs,
+    /** What can still be fetched, which only Popular has; null if that's nothing */
+    val more: MoreSongsUiState? = null,
 
     /** The list hasn't been read yet, so the screen shows nothing rather than an empty list */
     val isLoading: Boolean = false,
@@ -225,7 +242,7 @@ class HomeViewModel(
     localSearch: LocalSearch,
     /** The searches the user saved, which are listed with the playlists */
     private val savedSearches: SavedSearchRepository,
-    /** When songs were last played, to sort Favorites by */
+    /** When and how often songs were played, to sort Favorites by */
     private val playHistory: PlayHistoryRepository,
     /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
@@ -271,7 +288,7 @@ class HomeViewModel(
     init {
         // Popular's entries are all replaced each time it refreshes, so songs picked from it stay
         // picked by their tab
-        selection.follow(playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID))
+        selection.follow(playlists.popular.loaded.map { it.songs })
         selection.unpickRemovedFrom(playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID))
     }
 
@@ -279,7 +296,7 @@ class HomeViewModel(
     private val favoritesFilter = MutableStateFlow<SongFilter?>(null)
 
     /** The plays Favorites is sorted by, and since when: a song that moved as soon as it was played would take the list with it */
-    private class HeldPlays(val plays: LastPlays, val since: Instant)
+    private class HeldPlays(val plays: SongPlays, val since: Instant)
 
     /** The plays Favorites is sorted by, or null to sort by the latest */
     private val heldPlays = MutableStateFlow<HeldPlays?>(null)
@@ -289,9 +306,9 @@ class HomeViewModel(
         val sortBy: SortBy,
         val options: List<SortBy>,
         /** The plays to sort by */
-        val sortedPlays: LastPlays = LastPlays(),
+        val sortedPlays: SongPlays = SongPlays(),
         /** The plays to show, or null to show none */
-        val shownPlays: LastPlays? = null,
+        val shownPlays: SongPlays? = null,
     )
 
     /** How to sort Favorites: as the user chose, or by date added if that needs a play history and none is kept */
@@ -300,8 +317,8 @@ class HomeViewModel(
         val options = SortBy.forFavorites(keepsHistory)
         FavoritesOrder(chosen.takeIf { it in options } ?: Settings().favoritesSort, options)
     }.flatMapLatest { order ->
-        if (order.sortBy != SortBy.NotPlayedRecently) return@flatMapLatest flowOf(order)
-        combine(playHistory.lastPlays, heldPlays) { latest, held ->
+        if (!order.sortBy.usesPlayHistory) return@flatMapLatest flowOf(order)
+        combine(playHistory.songPlays, heldPlays) { latest, held ->
             val sorted = held?.plays?.takeUnless { it.isForgottenIn(latest) }
                 ?: latest.also { heldPlays.value = HeldPlays(it, clock.now()) }
             FavoritesOrder(order.sortBy, order.options, sorted, latest)
@@ -313,7 +330,10 @@ class HomeViewModel(
         songs = sortSongs(songs, order.sortBy, order.sortedPlays),
         sortBy = order.sortBy,
         sortOptions = order.options,
-        lastPlayed = order.shownPlays?.let { plays -> buildMap { for (song in songs) plays.of(song.tab)?.let { put(song.tab.tabId, it) } } },
+        lastPlayed = order.shownPlays?.takeIf { order.sortBy == SortBy.NotPlayedRecently }?.let { plays ->
+            buildMap { for (song in songs) plays.lastPlayed(song.tab)?.let { put(song.tab.tabId, it) } }
+        },
+        timesPlayed = order.shownPlays?.takeIf { order.sortBy == SortBy.MostPlayed }?.let { plays -> songs.associate { it.tab.tabId to plays.count(it.tab) } },
     )
 
     /** Favorites, sorted, and filtered while the filter is open */
@@ -366,20 +386,20 @@ class HomeViewModel(
     /** The song lists, playlists, settings and selection, before the account, sharing and progress are added */
     private val songLists = combine(
         favorites,
-        playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
+        playlists.popular.loaded,
         playlists.observePlaylists(),
         settings.settings,
         selection.picks,
     ) { favorites, popular, playlistList, settings, picks ->
         HomeUiState(
             favorites = favorites,
-            popular = SongListUiState(sortSongs(popular, settings.popularSort), settings.popularSort),
+            popular = listPopular(popular, settings.popularSort),
             playlists = sortPlaylists(playlistList, settings.playlistSort),
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             showImportTabFormats = !settings.importTabFormatsDismissed,
-            selection = picks.uiState(favorites.allSongs + popular, removable = favorites.allSongs, favorites.allSongs.mapTo(HashSet()) { it.tab.tabId }),
+            selection = picks.uiState(favorites.allSongs + popular.songs, removable = favorites.allSongs, favorites.allSongs.mapTo(HashSet()) { it.tab.tabId }),
         )
     }
 
@@ -546,7 +566,7 @@ class HomeViewModel(
     suspend fun refreshPopular() {
         viewModelScope.launch {
             val problem = try {
-                playlists.replaceTopTabs()
+                playlists.popular.refresh()
                 null
             } catch (ex: CancellationException) {
                 throw ex
@@ -558,6 +578,12 @@ class HomeViewModel(
             }
             if (problem != null) progress.update { it.copy(userMessage = UserMessage(problem, isError = true)) }
         }.join()
+    }
+
+    /** Fetches more songs for the end of Popular ([SongListUiState.more]), also after that failed */
+    fun loadMorePopular() {
+        if (state.value.popular.more?.loadingState is LoadingState.Loading) return
+        viewModelScope.launch { playlists.popular.loadMore() }
     }
 
     /** So returning to the screen or rotating it doesn't count again */
@@ -737,13 +763,33 @@ class HomeViewModel(
         /** How long songs stay where they are after they're played, which is long enough to go through the list in one sitting */
         val ORDER_KEPT_FOR: Duration = 4.hours
 
-        /** [songs] in [sortBy]'s order. By [lastPlays], a song that has none counts from when it was added, so a new one isn't first. */
-        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy, lastPlays: LastPlays = LastPlays()): List<PlaylistTab> = when (sortBy) {
+        /** Popular in [sortBy]'s order */
+        private fun listPopular(popular: PopularSongs.Loaded, sortBy: SortBy): SongListUiState {
+            // by views as the server ranks them, not by votes: more songs then go at the end. They were all added at once, so by date too.
+            val asRanked = sortBy == SortBy.Popularity || sortBy == SortBy.DateAdded
+            val loadingState = when (popular.nextPage) {
+                PopularSongs.NextPage.None -> null
+                PopularSongs.NextPage.Ready -> LoadingState.NotStarted
+                PopularSongs.NextPage.Loading -> LoadingState.Loading
+                PopularSongs.NextPage.Offline -> LoadingState.Error(Message.SearchNoInternet)
+                PopularSongs.NextPage.Failed -> LoadingState.Error(Message.SharingNoInternet)
+            }
+            return SongListUiState(
+                songs = if (asRanked) popular.songs else sortSongs(popular.songs, sortBy),
+                sortBy = sortBy,
+                // the first page comes from refreshing, not from loading more
+                more = loadingState?.takeIf { popular.songs.isNotEmpty() }?.let { MoreSongsUiState(it, loadsAtEnd = asRanked) },
+            )
+        }
+
+        /** [songs] in [sortBy]'s order. By when they were last played, one [plays] doesn't have counts from when it was added, so a new one isn't first. */
+        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy, plays: SongPlays = SongPlays()): List<PlaylistTab> = when (sortBy) {
             SortBy.Name -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.songName })
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
             SortBy.ArtistName -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.artistName })
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
-            SortBy.NotPlayedRecently -> songs.sortedWith(compareBy({ lastPlays.of(it.tab) ?: it.entry.dateAdded }, { it.entry.dateAdded }))
+            SortBy.NotPlayedRecently -> songs.sortedWith(compareBy({ plays.lastPlayed(it.tab) ?: it.entry.dateAdded }, { it.entry.dateAdded }))
+            SortBy.MostPlayed -> songs.sortedWith(compareByDescending<PlaylistTab> { plays.count(it.tab) }.thenByDescending { plays.lastPlayed(it.tab) ?: it.entry.dateAdded })
         }
 
         /** The playlists with every word of [query] in their title or description, ignoring case; all of them if it's blank */

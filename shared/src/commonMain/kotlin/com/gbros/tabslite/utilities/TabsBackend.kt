@@ -67,8 +67,8 @@ interface TabsBackend {
     /** Everyone's private and taken-down tabs of a song, which only admins can read; none if the user isn't an admin */
     suspend fun fetchHiddenTabsBySongId(songId: String): List<Tab>
 
-    /** The most voted version of each popular song, without content, most popular first */
-    suspend fun fetchTopTabs(): List<Tab>
+    /** Page [page] (1-based) of the popular songs, most popular first; [SearchRequestType.getSongs] has the most voted version of each, without content */
+    suspend fun fetchTopTabs(page: Int): SearchRequestType
 
     /** Approved tabs with content only */
     suspend fun fetchTabsBySongId(songId: String): List<Tab>

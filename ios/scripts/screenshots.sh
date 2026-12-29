@@ -124,6 +124,8 @@ shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorite
 shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
 shoot 18j-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
 shoot 18k-tab-with-easier-keys -fakes -route tabslite://tab/sample-when-the-saints
+shoot 18l-lyrics-only -fakes -viewMode lyricsOnly -route tabslite://tab/sample-amazing-grace
+shoot 18m-chord-map -fakes -viewMode chordMap -route tabslite://tab/sample-amazing-grace
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"

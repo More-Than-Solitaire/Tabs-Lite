@@ -16,11 +16,19 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -35,6 +43,10 @@ import com.gbros.tabslite.ui.common.SongListItem
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.longAgo
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.flow.first
+
+/** How many songs from the end of a list more are fetched, so they're usually there before the user is */
+private const val LOAD_MORE_BEFORE_END = 10
 
 /** A page of songs on the home screen (Favorites or Popular) */
 @Composable
@@ -57,13 +69,19 @@ fun SongListView(
     tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** When each song was last played, by its tab's ID, in ms since the epoch, which the songs then say; null to say nothing */
     lastPlayed: Map<String, Long>? = null,
+    /** How many times each song was played, by its tab's ID, which the songs then say; null to say nothing */
+    timesPlayed: Map<String, Int>? = null,
     /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
     header: (@Composable () -> Unit)? = null,
     /** Scrolls with the songs, below them, and only shows with a [header] while there are none; null for nothing */
     footer: (@Composable () -> Unit)? = null,
     /** Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText] */
     isLoading: Boolean = false,
+    /** Called when the last songs are nearly on screen, again after [songs] changes; null while there's nothing to do then */
+    onNearEnd: (() -> Unit)? = null,
 ){
+    val listState = rememberLazyListState()
+    if (onNearEnd != null) NearEndEffect(listState, songs, onNearEnd)
     Column {
         if (isLoading) {
             // shows nothing until the songs are read, which is quick, so a spinner would only flash
@@ -79,6 +97,7 @@ fun SongListView(
         } else {
             CenteredListWidth { padding ->
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = verticalArrangement,
                     contentPadding = padding,
                     modifier = modifier
@@ -106,7 +125,7 @@ fun SongListView(
                             selected = song.entry.entryId in selectedEntryIds,
                             hasNewResponse = song.tab.tabId in newResponseTabIds,
                             tags = tagsOfTabs[song.tab.tabId].orEmpty(),
-                            detail = lastPlayed?.let { lastPlayedLabel(it[song.tab.tabId], song.entry.dateAdded) },
+                            detail = lastPlayed?.let { lastPlayedLabel(it[song.tab.tabId], song.entry.dateAdded) } ?: timesPlayed?.let { timesPlayedLabel(it[song.tab.tabId] ?: 0) },
                         )
                     }
                     if (footer != null) item(key = "footer") { footer() }
@@ -120,6 +139,18 @@ fun SongListView(
     }
 }
 
+/** Calls [onNearEnd] once one of the last of [songs] is on screen in [listState] */
+@Composable
+private fun NearEndEffect(listState: LazyListState, songs: List<PlaylistTab>, onNearEnd: () -> Unit) {
+    val currentOnNearEnd by rememberUpdatedState(onNearEnd)
+    // by key, since just after songs are added the layout is still the old one, whose end isn't the list's any more
+    val lastEntryIds = remember(songs) { songs.takeLast(LOAD_MORE_BEFORE_END).map { it.entry.entryId } }
+    LaunchedEffect(listState, lastEntryIds) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key in lastEntryIds } }.first { it }
+        currentOnNearEnd()
+    }
+}
+
 /** When a song was last played, or that there's no record of it and when it was added; both times in ms since the epoch */
 @Composable
 private fun lastPlayedLabel(playedAt: Long?, addedAt: Long): String = when {
@@ -127,6 +158,11 @@ private fun lastPlayedLabel(playedAt: Long?, addedAt: Long): String = when {
     addedAt > 0 -> stringResource(R.string.song_no_plays_added, longAgo(addedAt))
     else -> stringResource(R.string.song_no_plays)  // a favorite from before the app stored when it was added
 }
+
+/** How many times a song was played, as far as the play history goes back, or that there's no record of it */
+@Composable
+private fun timesPlayedLabel(count: Int): String =
+    if (count > 0) pluralStringResource(R.plurals.song_times_played, count, count) else stringResource(R.string.song_no_plays)
 
 /** Preview of [SongListView] */
 @Composable @Preview

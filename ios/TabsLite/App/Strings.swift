@@ -83,6 +83,7 @@ extension SortBy {
         case .artistName: L.s("sort_by_artist_name")
         case .popularity: L.s("sort_by_popularity")
         case .notPlayedRecently: L.s("sort_by_not_played_recently")
+        case .mostPlayed: L.s("sort_by_most_played")
         }
     }
 }
@@ -117,6 +118,25 @@ extension ThemeSelection {
 
 extension FontStyle {
     var label: String { self == .mono ? L.s("font_style_selection_mono") : L.s("font_style_selection_modern") }
+}
+
+extension TabViewMode {
+    var label: String {
+        switch self {
+        case .default: L.s("tab_view_mode_default")
+        case .lyricsOnly: L.s("tab_view_mode_lyrics_only")
+        case .chordMap: L.s("tab_view_mode_chord_map")
+        }
+    }
+
+    /// What this mode shows, or why it can't be picked for a tab it isn't available for
+    func detail(isAvailable: Bool) -> String {
+        switch self {
+        case .default: L.s("tab_view_mode_default_description")
+        case .lyricsOnly: L.s(isAvailable ? "tab_view_mode_lyrics_only_description" : "tab_view_mode_lyrics_only_unavailable")
+        case .chordMap: L.s(isAvailable ? "tab_view_mode_chord_map_description" : "tab_view_mode_chord_map_unavailable")
+        }
+    }
 }
 
 extension AutoscrollMode {
