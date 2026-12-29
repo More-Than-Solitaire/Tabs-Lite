@@ -8,7 +8,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.flow.merge
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.background
 import com.gbros.tabslite.ui.common.TabPlace
 import android.annotation.SuppressLint
@@ -21,10 +20,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,6 +61,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import com.gbros.tabslite.ui.common.SCREEN_FADE_MS
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.navigation.NavBackStackEntry
+import com.gbros.tabslite.data.ImmersiveMode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,6 +135,8 @@ import androidx.compose.ui.text.TextMeasurer
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabViewMode
 
+/** How long the tab screen takes to slide away when the user goes back, in ms */
+private const val SLIDE_MS = 250
 /** The font size, in sp, when the theme's body font size is neither in sp nor em */
 private const val FALLBACK_FONT_SIZE_SP = 14f
 /** Approximate rendered line height as a multiple of the font size, for scrolling by lines */
@@ -203,6 +211,16 @@ private inline fun <reified T : Any> NavController.navigateReplacingCurrent(rout
     }
 }
 
+/** How the screen Back returns to comes in: there from the start under a tab, which slides off it, and faded in from the others */
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enterUnderTab(): EnterTransition {
+    val from = initialState.destination
+    return if (from.hasRoute<TabRoute>() || from.hasRoute<PlaylistEntryRoute>()) EnterTransition.None else fadeIn(tween(SCREEN_FADE_MS))
+}
+
+/** How the tab screen goes when the user goes back, a back gesture dragging it: off to the side, showing the screen under it, rather than see-through over it */
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOffScreen(): ExitTransition =
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(SLIDE_MS))
+
 /** Registers the tab screen, for both tabs opened by ID ([TabRoute]) and playlist entries ([PlaylistEntryRoute]) */
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
@@ -218,7 +236,8 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToSignIn: () -> Unit,
 ) {
     composable<TabRoute>(
-        deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN })
+        deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN }),
+        popExitTransition = { slideOffScreen() },
     ) { backStackEntry ->
         val route = backStackEntry.toRoute<TabRoute>()
         // without accounts nobody can join a private tab, so an invite link opens like any other link
@@ -243,7 +262,7 @@ fun NavGraphBuilder.tabScreen(
         )
     }
 
-    composable<PlaylistEntryRoute> { backStackEntry ->
+    composable<PlaylistEntryRoute>(popExitTransition = { slideOffScreen() }) { backStackEntry ->
         val route = backStackEntry.toRoute<PlaylistEntryRoute>()
         TabDestination(
             tabId = null,
@@ -472,39 +491,42 @@ private fun TabDestination(
             onJoin = if (invite != null) { { showJoinSheet = true } } else null,
         )
     }
-    Box(modifier = Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalUriHandler provides rememberTabUriHandler(onNavigateToTabVersionById)) {
-            TabScreen(
-                state = state,
-                navigation = navigation,
-                actions = actions,
-                chordActions = remember(viewModel, onNavigateToAccount) { viewModel.chordActions(onNavigateToAccount) },
-                autoscrollActions = remember(viewModel) { viewModel.autoscrollActions() },
-                ownTabActions = remember(viewModel) { viewModel.ownTabActions() },
-                scrollState = tabScrollState,
-                placeKeeper = placeKeeper,
-                navigationIcon = navigationIcon,
-                tvRemote = tvRemote,
-                startAtContent = tvRemote != null && source == UsageMetrics.TabSource.REMOTE,
-                castSync = remote?.let {
-                    CastScrollSync(tv = it.tv, together = it.scrollsWith(state.tab?.tabId), onScrolledTo = viewModel::onCastScrolledTo, pages = remotePages)
-                },
-                bottomClearance = if (remote != null) REMOTE_BAR_HEIGHT else 0.dp,
-            )
-        }
-        if (remote != null) {
-            TabRemoteSheet(
-                state = state,
-                remote = remote,
-                actions = remember(viewModel) {
-                    viewModel.remoteActions(onPage = { forward -> if (phoneLeads) remotePages.tryEmit(forward) else viewModel.onCastScrollPage(forward) })
-                },
-                expanded = remoteExpanded,
-                onExpandedChange = { remoteExpanded = it },
-                onPlaylistEntry = ::navigateToEntry,
-                onSharePrivateTab = { showShareDialog = true },
-                menu = remember(viewModel) { viewModel.remoteMenuActions() },
-            )
+    CompositionLocalProvider(LocalTabTakesBarRoom provides (state.immersiveMode == ImmersiveMode.Always)) {
+        // opaque, as it slides away over the screen Back returns to
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            CompositionLocalProvider(LocalUriHandler provides rememberTabUriHandler(onNavigateToTabVersionById)) {
+                TabScreen(
+                    state = state,
+                    navigation = navigation,
+                    actions = actions,
+                    chordActions = remember(viewModel, onNavigateToAccount) { viewModel.chordActions(onNavigateToAccount) },
+                    autoscrollActions = remember(viewModel) { viewModel.autoscrollActions() },
+                    ownTabActions = remember(viewModel) { viewModel.ownTabActions() },
+                    scrollState = tabScrollState,
+                    placeKeeper = placeKeeper,
+                    navigationIcon = navigationIcon,
+                    tvRemote = tvRemote,
+                    startAtContent = tvRemote != null && source == UsageMetrics.TabSource.REMOTE,
+                    castSync = remote?.let {
+                        CastScrollSync(tv = it.tv, together = it.scrollsWith(state.tab?.tabId), onScrolledTo = viewModel::onCastScrolledTo, pages = remotePages)
+                    },
+                    bottomClearance = if (remote != null) REMOTE_BAR_HEIGHT else 0.dp,
+                )
+            }
+            if (remote != null) {
+                TabRemoteSheet(
+                    state = state,
+                    remote = remote,
+                    actions = remember(viewModel) {
+                        viewModel.remoteActions(onPage = { forward -> if (phoneLeads) remotePages.tryEmit(forward) else viewModel.onCastScrollPage(forward) })
+                    },
+                    expanded = remoteExpanded,
+                    onExpandedChange = { remoteExpanded = it },
+                    onPlaylistEntry = ::navigateToEntry,
+                    onSharePrivateTab = { showShareDialog = true },
+                    menu = remember(viewModel) { viewModel.remoteMenuActions() },
+                )
+            }
         }
     }
     if (invite != null && tabId != null) {
@@ -582,7 +604,6 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onSongColumnsChange = ::onSongColumnsChange,
     onCompactSpacingChange = ::onCompactSpacingChange,
     onViewModeChange = ::onViewModeChange,
-    onImmersiveModeChange = ::onImmersiveModeChange,
     onRate = ::onRate,
     onSaveNote = ::onSaveNote,
     onRetryNote = ::onRetryNote,
@@ -803,7 +824,7 @@ fun TabScreen(
         val pinnedChordsStuckFraction by rememberPinnedChordsStuckFraction(scrollState, layout.stickyHeaderItemIndex)
 
         KeepScreenOn()
-        HideSystemBars(hidden = state.immersiveMode)
+        HideSystemBars(hidden = state.hidesSystemBars)
 
         val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
         // distances to scroll while following chords, which then carries on from there rather than scrolling back
@@ -841,8 +862,8 @@ fun TabScreen(
         // the room for the tab, between its side margins
         var pageSize by remember { mutableStateOf(IntSize.Zero) }
         val density = LocalDensity.current
-        val pageTop = WindowInsets.statusBars.getTop(density)
-        val pageBottom = WindowInsets.navigationBars.getBottom(density) + with(density) { bottomClearance.roundToPx() }
+        val pageTop = TabInsets.statusBars.getTop(density)
+        val pageBottom = TabInsets.navigationBars.getBottom(density) + with(density) { bottomClearance.roundToPx() }
         // a TV's settings have no switch for it, so there one restored from a phone's backup couldn't be turned off
         val awaitingFit = !isTv && fitSongOnPage(
             state = state,
@@ -956,13 +977,16 @@ fun TabScreen(
                     Box(Modifier.fillMaxSize().windowInsetsPadding(sideMargins).columnEdges(columns, background, divider))
                 }
 
-                // the tab scrolls up under the status bar, which would leave its text and the toolbar's buttons behind the clock
+                // the tab scrolls up under the status bar, which would leave its text and the toolbar's buttons behind the clock;
+                // with the clock gone the text shows there too, without moving
+                val underStatusBar by animateFloatAsState(if (state.hidesSystemBars) 0f else 1f, label = "status bar background")
                 Box(
                     Modifier
+                        .graphicsLayer { alpha = underStatusBar }
                         .fillMaxWidth()
                         // as wide as the pinned chords, whose color it takes once they're stuck
                         .windowInsetsPadding(sideMargins)
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .windowInsetsTopHeight(TabInsets.statusBars)
                         .background(pinnedChordsColor(pinnedChordsStuckFraction))
                 )
 
@@ -1058,7 +1082,7 @@ fun TabScreen(
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(TabInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             )
         }
 
@@ -1170,7 +1194,7 @@ private fun StartAtContent(scrollState: LazyListState, contentShown: Boolean, la
  */
 @Composable
 private fun rememberPinnedChordsStuckFraction(scrollState: LazyListState, stickyHeaderItemIndex: Int?): State<Float> {
-    val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+    val statusBarHeightPx = TabInsets.safeDrawing.getTop(LocalDensity.current)
     return remember(stickyHeaderItemIndex, statusBarHeightPx) {
         derivedStateOf {
             val index = stickyHeaderItemIndex ?: return@derivedStateOf 0f
@@ -1193,12 +1217,12 @@ private fun tabSideMargins(layout: TabScreenLayout): WindowInsets {
     // leave a little more room at the sides of a tablet's wider screen
     val minSideMargin = layout.minSideMargin
     val leftMargin = max(
-        max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(layoutDirection)),
-        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(layoutDirection))
+        max(minSideMargin, TabInsets.safeDrawing.asPaddingValues().calculateLeftPadding(layoutDirection)),
+        sideNavigationBarMargin(TabInsets.navigationBars.asPaddingValues().calculateLeftPadding(layoutDirection))
     )
     val rightMargin = max(
-        max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(layoutDirection)),
-        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(layoutDirection))
+        max(minSideMargin, TabInsets.safeDrawing.asPaddingValues().calculateRightPadding(layoutDirection)),
+        sideNavigationBarMargin(TabInsets.navigationBars.asPaddingValues().calculateRightPadding(layoutDirection))
     )
     val railOnRight = layoutDirection == LayoutDirection.Ltr
     return WindowInsets(

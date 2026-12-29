@@ -52,6 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.BitmapScreenshot
 import com.gbros.tabslite.utilities.AppLinks
@@ -99,6 +100,7 @@ fun FeedbackSheet(
         }
     )
     ModalBottomSheet(onDismissRequest = requestClose, sheetState = sheetState) {
+        KeepSystemBarsHidden()
         // its email field isn't sent in error reports' screenshots
         MarkPrivateWhileShown()
         FeedbackForm(

@@ -13,7 +13,11 @@ public struct FakeSettings: Hashable {
     public var viewMode = TabViewMode.default
     public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
-    public var immersiveMode = false
+    public var immersiveMode: ImmersiveMode = .whileAutoscrolling
+
+    /// The immersive mode that applies: the default in place of one that needs Pro without it, as Kotlin's `Settings.immersiveMode(isPlus)`
+    public func immersiveMode(isPlus: Bool) -> ImmersiveMode { immersiveMode.needsPro && !isPlus ? .whileAutoscrolling : immersiveMode }
+
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var chordNotation: ChordNotation = .english
     public var instrument: Instrument = .guitar

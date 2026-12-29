@@ -15,6 +15,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.ThemeSelection
@@ -714,8 +715,8 @@ class TestAdvancedSettingsScreen internal constructor(
     /** Set how opaque the autoscroll button is */
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
-    /** Turn immersive mode on or off */
-    fun setImmersiveMode(immersive: Boolean) = viewModel.setImmersiveMode(immersive)
+    /** Choose when the system bars are hidden (the real screen only offers [ImmersiveMode.Always] with Pro) */
+    fun setImmersiveMode(mode: ImmersiveMode) = viewModel.setImmersiveMode(mode)
 
     /**
      * Choose what a page turner or foot pedal press does (the real screen only offers some modes with Pro)
@@ -989,9 +990,6 @@ class TestTabScreen internal constructor(
      * Tap the button that transposes back to the original key
      */
     fun resetTranspose() = viewModel.onTransposeResetClick()
-
-    /** Check or uncheck "Immersive mode" in the three-dot menu */
-    fun setImmersiveMode(immersive: Boolean) = viewModel.onImmersiveModeChange(immersive)
 
     /**
      * Check or uncheck "Use flats" in the three-dot menu

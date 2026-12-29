@@ -102,7 +102,7 @@ class UsageReporter(
             "setting.autoscroll_mode" to settings.autoscrollMode.name,
             "setting.autoscroll_speed" to settings.autoscrollSpeed.roundToStep(0.05f),
             "setting.autoscroll_button_opacity" to settings.autoscrollButtonOpacity.roundToStep(0.1f),
-            "setting.immersive_mode" to settings.immersiveMode,
+            "setting.immersive_mode" to settings.immersiveMode.name,
             "setting.volume_keys_set_speed" to settings.volumeKeysSetSpeed,
             "setting.keep_play_history" to settings.keepPlayHistory,
             "setting.chord_simplify_level" to settings.chordSimplifyLevel,

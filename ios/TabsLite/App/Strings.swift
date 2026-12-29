@@ -144,6 +144,16 @@ extension AutoscrollMode {
     var detail: String { self == .timed ? L.s("autoscroll_mode_timed_description") : L.s("autoscroll_mode_follow_chords_description") }
 }
 
+extension ImmersiveMode {
+    var label: String {
+        switch self {
+        case .off: L.s("immersive_mode_off")
+        case .whileAutoscrolling: L.s("immersive_mode_while_autoscrolling")
+        case .always: L.s("immersive_mode_always")
+        }
+    }
+}
+
 extension PageTurnerMode {
     var label: String {
         switch self {

@@ -55,7 +55,7 @@ internal object PortableSettings {
         fraction("autoscrollSpeed", { it.autoscrollSpeed }) { setAutoscrollSpeed(it) },
         choice("autoscrollMode", { it.autoscrollMode }, ::autoscrollModeName, needsAccount = { it == AutoscrollMode.FollowChords }) { setAutoscrollMode(it) },
         fraction("autoscrollButtonOpacity", { it.autoscrollButtonOpacity }, withoutPro = { null }) { setAutoscrollButtonOpacity(it) },
-        toggle("immersiveMode", { it.immersiveMode }, withoutPro = { null }) { setImmersiveMode(it) },
+        immersiveMode(),
         toggle("volumeKeysSetSpeed", { it.volumeKeysSetSpeed }) { setVolumeKeysSetSpeed(it) },
         choice("pageTurner", { it.pageTurnerMode }, ::pageTurnerName, withoutPro = { mode -> mode.takeIf { !it.needsPro } }) { setPageTurnerMode(it) },
         toggle("keepPlayHistory", { it.keepPlayHistory }) { setKeepPlayHistory(it) },
@@ -109,6 +109,22 @@ internal object PortableSettings {
         needsAccount,
         save,
     )
+
+    /** When the system bars are hidden: true for always and false for never, as in backups from before there was a choice in between */
+    private fun immersiveMode() = PortableSetting(
+        "immersiveMode",
+        { settings -> immersiveModeValue(settings.immersiveMode) },
+        { element, _ -> ImmersiveMode.entries.firstOrNull { immersiveModeValue(it) == element } },
+        withoutPro = { mode -> mode.takeIf { !it.needsPro } },
+        save = { setImmersiveMode(it) },
+    )
+
+    /** What [mode] is in a backup */
+    private fun immersiveModeValue(mode: ImmersiveMode): JsonPrimitive = when (mode) {
+        ImmersiveMode.Off -> JsonPrimitive(false)
+        ImmersiveMode.WhileAutoscrolling -> JsonPrimitive("whileAutoscrolling")
+        ImmersiveMode.Always -> JsonPrimitive(true)
+    }
 
     /** The kinds of tabs search shows, as a list of their names; kinds this version doesn't know are left out */
     private fun searchTabTypes() = PortableSetting(

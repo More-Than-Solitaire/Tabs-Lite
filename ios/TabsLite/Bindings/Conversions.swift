@@ -670,7 +670,7 @@ extension SharedStubs.TabUiState {
         }
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
-        immersiveMode = state.immersiveMode
+        immersiveMode = state.immersiveMode.sameCase(in: SharedStubs.ImmersiveMode.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         pageTurnerNeedsPro = state.pageTurnerNeedsPro
 

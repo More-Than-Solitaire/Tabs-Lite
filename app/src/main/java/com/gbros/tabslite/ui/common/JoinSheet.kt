@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -90,6 +91,7 @@ fun JoinSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        KeepSystemBarsHidden()
         JoinSheetContent(state, onNameChange, onJoin, onSignIn)
     }
 }

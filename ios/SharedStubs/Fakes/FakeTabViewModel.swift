@@ -136,7 +136,7 @@ public final class FakeTabViewModel: TabViewModeling {
         }
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
-        state.immersiveMode = store.hasPro && settings.immersiveMode
+        state.immersiveMode = settings.immersiveMode(isPlus: store.hasPro)
         state.pageTurnerMode = store.hasPro ? settings.pageTurnerMode : .off
         state.pageTurnerNeedsPro = !store.hasPro && store.proAvailable && settings.pageTurnerMode != .off
 
@@ -483,7 +483,6 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public func onFontStyleChange(style: FontStyle) { store.settings.fontStyle = style }
     public func onViewModeChange(mode: TabViewMode) { store.settings.viewMode = mode }
-    public func onImmersiveModeChange(immersive: Bool) { if store.hasPro { store.settings.immersiveMode = immersive } }
 
     public func onInstrumentSelected(instrument: Instrument) {
         guard !instrument.isPlus || store.hasPro else { return }

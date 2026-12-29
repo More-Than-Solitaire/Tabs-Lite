@@ -79,6 +79,7 @@ import com.gbros.tabslite.ui.search.songVersionScreen
 import com.gbros.tabslite.ui.settings.advancedSettingsScreen
 import com.gbros.tabslite.ui.settings.navigateToAdvancedSettings
 import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
+import com.gbros.tabslite.ui.tab.enterUnderTab
 import com.gbros.tabslite.ui.tab.navigateToTab
 import com.gbros.tabslite.ui.tab.swapToPlaylistEntry
 import com.gbros.tabslite.ui.tab.swapToTab
@@ -227,6 +228,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         startDestination = HomeRoute,
         enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
         exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+        popEnterTransition = { enterUnderTab() },
         // the bar is above the system's navigation bar then, so the screens needn't be
         modifier = Modifier.weight(1f).then(
             if (showCastBar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier

@@ -55,7 +55,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `autoscrollSpeed` | the slider's position, 0 to 1 |
 | `autoscrollMode` | `timed`, `followChords` (needs an account) |
 | `autoscrollButtonOpacity` | 0 to 1 (Pro) |
-| `immersiveMode` | true or false (Pro) |
+| `immersiveMode` | true (always, Pro), false (never) or `whileAutoscrolling`, which apps up to 5.2.0 skip |
 | `volumeKeysSetSpeed` | true or false |
 | `keepPlayHistory` | true or false |
 | `pageTurner` | `off`, `autoscroll`, `page` (Pro), `line` (Pro) |

@@ -2,7 +2,12 @@ package com.gbros.tabslite.ui.tab
 
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.common.TabPlace
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -18,6 +23,7 @@ import com.gbros.tabslite.ui.search.navigateToArtistSongs
 import com.gbros.tabslite.ui.search.navigateToSearch
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +77,25 @@ class TabNavigationTest {
             else -> null
         }
     }.reversed()
+
+    @Test
+    fun goingBackFromATabSlidesItOffTheScreenUnderIt() {
+        compose.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = HomeRoute, popEnterTransition = { enterUnderTab() }) {
+                composable<HomeRoute> { Box(Modifier.fillMaxSize().testTag("home")) }
+                composable<TabRoute>(popExitTransition = { slideOffScreen() }) { Box(Modifier.fillMaxSize().testTag("tab")) }
+            }
+        }
+        go { navigateToTab("t1", TabSource.SEARCH) }
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { nav.popBackStack() }
+        compose.mainClock.advanceTimeBy(150)
+
+        assertEquals(0f, compose.onNodeWithTag("home").fetchSemanticsNode().positionInRoot.x)
+        assertTrue(compose.onNodeWithTag("tab").fetchSemanticsNode().positionInRoot.x > 0f)
+    }
 
     @Test
     fun aPlaylistSongOpenedFromSearchKeepsTheScreensOpenedSinceTheLastOne() {

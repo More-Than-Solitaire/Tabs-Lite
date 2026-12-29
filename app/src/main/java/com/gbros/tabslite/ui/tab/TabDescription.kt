@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,8 +47,8 @@ fun TabDescription(text: String, key: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .windowInsetsPadding(
                 WindowInsets(
-                    left = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(LayoutDirection.Ltr),
-                    right = WindowInsets.safeContent.asPaddingValues().calculateEndPadding(LayoutDirection.Ltr),
+                    left = TabInsets.safeDrawing.asPaddingValues().calculateStartPadding(LayoutDirection.Ltr),
+                    right = TabInsets.safeContent.asPaddingValues().calculateEndPadding(LayoutDirection.Ltr),
                 ),
             )
             .fillMaxWidth()
