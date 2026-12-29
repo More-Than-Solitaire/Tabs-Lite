@@ -11,6 +11,7 @@
  *   every string, and frets that get narrower (10 to 8) are padded so the column keeps its width.
  */
 import { TAB_END, TAB_START } from './markup';
+import { mod12 } from './noteNames';
 
 /** A string name at the start of a line, followed by a space, bar or colon */
 const STRING_NAME = /^\s*[A-Ga-g][#b]?(?=[\s|:])/;
@@ -165,17 +166,27 @@ function transposeStave(stave: TabLine[], shift: number): string[] {
   });
 }
 
+/** How many frets `transposeTablature` moves `lines` by, or null if they have no fret numbers. */
+function shiftOf(lines: (TabLine | null)[], halfSteps: number): number | null {
+  const semitones = mod12(halfSteps);
+  const frets = lines.flatMap((l) => (l ? l.frets.map((f) => fretValue(l, f)) : []));
+  if (frets.length === 0) return null;
+  return semitones > 6 && Math.min(...frets) >= 12 - semitones ? semitones - 12 : semitones;
+}
+
+/** How many frets `transposeTablature` moves the tablature in `content` by; `halfSteps` itself if it has none. */
+export function tablatureShift(content: string, halfSteps: number): number {
+  return shiftOf(content.split('\n').map(parseLine), halfSteps) ?? halfSteps;
+}
+
 /** Moves the fret numbers in every stave of tablature in `content` by `halfSteps`. */
 export function transposeTablature(content: string, halfSteps: number): string {
-  const semitones = ((halfSteps % 12) + 12) % 12;
-  if (semitones === 0) return content;
+  if (mod12(halfSteps) === 0) return content;
 
   const lines = content.split('\n');
   const tabLines = lines.map(parseLine);
-  const frets = tabLines.flatMap((l) => (l ? l.frets.map((f) => fretValue(l, f)) : []));
-  if (frets.length === 0) return content;
-  const lowestFret = Math.min(...frets);
-  const shift = semitones > 6 && lowestFret >= 12 - semitones ? semitones - 12 : semitones;
+  const shift = shiftOf(tabLines, halfSteps);
+  if (shift === null) return content;
 
   const result: string[] = [];
   let i = 0;

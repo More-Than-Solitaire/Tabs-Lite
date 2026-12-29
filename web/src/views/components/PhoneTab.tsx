@@ -56,6 +56,8 @@ export function PhoneTab({
   facts,
   ratingText,
   status,
+  keyPicker,
+  onKeyCalculator,
   versionPicker,
   isPlus,
   actions,
@@ -90,6 +92,10 @@ export function PhoneTab({
   ratingText: string | null;
   /** Whether it's private or waiting for review, and what moderators answered */
   status: ComponentChildren;
+  /** Shows the key and capo and chooses another key, or null for a tab without chords */
+  keyPicker: ComponentChildren;
+  /** Opens the key calculator, or null for a tab without a key or chords */
+  onKeyCalculator: (() => void) | null;
   /** Switches to the song's other versions, or null without Pro */
   versionPicker: ComponentChildren;
   isPlus: boolean;
@@ -136,7 +142,7 @@ export function PhoneTab({
     close();
     action();
   };
-  const meta = [facts.type, facts.capo, facts.key && `Key ${facts.key}`, ratingText].filter(Boolean).join(' · ');
+  const meta = [facts.type, !keyPicker && facts.capo, !keyPicker && facts.key && `Key ${facts.key}`, ratingText].filter(Boolean).join(' · ');
 
   const playlistLink = (step: 'previous' | 'next') => {
     const href = place?.[step];
@@ -218,6 +224,7 @@ export function PhoneTab({
           <span>{meta}</span>
           <Icon name="down" />
         </button>
+        {keyPicker}
         <div class="tab-key">
           {transposeControl}
           {versionPicker}
@@ -259,6 +266,11 @@ export function PhoneTab({
             <MenuRow item="share" icon="share" onClick={closeAnd(actions.share)}>
               Share
             </MenuRow>
+            {onKeyCalculator && (
+              <MenuRow item="key_calculator" icon="calculator" onClick={closeAnd(onKeyCalculator)}>
+                Key calculator
+              </MenuRow>
+            )}
             <MenuRow item="text_and_layout" icon="textSize" onClick={() => setSheet('text')}>
               {chords ? 'Text and chords' : 'Text size'}
             </MenuRow>

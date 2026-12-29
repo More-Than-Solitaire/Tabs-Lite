@@ -87,5 +87,12 @@ class KeyChoicesTest {
     }
 
     @Test
+    fun aGermanHIsCountedAsB() {
+        val keys = choices("E A H")!!
+        assertEquals(listOf("E", "A", "B"), keys.written.chords)
+        assertEquals(listOf("B"), keys.written.harderChords)
+    }
+
+    @Test
     fun aTabWithoutChordsHasNoKeys() = assertNull(KeyChoices.of("{ch:N.C.}la la", "C", 0, 0, useFlats = false, simplify = null))
 }
