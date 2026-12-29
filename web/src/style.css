@@ -5495,9 +5495,8 @@ fieldset.card legend {
   }
 
   /* only a few lines and the buttons fit above the keyboard */
-  .note-editor textarea {
-    min-height: 3.25rem;
-    max-height: 3.25rem;
+  .note-editor {
+    --note-height: 3.25rem;
   }
 
   /* over the end of the tab's own column, so it's clear of the chords beside it */
@@ -6165,6 +6164,12 @@ fieldset.card legend {
 
   .phone-tab .tab-status {
     margin: 0 0 0.5rem;
+  }
+
+  /* the box and its buttons fit between the top bar and the keyboard */
+  .note-editor textarea {
+    min-height: var(--note-height, 4.5rem);
+    max-height: var(--note-height, 8rem);
   }
 
   .tab-note-card {
