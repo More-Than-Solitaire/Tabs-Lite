@@ -48,11 +48,6 @@ struct RootView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .overlay(alignment: .top) {
-            if LaunchArguments.current.logsKeys {
-                Text(KeyLog.shared.lines.joined(separator: "; ")).font(.system(size: 6)).allowsHitTesting(false).accessibilityIdentifier("key-log")
-            }
-        }
         .background {
             KeyHolder(trigger: router.shownScreen, yields: true, isActive: !router.showsTab) { key in
                 // a sheet or menu over the screen closes by itself, and what's under it stays

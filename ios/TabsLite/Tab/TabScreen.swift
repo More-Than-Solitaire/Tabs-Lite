@@ -256,7 +256,7 @@ struct TabScreen: View {
             usesKeyboard = true
             return .ignored
         }
-        .onKeyPress(.escape) {
+        .onKeyPress(keys: HeldKey.escapeKeys) { _ in
             router.escape()
             return .handled
         }

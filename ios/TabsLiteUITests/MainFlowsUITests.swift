@@ -107,41 +107,42 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
     }
 
-    /// What held the keyboard and the keys it got (`KeyLog`), to say why a key did nothing
-    private var keyLog: String {
-        let log = app.staticTexts["key-log"].firstMatch
-        return log.exists ? log.label : "nothing logged"
-    }
+    /// Presses Esc in an app launched with `-backquoteIsEscape`, as the simulator doesn't pass on the real one
+    private func pressEscape() { app.typeKey("`", modifierFlags: []) }
 
+    /// Picking songs, ⌘A takes all of them and Esc stops
     func testAKeyboardPicksSongs() {
-        launch("-logKeys", "-tab", "favorites")
+        launch("-backquoteIsEscape", "-tab", "favorites")
         app.buttons["Edit"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
+        // the simulator can lose a shortcut that's the first key an app gets, so type one that does nothing here
+        app.typeKey("7", modifierFlags: [])
         app.typeKey("a", modifierFlags: .command)
         let selected = text(containing: " selected")
-        XCTAssertTrue(selected.waitForExistence(timeout: Self.wait), keyLog)
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(selected.waitForNonExistence(timeout: Self.wait), keyLog)
-        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait), keyLog)
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.wait))
+        keepScreenshot("all-songs-selected")
+        pressEscape()
+        waitUntilGone(selected)
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait))
     }
 
     func testEscapeGoesBackFromAPlaylist() {
-        launch("-logKeys", "-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        launch("-backquoteIsEscape", "-tab", "playlists", "-route", "tabslite://myplaylist/1")
         let edit = app.buttons["Edit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(edit.waitForNonExistence(timeout: Self.wait), keyLog)
+        pressEscape()
+        waitUntilGone(edit)
     }
 
     /// Esc closes a tab, whose page turner has the keyboard
     func testEscapeClosesATab() throws {
         // on an iPad the tab is beside the list
         try XCTSkipIf(isPad)
-        launch("-logKeys", "-tab", "favorites", "-route", "tabslite://tab/sample-amazing-grace")
+        launch("-backquoteIsEscape", "-tab", "favorites", "-route", "tabslite://tab/sample-amazing-grace")
         let simplify = app.buttons["Simplify"].firstMatch
         XCTAssertTrue(simplify.waitForExistence(timeout: Self.wait))
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(simplify.waitForNonExistence(timeout: Self.wait), keyLog)
+        pressEscape()
+        waitUntilGone(simplify)
     }
 
     /// The menu's view modes leave out the chords, and say which one is chosen

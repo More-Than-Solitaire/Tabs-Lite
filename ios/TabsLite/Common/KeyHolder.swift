@@ -9,11 +9,16 @@ enum HeldKey {
     /// Either Delete key
     case delete
 
+    /// The keys that are Esc for SwiftUI's `onKeyPress`. The simulator never passes a UI test's Esc on to the app, so tests type a
+    /// backquote for it.
+    static let escapeKeys: Set<KeyEquivalent> = LaunchArguments.current.backquoteIsEscape ? [.escape, "`"] : [.escape]
+
     /// The one a key on a keyboard is, or nil
     init?(code: UIKeyboardHIDUsage, modifiers: UIKeyModifierFlags) {
         let held = modifiers.intersection([.command, .control, .alternate, .shift])
         switch code {
         case .keyboardEscape where held.isEmpty: self = .escape
+        case .keyboardGraveAccentAndTilde where held.isEmpty && LaunchArguments.current.backquoteIsEscape: self = .escape
         case .keyboardA where held == .command: self = .selectAll
         case .keyboardDeleteOrBackspace where held.isEmpty, .keyboardDeleteForward where held.isEmpty: self = .delete
         default: return nil
@@ -87,9 +92,7 @@ struct KeyHolder: UIViewRepresentable {
             let holder = UIResponder.current
             if holder is any UITextInput || (yields && holder is any HoldsKeyboard) { return }
             previous = holder as? UIView
-            let took = becomeFirstResponder()
-            hasHeld = took || hasHeld
-            KeyLog.shared.add("\(yields ? "root" : "screen") took it from \(holder.map { String(describing: type(of: $0)) } ?? "nothing"): \(took)")
+            hasHeld = becomeFirstResponder() || hasHeld
         }
 
         /// Whether no dialog or sheet is over this, which has its own use for the keyboard
@@ -103,7 +106,6 @@ struct KeyHolder: UIViewRepresentable {
         /// A list that starts or stops editing takes the keyboard from everything in the window, so take it back
         override func resignFirstResponder() -> Bool {
             let resigned = super.resignFirstResponder()
-            KeyLog.shared.add("\(yields ? "root" : "screen") let go: \(resigned)")
             if resigned && window != nil { takeKeyboard() }
             return resigned
         }
@@ -118,32 +120,14 @@ struct KeyHolder: UIViewRepresentable {
         }
 
         /// ⌘A when it comes from the system's Edit menu
-        override func selectAll(_ sender: Any?) {
-            KeyLog.shared.add("select all")
-            _ = onKey(.selectAll)
-        }
+        override func selectAll(_ sender: Any?) { _ = onKey(.selectAll) }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
             for key in presses.compactMap(\.key) {
-                KeyLog.shared.add("\(yields ? "root" : "screen") key \(key.keyCode.rawValue) with \(key.modifierFlags.rawValue)")
                 if let held = HeldKey(code: key.keyCode, modifiers: key.modifierFlags), onKey(held) { return }
             }
             super.pressesBegan(presses, with: event)
         }
-    }
-}
-
-/// What `KeyHolder`s did, for UI tests to say when a key does nothing; kept only with the `-logKeys` launch argument
-@Observable final class KeyLog {
-    static let shared = KeyLog()
-    /// What happened, oldest first
-    private(set) var lines: [String] = []
-
-    /// Adds `line`, if this run keeps the log
-    func add(_ line: String) {
-        guard LaunchArguments.current.logsKeys else { return }
-        // not during the view update this can be called in
-        DispatchQueue.main.async { self.lines.append(line) }
     }
 }
 

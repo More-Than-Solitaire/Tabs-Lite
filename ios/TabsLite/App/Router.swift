@@ -205,7 +205,6 @@ final class Router {
 
     /// Esc was pressed on a keyboard: closes what's open, or goes back a screen
     func escape() {
-        KeyLog.shared.add("escape, with \(escapeActions.count) actions")
         if showingSettings {
             if settingsPath.isEmpty { showingSettings = false } else { settingsPath.removeLast() }
         } else if let action = escapeActions.last?.action {
