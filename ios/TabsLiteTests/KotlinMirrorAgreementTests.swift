@@ -194,7 +194,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
             events: places.enumerated().map { index, place in
                 Shared.ChordEvent(
                     index: Int32(index), blockIndex: Int32(place.0), charOffset: Int32(place.1), name: "G",
-                    root: 7, pitchClasses: [KotlinInt(int: 7)], line: Int32(place.0)
+                    root: 7, bass: nil, pitchClasses: [KotlinInt(int: 7)], line: Int32(place.0)
                 )
             },
             sectionStarts: []
