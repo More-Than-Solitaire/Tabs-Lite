@@ -212,6 +212,7 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func removeFavorite(entry: SharedStubs.PlaylistEntry) { kotlin.removeFavorite(entry: entry.kotlin) }
     // it only throws when the refresh indicator is cancelled; the fetch itself carries on
     func refreshPopular() async { try? await kotlin.refreshPopular() }
+    func loadMorePopular() { kotlin.loadMorePopular() }
     func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
     func clearSongSelection() { kotlin.clearSongSelection() }
     func createPlaylistForSelectedSongs(title: String, description: String) { kotlin.createPlaylistForSelectedSongs(title: title, description: description) }

@@ -43,6 +43,18 @@ public struct SongSelectionUiState: Hashable, Sendable {
 
 // MARK: - Home
 
+/// `ui.home.MoreSongsUiState`: the songs that can still be fetched for the end of a list
+public struct MoreSongsUiState: Hashable, Sendable {
+    /// `.notStarted` until they're being fetched, or that failed
+    public var loadingState: LoadingState = .notStarted
+    /// Whether to fetch them at the end of the list, rather than with a button there
+    public var loadsAtEnd = true
+    public init(loadingState: LoadingState = .notStarted, loadsAtEnd: Bool = true) {
+        self.loadingState = loadingState
+        self.loadsAtEnd = loadsAtEnd
+    }
+}
+
 /// `ui.home.SongListUiState`: Favorites or Popular
 public struct SongListUiState: Hashable, Sendable {
     public var songs: [PlaylistTab] = []
@@ -55,9 +67,11 @@ public struct SongListUiState: Hashable, Sendable {
     public var timesPlayed: [String: Int]?
     /// What the songs are filtered by, or nil while the filter is closed
     public var filter: SongFilterUiState?
+    /// What can still be fetched, which only Popular has, or nil if that's nothing
+    public var more: MoreSongsUiState?
     public init(
         songs: [PlaylistTab] = [], sortBy: SortBy = .dateAdded, sortOptions: [SortBy] = SortBy.forPopular, lastPlayed: [String: Date]? = nil,
-        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil
+        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil
     ) {
         self.songs = songs
         self.sortBy = sortBy
@@ -65,6 +79,7 @@ public struct SongListUiState: Hashable, Sendable {
         self.lastPlayed = lastPlayed
         self.timesPlayed = timesPlayed
         self.filter = filter
+        self.more = more
     }
 }
 

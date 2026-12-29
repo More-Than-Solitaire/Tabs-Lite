@@ -92,6 +92,7 @@ import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.common.SongSelectionRemoveDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
+import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.TabListDetail
 import com.gbros.tabslite.ui.common.TabPane
@@ -181,6 +182,7 @@ fun NavGraphBuilder.homeScreen(
                     onClear = viewModel::clearFavoritesFilter,
                 ),
                 onSortPopular = viewModel::sortPopular,
+                onLoadMorePopular = viewModel::loadMorePopular,
                 onSortPlaylists = viewModel::sortPlaylists,
                 onSearchPlaylists = viewModel::searchPlaylists,
                 onCreatePlaylist = viewModel::createPlaylist,
@@ -248,6 +250,8 @@ class HomeActions(
     val favoritesFilter: SongFilterActions = SongFilterActions(),
     /** The user picked how to sort Popular */
     val onSortPopular: (SortBy) -> Unit = {},
+    /** The user got to the end of Popular, or asked for more songs there */
+    val onLoadMorePopular: () -> Unit = {},
     /** The user picked how to sort the playlists */
     val onSortPlaylists: (PlaylistsSortBy) -> Unit = {},
     /** The user changed the text the playlists are filtered by */
@@ -560,6 +564,8 @@ private fun HomePageContent(
             songs = state.popular.songs,
             isLoading = state.popular.isLoading,
             emptyListText = stringResource(R.string.empty_popular),
+            footer = state.popular.more?.let { more -> { MoreSongs(more, onLoadMore = actions.onLoadMorePopular) } },
+            onNearEnd = actions.onLoadMorePopular.takeIf { state.popular.more?.let { it.loadsAtEnd && it.loadingState is LoadingState.NotStarted } == true },
             onNavigateToTab = { navigation.toTab(it, TabSource.POPULAR) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,

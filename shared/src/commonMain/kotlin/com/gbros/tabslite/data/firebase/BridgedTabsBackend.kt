@@ -63,7 +63,7 @@ class BridgedTabsBackend internal constructor(
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType =
         tabsLiteSearch.search(title, artistId, page, types)
 
-    override suspend fun fetchTopTabs(): List<Tab> = tabsLiteSearch.fetchTopTabs()
+    override suspend fun fetchTopTabs(page: Int): SearchRequestType = tabsLiteSearch.fetchTopTabs(page)
 
     override suspend fun recordTabView(songId: String) = views.add(songId)
 

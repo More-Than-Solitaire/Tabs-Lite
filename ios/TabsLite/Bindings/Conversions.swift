@@ -362,8 +362,15 @@ extension SharedStubs.SongListUiState {
             sortOptions: state.sortOptions.map { $0.sameCase(in: SharedStubs.SortBy.self) },
             lastPlayed: state.lastPlayed.map { played in played.mapValues { Date(timeIntervalSince1970: Double($0.int64Value) / 1000) } },
             timesPlayed: state.timesPlayed.map { times in times.mapValues { $0.intValue } },
-            filter: state.filter.map(SharedStubs.SongFilterUiState.init)
+            filter: state.filter.map(SharedStubs.SongFilterUiState.init),
+            more: state.more.map(SharedStubs.MoreSongsUiState.init)
         )
+    }
+}
+
+extension SharedStubs.MoreSongsUiState {
+    init(_ more: Shared.MoreSongsUiState) {
+        self.init(loadingState: SharedStubs.LoadingState(more.loadingState), loadsAtEnd: more.loadsAtEnd)
     }
 }
 

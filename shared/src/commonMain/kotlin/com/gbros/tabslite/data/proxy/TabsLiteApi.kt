@@ -91,12 +91,17 @@ internal class TabsLiteApi(
     }
 
     /**
-     * The most viewed songs with versions of [kinds], most popular first, each with those versions; throws
+     * Page [page] (1-based) of the most viewed songs with versions of [kinds], most popular first, each with those versions; throws
      * [IllegalArgumentException] if the answer can't be read
      */
-    suspend fun top(kinds: Set<TabType>): List<List<Tab>> {
+    suspend fun top(kinds: Set<TabType>, page: Int): SearchRequestType {
         require(kinds.isNotEmpty()) { "Popular needs at least one tab type" }
-        return SearchRequestType.songsFromFields(get(url(listOf("top"), "kinds" to kindsParameter(kinds))).documents("songs"))
+        val parameters = buildList {
+            add("kinds" to kindsParameter(kinds))
+            // left out for the first, so the CDN answers it from the same cache as older app versions
+            if (page > 1) add("page" to page.toString())
+        }
+        return SearchRequestType.fromFields(get(url(listOf("top"), *parameters.toTypedArray())))
     }
 
     /** Counts one anonymous view of each song in [songIds] (1 to [MAX_VIEWS_PER_REQUEST], repeats allowed) */
