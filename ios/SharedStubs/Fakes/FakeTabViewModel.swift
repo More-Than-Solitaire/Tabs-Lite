@@ -28,7 +28,7 @@ public final class FakeTabViewModel: TabViewModeling {
 
     /// Open a tab by ID
     public convenience init(store: FakeStore = .shared, tabId: String, openedWithInvite: Bool = false, pdf: TabPdfRenderer? = nil) {
-        self.init(store: store, tabId: TabLink.normalizeTabId(tabId), entryId: nil, transpose: 0, pdf: pdf)
+        self.init(store: store, tabId: tabId, entryId: nil, transpose: 0, pdf: pdf)
         self.openedWithInvite = openedWithInvite
     }
 

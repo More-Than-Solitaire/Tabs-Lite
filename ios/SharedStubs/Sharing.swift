@@ -43,22 +43,6 @@ public enum SharingRules {
 
     public static let maxNameLength = 100
 
-    /// Whether `text` has the shape of an invite secret: 32 bytes, base64url without padding
-    public static func isSecret(_ text: String) -> Bool {
-        text.count == 43 && text.unicodeScalars.allSatisfy { scalar in
-            scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar) || scalar == "-" || scalar == "_")
-        }
-    }
-
-    /// The `invite` secret in a tab or playlist link's query, if it has one that looks right
-    public static func inviteSecret(in url: URL) -> String? {
-        URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?
-            .first { $0.name == "invite" }?
-            .value
-            .flatMap { isSecret($0) ? $0 : nil }
-    }
-
     /// The link that opens `target` `id` with the invite `secret`
     public static func inviteLink(target: Target, id: String, secret: String) -> String {
         let encodedId = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
