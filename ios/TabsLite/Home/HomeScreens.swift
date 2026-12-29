@@ -94,7 +94,9 @@ struct SongListScreen: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if filter != nil { FindInFavoritesField(text: $findText, focused: $finding, onClose: viewModel.closeFavoritesFilter) }
+            if filter != nil {
+                FindField(hint: L.s("favorites_find_hint"), text: $findText, focused: $finding, onClose: viewModel.closeFavoritesFilter)
+            }
         }
         // above the keyboard while it's open, and otherwise above the tab bar
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -122,9 +124,7 @@ struct SongListScreen: View {
                     list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
                 }
                 if list == .favorites && (filter != nil || !songList.songs.isEmpty) {
-                    Button { filter == nil ? viewModel.openFavoritesFilter() : viewModel.closeFavoritesFilter() } label: {
-                        Label(L.s("action_filter"), systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                    }
+                    FilterButton(isOpen: filter != nil) { filter == nil ? viewModel.openFavoritesFilter() : viewModel.closeFavoritesFilter() }
                 }
                 EditButton()
             }
@@ -258,6 +258,18 @@ private extension View {
     }
 }
 
+/// The toolbar's button that opens and closes the filter of Favorites or Playlists, filled in while it's open
+private struct FilterButton: View {
+    let isOpen: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            Label(L.s("action_filter"), systemImage: isOpen ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+    }
+}
+
 /// The end of Popular while there are more songs: that they're loading or couldn't be, or a button to load them
 struct MoreSongsRow: View {
     let more: MoreSongsUiState
@@ -319,8 +331,16 @@ struct PlaylistsScreen: View {
     @State private var deleting: Playlist?
     /// The saved search the user is asked about deleting, or nil
     @State private var deletingSearch: SavedSearchDetails?
+    /// Whether the field that finds playlists is open
+    @State private var filtering = false
+    /// What's typed in that field
+    @State private var findText = ""
+    /// Whether that field has the keyboard
+    @FocusState private var finding: Bool
 
     private var state: HomeUiState { viewModel.state }
+    /// Whether there's anything to filter. Not one saved search alone, which is the Recently played everyone starts with.
+    private var canFilter: Bool { state.playlistCount > 0 || state.savedSearchCount > 1 }
 
     var body: some View {
         List {
@@ -344,8 +364,22 @@ struct PlaylistsScreen: View {
         }
         .readableWidth(listMaxWidth)
         .overlay {
-            if state.playlistItems.isEmpty {
+            if state.playlistItems.isEmpty && state.playlistCount + state.savedSearchCount > 0 {
+                ContentUnavailableView(L.s("playlist_search_no_results"), systemImage: "magnifyingglass")
+            } else if state.playlistItems.isEmpty {
                 ContentUnavailableView(L.s("title_playlists_page"), systemImage: "music.note.list", description: Text(L.s("playlist_empty_description")))
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if filtering { FindField(hint: L.s("playlist_search_label"), text: $findText, focused: $finding, onClose: closeFilter) }
+        }
+        .onChange(of: filtering) { _, open in finding = open }
+        .onChange(of: findText) { _, text in viewModel.searchPlaylists(query: text) }
+        .onAppear {
+            // the ViewModel outlives this view (an iPad window made narrower rebuilds it), and would go on filtering with no field
+            if !filtering && !state.playlistQuery.isEmpty {
+                findText = state.playlistQuery
+                filtering = true
             }
         }
         .navigationTitle(L.s("title_playlists_page"))
@@ -353,6 +387,9 @@ struct PlaylistsScreen: View {
             ToolbarItem(placement: .topBarLeading) { SettingsButton() }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 SortMenu(options: PlaylistsSortBy.allCases, selected: state.playlistsSortBy, label: \.label) { viewModel.sortPlaylists(sortBy: $0) }
+                if filtering || canFilter {
+                    FilterButton(isOpen: filtering) { filtering ? closeFilter() : (filtering = true) }
+                }
                 Button { creating = true } label: {
                     Label(L.s("app_action_description_create_playlist"), systemImage: "plus")
                 }
@@ -374,6 +411,12 @@ struct PlaylistsScreen: View {
         .userMessage(router.selectedTab == .playlists && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown) {
             viewModel.onUserMessageAction(action: $0)
         }
+    }
+
+    /// Closes the field, which shows every playlist again
+    private func closeFilter() {
+        findText = ""
+        filtering = false
     }
 
     private func row(_ details: SavedSearchDetails) -> some View {

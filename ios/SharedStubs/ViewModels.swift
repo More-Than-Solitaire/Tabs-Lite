@@ -52,6 +52,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func onFavoritesTextButtonUsed(button: SearchTextButton)
     func sortPopular(sortBy: SortBy)
     func sortPlaylists(sortBy: PlaylistsSortBy)
+    /// Show only the playlists and saved searches with every word of `query`; all of them if it's blank
+    func searchPlaylists(query: String)
     func createPlaylist(title: String, description: String)
     func deletePlaylist(playlistId: Int)
     /// Delete a saved search, which `HomeUiState.userMessage` then offers to undo
