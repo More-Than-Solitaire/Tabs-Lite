@@ -200,6 +200,9 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
 
     //#region AccountAuth
 
+    /** What emailing a sign-in link fails with, or null if it works */
+    var emailFailure: Exception? = null
+
     override val currentUser: StateFlow<AccountUser?> = signedIn.asStateFlow()
 
     override suspend fun signInWithGoogleIdToken(idToken: String) {
@@ -207,13 +210,15 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
         signedIn.value = AccountUser(uid = "google-$email", email = email)
     }
 
-    override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) {}
+    override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) {
+        emailFailure?.let { throw it }
+    }
 
     override fun isSignInWithEmailLink(link: String): Boolean = link.startsWith(EMAIL_LINK_PREFIX)
 
     override suspend fun signInWithEmailLink(email: String, link: String) {
         if (linksExpired) throw AccountAuth.LinkUnusableException("The link has expired")
-        require(link == EMAIL_LINK_PREFIX + email) { "The email address doesn't match the sign-in link" }
+        if (link != EMAIL_LINK_PREFIX + email) throw AccountAuth.InvalidEmailException()
         signedIn.value = AccountUser(uid = "email-$email", email = email)
     }
 

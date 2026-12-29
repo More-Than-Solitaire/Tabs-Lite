@@ -195,7 +195,7 @@ class HomeActivity : FragmentActivity() {
                 // the navigation graph opens the account screen, which asks for the address
                 AccountRepository.EmailLinkResult.NeedsEmail -> return@launch
                 is AccountRepository.EmailLinkResult.Failed ->
-                    app.getString(R.string.account_email_sign_in_failed, result.error.details ?: app.getString(result.error.message.stringRes()))
+                    app.getString(R.string.account_email_sign_in_failed, app.getString(result.error.stringRes()))
             }
             withContext(Dispatchers.Main) { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
         }

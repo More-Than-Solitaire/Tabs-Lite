@@ -193,18 +193,6 @@
         }
       }
     },
-    "account_error": {
-      "comment": "Generic error shown on the account screen. %1$@ is the error details",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Something went wrong: %1$@"
-          }
-        }
-      }
-    },
     "account_free_prompt": {
       "comment": "Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need",
       "extractionState": "manual",
@@ -6277,6 +6265,18 @@
         }
       }
     },
+    "message_account_delete_failed": {
+      "comment": "Shown on the account screen when deleting the account failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't delete your account. Try again."
+          }
+        }
+      }
+    },
     "message_add_to_playlist_failed": {
       "comment": "Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$@ is the playlist's title",
       "extractionState": "manual",
@@ -6615,6 +6615,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Draft deleted"
+          }
+        }
+      }
+    },
+    "message_email_invalid": {
+      "comment": "Shown on the account screen when a sign-in link couldn't be emailed because the address isn't valid",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't a valid email address."
           }
         }
       }
@@ -8023,6 +8035,54 @@
         }
       }
     },
+    "message_sign_in_email_failed": {
+      "comment": "Shown on the account screen when the email with a sign-in link couldn't be sent",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send the email. Try again."
+          }
+        }
+      }
+    },
+    "message_sign_in_failed": {
+      "comment": "Shown when signing in didn't work, sometimes after “Couldn't sign in:”",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong. Try again."
+          }
+        }
+      }
+    },
+    "message_sign_in_link_expired": {
+      "comment": "Shown when an emailed sign-in link is too old or was used before, sometimes after “Couldn't sign in:”",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This sign-in link has expired or was already used. Ask for a new one."
+          }
+        }
+      }
+    },
+    "message_sign_in_link_other_address": {
+      "comment": "Shown when the address the user entered to finish signing in isn't the one the link was emailed to",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sign-in link was sent to a different email address."
+          }
+        }
+      }
+    },
     "message_sign_in_link_used": {
       "comment": "Shown on the account screen when an emailed sign-in link can't be used again",
       "extractionState": "manual",
@@ -8631,6 +8691,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "You have too many tags to add all of these"
+          }
+        }
+      }
+    },
+    "message_too_many_attempts": {
+      "comment": "Shown on the account screen when the device tried to sign in too many times",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many attempts. Wait a while, then try again."
           }
         }
       }

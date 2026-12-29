@@ -1,6 +1,5 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ProPlan
@@ -63,7 +62,7 @@ class AccountTest {
         screen.addPasskey()
         assertEquals(listOf("Test Phone"), screen.state.shown().passkeys?.map { it.name })
         screen.addPasskey()
-        assertEquals(AccountError(Message.PasskeyAlreadyAdded), screen.state.shown().error)
+        assertEquals(Message.PasskeyAlreadyAdded, screen.state.shown().error)
         assertEquals(1, screen.state.shown().passkeys?.size)
 
         screen.signOut()
@@ -86,7 +85,7 @@ class AccountTest {
 
         screen.addPasskey()
 
-        assertEquals(AccountError(Message.PasskeyNeedsScreenLock), screen.state.shown().error)
+        assertEquals(Message.PasskeyNeedsScreenLock, screen.state.shown().error)
         assertEquals(emptyList<Any>(), screen.state.shown().passkeys)
     }
 
@@ -106,7 +105,7 @@ class AccountTest {
         screen.signInWithPasskey()
 
         assertFalse(screen.state.shown().isSignedIn)
-        assertEquals(AccountError(Message.PasskeyNotWorking), screen.state.shown().error)
+        assertEquals(Message.PasskeyNotWorking, screen.state.shown().error)
     }
 
     @Test
@@ -114,7 +113,7 @@ class AccountTest {
         val screen = newAccountScreen()
 
         screen.signInWithPasskey()
-        assertEquals(AccountError(Message.PasskeyNotFound), screen.state.shown().error)
+        assertEquals(Message.PasskeyNotFound, screen.state.shown().error)
 
         devicePasskeys.userCancels = true
         screen.signInWithPasskey()
@@ -130,7 +129,7 @@ class AccountTest {
 
         screen.addPasskey()
 
-        assertEquals(AccountError(Message.PasskeySignInAgain), screen.state.shown().error)
+        assertEquals(Message.PasskeySignInAgain, screen.state.shown().error)
         assertEquals(emptyList<String>(), devicePasskeys.saved)
     }
 
@@ -181,7 +180,7 @@ class AccountTest {
 
         val state = screen.state.shown()
         assertFalse(state.isSignedIn)
-        assertEquals(AccountError(Message.GoogleSignInNoAccount), state.error)
+        assertEquals(Message.GoogleSignInNoAccount, state.error)
     }
 
     @Test

@@ -71,6 +71,12 @@ interface AuthBridge {
 /** Firebase Auth's codes for a sign-in link that has expired, and for one that's used or broken, as the iOS bridge names them */
 private val LINK_UNUSABLE_CODES = setOf("AUTH_17029", "AUTH_17030")
 
+/** Firebase Auth's code on iOS for something that isn't an email address, or not the one a link was sent to */
+private const val INVALID_EMAIL_CODE = "AUTH_17008"
+
+/** Firebase Auth's code on iOS for too many attempts from this device */
+private const val TOO_MANY_REQUESTS_CODE = "AUTH_17010"
+
 /** [AccountAuth] over [AuthBridge] */
 class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
     /** The signed-in user, kept up to date by the bridge's listener */
@@ -92,19 +98,27 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
 
     override suspend fun signInWithAppleIdToken(idToken: String, rawNonce: String) = await { bridge.signInWithApple(idToken, rawNonce, it) }
 
-    override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) = await { bridge.sendSignInLinkToEmail(email, continueUrl, it) }
+    override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) = awaitEmail { bridge.sendSignInLinkToEmail(email, continueUrl, it) }
 
     override suspend fun signInWithCustomToken(token: String) = await { bridge.signInWithCustomToken(token, it) }
 
     override fun isSignInWithEmailLink(link: String): Boolean = bridge.isSignInWithEmailLink(link)
 
-    override suspend fun signInWithEmailLink(email: String, link: String) = try {
-        await { bridge.signInWithEmailLink(email, link, it) }
-    } catch (ex: FirebaseBridgeException) {
-        throw if (ex.code in LINK_UNUSABLE_CODES) AccountAuth.LinkUnusableException(ex.message, ex) else ex
-    }
+    override suspend fun signInWithEmailLink(email: String, link: String) = awaitEmail { bridge.signInWithEmailLink(email, link, it) }
 
     override fun signOut() = bridge.signOut()
+
+    /** [await] for signing in by email, throwing [AccountAuth]'s own exceptions for the failures it has one for */
+    private suspend fun awaitEmail(start: (AuthCallback) -> Unit) = try {
+        await(start)
+    } catch (ex: FirebaseBridgeException) {
+        throw when (ex.code) {
+            in LINK_UNUSABLE_CODES -> AccountAuth.LinkUnusableException(ex.message, ex)
+            INVALID_EMAIL_CODE -> AccountAuth.InvalidEmailException(ex)
+            TOO_MANY_REQUESTS_CODE -> AccountAuth.TooManyAttemptsException(ex)
+            else -> ex
+        }
+    }
 
     /** Runs [start] with a callback, returning once it succeeds; throws [FirebaseBridgeException] if it fails */
     private suspend fun await(start: (AuthCallback) -> Unit) = suspendCancellableCoroutine { continuation ->
