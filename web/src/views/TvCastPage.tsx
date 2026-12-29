@@ -15,7 +15,6 @@ import { formatCastCode, msUntilRenew } from '../model/castCode';
 import { CastReceiver, type OpenTab } from '../model/castReceiver';
 import { transposeContent } from '../model/chord';
 import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
-import { isExpected } from '../model/errors';
 import { withDefaults, type Tab } from '../model/tab';
 import { parseTabContent } from '../model/tabContent';
 import { TAB_LINE_HEIGHT } from '../model/tabLayout';
@@ -274,7 +273,7 @@ function TvTab({ tabId, receiver }: { tabId: string; receiver: CastReceiver }) {
     fetchTab(tabId).then(
       (found) => (cancelled ? undefined : found ? setLoad({ kind: 'shown', tab: found }) : askPhone()),
       (e) => {
-        if (!isExpected(e, navigator.onLine)) reportError(e, 'cast.receiver', { tab_id: tabId });
+        reportError(e, 'cast.receiver', { tab_id: tabId });
         askPhone();
       },
     );

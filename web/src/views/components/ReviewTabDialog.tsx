@@ -3,6 +3,7 @@ import { kindLabel, PROBLEM_TEXT, tuningLabel, type NewTabKind, type SubmitProbl
 import { capitalize } from '../text';
 import { Modal } from './Modal';
 import { SignInToSubmit } from './SignInToSubmit';
+import { Switch } from './Switch';
 import { capoText, type Details } from './TabDetails';
 import { TermsNotice } from './TermsNotice';
 
@@ -135,7 +136,7 @@ export function ReviewTabDialog({
             <strong>🔒 Keep private</strong>
             <span class="hint">{keepPrivateHint(keepPrivate, isAdmin)}</span>
           </span>
-          <input type="checkbox" role="switch" checked={keepPrivate} onChange={(e) => onKeepPrivateChange(e.currentTarget.checked)} />
+          <Switch checked={keepPrivate} onChange={onKeepPrivateChange} />
         </label>
       )}
       {onMakeNewVersion && (
