@@ -207,9 +207,10 @@ export function applyTheme(preferences: Preferences = loadPreferences()): void {
   if (preferences.theme === 'system') delete root.dataset.theme;
   else root.dataset.theme = preferences.theme;
   root.dataset.font = preferences.fontStyle;
-  // index.html has one of these per system theme, and the browser picks by the system's: a chosen theme sets both
+  // index.html has one of these per system theme, and the browser picks by the system's: a chosen theme sets both.
+  // Read the attribute: Chrome before 93 and other old browsers have no `media` property on a meta element
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    const system = meta.media.includes('dark') ? 'dark' : 'light';
+    const system = meta.getAttribute('media')?.includes('dark') ? 'dark' : 'light';
     meta.content = THEME_COLORS[preferences.theme === 'system' ? system : preferences.theme];
   }
 }
