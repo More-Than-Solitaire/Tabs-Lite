@@ -421,6 +421,30 @@
         }
       }
     },
+    "action_add_tag": {
+      "comment": "Read by screen readers for the small + Tag button above a tab, which puts the user's own labels on the song (NOT guitar tabs)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add tag"
+          }
+        }
+      }
+    },
+    "action_add_tag_chip": {
+      "comment": "Small button after a plus sign, above a tab, that puts one of the user's own labels on the song (NOT a guitar tab). As short as possible.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag"
+          }
+        }
+      }
+    },
     "action_add_to_favorites": {
       "comment": "Menu item that adds the tab to the Favorites playlist",
       "extractionState": "manual",
@@ -805,7 +829,7 @@
       }
     },
     "action_export_chordpro": {
-      "comment": "Option in the Import or export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.",
+      "comment": "Option in the Export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -817,7 +841,7 @@
       }
     },
     "action_export_plain_text": {
-      "comment": "Option in the Import or export this tab dialog for exporting the tab as a plain text file",
+      "comment": "Option in the Export this tab dialog for exporting the tab as a plain text file",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -853,7 +877,7 @@
       }
     },
     "action_export_ultimate_guitar": {
-      "comment": "Option in the Import or export this tab dialog. Ultimate Guitar is the name of a website; don't translate it.",
+      "comment": "Option in the Export this tab dialog. Ultimate Guitar is the name of a website; don't translate it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -924,18 +948,6 @@
         }
       }
     },
-    "action_import_export": {
-      "comment": "Option in the tab screen's three-dot menu that opens a dialog for exporting the tab to a file or importing one",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import / export"
-          }
-        }
-      }
-    },
     "action_import_folder_start": {
       "comment": "Button that starts importing the tab files found in a folder",
       "extractionState": "manual",
@@ -949,7 +961,7 @@
       }
     },
     "action_import_from_file": {
-      "comment": "Option in the Import or export this tab dialog for picking a file to import",
+      "comment": "Option in the tab editor's three-dot menu for picking a tab file, which replaces what's in the editor",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3469,7 +3481,7 @@
       }
     },
     "description_export_pdf": {
-      "comment": "Explains the Export to PDF option in the Import or export this tab dialog",
+      "comment": "Explains the Export to PDF option in the Export this tab dialog",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3572,18 +3584,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only what anyone would call a mistake: typos, spacing, or notes that belong in the description. The author's chords, layout and style stay."
-          }
-        }
-      }
-    },
-    "description_import_from_file": {
-      "comment": "Explains the Import from a file option: the file's tab fills in the editor for a fix to this tab or a new version of the song, which the user checks before submitting. ChordPro and Ultimate Guitar are names; don't translate them.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A ChordPro or Ultimate Guitar file, as a fix to this tab or a new version. You can check it before submitting."
           }
         }
       }
@@ -5813,25 +5813,13 @@
       }
     },
     "label_export": {
-      "comment": "Heading above the export options in the Import or export this tab dialog",
+      "comment": "Option in the tab screen's three-dot menu that opens a dialog for exporting the tab to a file",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Export"
-          }
-        }
-      }
-    },
-    "label_import": {
-      "comment": "Heading above the import option in the Import or export this tab dialog",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import"
           }
         }
       }
@@ -8379,6 +8367,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab was deleted from Tabs Lite, so nobody else can open it, and this copy is only on this device.\n\nTo submit it again, choose Edit tab, then New version."
+          }
+        }
+      }
+    },
+    "message_tab_imported": {
+      "comment": "Shown in the tab editor after a file the user picked replaced what was written there, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported. The file replaced what was here."
           }
         }
       }
@@ -11858,13 +11858,25 @@
       }
     },
     "tab_add_note": {
-      "comment": "Menu item on the tab screen that opens a dialog to write a private note on the tab",
+      "comment": "Menu item and small button on the tab screen that open a dialog to write a private note on the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Add note"
+          }
+        }
+      }
+    },
+    "tab_add_note_chip": {
+      "comment": "Small button after a plus sign, above a tab, that adds a private note to it. As short as possible.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
           }
         }
       }
@@ -12329,6 +12341,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No capo for original key"
+          }
+        }
+      }
+    },
+    "tab_no_easier_key": {
+      "comment": "In the menu that opens from a tab's key, when no other key has chords that are clearly easier to play on a guitar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No other key is clearly easier on guitar"
           }
         }
       }
@@ -13164,31 +13188,31 @@
       }
     },
     "tab_view_mode_default": {
-      "comment": "View mode that shows the whole tab",
+      "comment": "View mode that shows the whole tab. Also the item in the tab screen's menu that opens the picker of view modes, while this one is picked",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Default"
+            "value": "Chords and lyrics"
           }
         }
       }
     },
     "tab_view_mode_default_description": {
-      "comment": "Describes the Default view mode",
+      "comment": "Describes the Chords and lyrics view mode",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lyrics, chords and tablature"
+            "value": "The whole tab, with any tablature"
           }
         }
       }
     },
     "tab_view_mode_item": {
-      "comment": "Item in the tab screen's menu that opens a picker of how much of the tab is shown. The placeholder is the choice now: Default, Lyrics only or Chord map",
+      "comment": "Item in the tab screen's menu that opens a picker of how much of the tab is shown (iOS). The placeholder is the choice now: Chords and lyrics, Lyrics only or Chord map",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13775,6 +13799,18 @@
         }
       }
     },
+    "title_export_tab": {
+      "comment": "Title of the dialog for exporting the tab to a file (PDF, ChordPro, Ultimate Guitar, plain text)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export this tab"
+          }
+        }
+      }
+    },
     "title_favorites_playlist": {
       "comment": "The title of the Favorites playlist/home tab",
       "extractionState": "manual",
@@ -13825,30 +13861,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This changes the tab for everyone"
-          }
-        }
-      }
-    },
-    "title_import_as": {
-      "comment": "Title of the dialog shown after the user picked a file to import, where they choose between suggesting it as a fix to this tab and adding it as a new version of the song",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import this file as"
-          }
-        }
-      }
-    },
-    "title_import_export": {
-      "comment": "Title of the dialog for exporting the tab to a file (PDF, ChordPro, Ultimate Guitar, plain text) or importing a tab from a file",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import or export this tab"
           }
         }
       }

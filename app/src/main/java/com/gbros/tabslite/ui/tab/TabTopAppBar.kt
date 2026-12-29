@@ -4,7 +4,6 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import android.app.Activity.RESULT_OK
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -20,9 +19,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.ImportExport
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
@@ -113,10 +112,6 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
                  onExport: (format: TabFileFormat, exportFile: String) -> Unit,
                  onEditTabClick: () -> Unit,
-                 /** The user picked a file to import into a fix or a new version of this tab */
-                 onImportFile: (file: Uri) -> Unit = {},
-                 /** Whether the Import / export dialog offers importing, which needs the create screen (not without accounts) */
-                 showImport: Boolean = true,
                  /** Whether the user has a note on this tab */
                  hasNote: Boolean = false,
                  /** Whether the user can write a note (they're signed in), rather than being asked to sign in */
@@ -132,7 +127,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
                  /** Opens the sheet with the columns, text size and font */
                  onTextAndLayoutClick: () -> Unit = {},
-                 /** How much of the tab is shown, which the menu says */
+                 /** How much of the tab is shown, which names the menu item that opens the picker */
                  viewMode: TabViewMode = TabViewMode.Default,
                  /** Opens the view mode picker */
                  onViewModeClick: () -> Unit = {},
@@ -148,18 +143,13 @@ fun TabTopAppBar(isFavorite: Boolean,
     val context = LocalContext.current
     var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
 
-    var showImportExportDialog by rememberSaveable { mutableStateOf(false) }
+    var showExportDialog by rememberSaveable { mutableStateOf(false) }
 
     var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
             onExport(exportFormat, result.data!!.data!!.toString())
         }
-    }
-
-    // ChordPro files rarely have a MIME type the picker knows, so any file can be picked
-    val importFilePickerLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onImportFile(uri)
     }
 
     val buttonCount = listOf(castButton != null, hasChords, canFavorite, true, true).count { it }
@@ -288,7 +278,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                             Row {
                                 Icon(imageVector = Icons.Default.Visibility, contentDescription = null)
                                 Text(
-                                    text = stringResource(R.string.tab_view_mode_item, stringResource(viewMode.nameResId())),
+                                    text = stringResource(viewMode.nameResId()),
                                     modifier = Modifier.padding(top = 2.dp, start = 4.dp),
                                 )
                             }
@@ -320,31 +310,16 @@ fun TabTopAppBar(isFavorite: Boolean,
                         }
                     )
                     DropdownMenuItem(
+                        enabled = canExport,
                         text = {
                             Row {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = null,
-                                )
-                                Text(text = stringResource(R.string.generic_action_reload), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null)
+                                Text(text = stringResource(R.string.label_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
                         },
                         onClick = {
                             showMenu = false
-                            onReloadClick()
-                        }
-                    )
-                    DropdownMenuItem(
-                        enabled = canExport || showImport,
-                        text = {
-                            Row {
-                                Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
-                                Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        onClick = {
-                            showMenu = false
-                            showImportExportDialog = true
+                            showExportDialog = true
                         }
                     )
                     DropdownMenuItem(
@@ -365,7 +340,22 @@ fun TabTopAppBar(isFavorite: Boolean,
                     DropdownMenuItem(
                         text = {
                             Row {
-                                Icon(imageVector = Icons.Default.Flag, contentDescription = null)
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                )
+                                Text(text = stringResource(R.string.generic_action_reload), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onReloadClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.Feedback, contentDescription = null)
                                 Text(text = stringResource(R.string.tab_action_report_problem), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
                         },
@@ -389,10 +379,10 @@ fun TabTopAppBar(isFavorite: Boolean,
         )
     }
 
-    if (showImportExportDialog) {
-        TabImportExportDialog(
+    if (showExportDialog) {
+        TabExportDialog(
             onExport = { format ->
-                showImportExportDialog = false
+                showExportDialog = false
                 exportFormat = format
                 val exportFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -401,14 +391,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                 }
                 exportDataFilePickerActivityLauncher.launchFilePicker(context, exportFileIntent)
             },
-            onImport = if (showImport) {
-                {
-                    showImportExportDialog = false
-                    importFilePickerLauncher.launchFilePicker(context, arrayOf("*/*"))
-                }
-            } else null,
-            onDismiss = { showImportExportDialog = false },
-            canExport = canExport,
+            onDismiss = { showExportDialog = false },
         )
     }
 }

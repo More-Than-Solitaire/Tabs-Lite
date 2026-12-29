@@ -31,12 +31,12 @@ class TabNavigation(
     val toSignIn: () -> Unit = {},
     /** The account screen, to get Pro */
     val toAccount: () -> Unit = {},
-    /** The editor for a new version, filled from the file at [importUri] if there is one */
-    val toNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
-    /** The editor for a fix, filled from the file at [importUri] if there is one */
-    val toSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
-    /** The editor for the user's own tab, filled from the file at [importUri] if there is one */
-    val toEditOwn: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
+    /** The editor for a new version */
+    val toNewVersion: (songId: String, tabId: String) -> Unit = { _, _ -> },
+    /** The editor for a fix */
+    val toSuggestFix: (songId: String, tabId: String) -> Unit = { _, _ -> },
+    /** The editor for the user's own tab */
+    val toEditOwn: (songId: String, tabId: String) -> Unit = { _, _ -> },
     /** The editor for one of the user's drafts */
     val toDraft: (DraftSummary) -> Unit = {},
 )

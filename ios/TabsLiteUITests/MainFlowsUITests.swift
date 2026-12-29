@@ -117,7 +117,7 @@ final class MainFlowsUITests: XCTestCase {
         let simplify = app.buttons["Simplify"].firstMatch
         XCTAssertTrue(simplify.waitForExistence(timeout: Self.wait))
         app.navigationBars.buttons["More"].firstMatch.tap()
-        let viewMode = app.buttons["View mode: Default"].firstMatch
+        let viewMode = app.buttons["View mode: Chords and lyrics"].firstMatch
         XCTAssertTrue(viewMode.waitForExistence(timeout: Self.wait))
         viewMode.tap()
         let lyricsOnly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lyrics only")).firstMatch

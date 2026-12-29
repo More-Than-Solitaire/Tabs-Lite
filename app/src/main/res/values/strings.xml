@@ -498,7 +498,8 @@
     </plurals>
     <string name="tab_not_rated" translation_description="What a screen reader says for the stars of a tab nobody has rated">Not rated yet</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
-    <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
+    <string name="tab_add_note" translation_description="Menu item and small button on the tab screen that open a dialog to write a private note on the tab">Add note</string>
+    <string name="tab_add_note_chip" translation_description="Small button after a plus sign, above a tab, that adds a private note to it. As short as possible.">Note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
     <string name="tab_use_monospace" translation_description="Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
@@ -513,11 +514,11 @@
     <string name="tab_fit_text" translation_description="Switch in the Text and layout sheet. When checked, the text of each song is sized so the whole song fits on the screen without scrolling">Fit song on page</string>
     <string name="tab_fit_text_description" translation_description="Shown below the switch Fit song on page. Zooming means pinching the song to change its text size">Sizes each song to show all of it. Zooming turns this off.</string>
     <string name="tab_too_long_to_fit" translation_description="Shown below the switch Fit song on page while it\'s checked, when the whole song doesn\'t fit on the screen even with the smallest text">This song is too long to fit on the page</string>
-    <string name="tab_view_mode_item" translation_description="Item in the tab screen\'s menu that opens a picker of how much of the tab is shown. The placeholder is the choice now: Default, Lyrics only or Chord map">View mode: %1$s</string>
+    <string name="tab_view_mode_item" translation_description="Item in the tab screen\'s menu that opens a picker of how much of the tab is shown (iOS). The placeholder is the choice now: Chords and lyrics, Lyrics only or Chord map">View mode: %1$s</string>
     <string name="tab_view_mode_title" translation_description="Title of the sheet where the user picks how much of the tab is shown">View mode</string>
     <string name="tab_view_mode_all_tabs" translation_description="Under the title of the view mode sheet: the choice is for every tab, not only this one">Used for every tab</string>
-    <string name="tab_view_mode_default" translation_description="View mode that shows the whole tab">Default</string>
-    <string name="tab_view_mode_default_description" translation_description="Describes the Default view mode">Lyrics, chords and tablature</string>
+    <string name="tab_view_mode_default" translation_description="View mode that shows the whole tab. Also the item in the tab screen\'s menu that opens the picker of view modes, while this one is picked">Chords and lyrics</string>
+    <string name="tab_view_mode_default_description" translation_description="Describes the Chords and lyrics view mode">The whole tab, with any tablature</string>
     <string name="tab_view_mode_lyrics_only" translation_description="View mode that hides the tab\'s chords and tablature">Lyrics only</string>
     <string name="tab_view_mode_lyrics_only_description" translation_description="Describes the Lyrics only view mode">Without chords and tablature, for singing</string>
     <string name="tab_view_mode_lyrics_only_unavailable" translation_description="Under the Lyrics only view mode, which can\'t be picked for a tab that is only chords or tablature">This tab has no lyrics</string>
@@ -536,6 +537,7 @@
     <string name="tab_transpose_by" translation_description="A row in the menu of easier keys for a tab that doesn't say its key: how many half steps it transposes by, like +2 or -3">Transpose %s</string>
     <string name="tab_easier_key" translation_description="Under a tab's title, after its key: the key it's easiest to play in (like G), or how many half steps to transpose it by (like -3). Tapping it opens a menu of easier keys. Keep it short.">Easier: %s</string>
     <string name="tab_easier_keys" translation_description="Row in the TV's settings panel that shows the keys a tab is easier to play in">Easier keys</string>
+    <string name="tab_no_easier_key" translation_description="In the menu that opens from a tab's key, when no other key has chords that are clearly easier to play on a guitar">No other key is clearly easier on guitar</string>
     <string name="tab_choose_key" translation_description="Accessibility description of what tapping a tab's key does: opens a menu of easier keys">Choose a key</string>
     <string name="tab_capo_for_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key. %1$d is the fret, %2$s the original key, like Bb. Keep it short.">Capo %1$d for %2$s</string>
     <string name="tab_capo_for_original_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key, for a tab whose key isn't known. Keep it short.">Capo %d for original key</string>
@@ -755,20 +757,17 @@
     <string name="description_add_new_version" translation_description="Explains the Add a new version option in the Edit this tab dialog: a separate tab of the same song that's listed alongside this one">Different wording, chords or verse arrangement. Appears next to this one as its own version.</string>
 
     <!-- Importing and exporting a single tab -->
-    <string name="action_import_export" translation_description="Option in the tab screen's three-dot menu that opens a dialog for exporting the tab to a file or importing one">Import / export</string>
-    <string name="title_import_export" translation_description="Title of the dialog for exporting the tab to a file (PDF, ChordPro, Ultimate Guitar, plain text) or importing a tab from a file">Import or export this tab</string>
-    <string name="label_export" translation_description="Heading above the export options in the Import or export this tab dialog">Export</string>
-    <string name="label_import" translation_description="Heading above the import option in the Import or export this tab dialog">Import</string>
-    <string name="description_export_pdf" translation_description="Explains the Export to PDF option in the Import or export this tab dialog">For printing or sharing. Chords as you see them, transposed.</string>
-    <string name="action_export_chordpro" translation_description="Option in the Import or export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.">Export to ChordPro</string>
+    <string name="label_export" translation_description="Option in the tab screen's three-dot menu that opens a dialog for exporting the tab to a file">Export</string>
+    <string name="title_export_tab" translation_description="Title of the dialog for exporting the tab to a file (PDF, ChordPro, Ultimate Guitar, plain text)">Export this tab</string>
+    <string name="description_export_pdf" translation_description="Explains the Export to PDF option in the Export this tab dialog">For printing or sharing. Chords as you see them, transposed.</string>
+    <string name="action_export_chordpro" translation_description="Option in the Export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.">Export to ChordPro</string>
     <string name="description_export_chordpro" translation_description="Explains the Export to ChordPro option. ChordPro is the name of a file format; don't translate it.">A .cho file that many songbook apps can open.</string>
-    <string name="action_export_ultimate_guitar" translation_description="Option in the Import or export this tab dialog. Ultimate Guitar is the name of a website; don't translate it.">Export to Ultimate Guitar format</string>
+    <string name="action_export_ultimate_guitar" translation_description="Option in the Export this tab dialog. Ultimate Guitar is the name of a website; don't translate it.">Export to Ultimate Guitar format</string>
     <string name="description_export_ultimate_guitar" translation_description="Explains the Export to Ultimate Guitar format option: a text file with chords marked up the way Ultimate Guitar's tab editor writes them, like [ch]Am[/ch]">A text file with chords marked up like [ch]Am[/ch], as Ultimate Guitar writes them.</string>
-    <string name="action_export_plain_text" translation_description="Option in the Import or export this tab dialog for exporting the tab as a plain text file">Export to plain text</string>
+    <string name="action_export_plain_text" translation_description="Option in the Export this tab dialog for exporting the tab as a plain text file">Export to plain text</string>
     <string name="description_export_plain_text" translation_description="Explains the Export to plain text option: a text file with the chords written on the line above the lyrics">A text file with the chords above the lyrics.</string>
-    <string name="action_import_from_file" translation_description="Option in the Import or export this tab dialog for picking a file to import">Import from a file</string>
-    <string name="description_import_from_file" translation_description="Explains the Import from a file option: the file's tab fills in the editor for a fix to this tab or a new version of the song, which the user checks before submitting. ChordPro and Ultimate Guitar are names; don't translate them.">A ChordPro or Ultimate Guitar file, as a fix to this tab or a new version. You can check it before submitting.</string>
-    <string name="title_import_as" translation_description="Title of the dialog shown after the user picked a file to import, where they choose between suggesting it as a fix to this tab and adding it as a new version of the song">Import this file as</string>
+    <string name="action_import_from_file" translation_description="Option in the tab editor's three-dot menu for picking a tab file, which replaces what's in the editor">Import from a file</string>
+    <string name="message_tab_imported" translation_description="Shown in the tab editor after a file the user picked replaced what was written there, with an Undo button">Imported. The file replaced what was here.</string>
     <string name="message_export_success" translation_description="Short confirmation shown after a tab was exported to a file">Exported</string>
     <string name="message_export_failed" translation_description="Error message shown when exporting a tab to a file failed">Couldn\'t export the tab. Please try again.</string>
     <string name="message_import_failed" translation_description="Error message shown in the tab editor when a file the user picked to import couldn't be read as a tab. %s is the error message from the system.">Couldn\'t import the file. %s</string>
@@ -1217,6 +1216,8 @@
     <string name="tags_create_hint" translation_description="Shown when none of the user's labels for songs (NOT guitar tabs) has the name they typed, %1$s, in it. The + is a button in the field above">Tap + to make a tag called \"%1$s\".</string>
     <string name="action_manage_tags" translation_description="Button that opens the list where the user changes and deletes their labels for songs (NOT guitar tabs), and that list's title">Manage tags</string>
     <string name="action_edit_tags" translation_description="Accessibility description of what a tap on a song's labels (NOT guitar tabs) does">Change tags</string>
+    <string name="action_add_tag" translation_description="Read by screen readers for the small + Tag button above a tab, which puts the user's own labels on the song (NOT guitar tabs)">Add tag</string>
+    <string name="action_add_tag_chip" translation_description="Small button after a plus sign, above a tab, that puts one of the user's own labels on the song (NOT a guitar tab). As short as possible.">Tag</string>
     <string name="song_tags_description" translation_description="Read by screen readers for the labels the user put on a song (NOT guitar tabs). %1$s is their names, with commas between them">Tags: %1$s</string>
     <plurals name="tag_song_count" translation_description="How many songs have one of the user's labels">
         <item quantity="one">%1$d song</item>
