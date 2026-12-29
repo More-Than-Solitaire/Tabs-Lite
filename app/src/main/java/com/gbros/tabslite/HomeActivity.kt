@@ -42,6 +42,7 @@ import com.gbros.tabslite.ui.theme.useDarkTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.KeyboardFocus
 import com.gbros.tabslite.utilities.KeyboardShortcutHelp
+import com.gbros.tabslite.utilities.SteadySystemBarsLayout
 import com.gbros.tabslite.utilities.goBackInApp
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.Dispatchers
@@ -138,7 +139,8 @@ class HomeActivity : FragmentActivity() {
         // so a page turner's first press isn't swallowed by leaving touch mode, and (with its focus) Android
         // 8.1 and older don't open the search bar by themselves; see HardwareKeyInterceptingLayout
         val rootLayout = HardwareKeyInterceptingLayout(this, holdsFocus = !isTv, onEscape = onBackPressedDispatcher::goBackInApp).apply {
-            addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val steadyLayout = SteadySystemBarsLayout(context).apply { addView(composeView) }
+            addView(steadyLayout, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         setContentView(rootLayout)
         if (isTv) composeView.requestFocus() else rootLayout.requestFocus()

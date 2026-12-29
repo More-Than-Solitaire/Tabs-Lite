@@ -37,7 +37,7 @@ struct TabScreen: View {
     @State private var exportFormat = TabFileFormat.pdf
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
-    /// The part of it the tab scrolls in, clear of the bars and the pinned chords
+    /// The part of it the tab scrolls in, clear of the pinned chords and of the bars, even while those are hidden
     @State private var page = CGSize.zero
     /// How tall what's above the song is, which the columns after the first leave as much room for
     @State private var headerHeight: CGFloat = 0
@@ -274,11 +274,11 @@ struct TabScreen: View {
     /// Whether the autoscroll button and the bars are kept shown while the tab autoscrolls. Always for someone who
     /// can't tap the tab to bring them back.
     private var controlsShown: Bool { controlsRevealed || voiceOverEnabled || switchControlEnabled }
-    /// Whether the status bar and the home indicator are hidden: in immersive mode, except while the controls are shown
-    /// over autoscroll
-    private var statusBarHidden: Bool { state.immersiveMode && !(controlsShown && !state.autoscroll.paused) }
+    /// Whether the status bar and the home indicator are hidden: as immersive mode says, except while the controls are
+    /// shown over autoscroll
+    private var statusBarHidden: Bool { barsHidden || (state.immersiveMode == .always && state.autoscroll.paused) }
     /// Whether the toolbars are hidden: only while autoscrolling, since Back and the menu are in them
-    private var barsHidden: Bool { state.immersiveMode && !state.autoscroll.paused && !controlsShown }
+    private var barsHidden: Bool { state.immersiveMode != .off && !state.autoscroll.paused && !controlsShown }
 
     /// Shows the autoscroll controls and the bars for a few seconds, if the tab is autoscrolling: with the bars hidden
     /// and the button faded out, it's the only way to stop
@@ -452,7 +452,10 @@ struct TabScreen: View {
         }
         .onGeometryChange(for: CGSize.self) { proxy in
             CGSize(width: proxy.size.width.rounded(.down), height: proxy.size.height.rounded(.down))
-        } action: { page = $0 }
+        } action: { size in
+            // the page grows when autoscroll hides the bars, which would resize a fitted song and move the columns after the first
+            if !barsHidden || size.width != page.width { page = size }
+        }
         .onChange(of: layout.heightAfterFirst, initial: true) { _, height in autoscroll.heightInOtherColumns = height }
         .modifier(SongFitter(viewModel: viewModel, page: songPage, autoscroll: autoscroll, blockFrames: { [followChords] in followChords.blockFrames }, sizedTabId: $sizedTabId))
         .overlay { TabColumnEdges(layout: layout).padding(.horizontal, Self.sideMargin) }
@@ -636,13 +639,6 @@ struct TabScreen: View {
                     Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
                 }
                 .pickerStyle(.menu)
-            }
-            if state.chords.proAvailable {
-                Toggle(isOn: Binding(get: { state.immersiveMode }, set: { immersive in
-                    if state.chords.isPlus { viewModel.onImmersiveModeChange(immersive: immersive) } else { proNeeded = "ios_immersive_mode_pro_needed" }
-                })) {
-                    Label(L.s("immersive_mode_title"), systemImage: "arrow.up.left.and.arrow.down.right")
-                }
             }
             Divider()
             Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }

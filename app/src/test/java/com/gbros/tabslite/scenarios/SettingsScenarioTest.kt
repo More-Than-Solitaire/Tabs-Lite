@@ -3,7 +3,9 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.TestApp
@@ -121,62 +123,77 @@ class SettingsScenarioTest {
     }
 
     @Test
-    fun immersiveModeIsTheSameSettingInTheTabMenuAndAdvancedSettings() = app.scenario {
-        signInWithPro("pro-user")
+    fun theBarsAreHiddenWhileAutoscrollingWithoutPro() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
-        assertEquals(false, tab.state.shown().immersiveMode)
-        assertEquals(false, advanced.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.WhileAutoscrolling, advanced.state.shown().immersiveMode)
+        assertEquals(false, tab.state.shown().hidesSystemBars)
 
-        // on from the tab's menu, without autoscroll running
-        tab.setImmersiveMode(true)
+        tab.tapAutoscroll()
         settle()
-        assertEquals(true, tab.state.shown().autoscroll.paused)
-        assertEquals(true, tab.state.shown().immersiveMode)
-        assertEquals(true, advanced.state.shown().immersiveMode)
-
-        // it applies to every tab
-        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
-        assertEquals(true, otherTab.state.shown().immersiveMode)
-
-        advanced.setImmersiveMode(false)
+        assertEquals(true, tab.state.shown().hidesSystemBars)
+        tab.tapAutoscroll()
         settle()
-        assertEquals(false, tab.state.shown().immersiveMode)
+        assertEquals(false, tab.state.shown().hidesSystemBars)
+
+        // turning it off is free too
+        advanced.setImmersiveMode(ImmersiveMode.Off)
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.paused)
+        assertEquals(false, tab.state.shown().hidesSystemBars)
     }
 
     @Test
-    fun theAutoscrollButtonOpacityAndImmersiveModeNeedPro() = app.scenario {
+    fun withProTheBarsCanAlwaysBeHiddenOnEveryTab() = app.scenario {
+        signInWithPro("pro-user")
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        newAdvancedSettings().setImmersiveMode(ImmersiveMode.Always)
+        settle()
+        assertEquals(true, tab.state.shown().autoscroll.paused)
+        assertEquals(true, tab.state.shown().hidesSystemBars)
+        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
+        assertEquals(true, otherTab.state.shown().hidesSystemBars)
+    }
+
+    @Test
+    fun anEditionWithoutProDoesntOfferToAlwaysHideTheBars() {
+        assertEquals(listOf(ImmersiveMode.Off, ImmersiveMode.WhileAutoscrolling), AdvancedSettingsUiState(proAvailable = false).immersiveModes)
+        assertEquals(ImmersiveMode.entries.toList(), AdvancedSettingsUiState(proAvailable = true).immersiveModes)
+    }
+
+    @Test
+    fun theAutoscrollButtonOpacityAndAlwaysHidingTheBarsNeedPro() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
         assertEquals(false, advanced.state.shown().isPlus)
 
         // without Pro changing them does nothing
         advanced.setAutoscrollButtonOpacity(0f)
-        advanced.setImmersiveMode(true)
-        tab.setImmersiveMode(true)
+        advanced.setImmersiveMode(ImmersiveMode.Always)
         settle()
         assertEquals(0.5f, advanced.state.shown().autoscrollButtonOpacity)
-        assertEquals(false, advanced.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.WhileAutoscrolling, advanced.state.shown().immersiveMode)
         assertEquals(0.5f, tab.state.shown().autoscroll.buttonOpacity)
-        assertEquals(false, tab.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.WhileAutoscrolling, tab.state.shown().immersiveMode)
 
         // chosen with Pro, then the subscription ends: the tab is back to the defaults
         signInWithPro("pro-user")
         advanced.setAutoscrollButtonOpacity(0f)
-        advanced.setImmersiveMode(true)
+        advanced.setImmersiveMode(ImmersiveMode.Always)
         settle()
         assertEquals(0f, tab.state.shown().autoscroll.buttonOpacity)
-        assertEquals(true, tab.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.Always, tab.state.shown().immersiveMode)
         losePro()
         assertEquals(0.5f, advanced.state.shown().autoscrollButtonOpacity)
-        assertEquals(false, advanced.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.WhileAutoscrolling, advanced.state.shown().immersiveMode)
         assertEquals(0.5f, tab.state.shown().autoscroll.buttonOpacity)
-        assertEquals(false, tab.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.WhileAutoscrolling, tab.state.shown().immersiveMode)
 
         // and they're back with Pro
         signInWithPro("pro-user")
         assertEquals(0f, tab.state.shown().autoscroll.buttonOpacity)
-        assertEquals(true, tab.state.shown().immersiveMode)
+        assertEquals(ImmersiveMode.Always, tab.state.shown().immersiveMode)
     }
 
     @Test

@@ -241,7 +241,13 @@ private fun SearchDestination(
             onNavigateToSongVersions = onNavigateToSongId,
             onNavigateBack = onNavigateBack,
             // a search that was just saved is the saved one from then on too
-            onNavigateToSearch = onNavigateToSearch.takeIf { state.saved == null } ?: viewModel::changeTo,
+            onNavigateToSearch = { searched ->
+                when {
+                    viewModel.isThisArtist(searched) -> viewModel.searchArtistAgain()
+                    onNavigateToSearch == null || state.saved != null -> viewModel.changeTo(searched)
+                    else -> onNavigateToSearch(searched)
+                }
+            },
             onNavigateToTab = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
             onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToPlaylistEntryByEntryId(id) } },
             onNavigateToCreateTab = onNavigateToCreateTab,

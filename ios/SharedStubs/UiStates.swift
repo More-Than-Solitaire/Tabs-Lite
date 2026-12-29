@@ -197,10 +197,22 @@ public struct ReviewCardUiState: Hashable, Sendable {
 /// `ui.search.SearchSuggestionsUiState`.
 public struct SearchSuggestionsUiState: Hashable, Sendable {
     public var tabs: [TabSuggestion] = []
-    public var searches: [String] = []
-    public init(tabs: [TabSuggestion] = [], searches: [String] = []) {
+    public var searches: [SuggestedSearch] = []
+    public init(tabs: [TabSuggestion] = [], searches: [SuggestedSearch] = []) {
         self.tabs = tabs
         self.searches = searches
+    }
+}
+
+/// `ui.search.SuggestedSearch`: a search the search field suggests
+public struct SuggestedSearch: Hashable, Sendable {
+    /// The text to search for
+    public var query: String
+    /// What the list shows: the query, or only the name that would finish what's typed, after an ellipsis
+    public var label: String
+    public init(query: String, label: String? = nil) {
+        self.query = query
+        self.label = label ?? query
     }
 }
 
@@ -603,8 +615,8 @@ public struct TabUiState: Hashable, Sendable {
     public var ownFix: OwnFixStatus? = nil
     /// The review of the user's own tab, or of the fix `tab` is shown with, is taking longer than normal
     public var isReviewSlow = false
-    /// Whether to hide the status bar while the tab is open, and the toolbars while it autoscrolls; false without Pro
-    public var immersiveMode = false
+    /// When to hide the status bar on the tab; the toolbars are only hidden while it autoscrolls. Never `always` without Pro.
+    public var immersiveMode: ImmersiveMode = .whileAutoscrolling
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     /// Whether songs are sized to fit on the page; the screen then works out the size for `onFitTextSize`
@@ -994,7 +1006,8 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Whether someone is signed in, which Smart Scroll (chord following, a beta) needs
     public var signedIn = false
     public var autoscrollButtonOpacity: Double = 1
-    public var immersiveMode = false
+    /// When the status bar is hidden on the tab screen; never `always` without Pro
+    public var immersiveMode: ImmersiveMode = .whileAutoscrolling
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden

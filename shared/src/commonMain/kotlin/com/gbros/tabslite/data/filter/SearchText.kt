@@ -3,18 +3,21 @@ package com.gbros.tabslite.data.filter
 import com.gbros.tabslite.utilities.composed
 import com.gbros.tabslite.utilities.decomposed
 
-/** Where a word or phrase typed after `artist:`, `song:` or `lyrics:` must match; [key] is what's typed before the colon */
+/** Where a word or phrase typed after `artist:`, `title:` or `lyrics:` must match; [key] is what the app types before the colon */
 enum class SearchScope(val key: String) {
-    Song("song"),
+    Song("title"),
     Artist("artist"),
     Lyrics("lyrics"),
     ;
+
+    /** The search text for exactly [name] here: `artist:"Pink Floyd"` */
+    fun textFor(name: String): String = "$key:\"${name.replace("\"", "").trim()}\""
 
     companion object {
         /** The scope for the word before a colon, or null if it's only text, as in "Re: Stacks" */
         fun of(key: String): SearchScope? = when (key.lowercase()) {
             "artist", "by" -> Artist
-            "song", "title" -> Song
+            "title", "song" -> Song
             "lyrics" -> Lyrics
             else -> null
         }
@@ -75,6 +78,27 @@ data class SearchText(
             }
             places.any { it.has(clause, ignorePunctuation) } != clause.exclude
         }
+    }
+
+    /** One typed word or quoted phrase, with its syntax, by where it is in the text */
+    data class Part(
+        /** Where it starts, at its "-" or keyword if it has one */
+        val start: Int,
+        /** Where what was typed after the keyword or "-" starts, at the quote of a phrase; [end] if there's nothing yet */
+        val valueStart: Int,
+        /** Where it ends, after a closing quote */
+        val end: Int,
+        /** Where it must match, or null for the song or the artist */
+        val scope: SearchScope?,
+        /** Whether it's in quotes */
+        val phrase: Boolean,
+        /** Whether it started with "-" */
+        val exclude: Boolean,
+        /** What it matches, or null if there's nothing to match */
+        val clause: Clause?,
+    ) {
+        /** Whether it's more than a word */
+        val hasSyntax: Boolean get() = scope != null || phrase || exclude
     }
 
     /** A text's words, to match clauses with */
@@ -164,6 +188,12 @@ data class SearchText(
             return words
         }
 
+        /** Whether a song's or artist's [name] has the words of [typed] next to each other, of which the last may be half typed */
+        fun nameHas(name: String, typed: String): Boolean {
+            val words = clause(typed, phrase = false, scope = null, exclude = false) ?: return true
+            return Words(name).has(words, ignorePunctuation = true)
+        }
+
         /** [text] as it is, or only the words to match if it has syntax, for suggesting songs and searches */
         fun withoutSyntax(text: String): String = parse(text).let { if (it.hasSyntax) it.plainText else text }
 
@@ -177,17 +207,20 @@ data class SearchText(
         }
 
         /**
-         * Reads what was typed: `artist:` or `by:`, `song:` or `title:` and `lyrics:` say where the next word or "quoted phrase" must
+         * Reads what was typed: `artist:` or `by:`, `title:` or `song:` and `lyrics:` say where the next word or "quoted phrase" must
          * match, and a leading `-` leaves out songs that match
          */
-        fun parse(text: String): SearchText {
-            val clauses = mutableListOf<Clause>()
-            val source = text.composed()
+        fun parse(text: String): SearchText = SearchText(parts(text).mapNotNull { it.clause })
+
+        /** As [parse], with where each word is in [source], and a keyword that has nothing after it yet */
+        fun parts(source: String): List<Part> {
+            val parts = mutableListOf<Part>()
             var index = 0
             fun skipSpaces() { while (index < source.length && source[index].isWhitespace()) index++ }
-            while (clauses.size < MAX_CLAUSES) {
+            while (parts.count { it.clause != null } < MAX_CLAUSES) {
                 skipSpaces()
                 if (index >= source.length) break
+                val partStart = index
                 val exclude = source[index] == '-' && index + 1 < source.length && !source[index + 1].isWhitespace()
                 if (exclude) index++
                 var keyEnd = index
@@ -196,8 +229,12 @@ data class SearchText(
                 if (scope != null) {
                     index = keyEnd + 1
                     skipSpaces() // "artist: oasis" means the same as "artist:oasis"
-                    if (index >= source.length) break
+                    if (index >= source.length) {
+                        parts += Part(partStart, valueStart = keyEnd + 1, end = keyEnd + 1, scope, phrase = false, exclude, clause = null)
+                        break
+                    }
                 }
+                val valueStart = index
                 val close = if (source[index] == '"') source.indexOf('"', index + 1) else -1
                 val raw: String
                 if (close > index) {
@@ -208,9 +245,10 @@ data class SearchText(
                     while (index < source.length && !source[index].isWhitespace()) index++
                     raw = source.substring(start, index)
                 }
-                clause(raw, phrase = close >= 0, scope, exclude)?.let { clauses += it }
+                val phrase = close >= 0
+                parts += Part(partStart, valueStart, end = index, scope, phrase, exclude, clause(raw, phrase, scope, exclude))
             }
-            return SearchText(clauses)
+            return parts
         }
     }
 }

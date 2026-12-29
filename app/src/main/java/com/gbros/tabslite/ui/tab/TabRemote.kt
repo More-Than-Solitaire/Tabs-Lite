@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -175,7 +173,7 @@ fun TabRemoteSheet(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val layoutDirection = LocalLayoutDirection.current
-        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        val insets = TabInsets.safeDrawing.asPaddingValues()
         val peekPx = with(density) { (REMOTE_BAR_HEIGHT + insets.calculateBottomPadding()).toPx() }
         // the tab's top stays in view, so it's clear the sheet is over it
         val maxSheetHeight = maxHeight - insets.calculateTopPadding() - 48.dp
@@ -284,7 +282,7 @@ fun TabRemoteSheet(
                 ) {
                     PlaybackControls(state, remote, actions)
                 }
-                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+                Spacer(Modifier.windowInsetsBottomHeight(TabInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
             }
         }
     }

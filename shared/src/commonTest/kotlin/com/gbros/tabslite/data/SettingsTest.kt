@@ -51,7 +51,7 @@ class SettingsTest {
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
         assertEquals(0.5f, settings.autoscrollButtonOpacity)
-        assertEquals(false, settings.immersiveMode)
+        assertEquals(ImmersiveMode.WhileAutoscrolling, settings.immersiveMode)
         assertEquals(true, settings.volumeKeysSetSpeed)
         assertEquals(false, settings.volumeKeysTipShown)
         assertEquals(false, settings.importTabFormatsDismissed)
@@ -83,7 +83,7 @@ class SettingsTest {
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
-            Preference.IMMERSIVE_MODE to "true",
+            Preference.IMMERSIVE_MODE to "Always",
             Preference.VOLUME_KEYS_SET_SPEED to "false",
             Preference.VOLUME_KEYS_TIP_SHOWN to "true",
             Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
@@ -111,7 +111,7 @@ class SettingsTest {
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals(0f, settings.autoscrollButtonOpacity)
-        assertEquals(true, settings.immersiveMode)
+        assertEquals(ImmersiveMode.Always, settings.immersiveMode)
         assertEquals(false, settings.volumeKeysSetSpeed)
         assertEquals(true, settings.volumeKeysTipShown)
         assertEquals(true, settings.importTabFormatsDismissed)
@@ -195,12 +195,29 @@ class SettingsTest {
     }
 
     @Test
-    fun theAutoscrollButtonOpacityAndHidingTheSystemBarsOnlyApplyWithPro() {
-        val chosen = Settings(autoscrollButtonOpacity = 0.2f, immersiveMode = true)
+    fun immersiveModeChosenWhenItWasOnOrOffIsKept() {
+        assertEquals(ImmersiveMode.Always, Settings.fromPreferences(mapOf(Preference.IMMERSIVE_MODE to "true")).immersiveMode)
+        assertEquals(ImmersiveMode.Off, Settings.fromPreferences(mapOf(Preference.IMMERSIVE_MODE to "false")).immersiveMode)
+        for (mode in ImmersiveMode.entries) {
+            assertEquals(mode, Settings.fromPreferences(mapOf(Preference.IMMERSIVE_MODE to mode.name)).immersiveMode)
+        }
+        assertEquals(ImmersiveMode.WhileAutoscrolling, Settings.fromPreferences(mapOf(Preference.IMMERSIVE_MODE to "later")).immersiveMode)
+    }
+
+    @Test
+    fun theBarsAreHiddenAsImmersiveModeSays() {
+        assertEquals(listOf(false, false, true), ImmersiveMode.entries.map { it.hidesBars(autoscrolling = false) })
+        assertEquals(listOf(false, true, true), ImmersiveMode.entries.map { it.hidesBars(autoscrolling = true) })
+    }
+
+    @Test
+    fun theAutoscrollButtonOpacityAndAlwaysHidingTheSystemBarsOnlyApplyWithPro() {
+        val chosen = Settings(autoscrollButtonOpacity = 0.2f, immersiveMode = ImmersiveMode.Always)
         assertEquals(0.2f, chosen.autoscrollButtonOpacity(isPlus = true))
-        assertEquals(true, chosen.immersiveMode(isPlus = true))
+        assertEquals(ImmersiveMode.Always, chosen.immersiveMode(isPlus = true))
         assertEquals(0.5f, chosen.autoscrollButtonOpacity(isPlus = false))
-        assertEquals(false, chosen.immersiveMode(isPlus = false))
+        assertEquals(ImmersiveMode.WhileAutoscrolling, chosen.immersiveMode(isPlus = false))
+        assertEquals(ImmersiveMode.Off, Settings(immersiveMode = ImmersiveMode.Off).immersiveMode(isPlus = false))
     }
 
     @Test

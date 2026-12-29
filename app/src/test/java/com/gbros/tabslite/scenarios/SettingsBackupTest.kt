@@ -4,6 +4,7 @@ import com.gbros.tabslite.Edition
 import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.ThemeSelection
@@ -84,7 +85,7 @@ class SettingsBackupTest {
             setAutoscrollSpeed(0.7f)
             setAutoscrollMode(AutoscrollMode.FollowChords)
             setAutoscrollButtonOpacity(0.2f)
-            setImmersiveMode(true)
+            setImmersiveMode(ImmersiveMode.Always)
             setVolumeKeysSetSpeed(false)
             setPageTurnerMode(PageTurnerMode.LineDown)
             setCustomTunings(listOf(myTuning))
@@ -306,7 +307,7 @@ class SettingsBackupTest {
                     chordCustomization = ChordCustomization(),
                     autoscrollMode = defaults.autoscrollMode,
                     autoscrollButtonOpacity = defaults.autoscrollButtonOpacity,
-                    immersiveMode = false,
+                    immersiveMode = defaults.immersiveMode,
                     pageTurnerMode = defaults.pageTurnerMode,
                     customTunings = emptyList(),
                     tunerTuningId = null,
@@ -316,6 +317,27 @@ class SettingsBackupTest {
                 savedSettings(),
             )
             assertEquals(ChordTuning.standard(Instrument.Guitar), savedSettings().chordTuning(Instrument.Guitar, isPlus = true))
+        }
+    }
+
+    @Test
+    fun immersiveModeIsReadFromOldAndNewBackups() {
+        for (mode in ImmersiveMode.entries) {
+            val backup = onNewDevice {
+                runBlocking { settings.setImmersiveMode(mode) }
+                backup()
+            }
+            onNewDevice {
+                signInWithPro("player")
+                import(backup)
+                assertEquals(mode, savedSettings().immersiveMode)
+            }
+        }
+        // up to 5.2.0 it was on or off
+        for ((value, mode) in listOf("true" to ImmersiveMode.Always, "false" to ImmersiveMode.Off)) onNewDevice {
+            signInWithPro("player")
+            import(backupWith(""""immersiveMode":$value"""))
+            assertEquals(mode, savedSettings().immersiveMode)
         }
     }
 

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -110,7 +108,7 @@ fun PinnedChords(
     onChordClick: (String) -> Unit = {}
 ) {
     val fraction = stuckFraction.coerceIn(0f, 1f)
-    val topPadding = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() * fraction
+    val topPadding = TabInsets.safeDrawing.asPaddingValues().calculateTopPadding() * fraction
     val stuck = fraction >= 1f
     val background = pinnedChordsColor(fraction)
     val dividerAlpha by animateFloatAsState(if (stuck) 1f else 0f, label = "pinned chords divider")
@@ -209,7 +207,7 @@ fun ChordRail(
     onUnpin: () -> Unit = {},
     onChordClick: (String) -> Unit = {}
 ) {
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val insets = TabInsets.safeDrawing.asPaddingValues()
     val endPadding = 8.dp + insets.calculateEndPadding(LocalLayoutDirection.current)
     val piano = instrument == Instrument.Piano
     val chordWidth = if (piano) PIANO_CHORD_WIDTH else CHORD_DIAGRAM_WIDTH

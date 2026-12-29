@@ -26,6 +26,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.Instrument.self, SharedStubs.Instrument.self)
         assertSameCases(Shared.OwnFixStatus.self, SharedStubs.OwnFixStatus.self)
         assertSameCases(Shared.InviteLinksChoice.self, SharedStubs.InviteLinksChoice.self)
+        assertSameCases(Shared.ImmersiveMode.self, SharedStubs.ImmersiveMode.self)
         assertSameCases(Shared.PageTurnerMode.self, SharedStubs.PageTurnerMode.self)
         assertSameCases(Shared.PlaylistExportFormat.self, SharedStubs.PlaylistExportFormat.self)
         assertSameCases(Shared.PlaylistExportState.Stage.self, SharedStubs.PlaylistExportState.Stage.self)

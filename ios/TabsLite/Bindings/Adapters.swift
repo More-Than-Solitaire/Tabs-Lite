@@ -364,7 +364,6 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onFitTextSize(fontSizeSp: Double?) { kotlin.onFitTextSize(fontSizeSp: fontSizeSp.map { KotlinFloat(float: Float($0)) }) }
     func onCompactSpacingChange(compact: Bool) { kotlin.onCompactSpacingChange(compact: compact) }
     func onViewModeChange(mode: SharedStubs.TabViewMode) { kotlin.onViewModeChange(mode: mode.sameCase(in: Shared.TabViewMode.self)) }
-    func onImmersiveModeChange(immersive: Bool) { kotlin.onImmersiveModeChange(immersive: immersive) }
     func onInstrumentSelected(instrument: SharedStubs.Instrument) { kotlin.onInstrumentSelected(instrument: instrument.sameCase(in: Shared.Instrument.self)) }
     func onTuningSelected(tuning: SharedStubs.ChordTuning) { kotlin.onTuningSelected(tuning: tuning.kotlin) }
     func onUseFlatsToggled(useFlats: Bool, from: SharedStubs.UseFlatsToggleLocation) { kotlin.onUseFlatsToggled(useFlats: useFlats, from: from.kotlin) }

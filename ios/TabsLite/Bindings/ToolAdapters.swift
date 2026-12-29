@@ -61,7 +61,7 @@ final class AdvancedSettingsAdapter: ViewModelAdapter<Shared.AdvancedSettingsVie
     func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
     func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func setAutoscrollButtonOpacity(opacity: Double) { kotlin.setAutoscrollButtonOpacity(opacity: Float(opacity)) }
-    func setImmersiveMode(immersive: Bool) { kotlin.setImmersiveMode(immersive: immersive) }
+    func setImmersiveMode(mode: SharedStubs.ImmersiveMode) { kotlin.setImmersiveMode(mode: mode.sameCase(in: Shared.ImmersiveMode.self)) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
     func setAdminMode(on: Bool) { kotlin.setAdminMode(on: on) }
     func setKeepPlayHistory(on: Bool) { kotlin.setKeepPlayHistory(on: on) }
@@ -152,7 +152,7 @@ extension SharedStubs.AdvancedSettingsUiState {
         appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
         autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
         autoscrollButtonOpacity = Double(state.autoscrollButtonOpacity)
-        immersiveMode = state.immersiveMode
+        immersiveMode = state.immersiveMode.sameCase(in: SharedStubs.ImmersiveMode.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         isPlus = state.isPlus
         proAvailable = state.proAvailable

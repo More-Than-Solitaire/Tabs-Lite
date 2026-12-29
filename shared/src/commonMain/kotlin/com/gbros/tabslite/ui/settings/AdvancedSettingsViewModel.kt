@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
@@ -29,8 +30,8 @@ data class AdvancedSettingsUiState(
     /** From 0 to 1. A Tabs Lite Pro setting, so it's the default without Pro. */
     val autoscrollButtonOpacity: Float = Settings().autoscrollButtonOpacity,
 
-    /** A Tabs Lite Pro setting, so it's false without Pro */
-    val immersiveMode: Boolean = false,
+    /** When the system bars are hidden on the tab screen; the default if the mode chosen needs Pro and there's none */
+    val immersiveMode: ImmersiveMode = Settings().immersiveMode,
 
     /** Whether the volume keys change the autoscroll speed while autoscroll runs */
     val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
@@ -55,8 +56,10 @@ data class AdvancedSettingsUiState(
     /** Whether there is a play history to clear */
     val hasPlayHistory: Boolean = false,
 ) {
-    /** Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner) are shown, locked or not */
+    /** Whether the Pro settings (autoscroll button opacity and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
+    /** The immersive modes offered, locked or not; an edition without Pro leaves out those that need it */
+    val immersiveModes: List<ImmersiveMode> get() = ImmersiveMode.entries.filter { proAvailable || !it.needsPro }
     /** Whether Smart Scroll is shown, locked until sign-in or not; an edition without accounts hides it */
     val showSmartScroll: Boolean get() = accountsAvailable
 }
@@ -110,11 +113,11 @@ class AdvancedSettingsViewModel(
         account.onProFeatureUsed()
     }
 
-    /** Ignored without Pro */
-    fun setImmersiveMode(immersive: Boolean) {
-        if (!account.isPlus.value) return
-        viewModelScope.launch { settings.setImmersiveMode(immersive) }
-        account.onProFeatureUsed()
+    /** Saves when the system bars are hidden on the tab screen; ignored without Pro for a mode that [ImmersiveMode.needsPro] */
+    fun setImmersiveMode(mode: ImmersiveMode) {
+        if (mode.needsPro && !account.isPlus.value) return
+        viewModelScope.launch { settings.setImmersiveMode(mode) }
+        if (mode.needsPro) account.onProFeatureUsed()
     }
 
     /** Saves whether the volume keys change the autoscroll speed while autoscroll runs */

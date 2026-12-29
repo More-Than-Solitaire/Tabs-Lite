@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -51,6 +52,7 @@ internal fun TextAndLayoutSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        KeepSystemBarsHidden()
         TextAndLayoutContent(columns, mostColumns, fitSong, tooLongToFit, compactSpacing, monospace, onColumnsChange, onFitSongChange, onCompactSpacingChange, onMonospaceChange)
     }
 }

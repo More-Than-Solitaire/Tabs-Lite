@@ -519,7 +519,7 @@ extension SharedStubs.ReviewResponsesUiState {
 
 extension SharedStubs.SearchSuggestionsUiState {
     init(_ state: Shared.SearchSuggestionsUiState) {
-        self.init(tabs: state.tabs.map(SharedStubs.TabSuggestion.init), searches: state.searches)
+        self.init(tabs: state.tabs.map(SharedStubs.TabSuggestion.init), searches: state.searches.map { SharedStubs.SuggestedSearch(query: $0.query, label: $0.label) })
     }
 }
 
@@ -690,7 +690,7 @@ extension SharedStubs.TabUiState {
         songTooLongToFit = state.songTooLongToFit
         songColumns = state.songColumns.sameCase(in: SharedStubs.SongColumns.self)
         compactSpacing = state.compactSpacing
-        immersiveMode = state.immersiveMode
+        immersiveMode = state.immersiveMode.sameCase(in: SharedStubs.ImmersiveMode.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         pageTurnerNeedsPro = state.pageTurnerNeedsPro
 
