@@ -885,6 +885,9 @@ fun TabScreen(
         val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
         val pinching = remember { mutableStateOf(false) }
         val noteAboveKeyboard = rememberNoteAboveKeyboard(sheets.noteDraft)
+        val writingNote = sheets.noteDraft != null && state.canEditNote && state.noteState == NoteState.Loaded
+        // autoscroll would take the box away from under the user's typing
+        LaunchedEffect(writingNote) { if (writingNote && !state.autoscroll.paused) autoscrollActions.onButtonClick() }
         if (columns != null && !pinching.value) SideEffect { columns.settledFontSizeSp = state.fontSizeSp }
         val listInColumns = if (columns == null) Modifier else {
             Modifier.tabColumns(
@@ -996,7 +999,8 @@ fun TabScreen(
                         .background(pinnedChordsColor(pinnedChordsStuckFraction))
                 )
 
-                if (state.calibration == null && castSync == null) {
+                // it sits on top of the keyboard, where it would cover the note's Save button
+                if (state.calibration == null && castSync == null && !writingNote) {
                     // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
                     AutoscrollFloatingActionButton(
                         sliderValue = state.autoscroll.sliderPosition,

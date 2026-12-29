@@ -115,6 +115,9 @@ class TabScreenLayoutTest {
     /** How many times the account screen was opened */
     private var openedAccount = 0
 
+    /** How many times autoscroll was started or paused */
+    private var autoscrollToggles = 0
+
     /** How many times signing in was opened */
     private var openedSignIn = 0
 
@@ -133,7 +136,7 @@ class TabScreenLayoutTest {
                         state = state,
                         scrollState = scrollState,
                         placeKeeper = rememberTabPlaceKeeper(scrollState, place),
-                        autoscrollActions = TabAutoscrollActions(onContinue = { continued++ }, onFollowPositionSet = { followPositions += it }),
+                        autoscrollActions = TabAutoscrollActions(onButtonClick = { autoscrollToggles++; state = state.copy(autoscroll = state.autoscroll.copy(paused = !state.autoscroll.paused)) }, onContinue = { continued++ }, onFollowPositionSet = { followPositions += it }),
                         actions = TabActions(onReload = { reloads++ }, onRetryNote = { noteRetries++ }, onSaveNote = { savedNotes += it; state = state.copy(myNote = it.ifEmpty { null }) }, onPageTurnerNeedsPro = { pageTurnerNeedsPro++ }, onUserMessageShown = { state = state.copy(userMessage = null) }, onUserMessageAction = { messageActions += it }),
                         navigation = TabNavigation(toAccount = { openedAccount++ }, toSignIn = { openedSignIn++ }),
                     )
@@ -376,6 +379,24 @@ class TabScreenLayoutTest {
         assertEquals(listOf("Capo 2"), savedNotes)
         noteBox().assertDoesNotExist()
         compose.onNodeWithText("Capo 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun autoscrollStopsAndItsButtonMakesRoomWhileANoteIsWritten() {
+        state = signedIn()
+        open()
+        compose.onNodeWithContentDescription("Play", useUnmergedTree = true).assertExists()
+        chip("Add note").performClick()
+        compose.onNodeWithContentDescription("Play", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals("already paused", 0, autoscrollToggles)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Play", useUnmergedTree = true).assertExists()
+
+        state = signedIn().copy(autoscroll = AutoscrollUiState(paused = false, sliderPosition = 0f))
+        compose.waitForIdle()
+        chip("Add note").performClick()
+        noteBox().assertIsFocused()
+        assertEquals(1, autoscrollToggles)
     }
 
     @Test
