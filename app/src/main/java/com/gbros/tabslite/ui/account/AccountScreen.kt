@@ -216,7 +216,7 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             state.error?.let { error ->
-                ErrorCard(text = stringResource(error.message.stringRes(), error.details.orEmpty()))
+                ErrorCard(text = stringResource(error.stringRes()))
                 TextButton(onClick = onDismissError) { Text(stringResource(id = R.string.generic_action_dismiss)) }
             }
 

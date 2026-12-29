@@ -22,7 +22,7 @@ enum SignInLinks {
             do {
                 notice = SignInNotice(try await account.completeEmailSignIn(link: link))
             } catch {
-                notice = SignInNotice(failure: error.localizedDescription)
+                notice = SignInNotice(failure: L.s("message_sign_in_failed"))
             }
             if isSigningIn && notice?.isError == false {
                 router.finishSignIn()
@@ -50,7 +50,7 @@ struct SignInNotice: Equatable, Identifiable {
         switch onEnum(of: result) {
         case .signedIn: self = .signedIn
         case .needsEmail: return nil
-        case .failed(let failed): self.init(failure: failed.error.details ?? L.s(failed.error.message.key))
+        case .failed(let failed): self.init(failure: L.s(failed.error.key))
         }
     }
 

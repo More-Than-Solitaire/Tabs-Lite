@@ -445,9 +445,18 @@ class AccountRepository(
         if (entitlementListenFailed.value) entitlementRestarts.update { it + 1 }
     }
 
+    /** What to tell the user about [ex], or [otherwise] if there's nothing more helpful to say */
+    private fun failureMessage(ex: Exception, otherwise: Message): Message = when {
+        ErrorReports.isExpected(ex) -> Message.SharingNoInternet
+        ex is AccountAuth.LinkUnusableException -> Message.SignInLinkExpired
+        ex is AccountAuth.InvalidEmailException -> Message.EmailInvalid
+        ex is AccountAuth.TooManyAttemptsException -> Message.TooManyAttempts
+        else -> otherwise
+    }
+
     /** Returns null on success or if the user cancelled, otherwise what went wrong */
-    suspend fun signInWithGoogle(host: UiHost): AccountError? {
-        if (!googleSignIn.isAvailable) return AccountError(Message.GoogleSignInUnavailable)
+    suspend fun signInWithGoogle(host: UiHost): Message? {
+        if (!googleSignIn.isAvailable) return Message.GoogleSignInUnavailable
 
         return try {
             when (val result = googleSignIn.requestIdToken(host)) {
@@ -459,7 +468,7 @@ class AccountRepository(
                 is GoogleSignIn.Result.UnexpectedCredential -> {
                     ErrorReports.problem(TAG, "Unexpected credential type ${result.type}", "account.sign_in.google.credential_type")
                     UsageMetrics.signInFinished("google", UsageMetrics.Outcome.ERROR)
-                    AccountError(Message.GoogleSignInFailed)
+                    Message.GoogleSignInFailed
                 }
                 GoogleSignIn.Result.Cancelled -> {
                     UsageMetrics.signInFinished("google", UsageMetrics.Outcome.CANCELLED)
@@ -467,7 +476,7 @@ class AccountRepository(
                 }
                 GoogleSignIn.Result.NoAccount -> {
                     UsageMetrics.signInFinished("google", UsageMetrics.Outcome.UNAVAILABLE)
-                    AccountError(Message.GoogleSignInNoAccount)
+                    Message.GoogleSignInNoAccount
                 }
             }
         } catch (ex: CancellationException) {
@@ -475,12 +484,12 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
             UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            AccountError(ex)
+            failureMessage(ex, Message.GoogleSignInFailed)
         }
     }
 
     /** Returns null on success, otherwise what went wrong */
-    suspend fun signInWithApple(idToken: String, rawNonce: String): AccountError? {
+    suspend fun signInWithApple(idToken: String, rawNonce: String): Message? {
         return try {
             auth.signInWithAppleIdToken(idToken, rawNonce)
             UsageMetrics.signInFinished("apple", UsageMetrics.Outcome.SUCCESS)
@@ -490,12 +499,12 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Apple sign-in failed", ex, "account.sign_in.apple")
             UsageMetrics.signInFinished("apple", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            AccountError(ex)
+            failureMessage(ex, Message.SignInFailed)
         }
     }
 
     /** Signs in to the account of the passkey the user picks. Returns null on success or if they cancelled, otherwise what went wrong. */
-    suspend fun signInWithPasskey(host: UiHost): AccountError? = try {
+    suspend fun signInWithPasskey(host: UiHost): Message? = try {
         val outcome = when (val result = passkeys.get(host, functions.startPasskeySignIn())) {
             is Passkeys.Result.Answer -> {
                 auth.signInWithCustomToken(functions.finishPasskeySignIn(result.json))
@@ -505,7 +514,7 @@ class AccountRepository(
             Passkeys.Result.NoPasskey, Passkeys.Result.AlreadyAdded, Passkeys.Result.NoScreenLock -> UsageMetrics.Outcome.UNAVAILABLE
         }
         UsageMetrics.signInFinished("passkey", outcome)
-        if (outcome == UsageMetrics.Outcome.UNAVAILABLE) AccountError(Message.PasskeyNotFound) else null
+        if (outcome == UsageMetrics.Outcome.UNAVAILABLE) Message.PasskeyNotFound else null
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
@@ -519,7 +528,7 @@ class AccountRepository(
                 else -> UsageMetrics.Outcome.ERROR
             },
         )
-        AccountError(if (isRefused) Message.PasskeyNotWorking else Message.PasskeyFailed)
+        if (isRefused) Message.PasskeyNotWorking else Message.PasskeyFailed
     }
 
     /** The outcome of [addPasskey] */
@@ -529,7 +538,7 @@ class AccountRepository(
         /** The user closed the prompt */
         data object Cancelled : AddPasskeyResult
         /** It wasn't added because of [error] */
-        data class Failed(val error: AccountError) : AddPasskeyResult
+        data class Failed(val error: Message) : AddPasskeyResult
     }
 
     /** Makes a passkey on this device that signs in to the signed in account, which must have signed in minutes ago */
@@ -537,9 +546,9 @@ class AccountRepository(
         when (val result = passkeys.create(host, functions.startPasskeyRegistration())) {
             is Passkeys.Result.Answer -> AddPasskeyResult.Added(functions.finishPasskeyRegistration(result.json, passkeys.deviceName))
             Passkeys.Result.Cancelled -> AddPasskeyResult.Cancelled
-            Passkeys.Result.AlreadyAdded -> AddPasskeyResult.Failed(AccountError(Message.PasskeyAlreadyAdded))
-            Passkeys.Result.NoScreenLock -> AddPasskeyResult.Failed(AccountError(Message.PasskeyNeedsScreenLock))
-            Passkeys.Result.NoPasskey -> AddPasskeyResult.Failed(AccountError(Message.PasskeyFailed))
+            Passkeys.Result.AlreadyAdded -> AddPasskeyResult.Failed(Message.PasskeyAlreadyAdded)
+            Passkeys.Result.NoScreenLock -> AddPasskeyResult.Failed(Message.PasskeyNeedsScreenLock)
+            Passkeys.Result.NoPasskey -> AddPasskeyResult.Failed(Message.PasskeyFailed)
         }
     } catch (ex: CancellationException) {
         throw ex
@@ -549,7 +558,7 @@ class AccountRepository(
             AccountFunctions.FunctionException.RESOURCE_EXHAUSTED -> Message.PasskeyTooMany
             else -> Message.PasskeyFailed.also { ErrorReports.unexpected(TAG, "Couldn't add a passkey", ex, "account.passkey.add") }
         }
-        AddPasskeyResult.Failed(AccountError(message))
+        AddPasskeyResult.Failed(message)
     }
 
     /** The signed in account's passkeys, oldest first, or null if they couldn't be loaded */
@@ -563,18 +572,18 @@ class AccountRepository(
     }
 
     /** Stops the passkey [id] from signing in to the signed in account. Returns null on success, otherwise what went wrong. */
-    suspend fun removePasskey(id: String): AccountError? = try {
+    suspend fun removePasskey(id: String): Message? = try {
         functions.deletePasskey(id)
         null
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
         ErrorReports.unexpected(TAG, "Couldn't remove a passkey", ex, "account.passkey.remove")
-        AccountError(Message.PasskeyFailed)
+        Message.PasskeyFailed
     }
 
     /** Returns null on success, otherwise what went wrong */
-    suspend fun sendEmailSignInLink(email: String): AccountError? {
+    suspend fun sendEmailSignInLink(email: String): Message? {
         return try {
             auth.sendSignInLinkToEmail(email.trim(), EMAIL_LINK_CONTINUE_URL)
             // remember the address so the link can complete sign-in when it opens the app
@@ -584,7 +593,7 @@ class AccountRepository(
             throw ex
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't send the sign-in email", ex)
-            AccountError(ex)
+            failureMessage(ex, Message.SignInEmailFailed)
         }
     }
 
@@ -599,7 +608,7 @@ class AccountRepository(
         /** The link waits in [pendingEmailLink] until the user enters their address */
         data object NeedsEmail : EmailLinkResult()
         /** Sign-in failed because of [error] */
-        data class Failed(val error: AccountError) : EmailLinkResult()
+        data class Failed(val error: Message) : EmailLinkResult()
     }
 
     /** Backs [pendingEmailLink] */
@@ -645,7 +654,7 @@ class AccountRepository(
     private fun askForAddress(link: String): EmailLinkResult {
         // the account screen only asks for an address while signed out
         if (auth.currentUser.value != null) {
-            return EmailLinkResult.Failed(AccountError(Message.AlreadySignedIn))
+            return EmailLinkResult.Failed(Message.AlreadySignedIn)
         }
         _pendingEmailLink.value = link
         _emailLinkNeedsAccountScreen.value = true
@@ -660,13 +669,13 @@ class AccountRepository(
     }
 
     /** Returns null on success, otherwise what went wrong */
-    suspend fun completeEmailSignInWithAddress(email: String): AccountError? {
-        val link = _pendingEmailLink.value ?: return AccountError(Message.SignInLinkUsed)
+    suspend fun completeEmailSignInWithAddress(email: String): Message? {
+        val link = _pendingEmailLink.value ?: return Message.SignInLinkUsed
         return signInWithEmailLink(email.trim(), link)?.error
     }
 
     /** @property mayBeWrongAddress Whether the link might work with another address */
-    private class EmailLinkFailure(val error: AccountError, val mayBeWrongAddress: Boolean)
+    private class EmailLinkFailure(val error: Message, val mayBeWrongAddress: Boolean)
 
     /** Signs in with [link] as [email]; returns null on success, otherwise why it failed */
     private suspend fun signInWithEmailLink(email: String, link: String): EmailLinkFailure? {
@@ -683,7 +692,7 @@ class AccountRepository(
             AppLog.w(TAG, "Email link sign-in failed", ex)
             val offline = ErrorReports.isExpected(ex)
             UsageMetrics.signInFinished("email_link", if (offline) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            EmailLinkFailure(AccountError(ex), mayBeWrongAddress = !offline && ex !is AccountAuth.LinkUnusableException)
+            EmailLinkFailure(if (ex is AccountAuth.InvalidEmailException) Message.SignInLinkOtherAddress else failureMessage(ex, Message.SignInFailed), mayBeWrongAddress = !offline && ex !is AccountAuth.LinkUnusableException && ex !is AccountAuth.TooManyAttemptsException)
         }
     }
 
@@ -798,7 +807,7 @@ class AccountRepository(
      * Finishes even if the caller stops waiting, so the app never stays signed in to a deleted
      * account. The user's private tabs stay on this device. Returns null on success, otherwise what went wrong.
      */
-    suspend fun deleteAccount(): AccountError? = scope.async {
+    suspend fun deleteAccount(): Message? = scope.async {
         try {
             val uid = signedInUid.value
             _deletingUid.value = uid
@@ -816,7 +825,7 @@ class AccountRepository(
             throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't delete the account", ex, "account.delete")
-            AccountError(ex)
+            failureMessage(ex, Message.AccountDeleteFailed)
         }
     }.await()
 
