@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.utilities.TabSharingBackend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +49,29 @@ object NoAccountFunctions : AccountFunctions {
     override suspend fun linkAppStorePurchase(signedTransaction: String): Unit = throw AccountsUnavailableException()
 
     override suspend fun deleteAccount(): Unit = throw AccountsUnavailableException()
+}
+
+/** No sharing of tabs with specific people: every call throws [AccountsUnavailableException] */
+object NoTabSharing : TabSharingBackend {
+    override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite): Unit = throw AccountsUnavailableException()
+
+    override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = throw AccountsUnavailableException()
+
+    override suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean = throw AccountsUnavailableException()
+
+    override suspend fun cancelTabInvites(tabId: String, nowMs: Long): Unit = throw AccountsUnavailableException()
+
+    override suspend fun cancelTabInvitesBy(tabId: String, uid: String): Unit = throw AccountsUnavailableException()
+
+    override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>): Unit = throw AccountsUnavailableException()
+
+    override suspend fun removeTabReader(tabId: String, uid: String): Unit = throw AccountsUnavailableException()
+
+    override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = throw AccountsUnavailableException()
+
+    override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = throw AccountsUnavailableException()
+
+    override suspend fun shareTabVia(tabId: String, playlistId: String): Unit = throw AccountsUnavailableException()
 }
 
 /** No store to buy Pro from: there's no product, and never a purchase */

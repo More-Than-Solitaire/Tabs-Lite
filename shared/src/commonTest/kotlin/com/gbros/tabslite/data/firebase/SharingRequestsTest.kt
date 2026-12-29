@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
  * these paths, fields and limits, so a change here needs a change there.
  */
 class SharingRequestsTest {
-    /** The fake Firestore under [backend] and [playlists] */
+    /** The fake Firestore under [tabs] and [playlists] */
     private val firestore = FakeFirestoreBridge()
     /** A functions bridge that fails the test if it's called, as sharing calls no functions */
     private val functions = object : FunctionsBridge {
@@ -25,7 +25,7 @@ class SharingRequestsTest {
     /** The signed-in user's ID, null when signed out */
     private var uid: String? = "author"
     /** Shares tabs */
-    private val backend = BridgedTabsBackend(firestore, functions) { uid }
+    private val tabs = BridgedTabsBackend(firestore, functions) { uid }.sharing
     /** Shares playlists */
     private val playlists = BridgedRemotePlaylistStore(firestore)
     /** An invite by `author` that expires at 5000 */
@@ -69,7 +69,7 @@ class SharingRequestsTest {
     fun creatingAnInviteSetsItsDocument() = runTest {
         val fields = mapOf("by" to "author", "expiresAt" to FirestoreFieldValue.Timestamp(5000))
 
-        backend.createTabInvite("t1", "secret", invite)
+        tabs.createTabInvite("t1", "secret", invite)
         playlists.createInvite("p1", "secret", invite)
 
         assertRequests(sets = listOf(Triple("tabs/t1/invites/secret", fields, false), Triple("playlists/p1/invites/secret", fields, false)))
@@ -80,9 +80,9 @@ class SharingRequestsTest {
         firestore.documents["tabs/t1/invites/secret"] = mapOf("by" to "author", "expiresAt" to 5000L)
         firestore.documents["playlists/p1/invites/secret"] = mapOf("by" to "author", "expiresAt" to 5000L)
 
-        assertEquals(invite, backend.fetchTabInvite("t1", "secret"))
+        assertEquals(invite, tabs.fetchTabInvite("t1", "secret"))
         assertEquals(invite, playlists.readInvite("p1", "secret"))
-        assertNull(backend.fetchTabInvite("t1", "other"))
+        assertNull(tabs.fetchTabInvite("t1", "other"))
         assertNull(playlists.readInvite("p1", "other"))
 
         assertRequests(reads = listOf("tabs/t1/invites/secret", "playlists/p1/invites/secret", "tabs/t1/invites/other", "playlists/p1/invites/other"))
@@ -94,7 +94,7 @@ class SharingRequestsTest {
         val stored = access + ("joinedAt" to FirestoreFieldValue.ServerTimestamp)
         val added = FirestoreFieldValue.ArrayUnion(listOf("sam"))
 
-        backend.joinTab("t1", "sam", access)
+        tabs.joinTab("t1", "sam", access)
         playlists.join("p1", "sam", access)
 
         assertRequests(
@@ -107,7 +107,7 @@ class SharingRequestsTest {
 
     @Test
     fun removingSomeoneFromATabSaysWhenTheAuthorChangedIt() = runTest {
-        backend.removeTabReader("t1", "sam")
+        tabs.removeTabReader("t1", "sam")
 
         val change = mapOf("readers" to FirestoreFieldValue.ArrayRemove(listOf("sam")), "updated_at" to FirestoreFieldValue.ServerTimestamp)
         assertRequests(batches = listOf(listOf(FirestoreWrite.Update("tabs/t1", change), FirestoreWrite.Delete("tabs/t1/access/sam"))))
@@ -117,7 +117,7 @@ class SharingRequestsTest {
     fun leavingATabChangesOnlyItsReaders() = runTest {
         uid = "sam"
 
-        backend.removeTabReader("t1", "sam")
+        tabs.removeTabReader("t1", "sam")
 
         val change = mapOf("readers" to FirestoreFieldValue.ArrayRemove(listOf("sam")))
         assertRequests(batches = listOf(listOf(FirestoreWrite.Update("tabs/t1", change), FirestoreWrite.Delete("tabs/t1/access/sam"))))
@@ -135,9 +135,9 @@ class SharingRequestsTest {
     fun oneLiveInviteIsEnoughToKnowThereAreSome() = runTest {
         answerPages(1, 1, 0, 0)
 
-        assertTrue(backend.hasLiveTabInvites("t1", nowMs = 1000))
+        assertTrue(tabs.hasLiveTabInvites("t1", nowMs = 1000))
         assertTrue(playlists.hasLiveInvites("p1", nowMs = 1000))
-        assertFalse(backend.hasLiveTabInvites("t1", nowMs = 1000))
+        assertFalse(tabs.hasLiveTabInvites("t1", nowMs = 1000))
         assertFalse(playlists.hasLiveInvites("p1", nowMs = 1000))
 
         val both = listOf(liveInvites("tabs/t1/invites", 1000, limit = 1), liveInvites("playlists/p1/invites", 1000, limit = 1))
@@ -148,7 +148,7 @@ class SharingRequestsTest {
     fun aTabsLiveInvitesAreCancelledAPageAtATime() = runTest {
         answerPages(100, 13)
 
-        backend.cancelTabInvites("t1", nowMs = 1000)
+        tabs.cancelTabInvites("t1", nowMs = 1000)
 
         assertRequests(
             queries = List(2) { liveInvites("tabs/t1/invites", 1000, limit = 100) },
@@ -172,7 +172,7 @@ class SharingRequestsTest {
     fun invitesToATabBySomeoneAreCancelledExpiredOrNot() = runTest {
         answerPages(100, 1)
 
-        backend.cancelTabInvitesBy("t1", "sam")
+        tabs.cancelTabInvitesBy("t1", "sam")
 
         assertRequests(
             queries = List(2) { FirestoreQuery("tabs/t1/invites", FirestoreFilter.EqualTo("by", "sam"), limit = 100) },
@@ -185,7 +185,7 @@ class SharingRequestsTest {
         val fields = mapOf("name" to "Sam", "invitedBy" to "author", "joinedAt" to 2000L)
         firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("sam", fields)), isFromCache = false) }
 
-        assertEquals(listOf(SharingRules.parseAccess("sam", fields)), backend.fetchTabAccess("t1"))
+        assertEquals(listOf(SharingRules.parseAccess("sam", fields)), tabs.fetchTabAccess("t1"))
         assertEquals(listOf(SharingRules.parseAccess("sam", fields)), playlists.readAccess("p1"))
 
         val all = FirestoreFilter.GreaterThan("joinedAt", FirestoreFieldValue.Timestamp(0))
@@ -203,9 +203,9 @@ class SharingRequestsTest {
         firestore.documents["tabs/t1/access/sam"] = fields
         firestore.documents["playlists/p1/access/sam"] = fields
 
-        assertEquals(SharingRules.parseAccess("sam", fields), backend.fetchTabAccess("t1", "sam"))
+        assertEquals(SharingRules.parseAccess("sam", fields), tabs.fetchTabAccess("t1", "sam"))
         assertEquals(SharingRules.parseAccess("sam", fields), playlists.readAccess("p1", "sam"))
-        assertNull(backend.fetchTabAccess("t1", "kim"))
+        assertNull(tabs.fetchTabAccess("t1", "kim"))
         assertNull(playlists.readAccess("p1", "kim"))
 
         assertRequests(reads = listOf("tabs/t1/access/sam", "playlists/p1/access/sam", "tabs/t1/access/kim", "playlists/p1/access/kim"))
@@ -213,7 +213,7 @@ class SharingRequestsTest {
 
     @Test
     fun sharingATabThroughAPlaylistSaysWhenItChanged() = runTest {
-        backend.shareTabVia("t1", "p1")
+        tabs.shareTabVia("t1", "p1")
 
         val change = mapOf("shared_via" to FirestoreFieldValue.ArrayUnion(listOf("p1")), "updated_at" to FirestoreFieldValue.ServerTimestamp)
         assertRequests(updates = listOf("tabs/t1" to change))
@@ -223,8 +223,8 @@ class SharingRequestsTest {
     fun removingReadersAndSharingThroughPlaylistsNeedSomeoneSignedIn() = runTest {
         uid = null
 
-        assertFailsWith<IllegalStateException> { backend.removeTabReader("t1", "sam") }
-        assertFailsWith<IllegalStateException> { backend.shareTabVia("t1", "p1") }
+        assertFailsWith<IllegalStateException> { tabs.removeTabReader("t1", "sam") }
+        assertFailsWith<IllegalStateException> { tabs.shareTabVia("t1", "p1") }
 
         assertRequests()
     }
@@ -232,16 +232,16 @@ class SharingRequestsTest {
     @Test
     fun refusedAndOfflineRequestsAreToldApart() = runTest {
         val calls: List<suspend () -> Any?> = listOf(
-            { backend.createTabInvite("t1", "secret", invite) },
-            { backend.fetchTabInvite("t1", "secret") },
-            { backend.joinTab("t1", "sam", emptyMap()) },
-            { backend.removeTabReader("t1", "sam") },
-            { backend.hasLiveTabInvites("t1", 1000) },
-            { backend.cancelTabInvites("t1", 1000) },
-            { backend.cancelTabInvitesBy("t1", "sam") },
-            { backend.fetchTabAccess("t1") },
-            { backend.fetchTabAccess("t1", "sam") },
-            { backend.shareTabVia("t1", "p1") },
+            { tabs.createTabInvite("t1", "secret", invite) },
+            { tabs.fetchTabInvite("t1", "secret") },
+            { tabs.joinTab("t1", "sam", emptyMap()) },
+            { tabs.removeTabReader("t1", "sam") },
+            { tabs.hasLiveTabInvites("t1", 1000) },
+            { tabs.cancelTabInvites("t1", 1000) },
+            { tabs.cancelTabInvitesBy("t1", "sam") },
+            { tabs.fetchTabAccess("t1") },
+            { tabs.fetchTabAccess("t1", "sam") },
+            { tabs.shareTabVia("t1", "p1") },
             { playlists.createInvite("p1", "secret", invite) },
             { playlists.readInvite("p1", "secret") },
             { playlists.join("p1", "sam", emptyMap()) },

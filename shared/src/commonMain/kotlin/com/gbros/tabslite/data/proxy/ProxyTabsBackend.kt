@@ -12,17 +12,18 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.AccountsUnavailableException
+import com.gbros.tabslite.data.NoTabSharing
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
@@ -37,6 +38,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     /** Answers search, suggestions and Popular */
     private val tabsLiteSearch = TabsLiteSearch(api)
+
+    override val sharing: TabSharingBackend = NoTabSharing
 
     override suspend fun searchSuggest(query: String, scope: SearchScope?): SearchSuggestions? = tabsLiteSearch.searchSuggest(query, scope)
 
@@ -163,26 +166,6 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport) = Unit
 
     override suspend fun addChordFollowSession(report: ChordFollowSessionReport) = Unit
-
-    override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite): Unit = throw AccountsUnavailableException()
-
-    override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = throw AccountsUnavailableException()
-
-    override suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean = throw AccountsUnavailableException()
-
-    override suspend fun cancelTabInvites(tabId: String, nowMs: Long): Unit = throw AccountsUnavailableException()
-
-    override suspend fun cancelTabInvitesBy(tabId: String, uid: String): Unit = throw AccountsUnavailableException()
-
-    override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>): Unit = throw AccountsUnavailableException()
-
-    override suspend fun removeTabReader(tabId: String, uid: String): Unit = throw AccountsUnavailableException()
-
-    override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = throw AccountsUnavailableException()
-
-    override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = throw AccountsUnavailableException()
-
-    override suspend fun shareTabVia(tabId: String, playlistId: String): Unit = throw AccountsUnavailableException()
 
     /** The server splits the names on commas and trims them, and refuses the whole request if one is empty */
     private fun isRequestableChordName(name: String): Boolean = name.isNotBlank() && ',' !in name && name.trim() == name

@@ -695,7 +695,7 @@ class TabRepository(
         if (!isPro) throw SharingException(SharingProblem.ProNeeded, "Inviting people needs Pro")
         val secret = SharingRules.newSecret()
         try {
-            withWriteTimeout { backend.createTabInvite(tab.tabId, secret, SharingRules.newInvite(uid, clock.now().toEpochMilliseconds())) }
+            withWriteTimeout { backend.sharing.createTabInvite(tab.tabId, secret, SharingRules.newInvite(uid, clock.now().toEpochMilliseconds())) }
         } catch (ex: AccessDeniedException) {
             // taken down, no longer private, or no longer shared with the user
             throw SharingException(SharingProblem.NotShareable, "The server refused an invite to tab ${tab.tabId}", ex)
@@ -713,12 +713,12 @@ class TabRepository(
         // already one of its readers, its author, or it's public
         fetchReadable(tabId)?.let { return it }
 
-        val invite = backend.fetchTabInvite(tabId, secret)
+        val invite = backend.sharing.fetchTabInvite(tabId, secret)
         when (val check = SharingRules.checkInvite(invite, clock.now().toEpochMilliseconds())) {
             SharingRules.InviteCheck.Missing -> throw SharingException(SharingProblem.InviteNotWorking, "No such invite to tab $tabId")
             SharingRules.InviteCheck.Expired -> throw SharingException(SharingProblem.InviteExpired, "The invite to tab $tabId expired")
             is SharingRules.InviteCheck.Live -> try {
-                withQueuedWriteTimeout { backend.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
+                withQueuedWriteTimeout { backend.sharing.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
             } catch (ex: AccessDeniedException) {
                 throw SharingException(SharingProblem.InviteNotWorking, "The server refused joining tab $tabId", ex)
             }
@@ -742,7 +742,7 @@ class TabRepository(
      */
     suspend fun leave(tab: Tab, uid: String, onSent: suspend () -> Unit = {}) =
         sendOwn("access.remove_late", "Couldn't leave tab ${tab.tabId} after waiting for the server") {
-            backend.removeTabReader(tab.tabId, uid)
+            backend.sharing.removeTabReader(tab.tabId, uid)
             changeStored(tab.tabId) { it.copy(content = "", readers = it.readers - uid, sharedVia = emptyList()) }
             onSent()
         }
@@ -750,17 +750,17 @@ class TabRepository(
     /** Who [tab] is shared with, as the server has it now: its readers other than its author */
     suspend fun peopleWithAccess(tab: Tab): List<SharingRules.Access> {
         val fresh = backend.fetchTab(tab.tabId).also { dataAccess.upsert(it) }
-        return SharingRules.peopleWithAccess(fresh.readers, backend.fetchTabAccess(tab.tabId), fresh.contributorUserId)
+        return SharingRules.peopleWithAccess(fresh.readers, backend.sharing.fetchTabAccess(tab.tabId), fresh.contributorUserId)
     }
 
     /** Invite links that still work could let someone removed come back */
-    suspend fun hasLiveInvites(tab: Tab): Boolean = backend.hasLiveTabInvites(tab.tabId, clock.now().toEpochMilliseconds())
+    suspend fun hasLiveInvites(tab: Tab): Boolean = backend.sharing.hasLiveTabInvites(tab.tabId, clock.now().toEpochMilliseconds())
 
     /**
      * Cancels the tab's invite links that still work. A timeout is a failure to try again, as only the invites read so far
      * are cancelled then.
      */
-    suspend fun cancelInviteLinks(tab: Tab) = withWriteTimeout { backend.cancelTabInvites(tab.tabId, clock.now().toEpochMilliseconds()) }
+    suspend fun cancelInviteLinks(tab: Tab) = withWriteTimeout { backend.sharing.cancelTabInvites(tab.tabId, clock.now().toEpochMilliseconds()) }
 
     /**
      * Invite links they made to it are cancelled first, so they can't use one to come back.
@@ -768,9 +768,9 @@ class TabRepository(
      */
     suspend fun removeReader(tab: Tab, readerUid: String) {
         // not queued: if this times out, removing them below is never sent
-        withWriteTimeout { backend.cancelTabInvitesBy(tab.tabId, readerUid) }
+        withWriteTimeout { backend.sharing.cancelTabInvitesBy(tab.tabId, readerUid) }
         sendOwn("access.remove_late", "Couldn't remove someone from tab ${tab.tabId} after waiting for the server") {
-            backend.removeTabReader(tab.tabId, readerUid)
+            backend.sharing.removeTabReader(tab.tabId, readerUid)
             changeStored(tab.tabId) { it.copy(readers = it.readers - readerUid) }
         }
     }

@@ -69,7 +69,7 @@ class PlaylistRepository(
     /** [database]'s DAO */
     private val dataAccess = database.dataAccess()
     /** Shares playlists with a link and with people */
-    private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, backend, scope, clock)
+    private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, backend.sharing, scope, clock)
     /** Syncs playlists with the signed in account */
     private val syncer = PlaylistSyncer(dataAccess, account, remotePlaylists, scope)
 
@@ -536,8 +536,8 @@ class PlaylistRepository(
             }
         }.filter { it.isEditableBy(uid) && it.status != Tab.STATUS_REJECTED && memberUid in it.readers }
         for (tab in readByMember) {
-            if (SharingRules.cameThroughPlaylist(backend.fetchTabAccess(tab.tabId, memberUid), syncId)) {
-                withWriteTimeout { backend.removeTabReader(tab.tabId, memberUid) }
+            if (SharingRules.cameThroughPlaylist(backend.sharing.fetchTabAccess(tab.tabId, memberUid), syncId)) {
+                withWriteTimeout { backend.sharing.removeTabReader(tab.tabId, memberUid) }
                 dataAccess.upsert(tab.copy(readers = tab.readers - memberUid))
             }
         }
@@ -582,7 +582,7 @@ class PlaylistRepository(
         val joined = mutableSetOf<String>()
         for (tabId in toJoin) {
             try {
-                withWriteTimeout { backend.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Playlist(shareId))) }
+                withWriteTimeout { backend.sharing.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Playlist(shareId))) }
                 dataAccess.upsert(backend.fetchTab(tabId))
                 joined += tabId
             } catch (ex: AccessDeniedException) {

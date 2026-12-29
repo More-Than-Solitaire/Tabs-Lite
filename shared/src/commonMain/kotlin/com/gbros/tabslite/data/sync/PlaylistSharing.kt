@@ -6,7 +6,7 @@ import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.TabSharingBackend
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
@@ -40,7 +40,7 @@ class PlaylistSharing(
     /** The account's playlist documents, with their invites and access records */
     private val store: RemotePlaylistStore,
     /** Shares private tabs through playlists */
-    private val backend: TabsBackend,
+    private val tabSharing: TabSharingBackend,
     /** Where watching the account's playlists and sharing tabs through them run */
     private val scope: CoroutineScope,
     /** The time invites are made and checked at */
@@ -205,7 +205,7 @@ class PlaylistSharing(
         val tabs = dataAccess.getTabsInPlaylist(playlist.playlistId)
         for (tabId in SharingRules.tabsToShareVia(tabs, syncId, uid)) {
             try {
-                withWriteTimeout { backend.shareTabVia(tabId, syncId) }
+                withWriteTimeout { tabSharing.shareTabVia(tabId, syncId) }
                 val stored = dataAccess.getTabInstance(tabId)
                 dataAccess.upsert(stored.copy(sharedVia = (stored.sharedVia + syncId).distinct()))
             } catch (ex: CancellationException) {

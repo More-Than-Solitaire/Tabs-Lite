@@ -17,7 +17,6 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
-import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -29,6 +28,7 @@ import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
@@ -58,6 +58,8 @@ class BridgedTabsBackend internal constructor(
 
     /** The songs opened and not counted yet */
     private val views = TabViewBatch(api)
+
+    override val sharing: TabSharingBackend = BridgedTabSharing(firestore, ::signedInUidForSubmitting)
 
     override suspend fun searchSuggest(query: String, scope: SearchScope?): SearchSuggestions? = tabsLiteSearch.searchSuggest(query, scope)
 
@@ -232,7 +234,7 @@ class BridgedTabsBackend internal constructor(
 
     override suspend fun deleteOwnTab(tabId: String) {
         signedInUidForSubmitting()
-        shared(tabId).deleteAccessAndInvites()
+        BridgedTabSharing.sharedTab(firestore, tabId).deleteAccessAndInvites()
         firestoreCall { firestore.batch(FirestoreWrite.Delete("$TABS/$tabId")) }
         AppLog.v(TAG, "Deleted own tab $tabId")
     }
@@ -609,55 +611,6 @@ class BridgedTabsBackend internal constructor(
     override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean) = firestore.update(myReviewResponse(tabId, isFix), mapOf("read" to true))
 
     override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean) = firestore.delete(myReviewResponse(tabId, isFix))
-
-    /** The tab [tabId], for sharing it with people */
-    private fun shared(tabId: String) = SharedDocument(firestore, "$TABS/$tabId", SharingRules.READERS_FIELD, SharingRules.MAX_READERS)
-
-    override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite) {
-        shared(tabId).createInvite(secret, invite)
-        AppLog.v(TAG, "Created an invite to tab $tabId")
-    }
-
-    override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = shared(tabId).readInvite(secret)
-
-    override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>) {
-        shared(tabId).join(uid, access)
-        AppLog.v(TAG, "Joined tab $tabId")
-    }
-
-    override suspend fun removeTabReader(tabId: String, uid: String) {
-        val isLeaving = uid == signedInUidForSubmitting()
-        // the rules let a reader who leaves change only the readers, and need the author's changes to say when they made them
-        shared(tabId).removeMember(uid, alsoChange = if (isLeaving) emptyMap() else mapOf("updated_at" to FirestoreFieldValue.ServerTimestamp))
-        AppLog.v(TAG, "Removed a reader from tab $tabId")
-    }
-
-    override suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean = shared(tabId).hasLiveInvites(nowMs)
-
-    override suspend fun cancelTabInvites(tabId: String, nowMs: Long) {
-        shared(tabId).cancelLiveInvites(nowMs)
-        AppLog.v(TAG, "Cancelled the invites to tab $tabId")
-    }
-
-    override suspend fun cancelTabInvitesBy(tabId: String, uid: String) = shared(tabId).cancelInvitesBy(uid)
-
-    override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = shared(tabId).readAccess()
-
-    override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = shared(tabId).readAccess(uid)
-
-    override suspend fun shareTabVia(tabId: String, playlistId: String) {
-        signedInUidForSubmitting()
-        firestoreCall {
-            firestore.update(
-                "$TABS/$tabId",
-                mapOf(
-                    SharingRules.SHARED_VIA_FIELD to FirestoreFieldValue.ArrayUnion(listOf(playlistId)),
-                    "updated_at" to FirestoreFieldValue.ServerTimestamp,
-                ),
-            )
-        }
-        AppLog.v(TAG, "Shared tab $tabId through playlist $playlistId")
-    }
 
     override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport) {
         firestore.set(
