@@ -40,8 +40,8 @@ struct TabScreen: View {
     @FocusState private var focused: Bool
     /// Whether Tab was pressed here, which page turners and foot pedals don't have
     @State private var usesKeyboard = false
-    /// Whether the user tapped or scrolled the tab while it autoscrolls, which shows the faded button and the hidden
-    /// bars for a moment
+    /// Whether autoscroll just started, or the user tapped or scrolled the tab while it autoscrolls, which shows its
+    /// controls and the hidden bars for a moment
     @State private var controlsRevealed = false
     @State private var hidingControls: Task<Void, Never>?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -141,6 +141,7 @@ struct TabScreen: View {
             updateAutoscroll()
             hidingControls?.cancel()
             controlsRevealed = false
+            revealControls()
         }
         // switching to following chords stops timed scrolling, and refusing the microphone falls back to timed
         // scrolling while still playing
@@ -286,7 +287,7 @@ struct TabScreen: View {
     /// Whether the toolbars are hidden: only while autoscrolling, since Back and the menu are in them
     private var barsHidden: Bool { state.immersiveMode && !state.autoscroll.paused && !controlsShown }
 
-    /// Shows the autoscroll button and the bars for a few seconds, if the tab is autoscrolling: with the bars hidden
+    /// Shows the autoscroll controls and the bars for a few seconds, if the tab is autoscrolling: with the bars hidden
     /// and the button faded out, it's the only way to stop
     private func revealControls() {
         guard !state.autoscroll.paused else { return }
@@ -466,7 +467,8 @@ struct TabScreen: View {
             revealed: controlsShown,
             onToggle: { viewModel.onAutoscrollButtonClick() },
             onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
-            onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
+            onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() },
+            onUse: { revealControls() }
         )
         .padding()
     }

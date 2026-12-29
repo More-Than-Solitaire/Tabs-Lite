@@ -26,9 +26,12 @@ private const val MAX_AUTOSCROLL_DELAY_MS = 78.5f
 private val AUTOSCROLL_CURVE_EXPONENT =
     log2((MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) / (MIDDLE_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS))
 
-/** The slider position a step [faster] or slower than [sliderPosition], on the tenths the TV apps step through, from 0 to 1 */
+/** Speed steps along the whole slider; the curve makes a tenth of it over 50% faster from the middle, too much for fine adjustments */
+private const val SPEED_STEPS = 50
+
+/** The slider position a step [faster] or slower than [sliderPosition], on multiples of 0.02 from 0 to 1 */
 internal fun autoscrollSpeedStep(sliderPosition: Float, faster: Boolean): Float =
-    ((sliderPosition * 10).roundToInt() + if (faster) 1 else -1).coerceIn(0, 10) / 10f
+    ((sliderPosition * SPEED_STEPS).roundToInt() + if (faster) 1 else -1).coerceIn(0, SPEED_STEPS) / SPEED_STEPS.toFloat()
 
 /**
  * The delay between autoscrolls of 1 reference pixel for [sliderPosition] 0 to 1 (1 fastest), or null at 0, which

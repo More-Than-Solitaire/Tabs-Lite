@@ -133,6 +133,7 @@ sub TestSettings()
     settings.fontSize = 40
     settings.useFlats = true
     settings.notation = "german"
+    settings.speed = 5.2
     SaveSettings(settings)
     ' setting a value changes the case of its name, which doesn't matter
     Check(LCase(FormatJson(LoadSettings())), LCase(FormatJson(settings)))
@@ -141,12 +142,22 @@ sub TestSettings()
     settings.speed = "fast"
     SaveSettings(settings)
     Check([LoadSettings().fontSize, LoadSettings().speed, LoadSettings().useFlats], [32, 5, true])
+    ' versions before the smaller steps saved whole numbers
+    settings.speed = 7
+    SaveSettings(settings)
+    Check(SpeedText(LoadSettings().speed), "7")
 end sub
 
 sub TestAutoscrollSpeed()
     ' the Android TV app's default speed: 17.2 ms per 1/2.75 dp, at 2 pixels per dp
     Check(Int(AutoscrollPixelsPerSecond(5) * 10 + 0.5), 423)
     Check(AutoscrollPixelsPerSecond(1) < AutoscrollPixelsPerSecond(9), true)
+    ' the steps of the apps' AutoscrollDelayTest, on a scale to 10
+    Check([SpeedText(SpeedStep(5.23, 1)), SpeedText(SpeedStep(5, -1)), SpeedText(SpeedStep(9.9, 1)), SpeedText(SpeedStep(0, -1))], ["5.4", "4.8", "10", "0"])
+    settings = DefaultSettings()
+    Check([StepSetting(settings, "speed", 1, false), SpeedText(settings.speed)], [true, "5.2"])
+    settings.speed = 10
+    Check(StepSetting(settings, "speed", 1, false), false)
 end sub
 
 sub TestSortedSongs()

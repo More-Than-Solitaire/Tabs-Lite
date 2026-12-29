@@ -32,9 +32,9 @@ it('never moves back between frames', () => {
   }
 });
 
-it('steps the speed by tenths, as the app does', () => {
-  expect(autoscrollSpeedStep(0.53, true)).toBe(0.6);
-  expect(autoscrollSpeedStep(0.5, false)).toBe(0.4);
-  expect(autoscrollSpeedStep(0.97, true)).toBe(1);
+it('steps the speed by fiftieths, as the app does', () => {
+  expect(autoscrollSpeedStep(0.523, true)).toBe(0.54);
+  expect(autoscrollSpeedStep(0.5, false)).toBe(0.48);
+  expect(autoscrollSpeedStep(0.99, true)).toBe(1);
   expect(autoscrollSpeedStep(0, false)).toBe(0);
 });

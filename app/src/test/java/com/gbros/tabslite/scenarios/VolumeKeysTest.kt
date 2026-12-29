@@ -29,13 +29,13 @@ class VolumeKeysTest {
         tab.pressVolumeKey(up = true)
         tab.pressVolumeKey(up = false)
         settle()
-        assertEquals(0.6f, tab.state.shown().autoscroll.sliderPosition)
+        assertEquals(0.52f, tab.state.shown().autoscroll.sliderPosition)
 
         tab.tapAutoscroll()
         settle()
         assertEquals(false, tab.state.shown().volumeKeysActive)
         // saved with the tab, like the slider's
-        assertEquals(0.6f, newTabScreen(tabId).state.shown().autoscroll.sliderPosition)
+        assertEquals(0.52f, newTabScreen(tabId).state.shown().autoscroll.sliderPosition)
     }
 
     @Test
@@ -45,9 +45,9 @@ class VolumeKeysTest {
         tab.pressSpeedShortcut(faster = true)
         tab.pressSpeedShortcut(faster = true)
         settle()
-        assertEquals(0.7f, tab.state.shown().autoscroll.sliderPosition)
+        assertEquals(0.54f, tab.state.shown().autoscroll.sliderPosition)
         assertNull(tab.state.shown().userMessage)
-        assertEquals(0.7f, newTabScreen(tabId).state.shown().autoscroll.sliderPosition)
+        assertEquals(0.54f, newTabScreen(tabId).state.shown().autoscroll.sliderPosition)
     }
 
     @Test

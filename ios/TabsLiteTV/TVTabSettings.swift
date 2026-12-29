@@ -14,8 +14,6 @@ struct TVTabSettings: View {
 
     private var state: TabUiState { viewModel.state }
 
-    /// How far one press moves the speed, on its slider of 0 to 1
-    private static let speedStep = 0.1
     private static let zoomStep = 1.1
 
     var body: some View {
@@ -77,10 +75,12 @@ struct TVTabSettings: View {
             onLess: { zoom(1 / Self.zoomStep) }, onMore: { zoom(Self.zoomStep) }
         )
         TVStepper(
-            label: L.s("tab_remote_speed_label"), value: "\(Int((state.autoscroll.sliderPosition * 10).rounded()))",
+            label: L.s("tab_remote_speed_label"), value: (state.autoscroll.sliderPosition * 10).formatted(.number.precision(.fractionLength(1))),
             lessLabel: L.s("tab_remote_speed_slower"), moreLabel: L.s("tab_remote_speed_faster"),
-            onLess: { changeSpeed(by: -Self.speedStep) }, onMore: { changeSpeed(by: Self.speedStep) }
+            onLess: { viewModel.onKeyboardSpeedStep(faster: false) }, onMore: { viewModel.onKeyboardSpeedStep(faster: true) }
         )
+        // its steps are small, so holding a button keeps going
+        .buttonRepeatBehavior(.enabled)
     }
 
     @ViewBuilder private var chordSettings: some View {
@@ -194,10 +194,6 @@ struct TVTabSettings: View {
         viewModel.onZoomFinished()
     }
 
-    private func changeSpeed(by step: Double) {
-        viewModel.onAutoscrollSliderValueChange(newValue: min(max(state.autoscroll.sliderPosition + step, 0), 1))
-        viewModel.onAutoscrollSliderValueChangeFinished()
-    }
 }
 
 /// The instrument, tuning, flats and names of the chords. Picking a Pro instrument or tuning without Pro says so and offers `onGetPro`;
@@ -306,7 +302,7 @@ private struct TVStepper: View {
             Text(label)
             Spacer()
             Button(action: onLess) { Image(systemName: "minus") }.accessibilityLabel(lessLabel)
-            Text(value).monospacedDigit().frame(minWidth: 70)
+            Text(value).monospacedDigit().frame(minWidth: 90)
             Button(action: onMore) { Image(systemName: "plus") }.accessibilityLabel(moreLabel)
         }
         .focusSection()

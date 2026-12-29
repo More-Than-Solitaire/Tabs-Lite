@@ -6,8 +6,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 
-/** A held key repeats about 20 times a second, which would run through every speed in half a second, so only every 4th counts */
-private const val REPEATS_PER_STEP = 4
+/** A held key repeats about 20 times a second, and each step is a message to the TV while casting, so only every 2nd counts */
+internal const val REPEATS_PER_STEP = 2
 
 /** Turns presses of the volume keys into autoscroll speed steps */
 internal class VolumeKeySpeed {
