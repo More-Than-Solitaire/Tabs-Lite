@@ -425,7 +425,10 @@ extension SharedStubs.HomeUiState {
         favorites = SharedStubs.SongListUiState(state.favorites)
         popular = SharedStubs.SongListUiState(state.popular)
         playlists = state.playlists.map(SharedStubs.Playlist.init)
+        playlistQuery = state.playlistQuery
         playlistItems = state.playlistItems.map { SharedStubs.PlaylistsItem($0) }
+        playlistCount = Int(state.playlistCount)
+        savedSearchCount = Int(state.savedSearchCount)
         playlistsSortBy = state.playlistsSortBy.sameCase(in: SharedStubs.PlaylistsSortBy.self)
         sharedPlaylistSyncIds = state.sharedPlaylistSyncIds
         playlistsSharedWithPeople = state.playlistsSharedWithPeople
