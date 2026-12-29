@@ -203,6 +203,7 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     }
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
+    func searchPlaylists(query: String) { kotlin.searchPlaylists(query: query) }
     func createPlaylist(title: String, description: String) { kotlin.createPlaylist(title: title, description: description) }
     func deleteSavedSearch(id: Int) { kotlin.deleteSavedSearch(id: Int32(id)) }
     func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
