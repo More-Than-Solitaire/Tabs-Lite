@@ -21,11 +21,20 @@ struct LaunchArguments {
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
+    /// `-admin`: the fakes' user is an admin, with admin mode on
+    var admin: Bool { has("-admin") }
+
     /// `-responses`: moderators have answered about some of the fakes' tabs, one of them the user's own
     var responses: Bool { has("-responses") }
 
     /// `-drafts`: the fakes' user has unfinished tabs
     var drafts: Bool { has("-drafts") }
+
+    /// `-tabChangedSinceDraft`: with `-drafts`, the tab the fakes' drafted fix is for has changed since
+    var tabChangedSinceDraft: Bool { has("-tabChangedSinceDraft") }
+
+    /// `-songLoadFails`: the fakes' tab editor can't load its song's details until it tries again
+    var songLoadFails: Bool { has("-songLoadFails") }
 
     /// `-filterFavorites`: Favorites starts with its filter open
     var filtersFavorites: Bool { has("-filterFavorites") }
@@ -85,6 +94,9 @@ struct LaunchArguments {
         default: nil
         }
     }
+
+    /// `-backquoteIsEscape`: a backquote does what Esc does (`HeldKey.escapeKeys`)
+    var backquoteIsEscape: Bool { has("-backquoteIsEscape") }
 
     /// `-fitSong`: the fakes fit songs on the page
     var fitsSong: Bool { has("-fitSong") }

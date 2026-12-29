@@ -10,11 +10,13 @@ import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.utilities.FeedbackSender
@@ -45,6 +47,9 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
     /** The account's playlists online, which nothing shows */
     private val remotePlaylists = FakeRemotePlaylistStore()
 
+    /** The next load of a song's details fails */
+    private var songLoadFails = false
+
     /** What's stored on the device */
     private val database = Room.inMemoryDatabaseBuilder<AppDatabase>()
         .setDriver(BundledSQLiteDriver())
@@ -63,9 +68,11 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
 
     /**
      * Makes [tabs] the ones online and on the device, [drafts] the unfinished ones (one it doesn't have yet is made up from its summary), and
-     * [signedInUid] the account, or null for none. Returns once that's stored, so a ViewModel made next sees it.
+     * [signedInUid] the account, or null for none. Returns once that's stored, so a ViewModel made next sees it. With [tabsChangedSinceDrafts]
+     * the fixes made up are to an older version of their tab, and with [songLoadFails] the next load of a song's details fails.
      */
-    fun update(tabs: List<Tab>, drafts: List<DraftSummary>, signedInUid: String?, fontStyle: FontStyle) {
+    fun update(tabs: List<Tab>, drafts: List<DraftSummary>, signedInUid: String?, fontStyle: FontStyle, tabsChangedSinceDrafts: Boolean = false, songLoadFails: Boolean = false) {
+        this.songLoadFails = songLoadFails
         backend.replaceTabs(tabs)
         signIn(signedInUid)
         val dataAccess = database.dataAccess()
@@ -74,7 +81,7 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
             container.settings.setFontStyle(fontStyle)
             val stored = container.tabs.drafts.first().map { it.editor }
             (stored - drafts.map { it.editor }.toSet()).forEach { dataAccess.deleteTabDraft(it) }
-            drafts.filter { it.editor !in stored }.forEach { dataAccess.saveTabDraft(it.toDraft()) }
+            drafts.filter { it.editor !in stored }.forEach { dataAccess.saveTabDraft(it.toDraft(tabsChangedSinceDrafts)) }
         }
     }
 
@@ -86,11 +93,15 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
         accounts.signInAs(uid)
     }
 
-    /** A draft with this summary: what's written is its first line in a new tab, and the tab as it is in a new version or fix */
-    private fun DraftSummary.toDraft(): TabDraft {
+    /**
+     * A draft with this summary: what's written is its first line in a new tab, and the tab as it is in a new version or fix. If [tabChanged],
+     * a fix is to an older version of the tab, with its first line added.
+     */
+    private fun DraftSummary.toDraft(tabChanged: Boolean): TabDraft {
+        val fixesOlderTab = tabChanged && kind == DraftKind.Fix
         val tab = startedFrom?.takeIf { kind != DraftKind.NewTab }?.let(backend::tab)
         val written = buildJsonObject {
-            put("content", tab?.content ?: firstLine)
+            put("content", if (fixesOlderTab) "${tab?.content.orEmpty()}\n\n[Outro]\n$firstLine" else tab?.content ?: firstLine)
             put("capo", tab?.capo ?: 0)
             put("tuning", tab?.let { TabTuning.fromStringOrNull(it.tuning) }?.name)
             put("songId", songId)
@@ -100,7 +111,18 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
             put("editing", written)
             putJsonObject("baseline") { put("songId", songId) }
             put("baselineContent", "")
-            put("original", JsonNull)
+            if (fixesOlderTab) {
+                // without content, so it differs from the tab as it is
+                putJsonObject("original") {
+                    put("content", "")
+                    put("versionDescription", "")
+                    put("difficulty", TabDifficulty.NotSet.name)
+                    put("tuning", JsonNull)
+                    put("capo", 0)
+                }
+            } else {
+                put("original", JsonNull)
+            }
             put("originalContent", JsonNull)
             put("songName", songName)
             put("artistName", artistName)
@@ -114,7 +136,7 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
         return TabDraft(editor, draft.toString(), songId, songName, artistName, firstLine, editedAt)
     }
 
-    /** [backend], which says when a tab was saved */
+    /** [backend], which says when a tab was saved, and can fail to load a song */
     private inner class SavingBackend : TabsBackend by backend {
         override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = backend.createTab(tab, isPrivate).also { saved(it.tabId) }
 
@@ -122,6 +144,10 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
             backend.updateOwnTab(update, resubmit, forgetAnswer)
             saved(update.tab_id)
         }
+
+        // not found rather than an exception, which would be reported as an error
+        override suspend fun fetchSongDetails(songId: String): SongRequestType? =
+            if (songLoadFails) null.also { songLoadFails = false } else backend.fetchSongDetails(songId)
 
         /** Tells [onTabSaved] about the tab [tabId] as it is online */
         private suspend fun saved(tabId: String) {

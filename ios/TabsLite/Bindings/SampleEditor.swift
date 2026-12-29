@@ -31,7 +31,9 @@ final class SampleEditor {
             tabs: store.tabs.values.map(\.kotlin),
             drafts: store.drafts.map(\.kotlin),
             signedInUid: store.uid,
-            fontStyle: store.settings.fontStyle.sameCase(in: Shared.FontStyle.self)
+            fontStyle: store.settings.fontStyle.sameCase(in: Shared.FontStyle.self),
+            tabsChangedSinceDrafts: store.tabsChangedSinceDrafts,
+            songLoadFails: store.songLoadFails
         )
         if !followsSignIn {
             followsSignIn = true

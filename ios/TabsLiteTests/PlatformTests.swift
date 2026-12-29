@@ -182,6 +182,23 @@ final class SignInLinkTests: XCTestCase {
         XCTAssertNil(router.signInNotice)
     }
 
+    func testADeletedTabsScreenClosesWhereverItIsOpen() {
+        let router = Router()
+        router.push(.search(query: "a"))
+        router.push(.tab(tabId: "a"))
+        router.selectedTab = .popular
+        router.close(.tab(tabId: "a"))
+        XCTAssertEqual(router.paths[.favorites], [.search(query: "a")])
+
+        // beside a list
+        router.setSplit(true)
+        router.push(.tab(tabId: "a"))
+        router.listHidden = true
+        router.close(.tab(tabId: "a"))
+        XCTAssertNil(router.detail(.popular))
+        XCTAssertFalse(router.listHidden)
+    }
+
     func testAFailureIsAnError() {
         let notice = SignInNotice(failure: "the link expired")
         XCTAssertTrue(notice.isError)

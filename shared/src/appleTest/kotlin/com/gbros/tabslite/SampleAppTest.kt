@@ -49,4 +49,25 @@ class SampleAppTest {
         val fix = app.viewModels.createTab("song", null, "sample", null, false, null, draft = "fix:sample").await { it.isSavedDraft && it.tabLoad == TabLoad.Done }
         assertContains(fix.content, "mazing grace")
     }
+
+    @Test
+    fun aDraftOfAnOlderTabCanBeReplacedWithTheTabAsItIs() = runBlocking(Dispatchers.Default) {
+        val app = SampleApp(onTabSaved = {}, onDraftsChanged = {})
+        val draft = DraftSummary("fix:sample", "song", tab.songName, tab.artistName, "Amazing grace", editedAt = 1)
+        app.update(listOf(tab), listOf(draft), signedInUid = "you", FontStyle.Modern, tabsChangedSinceDrafts = true)
+        val fix = app.viewModels.createTab("song", null, "sample", null, false, null, draft = "fix:sample")
+        assertContains(fix.await { it.tabChangedSinceDraft }.content, "[Outro]")
+        fix.loadLatestVersion()
+        assertEquals(tab.content, fix.await { !it.tabChangedSinceDraft && !it.isSavedDraft && "[Outro]" !in it.content }.content)
+    }
+
+    @Test
+    fun aSongThatFailedToLoadIsTriedAgain() = runBlocking(Dispatchers.Default) {
+        val app = SampleApp(onTabSaved = {}, onDraftsChanged = {})
+        app.update(listOf(tab), emptyList(), signedInUid = "you", FontStyle.Modern, songLoadFails = true)
+        val version = app.viewModels.createTab("song", "sample", null, null, false, null, null)
+        version.await { it.songLoadFailed }
+        version.retrySongDetails()
+        assertEquals(tab.songName, version.await { !it.songLoadFailed && it.songName.isNotEmpty() }.songName)
+    }
 }

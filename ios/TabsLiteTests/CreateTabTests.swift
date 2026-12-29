@@ -146,6 +146,28 @@ final class SampleEditorTests: XCTestCase {
         store.signedInEmail = nil
         try await waitUntil("signed out") { !new.state.isSignedIn }
     }
+
+    func testTheLatestVersionReplacesADraftOfAChangedTab() async throws {
+        store.addDrafts()
+        store.tabsChangedSinceDrafts = true
+        let edit = editor.open(songId: "song-amazing-grace", editTabId: "sample-amazing-grace", draft: "fix:sample-amazing-grace")
+        try await waitUntil("said the tab changed") { edit.state.tabChangedSinceDraft }
+        XCTAssertFalse(edit.state.problems.contains(.nothingChanged))
+        let revision = edit.state.detailsRevision
+        edit.loadLatestVersion()
+        try await waitUntil("loaded the tab as it is") { !edit.state.tabChangedSinceDraft && !edit.state.isSavedDraft && edit.state.problems.contains(.nothingChanged) }
+        XCTAssertGreaterThan(edit.state.detailsRevision, revision)
+        try await waitUntil("deleted the draft") { !store.drafts.contains { $0.kind == .fix } }
+    }
+
+    func testSongDetailsThatFailedToLoadAreTriedAgain() async throws {
+        store.songLoadFails = true
+        let version = editor.open(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        try await waitUntil("failed to load the song") { version.state.songLoadFailed && version.state.problems.contains(.songNotLoaded) }
+        version.retrySongDetails()
+        try await waitUntil("loaded the song") { version.state.songName == "Amazing Grace" }
+        XCTAssertFalse(version.state.songLoadFailed)
+    }
 }
 
 /// Touching the chords of the visual tab editor
