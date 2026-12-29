@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +60,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
@@ -881,6 +884,10 @@ fun TabScreen(
         // making room for the panel would put the song back in one column, with the chord that was tapped off the screen
         val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
         val pinching = remember { mutableStateOf(false) }
+        val noteAboveKeyboard = rememberNoteAboveKeyboard(sheets.noteDraft)
+        val writingNote = sheets.noteDraft != null && state.canEditNote && state.noteState == NoteState.Loaded
+        // autoscroll would take the box away from under the user's typing
+        LaunchedEffect(writingNote) { if (writingNote && !state.autoscroll.paused) autoscrollActions.onButtonClick() }
         if (columns != null && !pinching.value) SideEffect { columns.settledFontSizeSp = state.fontSizeSp }
         val listInColumns = if (columns == null) Modifier else {
             Modifier.tabColumns(
@@ -899,6 +906,8 @@ fun TabScreen(
                     state = scrollState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .offset { IntOffset(0, -noteAboveKeyboard.shift) }
+                        .onPlaced { noteAboveKeyboard.list = it }
                         .revealsAutoscrollControls(autoscrollControls)
                         .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
                         .pinchToZoom(
@@ -930,6 +939,7 @@ fun TabScreen(
                                 ownTabActions = ownTabActions,
                                 onReportProblem = onReportProblem,
                                 navigationIcon = navigationIcon,
+                                onNoteEditorMoved = { noteAboveKeyboard.editor = it },
                             )
                         }
                     }
@@ -989,7 +999,8 @@ fun TabScreen(
                         .background(pinnedChordsColor(pinnedChordsStuckFraction))
                 )
 
-                if (state.calibration == null && castSync == null) {
+                // it sits on top of the keyboard, where it would cover the note's Save button
+                if (state.calibration == null && castSync == null && !writingNote) {
                     // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
                     AutoscrollFloatingActionButton(
                         sliderValue = state.autoscroll.sliderPosition,

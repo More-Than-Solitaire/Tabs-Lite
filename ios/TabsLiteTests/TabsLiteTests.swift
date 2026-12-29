@@ -537,6 +537,23 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(L.lastPlayed(nil, addedAt: 0), "No recorded plays")
     }
 
+    func testPlaylistsAreFilteredByEveryWordTyped() {
+        let home = FakeHomeViewModel(store: FakeStore())
+        let all = home.state.playlistItems
+        home.searchPlaylists(query: "EASY camp")
+        XCTAssertEqual(home.state.playlistItems.count, 1)
+        XCTAssertEqual(home.state.playlists.map(\.title), ["Campfire"])
+
+        home.searchPlaylists(query: "recently")
+        XCTAssertEqual(home.state.playlistItems.count, 1)
+        XCTAssertEqual(home.state.playlists, [])
+        XCTAssertGreaterThan(home.state.playlistCount, 0)
+        XCTAssertEqual(home.state.savedSearchCount, 1)
+
+        home.searchPlaylists(query: " ")
+        XCTAssertEqual(home.state.playlistItems, all)
+    }
+
     func testADeletedSavedSearchCanBeBroughtBack() {
         let store = FakeStore()
         let home = FakeHomeViewModel(store: store)
@@ -745,6 +762,28 @@ final class RouterTests: XCTestCase {
         router.path(.favorites).wrappedValue = [.playlist(playlistId: 3), .playlistEntry(entryId: 4)]
         XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 3)])
         XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 4))
+    }
+
+    func testEscapeClosesWhatsOpenBeforeGoingBack() {
+        let router = Router()
+        router.push(.playlist(playlistId: 1))
+        router.push(.tab(tabId: "a"))
+        var asked = 0
+        let id = UUID()
+        router.setEscapeAction(id) { asked += 1 }
+        router.settingsPath = [.account]
+        router.showingSettings = true
+        router.escape()
+        XCTAssertEqual(router.settingsPath, [])
+        XCTAssertTrue(router.showingSettings)
+        router.escape()
+        XCTAssertFalse(router.showingSettings)
+        router.escape()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(router.paths[.favorites]?.count, 2)
+        router.removeEscapeAction(id)
+        router.escape()
+        XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 1)])
     }
 
     func testNarrowingTheWindowPutsTheTabBackOnTopOfTheList() {

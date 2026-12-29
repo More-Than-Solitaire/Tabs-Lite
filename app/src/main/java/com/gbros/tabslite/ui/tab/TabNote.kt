@@ -1,15 +1,21 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -18,20 +24,29 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,6 +55,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.withPlainLineBreaks
+import kotlin.math.roundToInt
 
 /** The user's private note on the tab, shown above the tab's content; tapping calls [onClick] */
 @Composable
@@ -89,50 +105,156 @@ fun NoteLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Write or change the user's private [note] (null if there's none) on a tab; saving an empty note deletes it. */
-@Composable
-fun NoteDialog(note: String?, onSave: (text: String) -> Unit, onDismiss: () -> Unit) {
-    // the cursor starts at the end, to add to the note
-    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note.orEmpty(), TextRange(note.orEmpty().length))) }
-    val focusRequester = remember { FocusRequester() }
+/** What [TabNoteArea] shows */
+private enum class NoteAreaContent { Nothing, Note, LoadFailed, Editor }
 
-    AlertDialog(
-        icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null) },
-        title = { Text(stringResource(R.string.tab_note_title)) },
-        text = {
-            // ready to type, with the keyboard open
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            OutlinedTextField(
-                value = text.copy(text = text.text.withPlainLineBreaks()),
-                onValueChange = { text = if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH)) },
-                placeholder = { Text(stringResource(R.string.tab_note_hint)) },
-                minLines = 3,
-                maxLines = 8,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
+/** The user's [note] on the tab, or that it didn't load, or the box they write it in while there's a [draft]; the box grows out from under the note chip */
+@Composable
+internal fun TabNoteArea(
+    note: String?,
+    noteState: NoteState,
+    draft: TextFieldValue?,
+    onDraftChange: (TextFieldValue) -> Unit,
+    onEdit: () -> Unit,
+    /** Saves the note, or deletes it if the text is empty */
+    onSave: (text: String) -> Unit,
+    onCancel: () -> Unit,
+    /** Loads the note again */
+    onRetry: () -> Unit,
+    /** The box was laid out here, or closed (null) */
+    onEditorMoved: (LayoutCoordinates?) -> Unit,
+) {
+    val content = when {
+        // not "no note": one may be there, which a new note would replace
+        noteState == NoteState.Failed -> NoteAreaContent.LoadFailed
+        noteState == NoteState.Loading -> NoteAreaContent.Nothing
+        draft != null -> NoteAreaContent.Editor
+        note != null -> NoteAreaContent.Note
+        else -> NoteAreaContent.Nothing
+    }
+    val padding = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    AnimatedContent(
+        // what's fading out keeps the text it had
+        targetState = Triple(content, note, draft),
+        contentKey = { it.first },
+        transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform() },
+        label = "note",
+    ) { (shown, shownNote, shownDraft) ->
+        when (shown) {
+            NoteAreaContent.Nothing -> {}
+            NoteAreaContent.Note -> TabNote(shownNote.orEmpty(), onClick = onEdit, modifier = padding)
+            NoteAreaContent.LoadFailed -> NoteLoadFailed(onRetry = onRetry, modifier = padding)
+            NoteAreaContent.Editor -> NoteEditor(
+                draft = shownDraft ?: TextFieldValue(),
+                onDraftChange = onDraftChange,
+                hasNote = shownNote != null,
+                onSave = onSave,
+                onCancel = onCancel,
+                onMoved = onEditorMoved,
+                modifier = padding,
             )
-        },
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { onSave(text.text) }) {
+        }
+    }
+}
+
+/** The box to write or change the user's private note in; saving an empty one deletes it, and Back closes it without saving. */
+@Composable
+private fun NoteEditor(
+    draft: TextFieldValue,
+    onDraftChange: (TextFieldValue) -> Unit,
+    /** Whether there's a note to delete */
+    hasNote: Boolean,
+    onSave: (text: String) -> Unit,
+    onCancel: () -> Unit,
+    /** The box was laid out here, or closed (null) */
+    onMoved: (LayoutCoordinates?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    // ready to type, with the keyboard open
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    BackHandler(onBack = onCancel)
+    DisposableEffect(Unit) { onDispose { onMoved(null) } }
+    // a phone on its side only has room for a few lines above the keyboard
+    val short = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW_HEIGHT
+
+    Column(modifier = Modifier.onGloballyPositioned { onMoved(it) }.then(modifier).fillMaxWidth()) {
+        OutlinedTextField(
+            value = draft.copy(text = draft.text.withPlainLineBreaks()),
+            onValueChange = { onDraftChange(if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH))) },
+            label = { Text(stringResource(R.string.tab_note_title)) },
+            placeholder = { Text(stringResource(R.string.tab_note_hint)) },
+            minLines = 2,
+            maxLines = if (short) 2 else 8,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+        )
+        Row(modifier = Modifier.align(Alignment.End)) {
+            if (hasNote) {
+                TextButton(onClick = { onSave("") }) {
+                    Text(stringResource(R.string.generic_action_delete))
+                }
+            }
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.generic_action_cancel))
+            }
+            TextButton(onClick = { onSave(draft.text) }) {
                 Text(stringResource(R.string.generic_action_save))
             }
-        },
-        dismissButton = {
-            Row {
-                if (note != null) {
-                    TextButton(onClick = { onSave("") }) {
-                        Text(stringResource(R.string.generic_action_delete))
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.generic_action_dismiss))
-                }
-            }
         }
-    )
+    }
+}
+
+/** Windows less tall than this get the small note box */
+private val SHORT_WINDOW_HEIGHT = 480.dp
+
+/** How far to move the tab up for the box the user writes their note in to stay clear of the keyboard; the tab may be too short to scroll there */
+@Stable
+internal class NoteAboveKeyboard {
+    /** How far up to draw the tab, in pixels */
+    var shift by mutableIntStateOf(0)
+        private set
+
+    /** Where the tab's list is, moved up or not */
+    var list: LayoutCoordinates? = null
+
+    /** Where the box is, or null while it's closed */
+    var editor: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
+
+    /** The box's height in pixels, or null while it's closed */
+    val editorHeight: Int? get() = editor?.takeIf { it.isAttached }?.size?.height
+
+    /** Moves the tab so the bottom of the box is above the keyboard, [keyboardHeight] pixels tall */
+    fun update(keyboardHeight: Int) {
+        val list = list?.takeIf { it.isAttached }
+        val editor = editor?.takeIf { it.isAttached }
+        if (list == null || editor == null || keyboardHeight == 0) {
+            shift = 0
+            return
+        }
+        val root = list.findRootCoordinates()
+        // measured in the list's parent, which the shift doesn't move
+        val listTop = list.parentLayoutCoordinates?.localPositionOf(list)?.y ?: 0f
+        val parentTop = root.localPositionOf(list).y - listTop
+        val bottom = parentTop + list.localPositionOf(editor).y + editor.size.height
+        shift = (bottom - (root.size.height - keyboardHeight)).roundToInt().coerceAtLeast(0)
+    }
+}
+
+/** Keeps the box the user writes their note in above the keyboard, as it opens and while they type [draft]; the user can still scroll the tab */
+@Composable
+internal fun rememberNoteAboveKeyboard(draft: TextFieldValue?): NoteAboveKeyboard {
+    val noteAboveKeyboard = remember { NoteAboveKeyboard() }
+    val currentDraft by rememberUpdatedState(draft)
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(keyboard, density) {
+        snapshotFlow { Triple(keyboard.getBottom(density), noteAboveKeyboard.editorHeight, currentDraft) }
+            .collect { (keyboardHeight) -> noteAboveKeyboard.update(keyboardHeight) }
+    }
+    return noteAboveKeyboard
 }
 
 /** Preview of a note. */
@@ -143,10 +265,10 @@ private fun TabNotePreview() {
     }
 }
 
-/** Preview of the note dialog. */
-@Composable @Preview
-private fun NoteDialogPreview() {
+/** Preview of the box a note is written in. */
+@Composable @Preview(showBackground = true)
+private fun NoteEditorPreview() {
     AppTheme {
-        NoteDialog(note = "Capo 2 when playing with Sam.", onSave = {}, onDismiss = {})
+        NoteEditor(draft = TextFieldValue("Capo 2 when playing with Sam."), onDraftChange = {}, hasNote = true, onSave = {}, onCancel = {}, onMoved = {})
     }
 }

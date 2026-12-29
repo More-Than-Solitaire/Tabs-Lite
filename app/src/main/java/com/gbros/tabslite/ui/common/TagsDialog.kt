@@ -47,7 +47,7 @@ private val NEW_TAGS_SAVER = listSaver<List<TagRepository.NewTag>, String>(
 
 /**
  * The user's tags as chips to pick, checked if the song has the tag (or with a dash, if only some of the picked songs have it), under a
- * field that finds a tag or names a new one, which its plus button makes. Done calls [onChange] if anything changed.
+ * field that finds a tag or names a new one, which its plus button makes. Done calls [onChange] if anything changed; Back or a tap outside leaves everything as it was.
  */
 @Composable
 fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) -> Unit, onDismiss: () -> Unit) {
@@ -139,7 +139,6 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
                 if (!change.isEmpty) onChange(change)
             }) { Text(stringResource(R.string.generic_action_done)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_cancel)) } },
     )
 
     naming?.let { name ->

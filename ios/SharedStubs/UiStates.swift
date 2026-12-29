@@ -87,9 +87,16 @@ public struct SongListUiState: Hashable, Sendable {
 public struct HomeUiState: Hashable, Sendable {
     public var favorites = SongListUiState()
     public var popular = SongListUiState(sortBy: .popularity)
+    /// Only the ones that match `playlistQuery`
     public var playlists: [Playlist] = []
-    /// `playlists` and the saved searches together, in the order they're listed
+    /// What the playlists and saved searches are filtered by; empty shows them all
+    public var playlistQuery = ""
+    /// `playlists` and the saved searches together, in the order they're listed; only the ones that match `playlistQuery`
     public var playlistItems: [PlaylistsItem] = []
+    /// How many playlists there are, whatever `playlistQuery` is
+    public var playlistCount = 0
+    /// How many saved searches there are, whatever `playlistQuery` is
+    public var savedSearchCount = 0
     public var playlistsSortBy: PlaylistsSortBy = .dateModified
     public var sharedPlaylistSyncIds: Set<String> = []
     /// The sync IDs of the playlists the account shares with people
