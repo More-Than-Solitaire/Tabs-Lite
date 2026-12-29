@@ -213,6 +213,22 @@ final class TVUITests: XCTestCase {
         keepScreenshot("tv-tablature")
     }
 
+    func testAnEasierKeyIsPicked() {
+        launch("-tab", "sample-when-the-saints")
+        moveFocus(to: app.buttons["Settings"])
+        remote.press(.select)
+        moveFocus(to: button("Easier keys"))
+        remote.press(.select)
+        let easier = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Key of A (-2)")).firstMatch
+        moveFocus(to: easier)
+        keepScreenshot("tv-easier-keys")
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["-2"].waitForExistence(timeout: Self.wait))
+        remote.press(.menu)
+        XCTAssertTrue(anything("Key: A · Capo 2 for B").waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-easier-key-picked")
+    }
+
     func testAnArtistsOtherSongs() {
         launch("-tab", "sample-scarborough")
         moveFocus(to: app.buttons["Settings"])

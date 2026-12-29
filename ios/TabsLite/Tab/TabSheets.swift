@@ -15,6 +15,7 @@ struct TabHeader: View {
     let onEditTags: () -> Void
     @State private var showingDetails = false
     @State private var showingVersions = false
+    @State private var showingKeys = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// An iPhone in landscape, which has room for very few lines
@@ -65,13 +66,47 @@ struct TabHeader: View {
     private var facts: some View {
         FlowLayout(spacing: 10) {
             if let type = tab.tabType { TabTypeLabel(type: type) }
-            if !tab.tonalityName.isEmpty { Text(L.s("tab_key", tab.tonalityName)) }
-            if tab.capo > 0 { Text(L.s("tab_capo", L.capo(tab.capo))) }
+            if let picker = KeyPickerState(state) {
+                key(picker)
+            } else {
+                if !tab.tonalityName.isEmpty { Text(L.s("tab_key", tab.tonalityName)) }
+                if tab.capo > 0 { Text(L.s("tab_capo", L.capo(tab.capo))) }
+            }
             if !hasUsualTuning { Text(L.s("tab_tuning", tab.tuning)) }
             if !tab.difficulty.isEmpty { Text(tab.difficultyLabel) }
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
+    }
+
+    /// The key and capo, which open the easier keys if there are any
+    @ViewBuilder private func key(_ picker: KeyPickerState) -> some View {
+        let summary = picker.summary
+        if picker.choices.isEmpty {
+            if !summary.isEmpty { Text(summary) }
+        } else {
+            Button { showingKeys = true } label: {
+                HStack(spacing: 4) {
+                    Text(summary).multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true)
+                }
+                .foregroundStyle(.tint)
+                // easier to tap than the text is tall, without pushing the tab down
+                .contentShape(Rectangle().inset(by: -10))
+            }
+            .buttonStyle(.plain)
+            .hoverEffect()
+            .accessibilityHint(L.s("tab_choose_key"))
+            .accessibilityIdentifier("tab-key")
+            // a menu can't show the chords of each key
+            .popover(isPresented: $showingKeys) {
+                KeyList(picker: picker) { choice in
+                    showingKeys = false
+                    viewModel.onKeyChosen(steps: choice.transpose)
+                }
+            }
+            .onAppear { if LaunchArguments.current.sheet == .keys { showingKeys = true } }
+        }
     }
 
     /// Whether the tab says nothing about its tuning, or is in a guitar's standard one
