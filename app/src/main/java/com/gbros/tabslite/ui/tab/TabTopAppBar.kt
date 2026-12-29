@@ -10,12 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -36,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,11 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -66,7 +57,6 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.common.BackButton
-import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.launchFilePicker
 import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
@@ -146,13 +136,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  viewMode: TabViewMode = TabViewMode.Default,
                  /** Opens the view mode picker */
                  onViewModeClick: () -> Unit = {},
-                 /** Whether the phone's status and navigation bars are hidden, which [onImmersiveModeToggled] switches */
-                 immersiveMode: Boolean = false,
-                 /** Whether the menu has immersive mode at all (an edition without Pro has none) */
-                 showImmersiveMode: Boolean = false,
-                 /** Whether the user has Pro, which immersive mode needs; without it the item is marked Pro instead of having a switch */
-                 isPlus: Boolean = false,
-                 onImmersiveModeToggled: (immersive: Boolean) -> Unit = {},
+                 /** Whether to go up beside the camera, as the status bar is always hidden */
+                 besideCamera: Boolean = false,
                  /** Report a problem with this tab */
                  onReportProblemClick: () -> Unit = {},
                  /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
@@ -182,7 +167,7 @@ fun TabTopAppBar(isFavorite: Boolean,
     val windowWidth = LocalWindowInfo.current.containerSize.width.toFloat()
     var toolbarBounds by remember(windowWidth) { mutableStateOf(0f to windowWidth) }
     // with the status bar hidden the toolbar moves up beside the camera, rather than leaving that strip of the screen empty
-    val cameraGap = if (immersiveMode) rememberToolbarGap(buttonCount, toolbarBounds.first, toolbarBounds.second) else null
+    val cameraGap = if (besideCamera) rememberToolbarGap(buttonCount, toolbarBounds.first, toolbarBounds.second) else null
 
     /** Leaves room for the camera, if it goes just before the last [buttonsLeft] buttons */
     @Composable
@@ -192,9 +177,12 @@ fun TabTopAppBar(isFavorite: Boolean,
 
     TopAppBar(
         modifier = Modifier.onGloballyPositioned { toolbarBounds = it.positionInWindow().x.let { left -> left to left + it.size.width } },
-        windowInsets = if (cameraGap == null) TopAppBarDefaults.windowInsets
-            // the status bar's height goes as it's hidden, and is back with it
-            else TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal).union(WindowInsets.statusBars),
+        windowInsets = when {
+            !besideCamera -> TopAppBarDefaults.windowInsets
+            // below a camera that leaves no room beside it
+            cameraGap == null -> TabInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+            else -> TabInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        },
         // the song's name is right under the bar, which scrolls away with it
         title = {},
         navigationIcon = navigationIcon ?: {
@@ -331,22 +319,6 @@ fun TabTopAppBar(isFavorite: Boolean,
                             onTextAndLayoutClick()
                         }
                     )
-                    if (showImmersiveMode) {
-                        DropdownMenuItem(
-                            text = { Text(text = stringResource(R.string.immersive_mode_title), modifier = Modifier.padding(top = 2.dp)) },
-                            trailingIcon = {
-                                if (isPlus) Switch(checked = immersiveMode, onCheckedChange = null) else ProBadge(isPlus = false)
-                            },
-                            onClick = {
-                                showMenu = false
-                                onImmersiveModeToggled(!immersiveMode)
-                            },
-                            modifier = if (!isPlus) Modifier else Modifier.semantics {
-                                role = Role.Switch
-                                toggleableState = ToggleableState(immersiveMode)
-                            },
-                        )
-                    }
                     DropdownMenuItem(
                         text = {
                             Row {

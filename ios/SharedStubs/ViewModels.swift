@@ -265,7 +265,6 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onFontStyleChange(style: FontStyle)
     /// Shows every tab in `mode`, as far as it has something to show in it
     func onViewModeChange(mode: TabViewMode)
-    func onImmersiveModeChange(immersive: Bool)
     func onInstrumentSelected(instrument: Instrument)
     func onTuningSelected(tuning: ChordTuning)
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
@@ -476,7 +475,7 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setAppTheme(theme: ThemeSelection)
     func setAutoscrollMode(mode: AutoscrollMode)
     func setAutoscrollButtonOpacity(opacity: Double)
-    func setImmersiveMode(immersive: Bool)
+    func setImmersiveMode(mode: ImmersiveMode)
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
     func setAdminMode(on: Bool)

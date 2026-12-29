@@ -37,6 +37,8 @@ struct AdvancedSettingsScreen: View {
                 }
             }
 
+            immersiveModeSection
+
             // Pro settings: without Pro they're disabled at their defaults, and a button gets Pro. An
             // edition without Pro leaves them out.
             if state.showProSettings {
@@ -94,7 +96,30 @@ struct AdvancedSettingsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// The autoscroll button's opacity and hiding the system bars while autoscrolling (Pro)
+    /// When the status bar and the toolbars are hidden on the tab screen; always needs Pro, and is left out of an edition without it
+    private var immersiveModeSection: some View {
+        Section {
+            Picker(L.s("immersive_mode_title"), selection: Binding(get: { state.immersiveMode }, set: { viewModel.setImmersiveMode(mode: $0) })) {
+                ForEach(ImmersiveMode.allCases.filter { state.proAvailable || !$0.needsPro }, id: \.self) { mode in
+                    let locked = !state.isPlus && mode.needsPro
+                    Group {
+                        if locked {
+                            Label(mode.label + " · " + L.s("plus_badge"), systemImage: "lock.fill")
+                                .accessibilityLabel(mode.label + ", " + L.s("plus_setting_locked"))
+                        } else {
+                            Text(mode.label)
+                        }
+                    }
+                    .tag(mode)
+                    .disabled(locked)
+                }
+            }
+        } footer: {
+            Text(L.s("ios_immersive_mode_description"))
+        }
+    }
+
+    /// The autoscroll button's opacity (Pro)
     private var autoscrollSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
@@ -108,13 +133,6 @@ struct AdvancedSettingsScreen: View {
                     .disabled(!state.isPlus)
                 Text(L.s("autoscroll_button_opacity_description")).font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(isOn: Binding(get: { state.isPlus && state.immersiveMode }, set: { viewModel.setImmersiveMode(immersive: $0) })) {
-                VStack(alignment: .leading) {
-                    HStack { Text(L.s("immersive_mode_title")); ProBadge(isPlus: state.isPlus) }
-                    Text(L.s("ios_immersive_mode_description")).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .disabled(!state.isPlus)
             if !state.isPlus {
                 Button(L.s("plus_action_get")) { router.push(.account) }
             }

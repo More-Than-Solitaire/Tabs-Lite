@@ -4702,6 +4702,18 @@
         }
       }
     },
+    "immersive_mode_always": {
+      "comment": "Immersive mode option: hide the status bar and navigation bar whenever a tab is open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always"
+          }
+        }
+      }
+    },
     "immersive_mode_description": {
       "comment": "Explanation under the Immersive mode setting",
       "extractionState": "manual",
@@ -4709,19 +4721,43 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide the status bar and navigation bar while a tab is open. Swipe in from the edge of the screen to show them for a moment."
+            "value": "Hide the status bar and navigation bar on tabs. Swipe in from the edge of the screen to show them for a moment."
+          }
+        }
+      }
+    },
+    "immersive_mode_off": {
+      "comment": "Immersive mode option: never hide the status bar and navigation bar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
           }
         }
       }
     },
     "immersive_mode_title": {
-      "comment": "Name of the setting, and of the switch in a tab's menu, that hides the phone's status bar and navigation bar while a tab is open",
+      "comment": "Name of the setting that hides the phone's status bar and navigation bar while a tab is open, or only while it autoscrolls",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Immersive mode"
+          }
+        }
+      }
+    },
+    "immersive_mode_while_autoscrolling": {
+      "comment": "Immersive mode option: hide the status bar and navigation bar only while a tab is autoscrolling. This is the default option.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While autoscrolling"
           }
         }
       }
@@ -5153,19 +5189,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide the status bar while a tab is open, and the toolbars too while autoscroll is running. Tap the tab to show them for a moment."
-          }
-        }
-      }
-    },
-    "ios_immersive_mode_pro_needed": {
-      "comment": "Shown when someone without Pro picks Immersive mode in a tab's menu",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Immersive mode needs Tabs Lite Pro."
+            "value": "Hide the status bar and the toolbars while a tab autoscrolls. Always hides the status bar the rest of the time too. Tap the tab to show them for a moment."
           }
         }
       }

@@ -603,8 +603,8 @@ public struct TabUiState: Hashable, Sendable {
     public var ownFix: OwnFixStatus? = nil
     /// The review of the user's own tab, or of the fix `tab` is shown with, is taking longer than normal
     public var isReviewSlow = false
-    /// Whether to hide the status bar while the tab is open, and the toolbars while it autoscrolls; false without Pro
-    public var immersiveMode = false
+    /// When to hide the status bar on the tab; the toolbars are only hidden while it autoscrolls. Never `always` without Pro.
+    public var immersiveMode: ImmersiveMode = .whileAutoscrolling
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
@@ -986,7 +986,8 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Whether someone is signed in, which Smart Scroll (chord following, a beta) needs
     public var signedIn = false
     public var autoscrollButtonOpacity: Double = 1
-    public var immersiveMode = false
+    /// When the status bar is hidden on the tab screen; never `always` without Pro
+    public var immersiveMode: ImmersiveMode = .whileAutoscrolling
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden

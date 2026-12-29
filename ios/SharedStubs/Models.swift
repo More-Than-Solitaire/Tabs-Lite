@@ -464,6 +464,14 @@ public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case time
 /// `com.gbros.tabslite.ui.tab.NoteState`: whether the user's note on a tab has loaded
 public enum NoteState: String, CaseIterable, Hashable, Sendable { case loading, loaded, failed }
 
+/// `com.gbros.tabslite.data.ImmersiveMode`: when the status bar and the toolbars are hidden on the tab screen
+public enum ImmersiveMode: String, CaseIterable, Hashable, Sendable {
+    case off, whileAutoscrolling, always
+
+    /// Whether choosing it needs Pro, as Kotlin's `needsPro`
+    public var needsPro: Bool { self == .always }
+}
+
 /// `com.gbros.tabslite.data.PageTurnerMode`
 public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable {
     case off, autoscroll, pageDown, lineDown

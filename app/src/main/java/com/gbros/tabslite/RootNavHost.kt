@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.LocalIsTv
+import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
@@ -79,6 +80,8 @@ import com.gbros.tabslite.ui.search.songVersionScreen
 import com.gbros.tabslite.ui.settings.advancedSettingsScreen
 import com.gbros.tabslite.ui.settings.navigateToAdvancedSettings
 import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
+import com.gbros.tabslite.ui.tab.enterUnderTab
+import com.gbros.tabslite.ui.tab.slideOffScreen
 import com.gbros.tabslite.ui.tab.navigateToTab
 import com.gbros.tabslite.ui.tab.swapToPlaylistEntry
 import com.gbros.tabslite.ui.tab.swapToTab
@@ -88,6 +91,8 @@ import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import com.gbros.tabslite.utilities.AppShortcut
 import com.gbros.tabslite.utilities.appShortcut
 import com.gbros.tabslite.utilities.KeyboardShortcutHelp
@@ -222,11 +227,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // not over the keyboard
     val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0
     Column(modifier = Modifier.fillMaxSize()) {
-    NavHost(
+    ScreenNavHost(
         navController = navController,
-        startDestination = HomeRoute,
-        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
-        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
         // the bar is above the system's navigation bar then, so the screens needn't be
         modifier = Modifier.weight(1f).then(
             if (showCastBar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier
@@ -388,6 +390,24 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
     }
     }
+}
+
+/** The app's [NavHost], starting at home: screens fade into each other, except that a tab slides off the screen Back returns to */
+@Composable
+internal fun ScreenNavHost(navController: NavHostController, modifier: Modifier = Modifier, builder: NavGraphBuilder.() -> Unit) {
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        modifier = modifier,
+        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+        popEnterTransition = { enterUnderTab() ?: fadeIn(tween(SCREEN_FADE_MS)) },
+        popExitTransition = { slideOffScreen() ?: fadeOut(tween(SCREEN_FADE_MS)) },
+        // the system's Back can use these instead, whose defaults shrink the tab
+        predictivePopEnterTransition = { edge -> enterUnderTab() ?: DefaultNavTransitions.predictivePopEnterTransition(this, edge) },
+        predictivePopExitTransition = { edge -> slideOffScreen() ?: DefaultNavTransitions.predictivePopExitTransition(this, edge) },
+        builder = builder,
+    )
 }
 
 /** Logs a navigation to [destination], which this edition (without accounts) doesn't register */

@@ -37,6 +37,7 @@ import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
@@ -481,8 +482,8 @@ data class TabUiState(
     /** Whether the tab has less space between its lines and sections */
     val compactSpacing: Boolean = Settings().compactSpacing,
 
-    /** Whether to hide the phone's status and navigation bars while the tab is open; always false without Pro */
-    val immersiveMode: Boolean = Settings().immersiveMode,
+    /** When the phone's status and navigation bars are hidden on the tab; [ImmersiveMode.Always] needs Pro, without which it's the default */
+    val immersiveMode: ImmersiveMode = Settings().immersiveMode,
 
     /** Page turner support is a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Off,
@@ -523,6 +524,8 @@ data class TabUiState(
     /** The signed-in account's email address, which the feedback form starts with, or null */
     val accountEmail: String? = null,
 ) {
+    /** Whether the phone's status and navigation bars are hidden now */
+    val hidesSystemBars: Boolean get() = immersiveMode.hidesBars(autoscrolling = !autoscroll.paused)
     /** Whether the screen should be listening to the microphone: chord following is on and playing, or calibrating */
     val wantsMicrophone: Boolean get() =
         calibration != null || (autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused)
@@ -1197,8 +1200,8 @@ class TabViewModel(
         val fitSongOnPage: Boolean,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
-        /** Whether to hide the system bars while a tab is open (false without Pro) */
-        val immersiveMode: Boolean,
+        /** [TabUiState.immersiveMode] */
+        val immersiveMode: ImmersiveMode,
         /** Whether the volume keys change the autoscroll speed while it runs */
         val volumeKeysSetSpeed: Boolean,
         /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
@@ -2683,13 +2686,6 @@ class TabViewModel(
         screen.update { it.copy(tappedChord = it.tappedChord?.respelled(useFlats)) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
         sendToTv(CastCommand.UseFlats(useFlats))
-    }
-
-    /** Hides the phone's status and navigation bars on this tab and other tabs, or shows them. Ignored without Pro. */
-    fun onImmersiveModeChange(immersive: Boolean) {
-        if (!account.isPlus.value) return
-        viewModelScope.launch { settings.setImmersiveMode(immersive) }
-        account.onProFeatureUsed()
     }
 
     /** Shows chord and note names in [notation], in this tab and in other tabs */
