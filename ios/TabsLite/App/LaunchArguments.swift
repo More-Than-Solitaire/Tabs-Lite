@@ -76,6 +76,9 @@ struct LaunchArguments {
         }
     }
 
+    /// `-logKeys`: show what holds the keyboard and the keys it got, for UI tests to read
+    var logsKeys: Bool { has("-logKeys") }
+
     /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
     var openFretPad: Bool { has("-fretPad") }
 
