@@ -93,6 +93,14 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// Waits until the song's first verse starts at an x for which `isRight` is true
+    private func waitForVerse(_ isRight: @escaping (CGFloat) -> Bool) {
+        let verse = text(containing: "Verse")
+        let moved = NSPredicate { _, _ in verse.exists && isRight(verse.frame.minX) }
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: Self.wait)
+        XCTAssertEqual(result, .completed, "the song starts at \(verse.frame.minX)")
+    }
+
     /// On an iPad in landscape with the list hidden there's room for two columns, and fitting the song shows all of it
     func testASongInColumnsFitsOnThePage() throws {
         try XCTSkipUnless(isPad)
@@ -101,11 +109,15 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
         app.buttons["Hide the list"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        waitForVerse { $0 < 100 }
         keepScreenshot("ipad-two-columns")
+        app.buttons["Show the list"].firstMatch.tap()
+        waitForVerse { $0 > 300 }
         launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/1")
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
         app.buttons["Hide the list"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        waitForVerse { $0 < 100 }
         keepScreenshot("ipad-two-columns-fitted")
     }
 

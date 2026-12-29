@@ -444,6 +444,9 @@ struct TabScreen: View {
         return ScrollView {
             InTabColumns(layout: layout) { strip(tab, column: $0, layout: layout) }
                 .padding(.horizontal, Self.sideMargin)
+                // the scroll view is as wide as this, and the columns as wide as it lets them be, so without this neither would
+                // change when the list beside the tab is hidden or shown
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
                 .background(ScrollViewFinder { autoscroll.scrollView = $0 })
         }
         .onGeometryChange(for: CGSize.self) { proxy in
