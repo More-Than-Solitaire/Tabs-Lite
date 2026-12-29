@@ -15,7 +15,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -80,19 +79,9 @@ class PlaylistSharing(
                 _shared.value = emptySet()
                 _members.value = emptyMap()
                 if (uid != null) {
-                    var retryDelay = OBSERVE_RETRY_MIN_MS
-                    while (true) {
-                        try {
-                            store.observeOwned(uid).collect { snapshot -> onOwnedPlaylists(uid, snapshot) }
-                            break
-                        } catch (ex: CancellationException) {
-                            throw ex
-                        } catch (ex: Exception) {
-                            // the listener failed (and reported it): start it again
-                            AppLog.w(TAG, "Couldn't watch the shared playlists, trying again in ${retryDelay / 1000}s", ex)
-                            delay(retryDelay)
-                            retryDelay = (retryDelay * 2).coerceAtMost(OBSERVE_RETRY_MAX_MS)
-                        }
+                    // only logged, as the listener reports its own failures
+                    retryWithBackoff(onFailure = { ex, waitMs -> AppLog.w(TAG, "Couldn't watch the shared playlists, trying again in ${waitMs / 1000}s", ex) }) {
+                        store.observeOwned(uid).collect { snapshot -> onOwnedPlaylists(uid, snapshot) }
                     }
                 }
             }
@@ -299,13 +288,6 @@ class PlaylistSharing(
         if (!RemotePlaylists.isId(shareId)) return null
         // the rules only let others read a playlist while it's shared
         return store.read(shareId)?.let { fields -> RemotePlaylists.parseShared(fields, account.signedInUid.value) }
-    }
-
-    private companion object {
-        /** The first wait before watching the account's playlists again after a failure, in milliseconds; it doubles each time */
-        const val OBSERVE_RETRY_MIN_MS = 5_000L
-        /** The longest of those waits, in milliseconds */
-        const val OBSERVE_RETRY_MAX_MS = 5 * 60_000L
     }
 }
 
