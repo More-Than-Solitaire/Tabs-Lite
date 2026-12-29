@@ -524,9 +524,8 @@ private fun TabDestination(
                     },
                     expanded = remoteExpanded,
                     onExpandedChange = { remoteExpanded = it },
-                    onPlaylistEntry = ::navigateToEntry,
-                    onSharePrivateTab = { showShareDialog = true },
-                    menu = remember(viewModel) { viewModel.remoteMenuActions() },
+                    navigation = navigation,
+                    tabActions = actions,
                 )
             }
         }
@@ -684,14 +683,6 @@ private fun TabViewModel.remoteActions(onPage: (forward: Boolean) -> Unit) = Tab
     onRetry = ::onCastRetry,
     onUseFlats = { onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
     onModeChange = ::onCastAutoscrollModeChange,
-)
-
-/** What the cast remote's menu does, by this ViewModel */
-private fun TabViewModel.remoteMenuActions() = TabRemoteMenuActions(
-    onFavorite = ::onFavoriteButtonClick,
-    onPlaylistsChanged = ::onPlaylistsChanged,
-    onCreatePlaylist = ::onCreatePlaylist,
-    onSendFeedback = ::sendFeedback,
 )
 
 /** Where things go on the tab screen at its size, which decides how the pinned chords and a tapped chord are shown */
