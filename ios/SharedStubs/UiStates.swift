@@ -607,8 +607,14 @@ public struct TabUiState: Hashable, Sendable {
     public var fixLimit: FixLimit? = nil
     /// The user wrote this tab
     public var isOwnTab = false
+    /// What the user submits is published without review, as an admin's
+    public var isAdmin = false
+    /// The user can open this private tab only as an admin, so can't share or leave it
+    public var isSeenAsAdmin = false
     /// The user's own tab is being submitted for review, taken back to private or deleted
     public var isChangingStatus = false
+    /// The user deleted this (their own private) tab, so the screen closes
+    public var isTabDeleted = false
     /// What moderators answered about this tab or the user's fix to it; call `onReviewCardShown` once it's on the screen
     public var reviewCard: ReviewCardUiState? = nil
     /// `tab` is shown with the fix the signed-in user suggested, which only they see; nil if it's as everyone sees it

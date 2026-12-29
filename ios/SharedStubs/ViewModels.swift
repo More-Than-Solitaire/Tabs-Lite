@@ -243,6 +243,10 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onSaveNote(text: String)
     /// Submits the user's own private or declined tab for review
     func onSubmitForReview()
+    /// Publishes the admin's own private or pending tab without review; if that fails, it waits for one
+    func onPublish()
+    /// Deletes the user's own private tab for good; `TabUiState.isTabDeleted` is set once it's gone
+    func onDeleteTab()
     /// Makes the user's own pending or declined tab private
     func onCancelReview()
     /// The card with the moderators' answer (`TabUiState.reviewCard`) is on the screen

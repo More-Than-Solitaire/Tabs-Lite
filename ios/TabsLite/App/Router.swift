@@ -186,6 +186,18 @@ final class Router {
 
     func popToRoot() { current = [] }
 
+    /// Closes the screen of `route` wherever it's open: what it showed was deleted
+    func close(_ route: Route) {
+        for tab in AppTab.allCases {
+            if paths[tab]?.contains(route) == true { paths[tab]?.removeAll { $0 == route } }
+            if details[tab] == route {
+                details[tab] = nil
+                // there's nothing beside the list any more
+                listHidden = false
+            }
+        }
+    }
+
     /// `swapToTab`: open another version of the tab in place of this one, so Back skips it
     func swapToTab(tabId: String) {
         // beside a list, `push` replaces the tab there
