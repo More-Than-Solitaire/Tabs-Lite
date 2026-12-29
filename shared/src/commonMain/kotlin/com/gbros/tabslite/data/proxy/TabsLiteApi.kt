@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.proxy
 
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.TABSLITE_ORIGIN
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.tab.Tab
@@ -83,9 +84,15 @@ internal class TabsLiteApi(
         return SearchRequestType.fromFields(get(url(listOf("search"), *parameters.toTypedArray())))
     }
 
-    /** Up to 10 song or artist names to suggest for [query]; throws [IllegalArgumentException] if the answer can't be read */
-    suspend fun suggest(query: String): List<String> {
-        val suggestions = get(url(listOf("suggest"), "q" to query.encodeURLParameter()))["suggestions"] as? List<*>
+    /** Up to 10 song or artist names to suggest for [query], or only the ones of [scope]; throws [IllegalArgumentException] if the answer can't be read */
+    suspend fun suggest(query: String, scope: SearchScope? = null): List<String> {
+        val field = when (scope) {
+            null -> null
+            SearchScope.Song -> "song"
+            SearchScope.Artist -> "artist"
+            SearchScope.Lyrics -> throw IllegalArgumentException("Lyrics aren't suggested")
+        }
+        val suggestions = get(url(listOf("suggest"), *listOfNotNull("q" to query.encodeURLParameter(), field?.let { "field" to it }).toTypedArray()))["suggestions"] as? List<*>
             ?: throw IllegalArgumentException("Expected a list in 'suggestions' from tabslite.com")
         return suggestions.map { it as? String ?: throw IllegalArgumentException("Expected text in 'suggestions' from tabslite.com") }
     }

@@ -197,10 +197,22 @@ public struct ReviewCardUiState: Hashable, Sendable {
 /// `ui.search.SearchSuggestionsUiState`.
 public struct SearchSuggestionsUiState: Hashable, Sendable {
     public var tabs: [TabSuggestion] = []
-    public var searches: [String] = []
-    public init(tabs: [TabSuggestion] = [], searches: [String] = []) {
+    public var searches: [SuggestedSearch] = []
+    public init(tabs: [TabSuggestion] = [], searches: [SuggestedSearch] = []) {
         self.tabs = tabs
         self.searches = searches
+    }
+}
+
+/// `ui.search.SuggestedSearch`: a search the search field suggests
+public struct SuggestedSearch: Hashable, Sendable {
+    /// The text to search for
+    public var query: String
+    /// What the list shows: the query, or only the name that would finish what's typed, after an ellipsis
+    public var label: String
+    public init(query: String, label: String? = nil) {
+        self.query = query
+        self.label = label ?? query
     }
 }
 

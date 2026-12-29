@@ -1202,7 +1202,8 @@
     <string name="filter_value_with_count" translation_description="Something to filter songs by, with how many songs that would leave. %1$s is its name, like Novice or a playlist's title">%1$s (%2$d)</string>
     <string name="filter_kind" translation_description="Button that filters songs by the kind of tab: Chords, Tabs, Ukulele, Bass or Drums">Kind</string>
     <string name="filter_no_capo" translation_description="Filters songs to the ones played without a capo, beside ones like Capo 2">No capo</string>
-    <string name="search_text_song" translation_description="Button above the keyboard while searching: the next words must be in the song's title">Song</string>
+    <string name="search_text_song" translation_description="Button above the keyboard while searching: the next words must be in the song's title, not the artist's name">Title</string>
+    <string name="search_suggestions_below" translation_description="Read by screen readers when the search field is open and suggestions are listed under it">Suggestions below</string>
     <string name="search_text_artist" translation_description="Button above the keyboard while searching: the next words must be in the artist's name">Artist</string>
     <string name="search_text_lyrics" translation_description="Button above the keyboard while searching: the next words must be in the song's lyrics">Lyrics</string>
     <string name="search_text_phrase" translation_description="Button above the keyboard while searching: types quotation marks, for words that must be next to each other">Exact phrase</string>

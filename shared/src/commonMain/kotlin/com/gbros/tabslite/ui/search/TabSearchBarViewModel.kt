@@ -13,6 +13,8 @@ import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.filter.SearchCompletion
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.filter.SearchText
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.playlist.TabSuggestion
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,9 +41,20 @@ import kotlinx.coroutines.launch
 data class SearchSuggestionsUiState(
     /** Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any */
     val tabs: List<TabSuggestion> = emptyList(),
-    /** Searches to suggest: song and artist names from tabslite.com for the query */
-    val searches: List<String> = emptyList(),
+    /** Searches to suggest: song and artist names for the query, or the query finished with one */
+    val searches: List<SuggestedSearch> = emptyList(),
 )
+
+/** A search the search bar suggests */
+data class SuggestedSearch(
+    /** The text to search for */
+    val query: String,
+    /** The name [query] finishes what's typed with, or null if it takes the place of all of it */
+    val completion: String? = null,
+) {
+    /** What the list shows: only what would be added to what's typed, after an ellipsis */
+    val label: String get() = if (completion == null) query else "\u2026$completion"
+}
 
 /** The user's tags in the search bar, to search only the songs with every one picked */
 data class SearchTagsUiState(
@@ -144,19 +158,42 @@ class TabSearchBarViewModel(
             .map { found -> SearchSuggestionsUiState(found.take(MAX_LOCAL_SUGGESTIONS).map { TabSuggestion(it.tab, entryId = null, playlistId = null) }) }
     }
 
-    /** Downloaded songs and searches like the query */
-    private fun onlineSuggestions(): Flow<SearchSuggestionsUiState> = queries
-        // "artist:oas" suggests what "oas" does
-        .map(SearchText::withoutSyntax)
-        .distinctUntilChanged()
-        .flatMapLatest { query ->
-            combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, stored ->
-                // without this, the list would empty and refill on every key while each query's suggestions download
-                val searches = if (query.isBlank()) emptyList() else stored ?: TabRepository.matchingSuggestions(shownSearches, query)
-                shownSearches = searches
-                SearchSuggestionsUiState(tabSuggestions, searches)
-            }
+    /** Downloaded songs and searches like the query, or that finish it if it has syntax */
+    private fun onlineSuggestions(): Flow<SearchSuggestionsUiState> = queries.flatMapLatest { query ->
+        val completions = SearchCompletion.of(query)
+        if (completions != null) return@flatMapLatest completedSearches(query, completions)
+        val words = SearchText.withoutSyntax(query)
+        combine(tabs.tabSuggestions(words), tabs.searchSuggestions(words)) { tabSuggestions, stored ->
+            // without this, the list would empty and refill on every key while each query's suggestions download
+            val searches = if (words.isBlank()) emptyList() else stored ?: TabRepository.matchingSuggestions(shownSearches, words)
+            shownSearches = searches
+            SearchSuggestionsUiState(tabSuggestions, searches.map { SuggestedSearch(it) })
         }
+    }
+
+    /** The names found last by what they finish, kept on screen (those still fitting) until the new query's arrive */
+    private val foundNames = MutableStateFlow<Map<NamePlace, List<String>>>(emptyMap())
+
+    /** A place in the query for a name, which stays the same while the name is typed */
+    private data class NamePlace(val scope: SearchScope, val before: String) {
+        constructor(completion: SearchCompletion) : this(completion.scope, completion.before)
+    }
+
+    /** Downloaded songs that match [query], and it finished with each name that fits one of [completions] */
+    private fun completedSearches(query: String, completions: List<SearchCompletion>): Flow<SearchSuggestionsUiState> {
+        val text = SearchText.parse(query)
+        val songs = if (text.plainText.isEmpty()) flowOf(emptyList()) else tabs.tabSuggestions(text.plainText)
+        val searches = completions.map { completion ->
+            combine(foundNames, tabs.savedNames(completion)) { found, saved ->
+                val names = completion.fitting(found[NamePlace(completion)].orEmpty() + saved)
+                names.take(MAX_COMPLETIONS).map { SuggestedSearch(completion.complete(it), completion = it) }
+            }
+        }.fold(flowOf(emptyList<SuggestedSearch>())) { all, more -> combine(all, more) { a, b -> a + b } }
+        return combine(songs, searches) { found, suggested ->
+            // the names were only looked through for the words, wherever they're to match
+            SearchSuggestionsUiState(found.filter { text.matches(it.tab.songName, it.tab.artistName, ignorePunctuation = true) { "" } }, suggested)
+        }
+    }
 
     /** The kinds of tab searches look for */
     val kinds: StateFlow<Set<TabType>> = settings.settings.map { it.searchTabTypes }
@@ -197,14 +234,18 @@ class TabSearchBarViewModel(
     /** Fetches search suggestions for what was [typed] in [delayMs], in place of any fetch before; none for a blank one */
     private fun fetchSuggestions(typed: String, delayMs: Long) {
         fetching?.cancel()
-        val query = SearchText.withoutSyntax(typed)
+        val completions = SearchCompletion.of(typed)
         // with a tag or Recent picked only this device's songs are searched, so nothing is asked of the server
-        if (query.isBlank() || pickedTagIds.value.isNotEmpty() || _recent.value != null) return
+        if (typed.isBlank() || pickedTagIds.value.isNotEmpty() || _recent.value != null) return
         fetching = scope.launch {
             // each fetch is a request to the server, so typing a word doesn't make one per letter
             delay(delayMs)
             try {
-                tabs.refreshSearchSuggestions(query)
+                if (completions == null) {
+                    tabs.refreshSearchSuggestions(SearchText.withoutSyntax(typed))
+                } else {
+                    foundNames.value = completions.associate { NamePlace(it) to tabs.findNames(it) }
+                }
             } catch (ex: TabsBackend.NoInternetException) {
                 AppLog.i(TAG, "No internet connection for search suggestions: ${ex.message}")
             } catch (ex: CancellationException) {
@@ -218,6 +259,9 @@ class TabSearchBarViewModel(
     private companion object {
         /** How long after a key the user has paused typing, in ms; the same as the web's `SearchBox` */
         const val TYPING_PAUSE_MS = 200L
+
+        /** The most names suggested to finish a query with; the same as tabslite.com suggests for one without syntax */
+        const val MAX_COMPLETIONS = 10
 
         /** The most songs of a search on this device listed while typing; searching shows the rest */
         const val MAX_LOCAL_SUGGESTIONS = 50

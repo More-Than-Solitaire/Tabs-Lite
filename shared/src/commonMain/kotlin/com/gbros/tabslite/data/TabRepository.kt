@@ -1,5 +1,9 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.data.filter.SearchScope
+import com.gbros.tabslite.data.filter.SearchCompletion
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.audio.ChordFollowRecording
@@ -409,6 +413,24 @@ class TabRepository(
     /** The search suggestions stored for [query], or null until they're fetched with [refreshSearchSuggestions] */
     fun searchSuggestions(query: String): Flow<List<String>?> =
         dataAccess.getRawSearchSuggestions(suggestionKey(query)).map { stored -> stored?.suggestedSearches }
+
+    /** Names of the downloaded songs or their artists, whichever [completion] is of, that it can be finished with; none if they may not fit what else is typed */
+    fun savedNames(completion: SearchCompletion): Flow<List<String>> {
+        if (completion.songsQuery != null) return flowOf(emptyList())
+        val names = if (completion.scope == SearchScope.Artist) dataAccess.observeArtistNames() else dataAccess.observeSongNames()
+        return names.map(completion::fitting).distinctUntilChanged()
+    }
+
+    /** Names from tabslite.com that [completion] can be finished with, the most popular first; none before anything is typed that says which */
+    suspend fun findNames(completion: SearchCompletion): List<String> {
+        val query = completion.songsQuery
+        val names = when {
+            query != null -> findSongs(query).sortedByDescending { it.votes }.map { if (completion.scope == SearchScope.Artist) it.artistName else it.songName }
+            completion.typed.isEmpty() -> emptyList()
+            else -> backend.searchSuggest(completion.typed, completion.scope)?.suggestedSearches.orEmpty()
+        }
+        return completion.fitting(names)
+    }
 
     /** Counts an anonymous view of the song [songId] in the background, where the edition sends them */
     fun recordView(songId: String) {

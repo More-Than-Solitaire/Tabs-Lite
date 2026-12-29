@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.proxy
 
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.TabsBackend
@@ -148,6 +149,17 @@ class TabsLiteSearchTest {
         assertEquals("oasis wonder", requests.single().url.parameters["q"])
         assertEquals("oasis wonder", suggestions?.query)
         assertEquals(listOf("Wonderwall", "Oasis"), suggestions?.suggestedSearches)
+    }
+
+    @Test
+    fun onlyArtistsOrOnlyTitlesAreSuggestedForAKeyword() = runTest {
+        answer = { HttpStatusCode.OK to """{"suggestions":["Oasis"]}""" }
+
+        search.searchSuggest("oa", SearchScope.Artist)
+        search.searchSuggest("oa", SearchScope.Song)
+        search.searchSuggest("oa")
+
+        assertEquals(listOf("artist", "song", null), requests.map { it.url.parameters["field"] })
     }
 
     @Test

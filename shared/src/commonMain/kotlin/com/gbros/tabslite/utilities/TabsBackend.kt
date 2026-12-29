@@ -1,5 +1,6 @@
 package com.gbros.tabslite.utilities
 
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
@@ -45,9 +46,9 @@ interface TabsBackend {
 
     /**
      * Keyed by [com.gbros.tabslite.data.TabRepository.suggestionKey] of [query]; the list is empty if
-     * there are none. Null for a query with nothing to look up.
+     * there are none. Null for a query with nothing to look up. With [scope], which can't be the lyrics, only artists or only titles.
      */
-    suspend fun searchSuggest(query: String): SearchSuggestions?
+    suspend fun searchSuggest(query: String, scope: SearchScope? = null): SearchSuggestions?
 
     /** Counts an anonymous view of the song [songId], maybe later and in a batch; never throws, and may do nothing */
     suspend fun recordTabView(songId: String)
