@@ -280,9 +280,9 @@ struct ChordRail: View {
         let chordHeight = chordWidth / (chords.instrument == .piano ? 2.4 : 0.8) + nameHeight
         let oneColumn = CGFloat(chordCount) * (chordHeight + Self.gap) - Self.gap
         return TabPageLayout.chordRailColumns(
-            maxColumns: TabPageLayout.maxChordRailColumns(smallestWidth: min(space.width, space.height)),
-            oneColumnHeight: Int(oneColumn),
-            availableHeight: Int(gridHeight - Self.padding - bottomClearance)
+            space: space,
+            oneColumnHeight: oneColumn,
+            availableHeight: gridHeight - Self.padding - bottomClearance
         )
     }
 

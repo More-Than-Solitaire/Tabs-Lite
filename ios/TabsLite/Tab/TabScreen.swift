@@ -293,11 +293,11 @@ struct TabScreen: View {
     }
 
     /// Portrait and landscape each remember whether the chords are pinned
-    private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
+    private var landscape: Bool { TabPageLayout.isLandscape(space) }
     private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.showsChords }
     /// Whether the pinned chords go down the side: in landscape, and beside columns, which leave no place for them on top
     private var chordsInRail: Bool {
-        chordsPinned && (TabPageLayout.chordsInRail(width: space.width, height: space.height)
+        chordsPinned && (TabPageLayout.chordsInRail(space)
             || (state.songColumns != .one && TabColumnsLayout.mostColumns(width: widthBesideChords) > 1))
     }
     /// The margins at the sides of the tab

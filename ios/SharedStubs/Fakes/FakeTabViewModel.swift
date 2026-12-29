@@ -85,13 +85,13 @@ public final class FakeTabViewModel: TabViewModeling {
         let settings = store.settings
         guard let tab else {
             state.loadingState = .error(message: entryId == nil ? .messageTabNotFound : .messageTabPlaylistEntryNotFound)
-            state.fillDerivedValues()
+            state.fillDerivedValues(customization: store.settings.chordCustomization)
             return state
         }
         guard store.canRead(tab) else {
             // a private tab the account hasn't joined
             state.loadingState = .error(message: openedWithInvite ? .messageTabJoinToOpen : .messageTabNotFound)
-            state.fillDerivedValues()
+            state.fillDerivedValues(customization: store.settings.chordCustomization)
             return state
         }
         state.loadingState = .success
@@ -174,7 +174,6 @@ public final class FakeTabViewModel: TabViewModeling {
         var simplify = SimplifyChordsUiState()
         simplify.level = settings.chordSimplifyLevel
         simplify.customize = settings.chordSimplifyCustom
-        simplify.customization = settings.chordCustomization
         simplify.isPlus = store.hasPro
         simplify.proAvailable = store.proAvailable
         simplify.notation = settings.chordNotation
@@ -188,7 +187,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.calibration = calibration
         state.currentChord = (calibration?.eventIndex ?? currentChordIndex).flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
         state.userMessage = userMessage
-        state.fillDerivedValues()
+        state.fillDerivedValues(customization: store.settings.chordCustomization)
         return state
     }
 
