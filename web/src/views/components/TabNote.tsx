@@ -151,7 +151,9 @@ export function TagsAndNote({ tabId, note: state, onTagsClick }: { tabId: string
         <>
           {note !== null && (
             <button type="button" class="tab-note-card" title="Change your note" data-opens-note onClick={() => setDraft(note)}>
-              <strong>Your note:</strong> {note}
+              <Icon name="note" />
+              <span class="visually-hidden">Your note: </span>
+              <span class="text">{note}</span>
             </button>
           )}
           {signedIn && offer === 'retry' && (
@@ -235,10 +237,10 @@ function NoteEditor({
         onCancel();
       }}
     >
-      <label for="tab-note-text">Your note</label>
       <textarea
         ref={field}
         id="tab-note-text"
+        aria-label="Your note"
         rows={3}
         maxLength={MAX_NOTE_LENGTH}
         placeholder="Only you can see this note"
