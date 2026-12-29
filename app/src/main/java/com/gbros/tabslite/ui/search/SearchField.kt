@@ -162,13 +162,16 @@ private class SearchChips(
     var layout: () -> TextLayoutResult? by mutableStateOf({ null })
 
     override fun TextFieldBuffer.transformOutput() {
+        // a set, as the space between two chips would be widened twice
+        val spaces = mutableSetOf<Int>()
         for (part in SearchText.parts(toString())) {
             if (!part.hasSyntax) continue
             addStyle(SpanStyle(color = if (part.exclude) excludeContent else content), part.start, part.end)
             if (part.scope != null || part.exclude) addStyle(SpanStyle(fontWeight = FontWeight.Bold), part.start, part.valueStart)
-            for (space in listOf(part.start - 1, part.end)) {
-                if (space in 0..<length) addStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = SPACE_SCALE)), space, space + 1)
-            }
+            spaces += listOf(part.start - 1, part.end)
+        }
+        for (space in spaces) {
+            if (space in 0..<length) addStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = SPACE_SCALE)), space, space + 1)
         }
     }
 
