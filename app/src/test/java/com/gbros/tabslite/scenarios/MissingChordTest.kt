@@ -1,12 +1,11 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.RecordingErrorReporter
+import com.gbros.tabslite.testing.recordErrorReports
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
-import com.gbros.tabslite.utilities.ErrorReporter
-import com.gbros.tabslite.utilities.ErrorReports
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,32 +22,15 @@ class MissingChordTest {
     @get:Rule
     val app = TestApp()
 
-    /** The `chord` tag of each warning reported since [reportChords]. */
-    private val reported = mutableListOf<String?>()
-
-    /** Sets an error reporter that records each warning's chord in [reported]. */
-    private fun reportChords() {
-        ErrorReports.reporter = object : ErrorReporter {
-            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
-
-            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
-                reported += tags["chord"]
-            }
-        }
-    }
-
-    /** Removes the reporter [reportChords] set, which is global, so later tests don't use it. */
-    @After
-    fun stopReporting() {
-        ErrorReports.reporter = ErrorReporter.None
-    }
+    /** The `chord` tag of each warning reported */
+    private val RecordingErrorReporter.chords get() = warnings.map { it.tags["chord"] }
 
     /** Opens a new tab with [content] on the tab screen. */
     private fun TestApp.openSong(content: String) = newTabScreen(backend.addTab(songName = "Clocks", content = content).tabId)
 
     @Test
     fun aMissingChordShowsASimplerOneAndIsReportedOnce() = app.scenario {
-        reportChords()
+        val reports = recordErrorReports()
         backend.addChord("Asus2", listOf(0, 0, 2, 2, 0, -1))
         val tab = openSong("{ch:Amaj7sus2}Some lyrics")
 
@@ -71,7 +53,7 @@ class MissingChordTest {
         settle()
         openSong("{ch:Amaj7sus2}Other lyrics")
         assertEquals("Asus2", tab.state.shown().chordDetails?.simplerChord)
-        assertEquals(listOf<String?>("Amaj7sus2"), reported)
+        assertEquals(listOf<String?>("Amaj7sus2"), reports.chords)
         assertEquals(requests, backend.chordRequests.size)
     }
 
@@ -102,7 +84,7 @@ class MissingChordTest {
 
     @Test
     fun anotherSpellingShowsTheChordsOwnShapes() = app.scenario {
-        reportChords()
+        val reports = recordErrorReports()
         backend.addChord("E7sus4", listOf(0, 0, 2, 0, 2, 0))
         val tab = openSong("{ch:E7sus}Some {ch:E7sus4}lyrics")
 
@@ -116,12 +98,12 @@ class MissingChordTest {
         val pinned = tab.state.shown().chords.pinnedVariations
         assertEquals(listOf("E7sus", "E7sus4"), pinned.map { it.chordId })
         assertEquals(2, pinned.map { it.varId }.distinct().size)
-        assertEquals(emptyList<String?>(), reported)
+        assertEquals(emptyList<String?>(), reports.chords)
     }
 
     @Test
     fun offlineAChordThatIsntStoredIsntCalledMissing() = app.scenario {
-        reportChords()
+        val reports = recordErrorReports()
         backend.addChord("Asus2", listOf(0, 0, 2, 2, 0, -1))
         backend.addChord("C#7", listOf(-1, 2, 4, 3, 4, -1))
         val tab = openSong("{ch:Asus2}Some lyrics")
@@ -130,7 +112,7 @@ class MissingChordTest {
         tab.tapChord("C#7")
         settle()
         assertEquals(LoadingState.Error(Message.ChordLoadFailed, "C#7"), tab.state.shown().chordDetails?.loadingState)
-        assertEquals(emptyList<String?>(), reported)
+        assertEquals(emptyList<String?>(), reports.chords)
 
         tab.closeChord()
         settle()

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.songsIn
 import com.gbros.tabslite.ui.common.Message
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
@@ -29,9 +30,6 @@ class PlaylistEntryTabTest {
 
     /** The entry IDs of the songs in the playlist with [playlistId], in order */
     private fun TestApp.entriesIn(playlistId: Int): List<Int> = newPlaylistScreen(playlistId).state.shown().songs.map { it.entry.entryId }
-
-    /** The song names the playlist screen shows for [playlistId], in order. */
-    private fun TestApp.songsIn(playlistId: Int): List<String> = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     /** Check that [screen] shows the song named [song], with its content, and no error */
     private fun TestApp.assertShows(screen: TestTabScreen, song: String) {
@@ -195,13 +193,14 @@ class PlaylistEntryTabTest {
         backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
         backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)
         refreshPopular()
-        val popular = newHome().state.shown().popular.songs
-        for (song in popular) {
+        for (song in newHome().state.shown().popular.songs) {
             newTabScreen(song.tab.tabId).tapFavorite()
             settle()
         }
 
-        for (song in newHome().state.shown().favorites.songs + newHome().state.shown().popular.songs) {
+        val songs = newHome().state.shown().run { favorites.songs + popular.songs }
+        assertEquals(4, songs.size)
+        for (song in songs) {
             val screen = newPlaylistEntryScreen(song.entry.entryId)
             assertShows(screen, song.tab.songName)
             assertNull(screen.state.shown().playlist)

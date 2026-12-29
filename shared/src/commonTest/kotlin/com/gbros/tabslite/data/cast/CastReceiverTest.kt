@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.cast
 
+import com.gbros.tabslite.testing.withRecordedReports
 import com.gbros.tabslite.testing.FakeCastReceiverTransport
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -139,7 +140,7 @@ class CastReceiverTest {
     }
 
     @Test
-    fun theTvTagsItsReportsWithThePhonesSessionUntilItStops() = withRecordedTags { reports ->
+    fun theTvTagsItsReportsWithThePhonesSessionUntilItStops() = withRecordedReports { reports ->
         runTest {
             val receiver = receiver()
             // from a phone app that doesn't say

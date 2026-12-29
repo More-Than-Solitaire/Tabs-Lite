@@ -1,7 +1,7 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.favoritesIn
 import com.gbros.tabslite.testing.TestApp
-import com.gbros.tabslite.testing.TestHomeScreen
 import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,12 +36,6 @@ class SortByPlaysTest {
         close(tab)
     }
 
-    /** The names of the favorites, in the order they're shown */
-    private fun TestApp.shownIn(home: TestHomeScreen): List<String> {
-        settle()
-        return home.state.shown().favorites.songs.map { it.tab.songName }
-    }
-
     /** Adds Wonderwall, Supersonic and Slide Away a day apart, plays Wonderwall a day later, and returns their tabs' IDs */
     private fun TestApp.addThreeAndPlayTheFirst(): List<String> {
         val ids = listOf("Wonderwall", "Supersonic", "Slide Away").map { name -> addFavorite(name).also { passHours(24) } }
@@ -57,7 +51,7 @@ class SortByPlaysTest {
 
         home.sortFavorites(SortBy.NotPlayedRecently)
 
-        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), favoritesIn(home))
         assertEquals(mapOf(wonderwall to nowMs), home.state.shown().favorites.lastPlayed)
     }
 
@@ -66,17 +60,17 @@ class SortByPlaysTest {
         val (_, supersonic) = addThreeAndPlayTheFirst()
         val home = newHome()
         home.sortFavorites(SortBy.NotPlayedRecently)
-        val before = shownIn(home)
+        val before = favoritesIn(home)
 
         play(supersonic)
         home.comeToFront()
         leaveAndReturn(home)
-        assertEquals(before, shownIn(home))
+        assertEquals(before, favoritesIn(home))
         assertEquals(nowMs, home.state.shown().favorites.lastPlayed?.get(supersonic))
 
         // picking the order it's in sorts it again
         home.sortFavorites(SortBy.NotPlayedRecently)
-        assertEquals(listOf("Slide Away", "Wonderwall", "Supersonic"), shownIn(home))
+        assertEquals(listOf("Slide Away", "Wonderwall", "Supersonic"), favoritesIn(home))
     }
 
     @Test
@@ -93,7 +87,7 @@ class SortByPlaysTest {
 
         home.sortFavorites(SortBy.MostPlayed)
 
-        assertEquals(listOf("Supersonic", "Wonderwall", "Slide Away"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Wonderwall", "Slide Away"), favoritesIn(home))
         assertEquals(mapOf(wonderwall to 1, supersonic to 2, slideAway to 0), home.state.shown().favorites.timesPlayed)
         assertNull(home.state.shown().favorites.lastPlayed)
     }
@@ -103,15 +97,15 @@ class SortByPlaysTest {
         val (_, supersonic) = addThreeAndPlayTheFirst()
         val home = newHome()
         home.sortFavorites(SortBy.MostPlayed)
-        assertEquals(listOf("Wonderwall", "Slide Away", "Supersonic"), shownIn(home))
+        assertEquals(listOf("Wonderwall", "Slide Away", "Supersonic"), favoritesIn(home))
 
         play(supersonic)
         home.comeToFront()
-        assertEquals(listOf("Wonderwall", "Slide Away", "Supersonic"), shownIn(home))
+        assertEquals(listOf("Wonderwall", "Slide Away", "Supersonic"), favoritesIn(home))
         assertEquals(1, home.state.shown().favorites.timesPlayed?.get(supersonic))
 
         home.sortFavorites(SortBy.MostPlayed)
-        assertEquals(listOf("Supersonic", "Wonderwall", "Slide Away"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Wonderwall", "Slide Away"), favoritesIn(home))
     }
 
     @Test
@@ -119,14 +113,14 @@ class SortByPlaysTest {
         addThreeAndPlayTheFirst()
         val home = newHome()
         home.sortFavorites(SortBy.MostPlayed)
-        assertEquals("Wonderwall", shownIn(home).first())
+        assertEquals("Wonderwall", favoritesIn(home).first())
 
         newAdvancedSettings().clearPlayHistory()
-        assertEquals(listOf("Slide Away", "Supersonic", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Slide Away", "Supersonic", "Wonderwall"), favoritesIn(home))
         assertEquals(setOf(0), home.state.shown().favorites.timesPlayed?.values?.toSet())
 
         newAdvancedSettings().setKeepPlayHistory(false)
-        shownIn(home)
+        favoritesIn(home)
         assertEquals(SortBy.DateAdded, home.state.shown().favorites.sortBy)
         assertFalse(SortBy.MostPlayed in home.state.shown().favorites.sortOptions)
     }
@@ -136,13 +130,13 @@ class SortByPlaysTest {
         val (_, supersonic) = addThreeAndPlayTheFirst()
         val home = newHome()
         home.sortFavorites(SortBy.NotPlayedRecently)
-        shownIn(home)
+        favoritesIn(home)
         play(supersonic)
 
         passHours(5)
         home.comeToFront()
 
-        assertEquals(listOf("Slide Away", "Wonderwall", "Supersonic"), shownIn(home))
+        assertEquals(listOf("Slide Away", "Wonderwall", "Supersonic"), favoritesIn(home))
     }
 
     @Test
@@ -154,7 +148,7 @@ class SortByPlaysTest {
         restart()
 
         val home = newHome()
-        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), favoritesIn(home))
         assertEquals(SortBy.NotPlayedRecently, home.state.shown().favorites.sortBy)
         assertEquals(SortBy.Popularity, home.state.shown().popular.sortBy)
         assertFalse(SortBy.NotPlayedRecently in home.state.shown().popular.sortOptions)
@@ -168,14 +162,14 @@ class SortByPlaysTest {
         assertTrue(SortBy.NotPlayedRecently in home.state.shown().favorites.sortOptions)
 
         newAdvancedSettings().setKeepPlayHistory(false)
-        assertEquals(listOf("Slide Away", "Supersonic", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Slide Away", "Supersonic", "Wonderwall"), favoritesIn(home))
         val favorites = home.state.shown().favorites
         assertEquals(SortBy.DateAdded, favorites.sortBy)
         assertFalse(SortBy.NotPlayedRecently in favorites.sortOptions)
         assertNull(favorites.lastPlayed)
 
         newAdvancedSettings().setKeepPlayHistory(true)
-        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), favoritesIn(home))
     }
 
     @Test
@@ -183,11 +177,11 @@ class SortByPlaysTest {
         addThreeAndPlayTheFirst()
         val home = newHome()
         home.sortFavorites(SortBy.NotPlayedRecently)
-        assertEquals("Wonderwall", shownIn(home).last())
+        assertEquals("Wonderwall", favoritesIn(home).last())
 
         newAdvancedSettings().clearPlayHistory()
 
-        assertEquals(listOf("Wonderwall", "Supersonic", "Slide Away"), shownIn(home))
+        assertEquals(listOf("Wonderwall", "Supersonic", "Slide Away"), favoritesIn(home))
         assertEquals(emptyMap<String, Long>(), home.state.shown().favorites.lastPlayed)
     }
 
@@ -197,11 +191,11 @@ class SortByPlaysTest {
         val home = newHome()
         home.sortFavorites(SortBy.NotPlayedRecently)
         home.openFavoritesFilter()
-        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), favoritesIn(home))
 
         home.setFavoritesFilterText("s")
 
-        assertEquals(listOf("Supersonic", "Slide Away"), shownIn(home))
+        assertEquals(listOf("Supersonic", "Slide Away"), favoritesIn(home))
         assertEquals(nowMs, home.state.shown().favorites.lastPlayed?.get(wonderwall))
     }
 }

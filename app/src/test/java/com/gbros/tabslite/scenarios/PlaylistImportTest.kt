@@ -1,5 +1,8 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.testing.RecordingErrorReporter
+import com.gbros.tabslite.testing.recordErrorReports
+import com.gbros.tabslite.testing.songsIn
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
@@ -7,8 +10,6 @@ import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestHomeScreen
-import com.gbros.tabslite.utilities.ErrorReporter
-import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -36,15 +37,6 @@ class PlaylistImportTest {
         val playlist = SelfContainedPlaylist(playlistId = 1, title = title, description = "", userCreated = true, entries = entries)
         val favorites = SelfContainedPlaylist(playlistId = Playlist.FAVORITES_PLAYLIST_ID, title = "Favorites", description = "", userCreated = false, entries = emptyList())
         return Json.encodeToString(PlaylistFileExportType(playlists = listOf(favorites, playlist)))
-    }
-
-    /**
-     * The songs the playlist named [title] shows. A playlist only lists the tabs that have been
-     * downloaded.
-     */
-    private fun TestApp.songsIn(title: String): List<String> {
-        val playlist = newHome().state.shown().playlists.single { it.title == title }
-        return newPlaylistScreen(playlist.playlistId).state.shown().songs.map { it.tab.songName }
     }
 
     /** Checks that [home] still shows the import in progress. */
@@ -163,31 +155,21 @@ class PlaylistImportTest {
 
     @Test
     fun aPlaylistWithATabThatCantBeDownloadedKeepsItsOrderAndIsntReportedBroken() = app.scenario {
-        val warnings = mutableListOf<String>()
-        ErrorReports.reporter = object : ErrorReporter {
-            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
-            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
-                warnings += tags["what"].orEmpty()
-            }
+        val reports = recordErrorReports()
+        // the first tab no longer exists, so it's never stored
+        val backup = backupOf("Gig", "Creep", "Wonderwall")
+        val withMissingTab = backup.replace("\"entries\":[{", "\"entries\":[{\"tabId\":\"7567-999999\",\"transpose\":0},{")
+        newHome().importPlaylists(withMissingTab)
+        settle()
+        val playlist = newHome().state.shown().playlists.single { it.title == "Gig" }
+        newPlaylistScreen(playlist.playlistId).apply {
+            val (creep, wonderwall) = state.shown().songs.map { it.entry.entryId }
+            drop(wonderwall, creep, after = false)
         }
-        try {
-            // the first tab no longer exists, so it's never stored
-            val backup = backupOf("Gig", "Creep", "Wonderwall")
-            val withMissingTab = backup.replace("\"entries\":[{", "\"entries\":[{\"tabId\":\"7567-999999\",\"transpose\":0},{")
-            newHome().importPlaylists(withMissingTab)
-            settle()
-            val playlist = newHome().state.shown().playlists.single { it.title == "Gig" }
-            newPlaylistScreen(playlist.playlistId).apply {
-                val (creep, wonderwall) = state.shown().songs.map { it.entry.entryId }
-                drop(wonderwall, creep, after = false)
-            }
-            settle()
+        settle()
 
-            assertEquals(listOf("Wonderwall", "Creep"), songsIn("Gig"))
-            assertEquals(emptyList<String>(), warnings)
-        } finally {
-            ErrorReports.reporter = ErrorReporter.None
-        }
+        assertEquals(listOf("Wonderwall", "Creep"), songsIn("Gig"))
+        assertEquals(emptyList<RecordingErrorReporter.Report>(), reports.warnings)
     }
 
     @Test
