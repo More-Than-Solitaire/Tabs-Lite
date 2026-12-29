@@ -101,6 +101,26 @@ interface FileImport {
   song: TabFileSong | null;
 }
 
+/** The tab a fix or an edit is of, and how what's written here relates to it */
+interface BaseTab {
+  /** The tab as it is */
+  tab: Tab;
+  /** The tab's type, which a fix or an edit keeps */
+  type: string;
+  /** The tab's fields as they are, to tell whether anything was changed */
+  fields: NewTabFields;
+  /** The tab as it was when what's written here was started from it, maybe in an earlier draft */
+  writtenFrom: NewTabFields;
+  /** The tab has changed since the draft was written, so submitting it would undo that */
+  changedSinceDraft: boolean;
+  /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
+  hasPendingFix: boolean;
+  /** When fixing a tab: the user has an earlier fix, waiting for review or declined, that isn't filled in here, so submitting replaces it */
+  replacesEarlierFix: boolean;
+  /** Why moderators declined the user's tab or fix being changed here (empty if they gave no reason), or null if it wasn't declined */
+  declinedReason: string | null;
+}
+
 const toDifficulty = (value: string): Difficulty | '' => ((DIFFICULTIES as readonly string[]).includes(value) ? (value as Difficulty) : '');
 
 /**
@@ -193,10 +213,11 @@ export function CreateTabPage({
   });
   /** What a new tab is; a fix or an edit keeps the tab's type, so it isn't shown for them */
   const [tabKind, setTabKind] = useState<NewTabKind>(start?.kind ?? DEFAULT_TAB_KIND);
-  /** The type of the tab a fix or an edit is of, which it keeps */
-  const [baseTabType, setBaseTabType] = useState<string>('Chords');
+  /** The tab a fix or an edit is of, once it's loaded */
+  const [base, setBase] = useState<BaseTab | null>(null);
+  const { hasPendingFix = false, replacesEarlierFix = false, declinedReason = null } = base ?? {};
   /** The type whose instrument the tuning is for */
-  const type = creating ? kindType(tabKind) : baseTabType;
+  const type = creating ? kindType(tabKind) : (base?.type ?? 'Chords');
   /** When fixing a tab: what was changed, for the moderators */
   const [summary, setSummary] = useState(start?.summary ?? '');
   /** New tabs start private; their author can submit them for review later */
@@ -205,26 +226,12 @@ export function CreateTabPage({
   const [unanswered, setUnansweredState] = useState(start?.unanswered);
   const [prefillError, setPrefillError] = useState('');
   const [submission, setSubmission] = useState<Submission>({ kind: 'idle' });
-  /** When fixing or editing a tab: the tab as it is, to tell whether anything was changed */
-  const [original, setOriginal] = useState<NewTabFields | null>(null);
-  /** When fixing or editing a tab: the tab as it was when what's written here was started from it, maybe in an earlier draft */
-  const [writtenFrom, setWrittenFrom] = useState(start?.original);
-  /** The tab has changed since the draft was written, so submitting it would undo that */
-  const [tabChanged, setTabChanged] = useState(false);
-  /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
-  const [hasPendingFix, setHasPendingFix] = useState(false);
-  /** When fixing a tab: the user has an earlier fix, waiting for review or declined, that isn't filled in here, so submitting replaces it */
-  const [replacesEarlierFix, setReplacesEarlierFix] = useState(false);
   /** The account whose earlier fix is known to be filled in, shown to be replaced, or not to exist */
   const earlierFixCheckedFor = useRef('');
-  /** Why moderators declined the user's tab or fix being changed here (empty if they gave no reason), or null if it wasn't declined */
-  const [declinedReason, setDeclinedReason] = useState<string | null>(null);
-  /** When fixing a tab: the tab as it is, for how much people rely on it */
-  const [fixedTab, setFixedTab] = useState<Tab | null>(null);
-  /** When editing your own tab: the tab as it is */
-  const [ownTab, setOwnTab] = useState<Tab | null>(null);
   /** Whether submitting publishes at once, without waiting for review: an admin's does, unless the tab is private */
-  const publishes = account.isAdmin && (mode === 'edit' ? !!ownTab && ownTab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
+  const publishes = account.isAdmin && (mode === 'edit' ? !!base && base.tab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
+  /** Whether an edit sends the user's declined tab for review again, rather than just saving it */
+  const resubmits = mode === 'edit' && base?.tab.status === REJECTED;
   /** The fields as the page filled them in, before the user changed anything (the app's baseline) */
   const [baseline, setBaseline] = useState<TabDraft | null>(null);
   /** The fields as they are in the draft the user saved, which leaving doesn't lose */
@@ -252,7 +259,7 @@ export function CreateTabPage({
 
   useTitle(text.title);
 
-  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, original: writtenFrom, unanswered });
+  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, original: base?.writtenFrom ?? start?.original, unanswered });
   const snapshot = fieldsNow();
 
   const setDoc = (next: DocumentEditorState) => {
@@ -419,9 +426,7 @@ export function CreateTabPage({
             setPrefillError('Only its author can edit this tab, and only until it’s approved.');
             return;
           }
-          setOwnTab(tab);
         }
-        if (mode === 'fix') setFixedTab(tab);
         const tabType = fullTypeOf(tab);
         const tabFields: NewTabFields = {
           content: tab.content,
@@ -431,20 +436,23 @@ export function CreateTabPage({
           capo: toCapo(tab.capo),
         };
         setPrefillError('');
-        setBaseTabType(tabType);
-        setOriginal(tabFields);
-        setWrittenFrom((from) => from ?? tabFields);
-        // the copy saved on this device can be older than the draft
-        setTabChanged(isLatest && changedSinceDraft(start, tabFields));
-        setHasPendingFix(!!pending);
         // undefined if it couldn't be checked, which submitting then does
         if (uid && pending !== undefined) earlierFixCheckedFor.current = uid;
         // a declined fix is started from again, unless a newer one is waiting
         const answer = getReviewResponses().find((r) => r.tabId === tab.id && !r.isApproved);
         const declinedFix = mode === 'fix' && !pending && answer?.isFix ? answer.fix : null;
-        setDeclinedReason(
-          declinedFix ? (answer?.reason ?? '') : mode === 'edit' && tab.status === REJECTED ? (answer && !answer.isFix ? answer.reason : '') : null,
-        );
+        const declinedTab = mode === 'edit' && tab.status === REJECTED;
+        setBase({
+          tab,
+          type: tabType,
+          fields: tabFields,
+          writtenFrom: start?.original ?? tabFields,
+          // the copy saved on this device can be older than the draft
+          changedSinceDraft: isLatest && changedSinceDraft(start, tabFields),
+          hasPendingFix: !!pending,
+          replacesEarlierFix: false,
+          declinedReason: declinedFix ? (answer?.reason ?? '') : declinedTab ? (answer && !answer.isFix ? answer.reason : '') : null,
+        });
         const earlierFix = pending ?? declinedFix;
         const startFrom = earlierFix ?? tabFields;
         if (restored) {
@@ -471,7 +479,7 @@ export function CreateTabPage({
       const exists = (await fetchMyTabFix(tabId)) !== null || getReviewResponses().some((r) => r.tabId === tabId && r.fix);
       earlierFixCheckedFor.current = forUid;
       const replaces = exists && !hasPendingFix && declinedReason === null;
-      setReplacesEarlierFix(replaces);
+      setBase((b) => b && { ...b, replacesEarlierFix: replaces });
       return replaces;
     } catch (e) {
       console.warn("Couldn't check for your earlier fix to this tab", e);
@@ -494,7 +502,7 @@ export function CreateTabPage({
   useEffect(() => {
     if (mayLeave.current) return;
     keepWorkingDraft(workingKey, changed && submission.kind !== 'done' ? { draft: snapshot, savedAs } : null);
-  }, [workingKey, markup, details, tabKind, summary, picked, keepPrivate, writtenFrom, unanswered, changed, savedAs, submission.kind]);
+  }, [workingKey, markup, details, tabKind, summary, picked, keepPrivate, snapshot.original, unanswered, changed, savedAs, submission.kind]);
 
   // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
   // browser asks before reloading or closing it.
@@ -590,18 +598,19 @@ export function CreateTabPage({
 
   /** Replaces the draft with the tab as it is now, which has changed since the draft was written */
   const loadLatestVersion = () => {
-    if (!original) return;
+    if (!base) return;
     forgetSavedDraft();
     setSaved(null);
     setSavedAs(null);
-    fillIn(original);
-    setWrittenFrom(original);
-    setTabChanged(false);
-    if (mode !== 'fix') return;
-    // the user's earlier fix was just replaced by the tab
-    setReplacesEarlierFix((replaces) => replaces || hasPendingFix || declinedReason !== null);
-    setHasPendingFix(false);
-    setDeclinedReason(null);
+    fillIn(base.fields);
+    setBase((b) => {
+      if (!b) return b;
+      const latest = { ...b, writtenFrom: b.fields, changedSinceDraft: false };
+      if (mode !== 'fix') return latest;
+      // the user's earlier fix was just replaced by the tab
+      const replacesEarlierFix = b.replacesEarlierFix || b.hasPendingFix || b.declinedReason !== null;
+      return { ...latest, replacesEarlierFix, hasPendingFix: false, declinedReason: null };
+    });
   };
 
   const discardAndLeave = (leave: () => void) => {
@@ -623,8 +632,8 @@ export function CreateTabPage({
 
   /** Whether the review offers to make the fix a new version, since moderators may decline one this big */
   const isBigFix = useMemo(
-    () => showReview && mode === 'fix' && !!original && isBigChange(original.content, markup, details.versionDescription),
-    [showReview, mode, original, markup, details.versionDescription],
+    () => showReview && mode === 'fix' && !!base && isBigChange(base.fields.content, markup, details.versionDescription),
+    [showReview, mode, base?.fields, markup, details.versionDescription],
   );
 
   /**
@@ -638,10 +647,10 @@ export function CreateTabPage({
       discardAndLeave(() => navigate(createTabUrl(songId, fixTabId), true));
       return;
     }
-    const kind = kindOfType(baseTabType);
+    const kind = kindOfType(type);
     const tuning = tuningFits(kindType(kind), details.tuning) ? details.tuning : '';
     // the tab's own description doesn't say what makes the version different
-    const versionDescription = details.versionDescription === original?.versionDescription ? '' : details.versionDescription;
+    const versionDescription = details.versionDescription === base?.fields.versionDescription ? '' : details.versionDescription;
     const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, versionDescription, tuning }, kind, summary: '', keepPrivate: false, original: undefined };
     const versionKey = draftKey({ songId, fromTabId: fixTabId });
     let versionDraft = '';
@@ -661,7 +670,7 @@ export function CreateTabPage({
   const fields: NewTabFields = { content: markup, ...details };
   const problems = submitProblems(
     mode === 'fix' || mode === 'edit'
-      ? { fields, summary, original: original && (mode === 'fix' || ownTab) ? original : null, type }
+      ? { fields, summary, original: base?.fields ?? null, type }
       : { fields, summary: '', song: song ?? (songId && songState.kind !== 'notFound' ? { songName: '', artistName: '' } : null), type, isVersion: mode === 'version' },
   );
 
@@ -741,14 +750,14 @@ export function CreateTabPage({
     setSubmission({ kind: 'submitting' });
     let addingSong = false;
     try {
-      if (mode === 'edit' && ownTab) {
-        const updated = await updateOwnTab(ownTab, fields);
+      if (mode === 'edit' && base) {
+        const updated = await updateOwnTab(base.tab, fields);
         forgetSavedDraft();
         const published = updated.status === APPROVED;
         if (published) showSnackbar('Tab published');
         else if (publishes) showSnackbar(NOT_PUBLISHED);
-        leaveWith(() => navigate(tabUrl(ownTab.id), true));
-        setSubmission({ kind: 'done', tabId: ownTab.id, published });
+        leaveWith(() => navigate(tabUrl(updated.id), true));
+        setSubmission({ kind: 'done', tabId: updated.id, published });
         return;
       }
       if (baseTabId) {
@@ -838,7 +847,7 @@ export function CreateTabPage({
   const submitting = submission.kind === 'submitting';
   const reviewButton = (
     <button type="button" class="primary review-button" onClick={openReview}>
-      {mode === 'edit' && ownTab?.status !== REJECTED ? 'Review and save' : 'Review and submit'}
+      {mode === 'edit' && !resubmits ? 'Review and save' : 'Review and submit'}
     </button>
   );
 
@@ -865,7 +874,7 @@ export function CreateTabPage({
       {hasPendingFix && <p class="notice">You already suggested a fix to this tab, and it’s waiting for review. It’s filled in below; submitting again replaces it.</p>}
       {replacesEarlierFix && <p class="notice">{REPLACES_EARLIER_FIX}</p>}
       {declinedReason !== null && <p class="notice">{declinedReason ? `Not approved: ${declinedReason}` : 'Not approved'}</p>}
-      {tabChanged && (
+      {base?.changedSinceDraft && (
         <div class="notice notice-action">
           <span>This tab has changed since you saved this draft.</span>
           <button type="button" class="link-button" onClick={async () => (await confirmDiscard()) && loadLatestVersion()}>
@@ -874,7 +883,7 @@ export function CreateTabPage({
         </div>
       )}
       {/* a tab that changed says it's a draft too */}
-      {savedAs && !tabChanged && (
+      {savedAs && !base?.changedSinceDraft && (
         <div class="notice notice-action">
           <span>You’re carrying on from your saved draft.</span>
           <button type="button" class="link-button" onClick={() => void discardDraft()}>
@@ -892,10 +901,10 @@ export function CreateTabPage({
 
       {/* one card at a time */}
       {creating && !savedAs && <TabGuideCard />}
-      {fixedTab && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !savedAs && !tabChanged && (
+      {mode === 'fix' && base && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !savedAs && !base.changedSinceDraft && (
         <aside class="notice fix-reminder" aria-label="What a fix can change">
           <strong>This changes the tab for everyone</strong>
-          <p>{FIX_REMINDER_TEXT[fixLimitOf(fixedTab, uid, account.isAdmin)]}</p>
+          <p>{FIX_REMINDER_TEXT[fixLimitOf(base.tab, uid, account.isAdmin)]}</p>
           <button type="button" class="link-button" disabled={submitting} onClick={() => makeNewVersion(false)}>
             Is it a preference? Make it a new version
           </button>
@@ -1038,8 +1047,8 @@ export function CreateTabPage({
           tabKind={creating ? tabKind : null}
           keepPrivate={keepPrivate}
           onKeepPrivateChange={creating ? setKeepPrivate : undefined}
-          hint={reviewHint(mode, ownTab, publishes)}
-          resubmits={ownTab?.status === REJECTED}
+          hint={reviewHint(mode, base?.tab.status, publishes)}
+          resubmits={resubmits}
           publishes={publishes}
           replacesEarlierFix={replacesEarlierFix}
           onSignIn={keepDraftForSignIn}
@@ -1083,15 +1092,15 @@ export function CreateTabPage({
 /** Shown to an admin whose submission waits for review after all */
 const NOT_PUBLISHED = 'Couldn’t publish it now, so it’s waiting for review.';
 
-/** What submitting does. `publishes` if it isn't reviewed first. */
-function reviewHint(mode: Mode, ownTab: Tab | null, publishes: boolean): string {
+/** What submitting does. `status` is of the tab being changed, and `publishes` if it isn't reviewed first. */
+function reviewHint(mode: Mode, status: string | undefined, publishes: boolean): string {
   if (publishes) {
     return mode === 'fix' ? 'Your fix replaces this tab for everyone right away.' : 'It’s published right away, without a review.';
   }
   switch (mode) {
     case 'edit':
-      if (ownTab?.status === REJECTED) return 'Moderators will review your tab again.';
-      return ownTab?.status === PENDING
+      if (status === REJECTED) return 'Moderators will review your tab again.';
+      return status === PENDING
         ? 'Your tab is waiting for review. Moderators will review it as it is when they get to it.'
         : 'Only you and the people you share it with can see this tab.';
     case 'fix':
