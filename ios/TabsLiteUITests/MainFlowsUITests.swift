@@ -93,6 +93,58 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for
+    func testFretsAreTypedOnAKeyboard() {
+        launch("-fretPad", "-route", "tabslite://create/song-greensleeves/sample-greensleeves")
+        let clearNote = app.buttons["Clear note"].firstMatch
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+        app.typeKey("7", modifierFlags: [])
+        let hidden = text(containing: "fret pad hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: Self.wait), "the key didn't reach the staff")
+        XCTAssertFalse(clearNote.exists)
+        keepScreenshot("fret-typed-on-a-keyboard")
+        app.buttons["Show"].firstMatch.tap()
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+    }
+
+    /// Presses Esc in an app launched with `-backquoteIsEscape`, as the simulator doesn't pass on the real one
+    private func pressEscape() { app.typeKey("`", modifierFlags: []) }
+
+    /// Picking songs, ⌘A takes all of them and Esc stops
+    func testAKeyboardPicksSongs() {
+        launch("-backquoteIsEscape", "-tab", "favorites")
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
+        // the simulator can lose a shortcut that's the first key an app gets, so type one that does nothing here
+        app.typeKey("7", modifierFlags: [])
+        app.typeKey("a", modifierFlags: .command)
+        let selected = text(containing: " selected")
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.wait))
+        keepScreenshot("all-songs-selected")
+        pressEscape()
+        waitUntilGone(selected)
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait))
+    }
+
+    func testEscapeGoesBackFromAPlaylist() {
+        launch("-backquoteIsEscape", "-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        pressEscape()
+        waitUntilGone(edit)
+    }
+
+    /// Esc closes a tab, whose page turner has the keyboard
+    func testEscapeClosesATab() throws {
+        // on an iPad the tab is beside the list
+        try XCTSkipIf(isPad)
+        launch("-backquoteIsEscape", "-tab", "favorites", "-route", "tabslite://tab/sample-amazing-grace")
+        let simplify = app.buttons["Simplify"].firstMatch
+        XCTAssertTrue(simplify.waitForExistence(timeout: Self.wait))
+        pressEscape()
+        waitUntilGone(simplify)
+    }
+
     /// Waits until the song's first verse starts at an x for which `isRight` is true
     private func waitForVerse(_ isRight: @escaping (CGFloat) -> Bool) {
         let verse = text(containing: "Verse")
@@ -297,6 +349,36 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(draft.waitForExistence(timeout: Self.wait), "the draft wasn't put back")
         draft.tap()
         XCTAssertTrue(text(containing: "carrying on from your saved draft").waitForExistence(timeout: Self.wait), "the draft didn't open")
+    }
+
+    /// A draft of a tab that has changed since can be replaced with the tab as it is now, once the user says so
+    func testLoadingTheLatestVersionOfADraftsTab() {
+        launch("-drafts", "-tabChangedSinceDraft", "-route", "tabslite://settings/drafts")
+        let draft = text(containing: "Fix to a tab")
+        XCTAssertTrue(draft.waitForExistence(timeout: Self.wait), "the drafts didn't open")
+        draft.tap()
+        let load = app.buttons["Load latest version"].firstMatch
+        XCTAssertTrue(load.waitForExistence(timeout: Self.wait), "the draft didn't say its tab changed")
+        keepScreenshot("editor-tab-changed")
+        load.tap()
+        let discard = app.buttons["Discard"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("editor-load-latest")
+        discard.tap()
+        waitUntilGone(load)
+    }
+
+    /// The review sheet loads the song's details again after they failed to load
+    func testRetryingTheSongsDetails() {
+        launch("-songLoadFails", "-route", "tabslite://create/song-amazing-grace/sample-amazing-grace")
+        let review = app.buttons["Review and submit"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: Self.wait))
+        review.tap()
+        let tryAgain = app.buttons["Try again"].firstMatch
+        XCTAssertTrue(tryAgain.waitForExistence(timeout: Self.wait))
+        keepScreenshot("editor-song-not-loaded")
+        tryAgain.tap()
+        waitUntilGone(tryAgain)
     }
 
     /// The song's other kinds of tab are in closed sections under the versions of the tab's own kind
@@ -619,6 +701,63 @@ final class MainFlowsUITests: XCTestCase {
         remove.tap()
         waitUntilGone(ada)
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
+    }
+
+    /// The author's private tab is submitted once they've confirmed, and the review can be cancelled
+    func testSubmittingAPrivateTabForReview() {
+        launch("-route", "tabslite://tab/sample-wayfaring-stranger")
+        let submit = app.buttons["tab-submit"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-private-tab")
+        submit.tap()
+        let confirm = app.alerts.buttons["Submit for review"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("own-tab-submit")
+        confirm.tap()
+        let cancelReview = app.buttons["Cancel review"].firstMatch
+        XCTAssertTrue(cancelReview.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-under-review")
+        cancelReview.tap()
+        XCTAssertTrue(submit.waitForExistence(timeout: Self.wait))
+        app.buttons["tab-status"].firstMatch.tap()
+        XCTAssertTrue(app.alerts["Private tab"].waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-info")
+    }
+
+    func testAnAdminPublishesTheirPrivateTab() {
+        launch("-admin", "-route", "tabslite://tab/sample-wayfaring-stranger")
+        let publish = app.buttons["tab-submit"].firstMatch
+        XCTAssertTrue(publish.waitForExistence(timeout: Self.wait))
+        XCTAssertEqual(publish.label, "Publish")
+        keepScreenshot("own-tab-admin")
+        publish.tap()
+        let confirm = app.alerts.buttons["Publish"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        confirm.tap()
+        waitUntilGone(app.buttons["tab-status"].firstMatch)
+    }
+
+    /// Deleting a private tab from the menu asks first, then closes its screen
+    func testDeletingAPrivateTab() throws {
+        // CI's iPad simulator can close a menu before its submenu is found
+        try XCTSkipIf(isPad)
+        launch("-route", "tabslite://tab/sample-wayfaring-stranger")
+        let status = app.buttons["tab-status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: Self.wait))
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        let edit = app.buttons["Edit tab"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        edit.tap()
+        let delete = app.buttons["Delete tab"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-menu")
+        delete.tap()
+        let confirm = app.alerts.buttons["Delete tab"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("own-tab-delete")
+        confirm.tap()
+        waitUntilGone(status)
+        XCTAssertFalse(text(containing: "Wayfaring").exists)
     }
 
     func testPlaylistShareSheetListsWhoItsSharedWith() {

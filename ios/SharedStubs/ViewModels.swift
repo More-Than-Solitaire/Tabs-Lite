@@ -247,6 +247,10 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onSaveNote(text: String)
     /// Submits the user's own private or declined tab for review
     func onSubmitForReview()
+    /// Publishes the admin's own private or pending tab without review; if that fails, it waits for one
+    func onPublish()
+    /// Deletes the user's own private tab for good; `TabUiState.isTabDeleted` is set once it's gone
+    func onDeleteTab()
     /// Makes the user's own pending or declined tab private
     func onCancelReview()
     /// The card with the moderators' answer (`TabUiState.reviewCard`) is on the screen
@@ -429,6 +433,10 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     func makeNewVersion(openReview: Bool)
     /// Try again to load the tab being changed, after `TabLoad.failed`
     func retryTabLoad()
+    /// Try again to load the song's name and artist, after `songLoadFailed`
+    func retrySongDetails()
+    /// Replace the draft with the tab as it is now; ignored unless `tabChangedSinceDraft`
+    func loadLatestVersion()
     func difficultyUpdated(difficulty: TabDifficulty)
     /// What a new tab or version is; ignored for a fix or a change to the user's own tab
     func kindUpdated(kind: NewTabKind)

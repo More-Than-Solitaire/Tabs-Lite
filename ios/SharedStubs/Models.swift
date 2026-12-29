@@ -75,6 +75,8 @@ public struct Tab: Identifiable, Hashable, Sendable {
     public static let statusRejected = "rejected"
     /// `status` of a tab that was taken down, which only admins see
     public static let statusTakedown = "takedown"
+    /// `Tab.STATUS_GONE`: the user's own tab, which isn't on the server any more
+    public static let statusGone = "gone"
 
     public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", instrument: String = "", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "", readers: [String] = []) {
         self.tabId = tabId

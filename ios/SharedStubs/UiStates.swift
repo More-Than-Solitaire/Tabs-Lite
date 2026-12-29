@@ -636,8 +636,14 @@ public struct TabUiState: Hashable, Sendable {
     public var fixLimit: FixLimit? = nil
     /// The user wrote this tab
     public var isOwnTab = false
+    /// What the user submits is published without review, as an admin's
+    public var isAdmin = false
+    /// The user can open this private tab only as an admin, so can't share or leave it
+    public var isSeenAsAdmin = false
     /// The user's own tab is being submitted for review, taken back to private or deleted
     public var isChangingStatus = false
+    /// The user deleted this (their own private) tab, so the screen closes
+    public var isTabDeleted = false
     /// What moderators answered about this tab or the user's fix to it; call `onReviewCardShown` once it's on the screen
     public var reviewCard: ReviewCardUiState? = nil
     /// `tab` is shown with the fix the signed-in user suggested, which only they see; nil if it's as everyone sees it
@@ -922,6 +928,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var isSavedDraft = false
     /// How many drafts to offer instead of a new tab: 0 once something is written, and for anything but a new tab
     public var draftsToOffer = 0
+    /// The tab has changed since the draft was written; `loadLatestVersion` starts again from it as it is now
+    public var tabChangedSinceDraft = false
     /// Submitting sends the user's own declined tab for review again, rather than just saving the change
     public var isResubmission: Bool { mode == .editOwn && declinedReason != nil }
     public var hasUnsavedChanges = false
@@ -958,6 +966,8 @@ public struct CreateTabUiState: Hashable, Sendable {
         case .editOwn: !isOwnTabPrivate
         }
     }
+    /// The song's name and artist couldn't be loaded; `retrySongDetails` tries again
+    public var songLoadFailed = false
     /// Set once `makeNewVersion(openReview:)` has kept the draft: the screen goes on in the new version's editor
     public var newVersionOf: NewVersionOf? = nil
     /// A message to show, such as the Undo for a deleted staff

@@ -684,7 +684,10 @@ extension SharedStubs.TabUiState {
         canEditOwn = state.canEditOwn
         fixLimit = state.fixLimit.map { $0.sameCase(in: SharedStubs.FixLimit.self) }
         isOwnTab = state.isOwnTab
+        isAdmin = state.isAdmin
+        isSeenAsAdmin = state.isSeenAsAdmin
         isChangingStatus = state.isChangingStatus
+        isTabDeleted = state.isTabDeleted
         ownFix = state.ownFix.map { $0.sameCase(in: SharedStubs.OwnFixStatus.self) }
         isReviewSlow = state.isReviewSlow
         reviewCard = state.reviewCard.map {

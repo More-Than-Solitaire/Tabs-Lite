@@ -24,6 +24,7 @@ public final class FakeTabViewModel: TabViewModeling {
     private var castAutoscrolling = false
     private var castSimplified = false
     private var calibration: ChordCalibrationUiState?
+    private var deleted = false
     /// The text size, autoscroll speed and transposition before the last reload reset them, for its Undo
     private var beforeReload: (fontSize: Double, sliderPosition: Double, transpose: Int)?
 
@@ -69,6 +70,12 @@ public final class FakeTabViewModel: TabViewModeling {
     private var tab: Tab? { store.tabs[tabId] }
 
     public func onSubmitForReview() { store.tabs[tabId]?.status = "pending" }
+    public func onPublish() { store.tabs[tabId]?.status = "approved" }
+    public func onDeleteTab() {
+        guard state.isOwnTab, tab?.isPrivate == true else { return }
+        deleted = true
+        store.deleteTab(tabId)
+    }
     public func onCancelReview() {
         store.tabs[tabId]?.status = "private"
         store.reviewResponses.removeAll { $0.tabId == tabId }
@@ -82,6 +89,7 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public var state: TabUiState {
         var state = TabUiState()
+        state.isTabDeleted = deleted
         let settings = store.settings
         guard let tab else {
             state.loadingState = .error(message: entryId == nil ? .messageTabNotFound : .messageTabPlaylistEntryNotFound)
@@ -144,6 +152,7 @@ public final class FakeTabViewModel: TabViewModeling {
         // the fake's user writes tabs as "you"
         state.isOwnTab = store.isSignedIn && tab.contributorUserName == "you"
         state.canEditOwn = state.isOwnTab && ["private", "pending", "rejected"].contains(tab.status)
+        state.isAdmin = store.hasAdminRole && settings.adminMode
         // the limits are Kotlin's (`FixLimit.of`)
         state.fixLimit = .anyMistake
         if let response = store.reviewResponses.first(where: { $0.tabId == tab.tabId }) {

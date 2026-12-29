@@ -3,8 +3,6 @@ import { fullTypeOf } from '../model/versions';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
-import { fetchMyNote, saveMyNote } from '../data/notes';
-import { MAX_NOTE_LENGTH, normalizeNote, noteOffer, type NoteLoad } from '../model/note';
 import { cacheTab, fetchTab, fetchTabs, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { publishOwnTab, setOwnTabStatus } from '../data/create';
@@ -30,7 +28,6 @@ import {
 import { EditTabDialog } from './components/EditTabDialog';
 import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
-import { Modal } from './components/Modal';
 import { NotFound } from './components/NotFound';
 import { PhoneTab, PhoneTabFrame, type TabFacts } from './components/PhoneTab';
 import { TabPagePlaceholder } from './components/Placeholders';
@@ -55,7 +52,7 @@ import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
 import { PlaylistsDialog } from './components/PlaylistsDialog';
-import { TabTags } from './components/TagChips';
+import { TagsAndNote, useTabNote } from './components/TabNote';
 import { TagsDialog } from './components/TagsDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
@@ -378,6 +375,11 @@ function TabView({
   });
 
   const note = useTabNote(tab.id);
+  const writingNote = note.draft !== null;
+  // autoscroll would take the box away from under the user's typing
+  useEffect(() => {
+    if (writingNote) setScrolling(false);
+  }, [writingNote]);
   // after the content, so a tab is rated once it's been seen; private tabs can't be rated
   const myRating = useMyRating(storedTab, rating, setRating);
   // a declined tab can only be read by its author
@@ -418,9 +420,11 @@ function TabView({
     onRowsChange: pinnedAbove ? (pinnedChordRows: number) => updatePrefs({ pinnedChordRows }) : undefined,
   };
 
+  const tagsAndNote = <TagsAndNote tabId={tab.id} note={note} onTagsClick={actions.chooseTags} />;
   const content = (
     <>
-      <TabNote note={note} phone={phone !== null} />
+      {/* on phones they're with the summary */}
+      {!phone && tagsAndNote}
       <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
     </>
   );
@@ -474,7 +478,8 @@ function TabView({
   useTabGestures(article, phone, {
     ...pinch,
     onTap: bars.reveal,
-    songs: playlistPlace && { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null },
+    // a swipe to another song would lose the note being written
+    songs: !writingNote && playlistPlace ? { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null } : null,
     onSwipe: (to) => {
       const url = playlistPlace?.[to];
       if (url) replacePage(url, to);
@@ -521,7 +526,8 @@ function TabView({
         versionPicker={versionPicker}
         isPlus={isPlus}
         actions={actions}
-        note={note}
+        tagsAndNote={tagsAndNote}
+        writingNote={writingNote}
         rating={ratingControl}
         place={playlistPlace}
         transposeControl={<TransposeButtons transpose={transpose} onTranspose={setTranspose} compact />}
@@ -579,7 +585,6 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
-      <TabTags tabId={tab.id} onClick={actions.chooseTags} />
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -860,9 +865,6 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
       </button>
       <button type="button" onClick={actions.choosePlaylists}>
         Playlists
-      </button>
-      <button type="button" onClick={actions.chooseTags}>
-        Tags
       </button>
       <button type="button" onClick={actions.share}>
         Share
@@ -1154,202 +1156,6 @@ function TabRating({ summary, mine: { ready, signedIn, stars, error, rate } }: {
       <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
       {error && <span class="status error">{error}</span>}
     </div>
-  );
-}
-
-/**
- * The signed in user's private note on the tab, and its editor's text. Like ratings, any signed in user can write one
- * (not just Pro); the app shows the same note.
- */
-function useTabNote(tabId: string) {
-  const { ready, user } = useAccount();
-  const uid = user?.uid ?? null;
-  const [load, setLoad] = useState<NoteLoad>({ state: 'loading' });
-  const [draft, setDraft] = useState<string | null>(null); // the editor's text while it's open
-  const [error, setError] = useState('');
-  // Loading again after it failed
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    setLoad({ state: 'loading' });
-    setDraft(null);
-    setError('');
-    if (!uid) return;
-    let cancelled = false;
-    fetchMyNote(uid, tabId).then(
-      (note) => !cancelled && setLoad({ state: 'loaded', note }),
-      (e: unknown) => {
-        console.warn("Couldn't load your note", e);
-        // not "no note": one may be there, which a new note would replace
-        if (!cancelled) setLoad({ state: 'failed' });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [uid, tabId, attempt]);
-
-  const note = load.state === 'loaded' ? load.note : null;
-
-  const save = async (text: string) => {
-    // only once the note has loaded, so it isn't replaced unseen
-    if (!uid || load.state !== 'loaded') return;
-    const previous = load.note;
-    setLoad({ state: 'loaded', note: normalizeNote(text) });
-    setDraft(null);
-    setError('');
-    try {
-      const saved = await saveMyNote(uid, tabId, text);
-      setLoad({ state: 'loaded', note: saved });
-    } catch (e) {
-      console.warn("Couldn't save the note", e);
-      setLoad({ state: 'loaded', note: previous });
-      // back to the editor with what was written, unless it was being deleted or they're already writing again
-      if (normalizeNote(text) !== null) setDraft((current) => current ?? text);
-      setError("Couldn't save your note. Please try again.");
-    }
-  };
-
-  return {
-    ready,
-    signedIn: uid !== null,
-    note,
-    offer: noteOffer(load),
-    /** The editor's text, or null while it's closed */
-    draft: load.state === 'loaded' ? draft : null,
-    setDraft,
-    cancel: () => {
-      setDraft(null);
-      setError('');
-    },
-    save: (text: string) => void save(text),
-    /** Loads the note again after that failed */
-    retry: () => setAttempt((n) => n + 1),
-    error,
-  };
-}
-
-/** The user's note on the tab and what can be done with it (`useTabNote`) */
-export type TabNoteState = ReturnType<typeof useTabNote>;
-
-/** The user's note before the tab's content, or its editor. On phones only a note there is shows, and its editor is a sheet; the More sheet has the rest. */
-function TabNote({ note: { ready, signedIn, note, offer, draft, setDraft, cancel, save, retry, error }, phone }: { note: TabNoteState; phone: boolean }) {
-  const editor = draft !== null && (
-    <NoteEditor draft={draft} hasNote={note !== null} error={error} onInput={setDraft} onSave={save} onCancel={cancel} />
-  );
-  if (phone) {
-    /** Closes the sheet; a swipe that wasn't meant to can be undone */
-    const close = () => {
-      cancel();
-      if (draft !== null && draft !== (note ?? '')) showSnackbar("Your note wasn't saved", { label: 'Undo', run: () => setDraft(draft) });
-    };
-    return (
-      <>
-        {editor && (
-          <Modal title="Your note" onClose={close}>
-            {editor}
-          </Modal>
-        )}
-        {note !== null && (
-          <button type="button" class="tab-note-card" onClick={() => setDraft(note)}>
-            <strong>Your note:</strong> {note}
-          </button>
-        )}
-        {error && !editor && <p class="status error">{error}</p>}
-      </>
-    );
-  }
-  // keeps the note's place, so the tab doesn't move down once the account is known
-  if (!ready) return <div class="tab-note" />;
-  if (!signedIn) {
-    return (
-      <div class="tab-note">
-        <SignInLink>Sign in to add a note</SignInLink>
-      </div>
-    );
-  }
-  if (editor) return editor;
-  return (
-    <div class="tab-note">
-      {offer === 'wait' && <span class="status">Loading your note…</span>}
-      {offer === 'retry' && (
-        <>
-          <span class="status error">Couldn't load your note.</span>
-          <button type="button" onClick={retry}>
-            Try again
-          </button>
-        </>
-      )}
-      {offer === 'edit' && (
-        <>
-          <span class="label">Your note</span>
-          <p class="text">{note}</p>
-          <button type="button" onClick={() => setDraft(note)}>
-            Edit note
-          </button>
-        </>
-      )}
-      {offer === 'add' && (
-        <button type="button" onClick={() => setDraft('')}>
-          Add note
-        </button>
-      )}
-      {error && <span class="status error">{error}</span>}
-    </div>
-  );
-}
-
-/** Writes the user's note on the tab. `draft` is what's written so far, and `hasNote` whether there's one saved to delete. */
-function NoteEditor({
-  draft,
-  hasNote,
-  error,
-  onInput,
-  onSave,
-  onCancel,
-}: {
-  draft: string;
-  hasNote: boolean;
-  /** Why it couldn't be saved, or '' */
-  error: string;
-  onInput: (text: string) => void;
-  /** Called with '' to delete the note */
-  onSave: (text: string) => void;
-  onCancel: () => void;
-}) {
-  return (
-    <form
-      class="tab-note editing"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(draft);
-      }}
-    >
-      <label for="tab-note-text">Your note</label>
-      <textarea
-        id="tab-note-text"
-        rows={4}
-        maxLength={MAX_NOTE_LENGTH}
-        placeholder="Only you can see this note"
-        value={draft}
-        onInput={(e) => onInput(e.currentTarget.value)}
-        autoFocus
-      />
-      {error && <p class="status error">{error}</p>}
-      <div class="actions">
-        {hasNote && (
-          <button type="button" onClick={() => onSave('')}>
-            Delete
-          </button>
-        )}
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="submit" class="primary">
-          Save
-        </button>
-      </div>
-    </form>
   );
 }
 

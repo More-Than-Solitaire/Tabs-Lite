@@ -824,6 +824,28 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 4))
     }
 
+    func testEscapeClosesWhatsOpenBeforeGoingBack() {
+        let router = Router()
+        router.push(.playlist(playlistId: 1))
+        router.push(.tab(tabId: "a"))
+        var asked = 0
+        let id = UUID()
+        router.setEscapeAction(id) { asked += 1 }
+        router.settingsPath = [.account]
+        router.showingSettings = true
+        router.escape()
+        XCTAssertEqual(router.settingsPath, [])
+        XCTAssertTrue(router.showingSettings)
+        router.escape()
+        XCTAssertFalse(router.showingSettings)
+        router.escape()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(router.paths[.favorites]?.count, 2)
+        router.removeEscapeAction(id)
+        router.escape()
+        XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 1)])
+    }
+
     func testNarrowingTheWindowPutsTheTabBackOnTopOfTheList() {
         let router = Router()
         router.setSplit(true)
@@ -961,6 +983,28 @@ final class ProGatingTests: XCTestCase {
             XCTAssertEqual(tab.state.chords.simplify.customization.removed.contains(.dom7), pro)
             XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro ? true : nil)
         }
+    }
+
+    func testTheUsersPrivateTabIsSubmittedTakenBackPublishedAndDeleted() {
+        let store = store(pro: false)
+        let tab = FakeTabViewModel(store: store, tabId: SampleData.myPrivateTabId)
+        XCTAssertFalse(tab.state.isAdmin)
+        tab.onSubmitForReview()
+        XCTAssertEqual(tab.state.tab?.status, "pending")
+        // only a private tab can be deleted
+        tab.onDeleteTab()
+        XCTAssertFalse(tab.state.isTabDeleted)
+        tab.onCancelReview()
+        XCTAssertEqual(tab.state.tab?.isPrivate, true)
+        tab.onDeleteTab()
+        XCTAssertTrue(tab.state.isTabDeleted)
+        XCTAssertNil(store.tabs[SampleData.myPrivateTabId])
+        XCTAssertFalse(store.isFavorite(SampleData.myPrivateTabId))
+
+        // someone else's can't be
+        let other = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        other.onDeleteTab()
+        XCTAssertFalse(other.state.isTabDeleted)
     }
 
     func testAdminModeIsOnlyForAdminsAndOffAtFirst() {
