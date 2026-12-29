@@ -22,6 +22,7 @@ import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabContentScreen
+import com.gbros.tabslite.ui.create.CreateTabNavigation
 import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.DocumentEditorState
 import com.gbros.tabslite.ui.create.NewTabKind
@@ -102,7 +103,7 @@ class CreateDraftTest {
         val state = mutableStateOf(CreateTabUiState(hasUnsavedChanges = true))
         compose.setContent {
             AppTheme {
-                CreateTabContentScreen(state = state.value, actions = NoActions, navigateBack = { navigatedBack++ }, navigateToTabByTabId = {}, onSignIn = {}, onOpenGuide = {})
+                CreateTabContentScreen(state = state.value, actions = NoActions, navigation = CreateTabNavigation(onBack = { navigatedBack++ }))
             }
         }
 
@@ -136,7 +137,7 @@ class CreateDraftTest {
         }
         compose.setContent {
             AppTheme {
-                CreateTabContentScreen(state = state(), actions = actions, navigateBack = {}, navigateToTabByTabId = {}, onSignIn = {}, onOpenGuide = {})
+                CreateTabContentScreen(state = state(), actions = actions, navigation = CreateTabNavigation())
             }
         }
     }
@@ -703,7 +704,7 @@ class CreateDraftTest {
         }
         compose.setContent {
             AppTheme {
-                CreateTabContentScreen(state = CreateTabUiState(tabLoad = TabLoad.Failed), actions = actions, navigateBack = {}, navigateToTabByTabId = {}, onSignIn = {}, onOpenGuide = {})
+                CreateTabContentScreen(state = CreateTabUiState(tabLoad = TabLoad.Failed), actions = actions, navigation = CreateTabNavigation())
             }
         }
         compose.onNodeWithText("Tablature").assertDoesNotExist()
