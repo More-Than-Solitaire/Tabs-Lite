@@ -409,6 +409,28 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertFalse(home.state.favorites.sortOptions.contains(.notPlayedRecently))
     }
 
+    func testFavoritesMostPlayedSayHowOften() {
+        let store = FakeStore()
+        let home = FakeHomeViewModel(store: store)
+        home.sortFavorites(sortBy: .mostPlayed)
+        XCTAssertEqual(home.state.favorites.sortBy, .mostPlayed)
+        XCTAssertNil(home.state.favorites.lastPlayed)
+        let counts = home.state.favorites.songs.map { home.state.favorites.timesPlayed?[$0.tab.tabId] ?? 0 }
+        XCTAssertGreaterThan(counts.first ?? 0, 0)
+        XCTAssertEqual(counts, counts.sorted(by: >))
+        XCTAssertFalse(home.state.popular.sortOptions.contains(.mostPlayed))
+
+        store.settings.keepPlayHistory = false
+        XCTAssertEqual(home.state.favorites.sortBy, .dateAdded)
+        XCTAssertNil(home.state.favorites.timesPlayed)
+    }
+
+    func testAFavoriteSaysHowOftenItWasPlayed() {
+        XCTAssertEqual(L.timesPlayed(12), "Played 12 times in the past year")
+        XCTAssertEqual(L.timesPlayed(1), "Played 1 time in the past year")
+        XCTAssertEqual(L.timesPlayed(0), "No recorded plays")
+    }
+
     func testAFavoriteSaysWhenItWasLastPlayed() {
         let monthsAgo = Date().addingTimeInterval(-100 * 24 * 3600)
         XCTAssertEqual(L.lastPlayed(monthsAgo, addedAt: 1), "Last played 3 months ago")

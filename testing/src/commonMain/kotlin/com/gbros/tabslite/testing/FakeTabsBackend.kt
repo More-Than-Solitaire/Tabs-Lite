@@ -104,6 +104,9 @@ class FakeTabsBackend : TabsBackend {
      */
     var topTabIds: List<String>? = null
 
+    /** Songs per page of Popular; 50 like the real server unless a test needs short pages */
+    var topTabsPageSize: Int = 50
+
     /**
      * Songs per page of search results; [SEARCH_PAGE_SIZE] like the real server unless a test needs short pages
      */
@@ -418,10 +421,11 @@ class FakeTabsBackend : TabsBackend {
         if (signedInUid !in admins) emptyList() else tabs.values.filter { it.songId == songId && it.status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) }
     }
 
-    override suspend fun fetchTopTabs(): List<Tab> = respond {
+    override suspend fun fetchTopTabs(page: Int): SearchRequestType = respond {
         val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }
         // like the real server, Popular lists tabs without their content
-        ids.mapNotNull { tabs[it]?.copy(content = "") }
+        val top = ids.mapNotNull { tabs[it]?.copy(content = "") }.drop((page - 1) * topTabsPageSize)
+        SearchRequestType(top.take(topTabsPageSize), hasMore = top.size > topTabsPageSize)
     }
 
     // like the real one, it never fails, and a view sent while offline still arrives later

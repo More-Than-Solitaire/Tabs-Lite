@@ -23,11 +23,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What Favorites says while it's sorted by the songs not played recently */
+/** What Favorites says while it's sorted by when or how often songs were played */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w384dp-h832dp-port-xhdpi")
-class LastPlayedRowTest {
+class PlaysRowTest {
     /** Shows Home */
     @get:Rule
     val compose = createComposeRule()
@@ -57,6 +57,19 @@ class LastPlayedRowTest {
     }
 
     @Test
+    fun eachRowSaysHowOftenItWasPlayed() {
+        show(SongListUiState(
+            listOf(favorite(1, "Wonderwall", 500), favorite(2, "Supersonic", 800), favorite(3, "Slide Away", 3)),
+            SortBy.MostPlayed, SortBy.entries, timesPlayed = mapOf("1" to 12, "2" to 1, "3" to 0),
+        ))
+
+        compose.onNodeWithText("Sort by: Most Played").assertExists()
+        compose.onNodeWithText("Played 12 times in the past year").assertExists()
+        compose.onNodeWithText("Played 1 time in the past year").assertExists()
+        compose.onNodeWithText("No recorded plays").assertExists()
+    }
+
+    @Test
     fun otherOrdersSayNothingAndOnlyOfferWhatTheyCan() {
         show(SongListUiState(listOf(favorite(1, "Wonderwall", 500)), sortOptions = SortBy.forFavorites(keepsPlayHistory = false)))
 
@@ -64,6 +77,7 @@ class LastPlayedRowTest {
         compose.onNodeWithText("Sort by: Date Added").performClick()
         compose.onNodeWithText("Popularity").assertExists()
         compose.onAllNodesWithText("Not Played Recently").assertCountEquals(0)
+        compose.onAllNodesWithText("Most Played").assertCountEquals(0)
     }
 
     @Test

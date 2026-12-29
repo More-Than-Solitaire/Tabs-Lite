@@ -163,6 +163,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func deletePlaylist(playlistId: Int) { store.deletePlaylist(playlistId) }
     public func removeFavorite(entry: PlaylistEntry) { store.removeEntry(entry.entryId) }
     public func refreshPopular() async {}
+    public func loadMorePopular() {}
 
     public func toggleSongSelected(entryId: Int) {
         if selectedEntryIds.contains(entryId) { selectedEntryIds.remove(entryId) } else { selectedEntryIds.insert(entryId) }

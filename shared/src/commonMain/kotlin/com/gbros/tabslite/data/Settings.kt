@@ -24,7 +24,7 @@ import kotlinx.serialization.json.Json
 
 /** Stored as rows in the [Preference] table; a missing or unreadable row means the default. */
 data class Settings(
-    /** The order Favorites is shown in; [SortBy.NotPlayedRecently] only applies while a play history is kept */
+    /** The order Favorites is shown in; one that needs a play history ([SortBy.usesPlayHistory]) only applies while a play history is kept */
     val favoritesSort: SortBy = SortBy.DateAdded,
     /** The order Popular is shown in */
     val popularSort: SortBy = SortBy.Popularity,
