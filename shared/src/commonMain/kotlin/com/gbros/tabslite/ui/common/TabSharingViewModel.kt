@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CancellationException
@@ -143,13 +144,14 @@ class TabSharingViewModel(
         progress.update { it.copy(isLeaving = true) }
         viewModelScope.launch {
             try {
-                tabs.leave(tab, uid)
-                progress.update { it.copy(isLeaving = false, hasLeft = true) }
+                // also when the server only answers later, while the screen is still open
+                tabs.leave(tab, uid) { progress.update { it.copy(hasLeft = true, message = null) } }
+                progress.update { it.copy(isLeaving = false) }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 val message = sharingFailureMessage(ex, TAG, "Couldn't leave tab $tabId", "access.remove", Message.AccessRemoveFailed)
-                progress.update { it.copy(isLeaving = false, message = UserMessage(message, isError = true)) }
+                progress.update { it.copy(isLeaving = false, message = UserMessage(message, isError = ex !is WriteQueuedException)) }
             }
         }
     }

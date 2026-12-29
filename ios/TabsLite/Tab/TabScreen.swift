@@ -542,7 +542,7 @@ struct TabScreen: View {
         }
         .overlay {
             if let remote = state.castRemote {
-                TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, expanded: $remoteExpanded)
+                TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, besideChords: chordsInRail, expanded: $remoteExpanded)
             }
         }
     }

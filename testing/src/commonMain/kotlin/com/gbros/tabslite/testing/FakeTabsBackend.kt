@@ -719,7 +719,23 @@ class FakeTabsBackend : TabsBackend {
         Unit
     }
 
-    override suspend fun removeTabReader(tabId: String, uid: String): Unit = respond {
+    /** Whether [removeTabReader] waits, as Firestore's writes do offline, until this is false again, while everything else is answered */
+    var lateReaderRemovals: Boolean
+        get() = readerRemovalsWait.value
+        set(value) {
+            readerRemovalsWait.value = value
+        }
+
+    /** What [lateReaderRemovals] is, for removals waiting for it to change */
+    private val readerRemovalsWait = MutableStateFlow(false)
+
+    override suspend fun removeTabReader(tabId: String, uid: String) {
+        readerRemovalsWait.first { !it }
+        answerRemoval(tabId, uid)
+    }
+
+    /** Takes [uid] off the readers of the tab [tabId] */
+    private suspend fun answerRemoval(tabId: String, uid: String): Unit = respond {
         // like firestore.rules: a reader leaves, or the author of a private or pending tab removes them
         val me = signedInUid ?: deny()
         val tab = tabs[tabId] ?: deny()
