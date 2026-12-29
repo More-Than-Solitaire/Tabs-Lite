@@ -925,6 +925,28 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
+    func testTheUsersPrivateTabIsSubmittedTakenBackPublishedAndDeleted() {
+        let store = store(pro: false)
+        let tab = FakeTabViewModel(store: store, tabId: SampleData.myPrivateTabId)
+        XCTAssertFalse(tab.state.isAdmin)
+        tab.onSubmitForReview()
+        XCTAssertEqual(tab.state.tab?.status, "pending")
+        // only a private tab can be deleted
+        tab.onDeleteTab()
+        XCTAssertFalse(tab.state.isTabDeleted)
+        tab.onCancelReview()
+        XCTAssertEqual(tab.state.tab?.isPrivate, true)
+        tab.onDeleteTab()
+        XCTAssertTrue(tab.state.isTabDeleted)
+        XCTAssertNil(store.tabs[SampleData.myPrivateTabId])
+        XCTAssertFalse(store.isFavorite(SampleData.myPrivateTabId))
+
+        // someone else's can't be
+        let other = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        other.onDeleteTab()
+        XCTAssertFalse(other.state.isTabDeleted)
+    }
+
     func testAdminModeIsOnlyForAdminsAndOffAtFirst() {
         for admin in [false, true] {
             let store = store(pro: false)

@@ -628,6 +628,63 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
     }
 
+    /// The author's private tab is submitted once they've confirmed, and the review can be cancelled
+    func testSubmittingAPrivateTabForReview() {
+        launch("-route", "tabslite://tab/sample-wayfaring-stranger")
+        let submit = app.buttons["tab-submit"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-private-tab")
+        submit.tap()
+        let confirm = app.alerts.buttons["Submit for review"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("own-tab-submit")
+        confirm.tap()
+        let cancelReview = app.buttons["Cancel review"].firstMatch
+        XCTAssertTrue(cancelReview.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-under-review")
+        cancelReview.tap()
+        XCTAssertTrue(submit.waitForExistence(timeout: Self.wait))
+        app.buttons["tab-status"].firstMatch.tap()
+        XCTAssertTrue(app.alerts["Private tab"].waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-info")
+    }
+
+    func testAnAdminPublishesTheirPrivateTab() {
+        launch("-admin", "-route", "tabslite://tab/sample-wayfaring-stranger")
+        let publish = app.buttons["tab-submit"].firstMatch
+        XCTAssertTrue(publish.waitForExistence(timeout: Self.wait))
+        XCTAssertEqual(publish.label, "Publish")
+        keepScreenshot("own-tab-admin")
+        publish.tap()
+        let confirm = app.alerts.buttons["Publish"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        confirm.tap()
+        waitUntilGone(app.buttons["tab-status"].firstMatch)
+    }
+
+    /// Deleting a private tab from the menu asks first, then closes its screen
+    func testDeletingAPrivateTab() throws {
+        // CI's iPad simulator can close a menu before its submenu is found
+        try XCTSkipIf(isPad)
+        launch("-route", "tabslite://tab/sample-wayfaring-stranger")
+        let status = app.buttons["tab-status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: Self.wait))
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        let edit = app.buttons["Edit tab"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        edit.tap()
+        let delete = app.buttons["Delete tab"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-menu")
+        delete.tap()
+        let confirm = app.alerts.buttons["Delete tab"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("own-tab-delete")
+        confirm.tap()
+        waitUntilGone(status)
+        XCTAssertFalse(text(containing: "Wayfaring").exists)
+    }
+
     func testPlaylistShareSheetListsWhoItsSharedWith() {
         launch("-pro", "-tab", "playlists", "-route", "tabslite://myplaylist/2", "-openSheet", "sharePlaylist")
         let ben = app.buttons["Remove Ben"]

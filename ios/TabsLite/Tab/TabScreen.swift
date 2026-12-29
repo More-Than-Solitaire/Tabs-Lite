@@ -12,6 +12,8 @@ struct TabScreen: View {
     var join: (any JoinViewModeling)? = nil
     /// Makes the share sheet's ViewModel for a private tab, by its ID
     var makeSharing: ((String) -> any TabSharingViewModeling)? = nil
+    /// Closes the screen once the user has deleted their own tab
+    var onDeleted: () -> Void = {}
     @Environment(Router.self) private var router
     /// The join sheet, open at first when the tab was opened from an invite link
     @State private var showingJoin = true
@@ -32,6 +34,8 @@ struct TabScreen: View {
     /// The choice between a new version and a fix
     @State private var showingEditChoice = false
     @State private var showingFeedback = false
+    /// Asking before deleting the user's own tab
+    @State private var confirmingDelete = false
     @State private var exporting = false
     /// What the exporter is saving the tab as. Kept apart from `exporting`, which SwiftUI clears before it reports the file.
     @State private var exportFormat = TabFileFormat.pdf
@@ -64,13 +68,14 @@ struct TabScreen: View {
     // split into parts so the Swift compiler type-checks it in reasonable time
     var body: some View {
         keyboardHandling(sheets(lifecycle(screen)))
+            .deletesOwnTab(isPresented: $confirmingDelete, isDeleted: state.isTabDeleted, onDelete: { viewModel.onDeleteTab() }, onDeleted: onDeleted)
     }
 
     private var screen: some View {
         Group {
             if let tab = state.tab {
                 content(tab)
-            } else if let error = L.error(state.loadingState) {
+            } else if let error = L.error(state.loadingState), !state.isTabDeleted {
                 ContentUnavailableView {
                     Label(L.s("error"), systemImage: "exclamationmark.triangle")
                 } description: {
@@ -204,7 +209,7 @@ struct TabScreen: View {
                         router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
                     },
                     // a tab that isn't on the server any more can't be fixed
-                    onFix: tab.status == "gone" ? nil : {
+                    onFix: tab.status == SharedStubs.Tab.statusGone ? nil : {
                         showingEditChoice = false
                         router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
                     }
@@ -396,7 +401,7 @@ struct TabScreen: View {
                     },
                     showsOwnFix: state.ownFix == .declined
                 )
-            } else if state.isOwnTab, let status = tab.reviewStatus {
+            } else if state.isOwnTab, tab.status == SharedStubs.Tab.statusRejected, let status = tab.reviewStatus {
                 status.font(.footnote.weight(.medium)).foregroundStyle(.secondary)
             }
             if state.ownFix == .pending {
@@ -405,6 +410,7 @@ struct TabScreen: View {
             } else if state.isReviewSlow {
                 Label(L.s("message_own_tab_slow_review"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
             }
+            TabStatusRow(tab: tab, state: state, viewModel: viewModel)
             if state.sharesPrivateTab && tab.isSharedWithOthers {
                 // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
                 Button { showingShare = true } label: {
@@ -638,6 +644,12 @@ struct TabScreen: View {
                         router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
                     } label: {
                         Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
+                    }
+                    if state.isOwnTab && tab.isPrivate {
+                        Button(role: .destructive) { confirmingDelete = true } label: {
+                            Label(L.s("action_delete_tab"), systemImage: "trash")
+                        }
+                        .disabled(state.isChangingStatus)
                     }
                 } label: {
                     Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")

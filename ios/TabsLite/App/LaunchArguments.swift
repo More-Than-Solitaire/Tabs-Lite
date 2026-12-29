@@ -21,6 +21,9 @@ struct LaunchArguments {
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
+    /// `-admin`: the fakes' user is an admin, with admin mode on
+    var admin: Bool { has("-admin") }
+
     /// `-responses`: moderators have answered about some of the fakes' tabs, one of them the user's own
     var responses: Bool { has("-responses") }
 

@@ -253,6 +253,12 @@ public final class FakeStore {
         return UserMessage(.messagePlaylistsChanged)
     }
 
+    /// Deletes a tab, taking it out of the playlists it's in
+    func deleteTab(_ tabId: String) {
+        for entry in entries where entry.tabId == tabId { removeEntry(entry.entryId) }
+        tabs[tabId] = nil
+    }
+
     public func removeEntry(_ entryId: Int) {
         let playlistId = entries.first { $0.entryId == entryId }?.playlistId
         entries.removeAll { $0.entryId == entryId }

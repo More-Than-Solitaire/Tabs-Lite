@@ -186,6 +186,18 @@ final class Router {
 
     func popToRoot() { current = [] }
 
+    /// Closes the screen of `route` wherever it's open: what it showed was deleted
+    func close(_ route: Route) {
+        for tab in AppTab.allCases {
+            if paths[tab]?.contains(route) == true { paths[tab]?.removeAll { $0 == route } }
+            if details[tab] == route {
+                details[tab] = nil
+                // there's nothing beside the list any more
+                listHidden = false
+            }
+        }
+    }
+
     /// What's on the screen, which changes when another screen opens or this one closes
     var shownScreen: [AnyHashable] { [selectedTab, current, details[selectedTab], listHidden] }
 
