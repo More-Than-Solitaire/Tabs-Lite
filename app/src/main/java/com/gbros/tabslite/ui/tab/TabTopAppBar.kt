@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -113,6 +114,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  hasChords: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
+                 /** Opens the key calculator; null for a tab with neither a key nor chords, whose menu leaves it out */
+                 onKeyCalculatorClick: (() -> Unit)? = null,
                  /** Opens the sheet with the columns, text size and font */
                  onTextAndLayoutClick: () -> Unit = {},
                  /** How much of the tab is shown, which names the menu item that opens the picker */
@@ -238,6 +241,9 @@ fun TabTopAppBar(isFavorite: Boolean,
                     Item(TabMenuItem.VIEW_MODE, Icons.Default.Visibility, stringResource(viewMode.nameResId()), onClick = onViewModeClick)
                     if (hasChords) {
                         UseFlatsMenuItem(useFlats = useFlats, onClick = { pick(TabMenuItem.USE_FLATS) { onUseFlatsToggled(!useFlats) } })
+                    }
+                    if (onKeyCalculatorClick != null) {
+                        Item(TabMenuItem.KEY_CALCULATOR, Icons.Default.Calculate, stringResource(R.string.key_calculator), onClick = onKeyCalculatorClick)
                     }
                     Item(TabMenuItem.TEXT_AND_LAYOUT, Icons.Default.FormatSize, stringResource(R.string.tab_text_and_layout), onClick = onTextAndLayoutClick)
                     Item(TabMenuItem.EXPORT, Icons.Default.FileDownload, stringResource(R.string.label_export), enabled = canExport) { showExportDialog = true }

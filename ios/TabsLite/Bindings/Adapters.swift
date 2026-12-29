@@ -203,6 +203,7 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     }
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
+    func searchPlaylists(query: String) { kotlin.searchPlaylists(query: query) }
     func createPlaylist(title: String, description: String) { kotlin.createPlaylist(title: title, description: description) }
     func deleteSavedSearch(id: Int) { kotlin.deleteSavedSearch(id: Int32(id)) }
     func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
@@ -359,6 +360,10 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onZoomReset() { kotlin.onZoomReset() }
     func onKeyboardSpeedStep(faster: Bool) { kotlin.onKeyboardSpeedStep(faster: faster) }
     func onFontStyleChange(style: SharedStubs.FontStyle) { kotlin.onFontStyleChange(style: style.sameCase(in: Shared.FontStyle.self)) }
+    func onSongColumnsChange(columns: SharedStubs.SongColumns) { kotlin.onSongColumnsChange(columns: columns.sameCase(in: Shared.SongColumns.self)) }
+    func onFitSongOnPageChange(fit: Bool) { kotlin.onFitSongOnPageChange(fit: fit) }
+    func onFitTextSize(fontSizeSp: Double?) { kotlin.onFitTextSize(fontSizeSp: fontSizeSp.map { KotlinFloat(float: Float($0)) }) }
+    func onCompactSpacingChange(compact: Bool) { kotlin.onCompactSpacingChange(compact: compact) }
     func onViewModeChange(mode: SharedStubs.TabViewMode) { kotlin.onViewModeChange(mode: mode.sameCase(in: Shared.TabViewMode.self)) }
     func onInstrumentSelected(instrument: SharedStubs.Instrument) { kotlin.onInstrumentSelected(instrument: instrument.sameCase(in: Shared.Instrument.self)) }
     func onTuningSelected(tuning: SharedStubs.ChordTuning) { kotlin.onTuningSelected(tuning: tuning.kotlin) }

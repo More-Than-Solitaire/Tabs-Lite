@@ -146,7 +146,8 @@ private struct TVTabContent: View {
                     fontStyle: state.fontStyle,
                     notation: state.chords.chordNotation,
                     onChordClick: { _, _ in },
-                    fitsTablature: true,
+                    spacing: state.compactSpacing ? .compact : .normal,
+                    smallestTablature: 0,
                     onBlockFrames: { [scroller = model.scroller] in scroller.blockFrames = $0 }
                 )
                 // the last lines can scroll up to where they're easy to read

@@ -56,6 +56,7 @@ object UsageMetrics {
         PLAYLISTS("playlists"),
         VIEW_MODE("view_mode"),
         USE_FLATS("use_flats"),
+        KEY_CALCULATOR("key_calculator"),
         TEXT_AND_LAYOUT("text_and_layout"),
         EXPORT("export"),
         EDIT("edit"),

@@ -105,18 +105,19 @@ class TabTopAppBarTest {
                         onFavoriteButtonClick = {},
                         onExport = { _, _ -> },
                         onEditTabClick = {},
+                        onKeyCalculatorClick = {},
                     )
                 }
             }
             // the ones that open a dialog over the menu's button come last
-            val items = listOf("Chords and lyrics", "Use flats", "Text and layout", "Edit tab", "Reload", "Send feedback", "Export")
+            val items = listOf("Chords and lyrics", "Use flats", "Key calculator", "Text and layout", "Edit tab", "Reload", "Send feedback", "Export")
             for (item in items) {
                 compose.onNodeWithContentDescription("More").performClick()
                 assertEquals("items in the menu", items.size + 1, compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().size)
                 compose.onNode(hasText(item) and hasClickAction()).performClick()
             }
             assertEquals(
-                listOf("view_mode", "use_flats", "text_and_layout", "edit", "reload", "feedback", "export"),
+                listOf("view_mode", "use_flats", "key_calculator", "text_and_layout", "edit", "reload", "feedback", "export"),
                 metrics.named("tab.menu.picked").map { it.attributes["item"] },
             )
             assertTrue(metrics.named("tab.menu.picked").all { it.attributes.keys == setOf("item") })

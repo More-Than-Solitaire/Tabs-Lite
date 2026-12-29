@@ -326,6 +326,7 @@ private fun HeaderTopBar(
         onViewModeClick = { sheets.viewMode = true },
         useFlats = state.chords.useFlats,
         onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+        onKeyCalculatorClick = if (state.keyCalculator != null) { { sheets.keyCalculator = true } } else null,
         onTextAndLayoutClick = { sheets.textAndLayout = true },
         besideCamera = LocalTabTakesBarRoom.current,
         onReportProblemClick = onReportProblem,
