@@ -1,0 +1,11 @@
+Tabs Lite 5.3:
+- Key calculator, and every key in the easier keys menu
+- Write notes right on the tab
+- Tag songs, save searches, find recently played songs
+- Filter Favorites and playlists, or sort by most played
+- Lyrics only, chord map, columns, or fit to the page
+- Artist and title search suggestions
+- Star tunings in the tuner
+- Import a folder of tabs, export a playlist's songs, back up settings
+- Full screen while autoscrolling, finer speed steps
+- Sync tags and saved searches (Pro)
