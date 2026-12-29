@@ -695,7 +695,7 @@ private fun TabViewModel.remoteMenuActions() = TabRemoteMenuActions(
 )
 
 /** Where things go on the tab screen at its size, which decides how the pinned chords and a tapped chord are shown */
-private class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float, val smallestScreenWidthDp: Float, isTv: Boolean) {
+internal class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float, val smallestScreenWidthDp: Float, isTv: Boolean) {
     /** Whether this is a tablet */
     val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
 

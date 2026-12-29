@@ -330,7 +330,11 @@ struct TabShareSheet: View {
                 }
                 if let message = state.message {
                     Section {
-                        Label(L.message(message), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        if message.isError {
+                            Label(L.message(message), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        } else {
+                            Text(L.message(message))
+                        }
                     }
                 }
                 if state.showsPeople {

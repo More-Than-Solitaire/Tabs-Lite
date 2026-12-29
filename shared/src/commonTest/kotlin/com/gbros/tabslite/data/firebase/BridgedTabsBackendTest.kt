@@ -163,6 +163,14 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun aSongWithNoPrivateOrTakenDownTabsIsntAFailure() = runTest {
+        uid = "boss"
+        firestore.queryResult = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }
+
+        assertEquals(emptyList(), backend.fetchHiddenTabsBySongId("s1"))
+    }
+
+    @Test
     fun othersPrivateTabsAreOnlyFetchedWhenAskedForAsAnAdmin() = runTest {
         onlyAdminsFindTheTab()
         for (account in listOf(null, "boss")) {

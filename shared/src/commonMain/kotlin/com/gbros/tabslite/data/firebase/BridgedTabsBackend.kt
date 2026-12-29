@@ -438,7 +438,9 @@ class BridgedTabsBackend internal constructor(
             limit = HIDDEN_VERSIONS_LIMIT,
         )
         return try {
-            FetchedDocuments.tabs(firestoreCall { firestore.get(query, serverOnly = true) }.documents, "hidden ones for songId $songId", TAG)
+            val documents = firestoreCall { firestore.get(query, serverOnly = true) }.documents
+            // most songs have none, which FetchedDocuments.tabs would throw for
+            if (documents.isEmpty()) emptyList() else FetchedDocuments.tabs(documents, "hidden ones for songId $songId", TAG)
         } catch (ex: AccessDeniedException) {
             AppLog.i(TAG, "The user isn't an admin any more, so song $songId's hidden versions aren't listed", ex)
             emptyList()
