@@ -6,10 +6,11 @@ Tabs Lite is an app for viewing guitar tabs/chords (package `com.gbros.tabslite`
 
 Details for each area are in files that load when you read a file they cover: `.claude/rules/*.md` (matched by the `paths` at their top) and the `CLAUDE.md` in `web/`, `roku/` and `ios/`. If you're planning or adding something in an area before reading any of its files, read its rules first: `editions`, `ui` (navigation, ViewModels, tab rendering), `data` (Room, settings, repositories, backends), `cast`, `accounts` (sponsored Pro, admins, passkeys), `diagnostics` (Sentry, metrics), `testing`, `chord-following`. Put new guidance in the file for its area, and here only if it applies to most tasks.
 
-It has three Gradle modules, all with the same package names:
+It has four Gradle modules, all with the same package names:
 - `:shared` (`shared/`, Kotlin Multiplatform: Android, `iosArm64`, `tvosArm64` and their simulators): everything the apps use. The data models, Room database and repositories, the tabslite.com API client, the audio analysis, the ViewModels and the `AppContainer` core are in `commonMain`. `androidMain` and `appleMain` (iOS and tvOS; `iosMain` and `tvosMain` for what only one needs) hold the few platform pieces (`expect`/`actual`: logging, the Ktor engine, network errors, how the database is opened).
 - `:app` (`app/`): the Android shell. Compose UI, `HomeActivity` and navigation, resources, and the Android implementations of the platform interfaces `:shared` declares (Firebase, Credential Manager, Play Billing, files, PDF, microphone, Sentry), mostly in `platform/`.
-- `:testing` (`testing/`, multiplatform): fakes of the backends and platform services, for tests in `:shared` and `:app`.
+- `:testing` (`testing/`, multiplatform): fakes of the backends and platform services, for tests in `:shared` and `:app`, and the iOS app's `-fakes`.
+- `:apple` (`apple/`): builds the `Shared` framework the iOS and Apple TV apps use from `:shared`, and in debug builds `:testing`'s `SampleApp`. No code goes here.
 
 The app has three editions (`Edition` in `:shared`), each build being one of them with no fallback between them:
 - **full**: the Google Play (and App Store) build, with Firebase (Firestore, accounts, functions), Google sign-in, Tabs Lite Pro through Play Billing, and Sentry.

@@ -1,14 +1,12 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 // The code the Android app and the iOS app share: data models, the data layer and ViewModels. The iOS app (ios/) uses it as the
-// Shared XCFramework, built on macOS (iOS targets can't be compiled on other hosts; Gradle skips them there).
+// Shared framework, which :apple builds on macOS (iOS targets can't be compiled on other hosts; Gradle skips them there).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.skie)
 }
 
 ksp {
@@ -43,16 +41,10 @@ kotlin {
 
     // Apple Silicon devices and simulators, of the iOS app and the Apple TV app. There's no iosX64 (Intel simulators): androidx.lifecycle
     // 2.11, which the ViewModels use, no longer publishes it.
-    val xcFramework = XCFramework("Shared")
-    listOf(iosArm64(), iosSimulatorArm64(), tvosArm64(), tvosSimulatorArm64()).forEach { target ->
-        target.binaries.framework {
-            baseName = "Shared"
-            isStatic = true
-            // so the StateFlow and coroutine types the ViewModels expose are visible to Swift
-            export(libs.org.jetbrains.kotlinx.coroutines.core)
-            xcFramework.add(this)
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
 
     compilerOptions {
         // expect/actual classes (AppLog, the TAG helper) are still marked beta

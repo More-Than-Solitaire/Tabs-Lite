@@ -114,7 +114,18 @@ extension SharedStubs.EditorContent {
                 .raw(SharedStubs.RawLine(raw.text))
             }
             return SharedStubs.DocLine(line: line, origin: SharedStubs.LineOrigin(block: Int(docLine.origin.block), inTab: docLine.origin.inTab))
+        }, sections: content.sections.map { section in
+            SharedStubs.EditorSection(kind: section.kind == .staff ? .staff : .text, start: Int(section.start), end: Int(section.end))
         })
+    }
+
+    /// `EditorContent.hasNotesOutside`: whether a staff other than the one at `sectionIndex` has notes written in it
+    func hasNotesOutside(sectionIndex: Int) -> Bool {
+        sections.indices.contains { index in
+            let section = sections[index]
+            return index != sectionIndex && section.kind == .staff
+                && Shared.TabStaff.shared.hasNotes(lines: lines[section.start..<section.end].map(\.line.text))
+        }
     }
 }
 

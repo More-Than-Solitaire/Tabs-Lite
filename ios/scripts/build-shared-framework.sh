@@ -10,4 +10,4 @@ exec perl -MFcntl=:flock -e '
   open(my $lock, ">", shift) or die "lock: $!";
   flock($lock, LOCK_EX) or die "lock: $!";
   exit(system(@ARGV) == 0 ? 0 : 1);
-' build/shared-framework.lock ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain
+' build/shared-framework.lock ./gradlew :apple:embedAndSignAppleFrameworkForXcode --console=plain

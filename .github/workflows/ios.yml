@@ -11,6 +11,7 @@ on:
       - 'scripts/fake-phone.mjs'
       - 'shared/**'
       - 'testing/**'
+      - 'apple/**'
       - 'gradle/**'
       - '*.gradle.kts'
       - 'gradle.properties'
@@ -63,8 +64,8 @@ jobs:
       - name: Compile the shared module
         run: >-
           ./gradlew :shared:linkDebugTestIosSimulatorArm64 :shared:compileKotlinIosArm64
-          :shared:linkDebugFrameworkIosSimulatorArm64 :shared:linkDebugTestTvosSimulatorArm64
-          :shared:compileKotlinTvosArm64 :shared:linkDebugFrameworkTvosSimulatorArm64 --console=plain
+          :apple:linkDebugFrameworkIosSimulatorArm64 :shared:linkDebugTestTvosSimulatorArm64
+          :shared:compileKotlinTvosArm64 :apple:linkDebugFrameworkTvosSimulatorArm64 --console=plain
 
       - name: Save Kotlin/Native
         if: steps.konan.outputs.cache-hit != 'true'
@@ -124,7 +125,7 @@ jobs:
         working-directory: .
         run: >-
           ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64
-          :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain
+          :apple:linkDebugFrameworkIosSimulatorArm64 --console=plain
 
       - name: Upload the shared module's test reports
         if: failure()
@@ -369,7 +370,7 @@ jobs:
         working-directory: .
         run: >-
           ./gradlew :shared:tvosSimulatorArm64Test :shared:compileKotlinTvosArm64
-          :shared:linkDebugFrameworkTvosSimulatorArm64 --console=plain
+          :apple:linkDebugFrameworkTvosSimulatorArm64 --console=plain
 
       - name: Generate the Xcode project
         run: |

@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Fakes of the backends and platform services, for tests in :shared and in :app. They stand in for the platform interfaces
-// :shared defines, so they're multiplatform too.
+// Fakes of the backends and platform services, for tests in :shared and in :app, and the iOS app's -fakes (SampleApp, in
+// appleMain). They stand in for the platform interfaces :shared defines, so they're multiplatform too.
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -32,6 +32,9 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared"))
             implementation(libs.ktor.client.core)
+        }
+        appleMain.dependencies {
+            implementation(libs.androidx.sqlite.bundled) // SampleApp's database in memory
         }
     }
 }
