@@ -24,6 +24,8 @@ struct PlaylistScreen: View {
     @State private var description = ""
     @State private var titleEdited = false
     @State private var descriptionEdited = false
+    /// Whether the title or the description has the keyboard, whose keys are then for the text
+    @FocusState private var typing: Bool
 
     private var state: PlaylistUiState { viewModel.state }
 
@@ -32,9 +34,11 @@ struct PlaylistScreen: View {
             Section {
                 TextField(L.s("placeholder_playlist_title"), text: Binding(get: { title }, set: { title = $0; titleEdited = true }))
                     .font(.title2.bold())
+                    .focused($typing)
                     .onSubmit(saveEdits)
                 TextField(L.s("placeholder_playlist_description"), text: Binding(get: { description }, set: { description = $0; descriptionEdited = true }), axis: .vertical)
                     .foregroundStyle(.secondary)
+                    .focused($typing)
                     .onSubmit(saveEdits)
                 if let link = state.shareLink {
                     Label(L.s("playlist_shared_status"), systemImage: "link")
@@ -143,6 +147,13 @@ struct PlaylistScreen: View {
                 }
             }
         }
+        .songSelectionShortcuts(
+            isSelecting: editMode.isEditing && !typing,
+            canRemove: state.selection.isSelecting && state.selection.canRemove,
+            onSelectAll: { selection.wrappedValue = Set(state.songs.map(\.entry.entryId)) },
+            onRemove: { confirmingRemove = true },
+            onDone: { editMode = .inactive }
+        )
         .environment(\.editMode, $editMode)
         .onChange(of: state.title, initial: true) { _, newTitle in
             if !titleEdited { title = newTitle }
