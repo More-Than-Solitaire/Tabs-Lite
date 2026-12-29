@@ -56,6 +56,11 @@ extension L {
         return s("song_no_plays_added", longAgo(Date(timeIntervalSince1970: Double(addedAt) / 1000)))
     }
 
+    /// How many times a favorite was played, as far as the play history goes back, or that there's no record of it
+    static func timesPlayed(_ count: Int) -> String {
+        count > 0 ? plural("song_times_played", count) : s("song_no_plays")
+    }
+
     /// How long ago `date` was, as "2 hours ago" or "3 months ago", and never "in 0 seconds"
     private static func longAgo(_ date: Date) -> String {
         min(date, Date().addingTimeInterval(-60)).formatted(.relative(presentation: .numeric))

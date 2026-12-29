@@ -1,7 +1,7 @@
 package com.gbros.tabslite.ui.home
 
-import com.gbros.tabslite.data.history.LastPlay
-import com.gbros.tabslite.data.history.LastPlays
+import com.gbros.tabslite.data.history.SongPlays
+import com.gbros.tabslite.data.history.TabPlays
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -40,25 +40,25 @@ class HomeSortTest {
     )
 
     /** The IDs of [songs], sorted by [plays] */
-    private fun notPlayedRecently(songs: List<PlaylistTab>, vararg plays: LastPlay): List<String> =
-        HomeViewModel.sortSongs(songs, SortBy.NotPlayedRecently, LastPlays(plays.toSet())).map { it.tab.tabId }
+    private fun notPlayedRecently(songs: List<PlaylistTab>, vararg plays: TabPlays): List<String> =
+        HomeViewModel.sortSongs(songs, SortBy.NotPlayedRecently, SongPlays(plays.toSet())).map { it.tab.tabId }
 
     @Test
     fun theSongPlayedLongestAgoIsFirst() {
         val songs = listOf(favorite("new", 1), favorite("old", 3), favorite("middle", 2))
-        assertEquals(listOf("old", "middle", "new"), notPlayedRecently(songs, LastPlay("new", null, 300), LastPlay("old", null, 100), LastPlay("middle", null, 200)))
+        assertEquals(listOf("old", "middle", "new"), notPlayedRecently(songs, TabPlays("new", null, 300), TabPlays("old", null, 100), TabPlays("middle", null, 200)))
     }
 
     @Test
     fun aSongWithNoRecordedPlayCountsFromWhenItWasAdded() {
         val songs = listOf(favorite("just added", 400), favorite("played", 1), favorite("added long ago", 50))
-        assertEquals(listOf("added long ago", "played", "just added"), notPlayedRecently(songs, LastPlay("played", null, 100)))
+        assertEquals(listOf("added long ago", "played", "just added"), notPlayedRecently(songs, TabPlays("played", null, 100)))
     }
 
     @Test
     fun tiesGoToTheSongAddedFirst() {
         val songs = listOf(favorite("later", 60), favorite("no play", 100), favorite("earlier", 50))
-        assertEquals(listOf("earlier", "later", "no play"), notPlayedRecently(songs, LastPlay("later", null, 100), LastPlay("earlier", null, 100)))
+        assertEquals(listOf("earlier", "later", "no play"), notPlayedRecently(songs, TabPlays("later", null, 100), TabPlays("earlier", null, 100)))
     }
 
     @Test
@@ -66,14 +66,44 @@ class HomeSortTest {
         val songs = listOf(favorite("chords", 1, songId = "7"), favorite("other", 2, songId = "8"), favorite("unknown", 3))
         assertEquals(
             listOf("other", "unknown", "chords"),
-            notPlayedRecently(songs, LastPlay("ukulele", "7", 500), LastPlay("chords", "7", 100), LastPlay("another unknown", "0", 600)),
+            notPlayedRecently(songs, TabPlays("ukulele", "7", 500), TabPlays("chords", "7", 100), TabPlays("another unknown", "0", 600)),
+        )
+    }
+
+    /** The IDs of [songs], sorted by how often they were played */
+    private fun mostPlayed(songs: List<PlaylistTab>, vararg plays: TabPlays): List<String> =
+        HomeViewModel.sortSongs(songs, SortBy.MostPlayed, SongPlays(plays.toSet())).map { it.tab.tabId }
+
+    @Test
+    fun theSongPlayedTheMostTimesIsFirst() {
+        val songs = listOf(favorite("none", 900), favorite("once", 1), favorite("often", 2))
+        assertEquals(listOf("often", "once", "none"), mostPlayed(songs, TabPlays("once", null, 800, count = 1), TabPlays("often", null, 100, count = 3)))
+    }
+
+    @Test
+    fun songsPlayedAsOftenGoByTheLastPlayAndThoseNeverPlayedByTheNewest() {
+        val songs = listOf(favorite("added first", 1), favorite("played before", 4), favorite("added last", 3), favorite("played last", 2))
+        assertEquals(
+            listOf("played last", "played before", "added last", "added first"),
+            mostPlayed(songs, TabPlays("played before", null, 100, count = 2), TabPlays("played last", null, 200, count = 2)),
+        )
+    }
+
+    @Test
+    fun thePlaysOfEveryVersionOfASongAreCountedTogether() {
+        val songs = listOf(favorite("other", 1, songId = "8"), favorite("chords", 2, songId = "7"))
+        assertEquals(
+            listOf("chords", "other"),
+            mostPlayed(songs, TabPlays("other", "8", 300, count = 3), TabPlays("chords", "7", 100, count = 2), TabPlays("ukulele", "7", 200, count = 2)),
         )
     }
 
     @Test
     fun onlyFavoritesCanBeSortedByPlaysAndOnlyWithAHistory() {
-        assertFalse(SortBy.NotPlayedRecently in SortBy.FOR_POPULAR)
-        assertFalse(SortBy.NotPlayedRecently in SortBy.forFavorites(keepsPlayHistory = false))
+        for (sortBy in listOf(SortBy.NotPlayedRecently, SortBy.MostPlayed)) {
+            assertFalse(sortBy in SortBy.FOR_POPULAR)
+            assertFalse(sortBy in SortBy.forFavorites(keepsPlayHistory = false))
+        }
         assertEquals(SortBy.entries, SortBy.forFavorites(keepsPlayHistory = true))
     }
 }

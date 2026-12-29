@@ -83,6 +83,7 @@ extension SortBy {
         case .artistName: L.s("sort_by_artist_name")
         case .popularity: L.s("sort_by_popularity")
         case .notPlayedRecently: L.s("sort_by_not_played_recently")
+        case .mostPlayed: L.s("sort_by_most_played")
         }
     }
 }

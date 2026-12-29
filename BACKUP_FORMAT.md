@@ -42,7 +42,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `fontStyle` | `monospace`, `modern` |
 | `songColumns` | `one`, `two`, `three`, `auto` |
 | `tabViewMode` | `default`, `lyricsOnly`, `chordMap` |
-| `favoritesSort` | `dateAdded`, `name`, `artist`, `popularity`, `notPlayedRecently` (shown as `dateAdded` while `keepPlayHistory` is false) |
+| `favoritesSort` | `dateAdded`, `name`, `artist`, `popularity`, `notPlayedRecently`, `mostPlayed` (the last two shown as `dateAdded` while `keepPlayHistory` is false) |
 | `popularSort` | `dateAdded`, `name`, `artist`, `popularity` |
 | `playlistSort` | `name`, `dateAdded`, `dateModified` |
 | `searchTabTypes` | list of `chords`, `tabs`, `ukulele`, `bass`, `drums` |

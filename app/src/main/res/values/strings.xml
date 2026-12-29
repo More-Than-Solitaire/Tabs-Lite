@@ -204,6 +204,7 @@
     <string name="sort_by_date_modified" translation_description="Used to pick what order to show playlists in - most recently modified first">Date Modified</string>
     <string name="sort_by_artist_name" translation_description="Used to pick what order to show songs in - artist name, a to z">Artist Name</string>
     <string name="sort_by_not_played_recently" translation_description="Used to pick what order to show the user's favorite songs in - the ones they last played longest ago first">Not Played Recently</string>
+    <string name="sort_by_most_played" translation_description="Used to pick what order to show the user's favorite songs in - the ones they played the most times first">Most Played</string>
     <string name="sort_by_title" translation_description="Used to pick what order to show songs and playlists in - song title, a to z">Title</string>
 
     <string name="message_chord_load_failed" translation_description="Error message shown when chord could not be loaded. %s represents the name of the chord that couldn\'t be loaded">Couldn\'t load chord \'%s\'. Please check your internet connection.</string>
@@ -1244,8 +1245,12 @@
     <string name="song_opened_at" translation_description="Under a song in the list of recently opened songs. %1$s is how long ago or a date, like 2 hours ago or Dec 3">Opened %1$s</string>
     <string name="song_played_at" translation_description="Under a song in the list of recently played songs. %1$s is how long ago or a date, like 2 hours ago or Dec 3">Played %1$s</string>
     <string name="song_last_played" translation_description="Under a favorite song, when they are sorted by when they were last played. %1$s is how long ago, like 3 months ago">Last played %1$s</string>
-    <string name="song_no_plays" translation_description="Under a favorite song, in place of when it was last played, if the app has no record of it being played. The user may have played it before the app kept a record, so it doesn't say never.">No recorded plays</string>
+    <string name="song_no_plays" translation_description="Under a favorite song, in place of when it was last played or how many times, if the app has no record of it being played. The user may have played it before the app kept a record, so it doesn't say never.">No recorded plays</string>
     <string name="song_no_plays_added" translation_description="Under a favorite song, in place of when it was last played, if the app has no record of it being played. %1$s is how long ago the song was added to the favorites, like 3 months ago">No recorded plays · Added %1$s</string>
+    <plurals name="song_times_played" translation_description="Under a favorite song, when they are sorted by how often they were played. The app keeps a record of the past 365 days.">
+        <item quantity="one">Played %d time in the past year</item>
+        <item quantity="other">Played %d times in the past year</item>
+    </plurals>
     <string name="play_history_remove_song" translation_description="Menu item that takes one song off the list of songs the user opened or played">Remove from history</string>
     <string name="play_history_off" translation_description="Above the list of songs the user played, when the Keep play history setting is off">Play history is off, so new songs aren\'t added.</string>
     <string name="play_history_turn_on" translation_description="Button that turns the Keep play history setting on">Turn on</string>

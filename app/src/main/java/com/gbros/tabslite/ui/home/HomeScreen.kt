@@ -541,6 +541,7 @@ private fun HomePageContent(
             songs = state.favorites.songs,
             isLoading = state.favorites.isLoading,
             lastPlayed = state.favorites.lastPlayed,
+            timesPlayed = state.favorites.timesPlayed,
             emptyListText = stringResource(if (state.favorites.isEmpty) R.string.empty_favorites else R.string.favorites_filter_no_results),
             header = state.favorites.filter?.takeIf { it.isFiltering }?.let { filter ->
                 {

@@ -63,18 +63,21 @@ public struct SongListUiState: Hashable, Sendable {
     public var sortOptions: [SortBy] = SortBy.forPopular
     /// When each song was last played, by its tab's ID, without the songs there's no record of; nil unless they're sorted by it
     public var lastPlayed: [String: Date]?
+    /// How many times each song was played, by its tab's ID; nil unless they're sorted by it
+    public var timesPlayed: [String: Int]?
     /// What the songs are filtered by, or nil while the filter is closed
     public var filter: SongFilterUiState?
     /// What can still be fetched, which only Popular has, or nil if that's nothing
     public var more: MoreSongsUiState?
     public init(
         songs: [PlaylistTab] = [], sortBy: SortBy = .dateAdded, sortOptions: [SortBy] = SortBy.forPopular, lastPlayed: [String: Date]? = nil,
-        filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil
+        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil
     ) {
         self.songs = songs
         self.sortBy = sortBy
         self.sortOptions = sortOptions
         self.lastPlayed = lastPlayed
+        self.timesPlayed = timesPlayed
         self.filter = filter
         self.more = more
     }
