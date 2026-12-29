@@ -97,13 +97,14 @@ final class MainFlowsUITests: XCTestCase {
     func testPickedSongsToolbarInFavoritesCanBeTapped() {
         launch("-tab", "favorites")
         pickSong("Shenandoah")
-        checkPickedSongsToolbar(remove: "Remove from favorites", screenshot: "favorites-song-picked")
+        checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked")
     }
 
     func testPickedSongsToolbarInAPlaylistCanBeTapped() {
         launch("-tab", "playlists", "-route", "tabslite://myplaylist/1")
-        pickSong("Amazing Grace")
-        checkPickedSongsToolbar(remove: "Remove from playlist", screenshot: "playlist-song-picked")
+        // not a favorite, so the toolbar has all its buttons
+        pickSong("Oh! Susanna")
+        checkPickedSongsToolbar(["Add to favorites", "Playlists", "Tags", "Remove from playlist"], screenshot: "playlist-song-picked")
     }
 
     /// Starts picking songs in the list on the screen, with this one
@@ -117,13 +118,13 @@ final class MainFlowsUITests: XCTestCase {
         song.tap()
     }
 
-    /// Checks every button of the toolbar for picked songs can be tapped, then clears the pick and stops picking
-    private func checkPickedSongsToolbar(remove: String, screenshot: String) {
+    /// Checks the toolbar for picked songs has these buttons beside Clear and all can be tapped, then clears the pick and stops picking
+    private func checkPickedSongsToolbar(_ names: [String], screenshot: String) {
         let clear = app.buttons["Clear selection"].firstMatch
         XCTAssertTrue(clear.waitForExistence(timeout: Self.wait), "picking a song didn't show the toolbar")
         // other buttons have these names too, like the Playlists tab, so only those beside Clear count
         func covered() -> [String] {
-            ["Clear selection", "Playlists", "Tags", remove].filter { name in
+            (["Clear selection"] + names).filter { name in
                 !app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
                     .contains { abs($0.frame.midY - clear.frame.midY) < 30 && $0.isHittable }
             }
