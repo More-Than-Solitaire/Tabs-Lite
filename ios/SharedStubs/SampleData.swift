@@ -117,6 +117,15 @@ public enum SampleData {
     [tab]{ch:Em}Wade in the water, God's gonna {ch:B7}trouble the {ch:Em}water[/tab]
     """
 
+    /// In a key full of barre chords, for the menu of easier keys
+    public static let whenTheSaints = """
+    [Verse]
+    [tab]Oh when the {ch:B}saints go marching in[/tab]
+    [tab]Oh when the saints go marching {ch:F#}in[/tab]
+    [tab]Oh Lord I {ch:B}want to be in that {ch:E}number[/tab]
+    [tab]When the {ch:B}saints go {ch:F#}marching {ch:B}in[/tab]
+    """
+
     // MARK: sharing with people
 
     /// The uid of the signed-in account in the fakes
@@ -144,6 +153,7 @@ public enum SampleData {
         Tab(tabId: "sample-greensleeves", songId: "song-greensleeves", songName: "Greensleeves", artistName: "Traditional", artistId: "artist-traditional", type: "Tabs", version: 1, votes: 1504, rating: 4.9, date: now - 600 * day, tonalityName: "Am", versionsCount: 1, difficulty: "intermediate", contributorUserName: "fingerstyle_sam", content: greensleeves),
         Tab(tabId: "sample-home-range", songId: "song-home-range", songName: "Home on the Range", artistName: "Traditional", artistId: "artist-traditional", type: "Chords", version: 1, votes: 640, rating: 4.3, date: now - 150 * day, tonalityName: "G", versionsCount: 1, difficulty: "novice", contributorUserName: "cowpoke", content: homeOnTheRange),
         Tab(tabId: "sample-shenandoah", songId: "song-shenandoah", songName: "Shenandoah", artistName: "Traditional", artistId: "artist-traditional", type: "Chords", version: 1, votes: 820, rating: 4.6, date: now - 50 * day, tonalityName: "D", versionsCount: 1, difficulty: "novice", capo: 3, contributorUserName: "river_rat", content: shenandoah),
+        Tab(tabId: "sample-when-the-saints", songId: "song-when-the-saints", songName: "When the Saints Go Marching In", artistName: "Traditional", artistId: "artist-traditional", type: "Chords", version: 1, votes: 310, rating: 4.2, date: now - 40 * day, tonalityName: "B", versionsCount: 1, difficulty: "intermediate", contributorUserName: "brass_bill", content: whenTheSaints),
     ]
 
     public static func tab(_ id: String) -> Tab? { tabs.first { $0.tabId == id } }

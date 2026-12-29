@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -27,6 +26,8 @@ data class TuningPickerUiState(
     val selected: Tuning = TuningPresets.GUITAR_STANDARD,
     /** The user's custom tunings, for every instrument */
     val customTunings: List<Tuning> = emptyList(),
+    /** The IDs of the starred tunings */
+    val favoriteIds: Set<String> = emptySet(),
 
     /** Null to show the list of instruments */
     val instrument: TunerInstrument? = null,
@@ -47,6 +48,9 @@ data class TuningPickerUiState(
 
     /** Whether [tuning] is listed: Pro and custom tunings are left out without Pro in this edition */
     fun shows(tuning: Tuning): Boolean = proAvailable || tuning.isAvailable(isPlus)
+
+    /** Whether [tuning] has a star to tap: one that needs Pro the user doesn't have can't be switched to, so it has none */
+    fun canFavorite(tuning: Tuning): Boolean = tuning.isAvailable(isPlus)
 
     /** Whether custom tunings (a Pro feature) are listed */
     val showCustomTunings: Boolean get() = proAvailable
@@ -76,8 +80,8 @@ class TuningPickerViewModel(
     /** The message for [TuningPickerUiState.userMessage], or null */
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
-    /** [tuning], which was at [index] of the custom tunings, and whether the tuner was using it */
-    private data class DeletedTuning(val tuning: Tuning, val index: Int, val wasSelected: Boolean)
+    /** [tuning], which was at [index] of the custom tunings and [favoriteIndex] of the starred ones (-1 if it wasn't), and whether the tuner was using it */
+    private data class DeletedTuning(val tuning: Tuning, val index: Int, val favoriteIndex: Int, val wasSelected: Boolean)
 
     /** The custom tuning deleted last, or null once it's back */
     private var deletedTuning: DeletedTuning? = null
@@ -87,6 +91,7 @@ class TuningPickerViewModel(
         TuningPickerUiState(
             selected = TuningPresets.current(settings.tunerTuningId, settings.customTunings, isPlus),
             customTunings = settings.customTunings,
+            favoriteIds = settings.favoriteTuningIds.toSet(),
             instrument = instrument,
             useFlats = settings.useFlats,
             notation = settings.chordNotation,
@@ -113,6 +118,15 @@ class TuningPickerViewModel(
         if (tuning.isPlus || tuning.instrument.isPlus) account.onProFeatureUsed()
     }
 
+    /** Stars [tuning], so the tuner offers it, or takes its star away; does nothing if it needs Pro the user doesn't have */
+    fun toggleFavorite(tuning: Tuning) {
+        if (!state.value.canFavorite(tuning)) return
+        save {
+            val ids = current().favoriteTuningIds
+            setFavoriteTuningIds(if (tuning.id in ids) ids - tuning.id else ids + tuning.id)
+        }
+    }
+
     /** A blank id makes a new custom tuning. */
     fun saveCustomTuning(tuning: Tuning) {
         if (!state.value.isPlus) return
@@ -134,10 +148,13 @@ class TuningPickerViewModel(
         val updated = state.value.customTunings.filter { it.id != tuning.id }
         viewModelScope.launch {
             // the saved one: without Pro the tuner uses another in its place, until Pro is back
-            val wasSelected = settings.settings.first().tunerTuningId == tuning.id
+            val saved = settings.current()
+            val wasSelected = saved.tunerTuningId == tuning.id
+            val favoriteIndex = saved.favoriteTuningIds.indexOf(tuning.id)
             settings.setCustomTunings(updated)
+            if (favoriteIndex != -1) settings.setFavoriteTuningIds(saved.favoriteTuningIds - tuning.id)
             if (wasSelected) settings.setTunerTuningId(TuningPresets.forInstrument(tuning.instrument).first().id)
-            deletedTuning = DeletedTuning(tuning, index, wasSelected)
+            deletedTuning = DeletedTuning(tuning, index, favoriteIndex, wasSelected)
             userMessage.value = UserMessage(Message.TuningDeleted, action = UserMessage.Action.UndoDelete)
         }
     }
@@ -152,10 +169,14 @@ class TuningPickerViewModel(
         if (action != UserMessage.Action.UndoDelete) return
         val deleted = deletedTuning ?: return
         deletedTuning = null
-        val current = state.value.customTunings
-        val index = deleted.index.coerceAtMost(current.size)
+        val tunings = state.value.customTunings
+        val index = deleted.index.coerceAtMost(tunings.size)
         save {
-            setCustomTunings(current.take(index) + deleted.tuning + current.drop(index))
+            setCustomTunings(tunings.take(index) + deleted.tuning + tunings.drop(index))
+            if (deleted.favoriteIndex != -1) {
+                val ids = current().favoriteTuningIds
+                setFavoriteTuningIds(ids.take(deleted.favoriteIndex) + deleted.tuning.id + ids.drop(deleted.favoriteIndex))
+            }
             if (deleted.wasSelected) setTunerTuningId(deleted.tuning.id)
         }
     }

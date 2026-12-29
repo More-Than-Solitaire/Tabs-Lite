@@ -306,6 +306,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onTransposeResetClick() { kotlin.onTransposeResetClick() }
     func onTransposeUpClick() { kotlin.onTransposeUpClick() }
     func onTransposeDownClick() { kotlin.onTransposeDownClick() }
+    func onKeyChosen(steps: Int) { kotlin.onKeyChosen(steps: Int32(steps)) }
     func onReload() { kotlin.onReload() }
     func onVersionsOpened() { kotlin.onVersionsOpened() }
     func onChordClick(chord: String, original: String?) { kotlin.onChordClick(chord: chord, original: original) }

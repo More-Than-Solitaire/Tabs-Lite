@@ -615,8 +615,6 @@ class TabViewModel(
      * after the app's process was stopped (Popular replaces its entries at every launch)
      */
     private val savedState: SavedStateHandle = SavedStateHandle(),
-    /** Whether the screen can calibrate chord following, so offering to when it isn't working well is worth it */
-    private val offersCalibration: Boolean = true,
     /** Whether the screen can show the store's review sheet ([TabUiState.askForReview]) */
     private val canAskForReview: Boolean = false,
 ) : ViewModel() {
@@ -2166,7 +2164,6 @@ class TabViewModel(
 
     /** Asks the user, once per screen, whether to calibrate chord following, which isn't working well */
     private fun offerCalibration() {
-        if (!offersCalibration) return
         var offered = false
         screen.update {
             if (it.calibrationOffered || it.calibration != null) return@update it

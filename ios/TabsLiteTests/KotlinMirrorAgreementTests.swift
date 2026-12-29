@@ -165,6 +165,29 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testEasierKeysOfTheSampleSongsAreKotlins() {
+        // the fakes don't port what limits transposing tablature
+        for tab in SharedStubs.SampleData.tabs where tab.tabType == .chords {
+            for transpose in [0, 3, -5, 12] {
+                for useFlats in [true, false] {
+                    let kotlin = Shared.KeyChoices.companion.of(
+                        content: tab.content, key: tab.tonalityName, capo: Int32(tab.capo), transpose: Int32(transpose), useFlats: useFlats, simplify: nil
+                    ).map(SharedStubs.KeyChoices.init)
+                    let fake = SharedStubs.FakeKeyChoices.of(content: tab.content, key: tab.tonalityName, capo: tab.capo, transpose: transpose, useFlats: useFlats)
+                    XCTAssertEqual(fake, kotlin, "\(tab.tabId) \(transpose)")
+                }
+            }
+        }
+    }
+
+    func testTheSameKeyIsKotlins() throws {
+        let kotlin = try XCTUnwrap(Shared.KeyChoices.companion.of(content: "{ch:B}", key: "B", capo: 0, transpose: 0, useFlats: false, simplify: nil)).written
+        for steps in [-12, -5, 0, 7, 12, 24] {
+            let other = kotlin.doCopy(transpose: Int32(steps), key: "B", chords: [], harderChords: [], capo: 0)
+            XCTAssertEqual(SharedStubs.KeyChoice(kotlin).isSameKey(as: SharedStubs.KeyChoice(other)), kotlin.isSameKeyAs(other: other), "\(steps)")
+        }
+    }
+
     func testCastScrollFollowingIsKotlins() {
         let kotlin = Shared.CastScrollFollower(graceMs: 1_000, caughtUpBlocks: 0.5, maxGuessMs: 400)
         let swift = SharedStubs.CastScrollFollower(graceMs: 1_000, caughtUpBlocks: 0.5, maxGuessMs: 400)

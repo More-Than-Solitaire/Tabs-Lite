@@ -59,12 +59,18 @@ object TuningPresets {
     /** The built-in tuning with [id], or null if there's none */
     fun byId(id: String?): Tuning? = all.firstOrNull { it.id == id }
 
+    /** The built-in or custom tuning with [id], or null if there's none */
+    fun find(id: String?, customTunings: List<Tuning>): Tuning? = byId(id) ?: customTunings.firstOrNull { it.id == id }
+
+    /** The tunings with the starred [ids], in their order, without those that no longer exist */
+    fun favorites(ids: List<String>, customTunings: List<Tuning>): List<Tuning> = ids.mapNotNull { find(it, customTunings) }
+
     /**
      * The tuning the tuner uses: the saved one (built-in or custom) if the user can use it, or else its
      * [freeFallback]; 6-string guitar standard if the saved one isn't found
      */
     fun current(savedId: String?, customTunings: List<Tuning>, isPlus: Boolean): Tuning {
-        val saved = byId(savedId) ?: customTunings.firstOrNull { it.id == savedId } ?: GUITAR_STANDARD
+        val saved = find(savedId, customTunings) ?: GUITAR_STANDARD
         return if (saved.isAvailable(isPlus)) saved else freeFallback(saved)
     }
 

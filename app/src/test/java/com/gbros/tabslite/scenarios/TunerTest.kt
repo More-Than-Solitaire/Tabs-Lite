@@ -28,6 +28,9 @@ class TunerTest {
     /** The guitar's half step down tuning, a Pro one. */
     private val halfStepDown = TuningPresets.forInstrument(TuningPresets.GUITAR_STANDARD.instrument).first { it.id == "guitar_half_step_down" }
 
+    /** The 12-string guitar's standard tuning, a free one. */
+    private val twelveString = TuningPresets.forInstrument(TunerInstrument.Guitar12).first()
+
     @Test
     fun theTunerStartsInStandardTuning() = app.scenario {
         assertEquals(TuningPresets.GUITAR_STANDARD, newTuner().state.shown().tuning)
@@ -106,6 +109,62 @@ class TunerTest {
         settle()
         assertEquals(emptyList<Tuning>(), picker.state.shown().customTunings)
         assertEquals(TuningPresets.GUITAR_STANDARD, newTuner().state.shown().tuning)
+    }
+
+    @Test
+    fun starredTuningsOfAnyInstrumentAreATapAway() = app.scenario {
+        val picker = newTuningPicker()
+        picker.tapStar(TuningPresets.GUITAR_STANDARD)
+        settle()
+        picker.tapStar(twelveString)
+        settle()
+        val tuner = newTuner()
+        assertEquals(listOf(TuningPresets.GUITAR_STANDARD, twelveString), tuner.state.shown().favorites)
+
+        tuner.tapFavorite(twelveString)
+        assertEquals(twelveString, tuner.state.shown().tuning)
+
+        picker.tapStar(TuningPresets.GUITAR_STANDARD)
+        assertEquals(setOf(twelveString.id), picker.state.shown().favoriteIds)
+        assertEquals(listOf(twelveString), tuner.state.shown().favorites)
+    }
+
+    @Test
+    fun proTuningsCanOnlyBeStarredAndOfferedWithPro() = app.scenario {
+        val picker = newTuningPicker()
+        picker.tapStar(halfStepDown)
+        assertEquals(emptySet<String>(), picker.state.shown().favoriteIds)
+
+        signInWithPro("user-1")
+        picker.state.shown()
+        picker.tapStar(halfStepDown)
+        settle()
+        val tuner = newTuner()
+        assertEquals(listOf(halfStepDown), tuner.state.shown().favorites)
+
+        losePro()
+        assertEquals(emptyList<Tuning>(), tuner.state.shown().favorites)
+    }
+
+    @Test
+    fun aDeletedTuningLosesItsStarUntilItsPutBack() = app.scenario {
+        signInWithPro("alice")
+        val picker = newTuningPicker()
+        picker.saveCustomTuning(Tuning("", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 62), isPlus = true, customName = "Mine"))
+        val mine = picker.state.shown().customTunings.single()
+        listOf(mine, twelveString).forEach {
+            picker.tapStar(it)
+            settle()
+        }
+        val tuner = newTuner()
+        assertEquals(listOf(mine, twelveString), tuner.state.shown().favorites)
+
+        picker.deleteCustomTuning(mine)
+        assertEquals(setOf(twelveString.id), picker.state.shown().favoriteIds)
+        assertEquals(listOf(twelveString), tuner.state.shown().favorites)
+
+        picker.tapMessageAction(picker.state.shown().userMessage?.action!!)
+        assertEquals(listOf(mine, twelveString), tuner.state.shown().favorites)
     }
 
     @Test

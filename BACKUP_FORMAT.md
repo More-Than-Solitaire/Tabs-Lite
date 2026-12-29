@@ -61,6 +61,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `pageTurner` | `off`, `autoscroll`, `page` (Pro), `line` (Pro) |
 | `customTunings` | list of `id`, `instrument`, `name` and `strings` (MIDI notes) (Pro). Added to the device's own; one with the same ID is replaced |
 | `tunerTuning` | the ID of a built-in or custom tuning; missing until chosen |
+| `favoriteTunings` | list of the IDs of the built-in and custom tunings with a star (those that need Pro only with Pro). Added to the device's own |
 | `tunerMode` | `auto`, `manual`, `chromatic` |
 | `tunerA4` | 415 to 466 Hz (Pro) |
 | `tunerHaptics` | true or false |

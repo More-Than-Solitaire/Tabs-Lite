@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
@@ -174,7 +175,8 @@ class HomeKeyboardFocusTest {
     fun aPageKeepsItsStateWhileAnotherIsUsedWithTheKeyboard() {
         showHome()
         pageTab("Playlists").performClick()
-        compose.onNode(hasSetTextAction() and hasText("Search playlists", substring = true, ignoreCase = true)).performTextInput("camp")
+        compose.onNodeWithText("Filter").performClick()
+        compose.onNodeWithContentDescription("Search playlists").performTextInput("camp")
         pageTab("Favorites").performClick()
         tabThrough(times = 3)
         compose.onNodeWithText("camp").assertDoesNotExist()

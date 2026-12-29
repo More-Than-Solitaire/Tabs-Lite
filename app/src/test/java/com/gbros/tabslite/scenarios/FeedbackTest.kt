@@ -109,6 +109,18 @@ class FeedbackTest {
     }
 
     @Test
+    fun feedbackFromTheTunerIsSentAndThanked() = app.scenario {
+        signInWithPro("pro-user")
+        val tuner = newTuner()
+        assertEquals("pro-user@example.com", tuner.state.shown().accountEmail)
+
+        tuner.sendFeedback("Let me favorite tunings")
+
+        assertEquals(Message.FeedbackSent, tuner.state.shown().userMessage?.message)
+        assertEquals("Let me favorite tunings", sentFeedback.single().message)
+    }
+
+    @Test
     fun emptyFeedbackIsntSent() = app.scenario {
         val home = newHome()
 

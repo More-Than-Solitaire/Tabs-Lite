@@ -6169,18 +6169,6 @@
         }
       }
     },
-    "menu_description_import_tab": {
-      "comment": "Small text under the Create tab and Import tab buttons in the main menu, saying what files Import tab reads. ChordPro and Ultimate Guitar are names; don't translate them.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import reads ChordPro and Ultimate Guitar files"
-          }
-        }
-      }
-    },
     "menu_description_review_responses": {
       "comment": "Under the row at the top of the main menu that opens the list of what moderators decided",
       "extractionState": "manual",
@@ -9344,7 +9332,7 @@
       }
     },
     "playlist_menu_more": {
-      "comment": "Screen reader label of the three dot button on a playlist's screen, which opens a menu with Delete and Send feedback",
+      "comment": "Screen reader label of the three dot button on a playlist's screen and the tuner, which opens a menu with options like Delete and Send feedback",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -10124,37 +10112,13 @@
       }
     },
     "saved_searches_explanation": {
-      "comment": "Explains what saved searches are, in a dialog shown the first time one is opened",
+      "comment": "Explains what saved searches are and how to make one, in a dialog shown the first time one is opened. Save search is a button in the app, translated as search_save",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A saved search looks like a playlist, but it finds its songs again each time you open it, so it's always up to date. Recently played is one: it lists the songs you've played on this device."
-          }
-        }
-      }
-    },
-    "saved_searches_how_to": {
-      "comment": "Explains how to make a saved search. Save search and Recent are buttons in the app, translated as search_save and filter_recent",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To make your own, search for songs, pick filters such as Recent, and tap Save search."
-          }
-        }
-      }
-    },
-    "saved_searches_offline": {
-      "comment": "Explains which saved searches need an internet connection. Tags are the user's own labels for songs (NOT guitar tabs)",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Searches of your recent or tagged songs work offline. Others need an internet connection."
+            "value": "A saved search finds its songs again each time you open it. To make your own, search for songs and tap Save search."
           }
         }
       }
@@ -14173,6 +14137,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit tuning"
+          }
+        }
+      }
+    },
+    "tuner_action_favorite": {
+      "comment": "Screen reader label of the star beside a tuning in the tuner's list of tunings, which is on or off: the tunings with a star are offered on the tuner, to switch between quickly",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite tuning"
           }
         }
       }

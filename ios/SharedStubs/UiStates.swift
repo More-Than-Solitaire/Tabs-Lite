@@ -571,6 +571,10 @@ public struct TabUiState: Hashable, Sendable {
     /// Kotlin's: whether chords are on the screen, to transpose, simplify and pin
     public var showsChords = true
     public var transpose = 0
+    /// The key the tab is shown in and the easier ones; nil if it has no chords
+    public var keys: KeyChoices? = nil
+    /// Kotlin's: the keys to choose from; empty if none are easier, or for another instrument or tuning than a standard guitar's
+    public var keyChoices: [KeyChoice] = []
     public var isFavorite = false
     /// The tab came from the phone casting to this TV and isn't stored, so it can't go in Favorites or a playlist
     public var isCopyFromPhone = false

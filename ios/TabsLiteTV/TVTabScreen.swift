@@ -94,7 +94,9 @@ private struct TVTabContent: View {
                 Text(tab.artistName).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if tab.capo > 0 { Text(L.s("tab_capo", L.capo(tab.capo))).foregroundStyle(.secondary).lineLimit(1) }
+            // the easier keys are in the settings
+            let key = KeyPickerState(state)?.keyAndCapo ?? (tab.capo > 0 ? L.s("tab_capo", L.capo(tab.capo)) : "")
+            if !key.isEmpty { Text(key).foregroundStyle(.secondary).lineLimit(1) }
             if let playlist = state.playlist { playlistControls(playlist) }
             // a tab a phone sent isn't stored, so it can't be kept
             if !state.isCopyFromPhone {

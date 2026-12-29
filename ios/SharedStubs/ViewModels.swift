@@ -194,6 +194,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onTransposeResetClick()
     func onTransposeUpClick()
     func onTransposeDownClick()
+    /// Transposes the tab to `steps` half steps from how it's written, as a `KeyChoice` says
+    func onKeyChosen(steps: Int)
     func onReload()
     /// The version menu opened, so the song's versions of every kind are needed
     func onVersionsOpened()

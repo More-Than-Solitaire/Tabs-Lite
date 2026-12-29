@@ -236,11 +236,7 @@ internal fun SavedSearchesDialog(onDismiss: () -> Unit) {
         icon = { Icon(Icons.Default.SavedSearch, contentDescription = null) },
         title = { Text(stringResource(R.string.saved_searches_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.saved_searches_explanation))
-                Text(stringResource(R.string.saved_searches_how_to))
-                Text(stringResource(R.string.saved_searches_offline))
-            }
+            Text(stringResource(R.string.saved_searches_explanation), modifier = Modifier.verticalScroll(rememberScrollState()))
         },
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_ok)) } },

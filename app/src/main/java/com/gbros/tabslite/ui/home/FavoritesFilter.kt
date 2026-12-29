@@ -69,11 +69,11 @@ import com.gbros.tabslite.ui.common.withTyped
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.UsageMetrics
 
-/** What the filter of Favorites tells the [HomeViewModel] */
+/** What the filter of Favorites or Playlists does as the user changes it */
 class SongFilterActions(
     /** Opens the filter, with nothing picked */
     val onOpen: () -> Unit = {},
-    /** Closes the filter, which shows every song again */
+    /** Closes the filter, which shows everything again */
     val onClose: () -> Unit = {},
     /** The user changed the text to find */
     val onTextChange: (text: String) -> Unit = {},
@@ -84,8 +84,8 @@ class SongFilterActions(
 )
 
 /**
- * What the find field shows, kept in the screen so typing never waits on the ViewModel, and shared by the field at the top and the
- * [FavoritesFilterRow] at the bottom
+ * What a page's find field shows, kept in the screen so typing never waits on the ViewModel, and shared by the field at the top and
+ * the [FavoritesFilterRow] at the bottom
  */
 class FindFieldState(
     /** The text and cursor in the field */
@@ -131,9 +131,32 @@ fun rememberFindFieldState(actions: SongFilterActions): FindFieldState {
 /** Above Favorites: how it's sorted and a button to filter it, or the find field while it's filtered. A TV keeps the sort, as it only has the [FavoritesFilterRow]. */
 @Composable
 fun FavoritesHeader(state: SongListUiState, find: FindFieldState, onSort: (SortBy) -> Unit, actions: SongFilterActions) {
-    val isTv = LocalIsTv.current
-    if (state.filter != null && !isTv) {
-        FindField(find, onClose = actions.onClose, modifier = Modifier.readableWidth(ListMaxWidth))
+    FilterHeader(
+        isOpen = state.filter != null,
+        canFilter = !state.isEmpty,
+        showsField = !LocalIsTv.current,
+        find = find,
+        hint = stringResource(R.string.favorites_find_hint),
+        onClose = actions.onClose,
+    ) { SortByDropdown(state.sortBy, state.sortOptions, { it.label() }, onSort) }
+}
+
+/** Above a page of Home: its [sort] and, if it [canFilter], a button to filter it, or the find field in their place while the filter [isOpen] */
+@Composable
+fun FilterHeader(
+    isOpen: Boolean,
+    canFilter: Boolean,
+    find: FindFieldState,
+    /** What the empty field says it finds */
+    hint: String,
+    /** Closes the filter */
+    onClose: () -> Unit,
+    /** Whether the open filter has a field, or only what the page shows elsewhere */
+    showsField: Boolean = true,
+    sort: @Composable () -> Unit,
+) {
+    if (isOpen && showsField) {
+        FindField(find, hint, onClose = onClose, modifier = Modifier.readableWidth(ListMaxWidth))
         return
     }
     Row(
@@ -142,10 +165,10 @@ fun FavoritesHeader(state: SongListUiState, find: FindFieldState, onSort: (SortB
         modifier = Modifier.readableWidth(ListMaxWidth),
     ) {
         Box(modifier = Modifier.weight(1f)) {
-            SortByDropdown(state.sortBy, state.sortOptions, { it.label() }, onSort)
+            sort()
         }
-        if (!state.isEmpty) {
-            FilledTonalButton(onClick = if (state.filter == null) find.onOpen else actions.onClose, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+        if (canFilter) {
+            FilledTonalButton(onClick = if (isOpen) onClose else find.onOpen, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                 Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.padding(end = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize))
                 Text(stringResource(R.string.action_filter))
             }
@@ -153,9 +176,9 @@ fun FavoritesHeader(state: SongListUiState, find: FindFieldState, onSort: (SortB
     }
 }
 
-/** The field to find favorites in, as tall as the button it's in place of */
+/** The field to find things on a page in, as tall as the button it's in place of; [hint] shows while it's empty */
 @Composable
-private fun FindField(state: FindFieldState, onClose: () -> Unit, modifier: Modifier = Modifier) {
+private fun FindField(state: FindFieldState, hint: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -167,7 +190,6 @@ private fun FindField(state: FindFieldState, onClose: () -> Unit, modifier: Modi
     }
     // closing the keyboard is done typing: the filter stays, and the next Back closes it
     ClearFocusWhenKeyboardCloses(focused)
-    val hint = stringResource(R.string.favorites_find_hint)
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
             BackButton(onClick = onClose)

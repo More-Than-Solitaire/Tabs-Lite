@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
 import kotlinx.coroutines.flow.Flow
@@ -88,6 +89,8 @@ data class Settings(
     val tunerHaptics: Boolean = true,
     /** The tunings the user made for the tuner; ones that can't be read are left out */
     val customTunings: List<Tuning> = emptyList(),
+    /** The IDs of the tunings starred in the tuner, in the order they were starred; one may no longer exist ([TuningPresets.favorites]) */
+    val favoriteTuningIds: List<String> = emptyList(),
 
     /** Never empty */
     val searchTabTypes: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES,
@@ -178,6 +181,7 @@ data class Settings(
                 tunerA4Hz = values[Preference.TUNER_A4]?.toDoubleOrNull()?.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ) ?: defaults.tunerA4Hz,
                 tunerHaptics = values[Preference.TUNER_HAPTICS]?.toBooleanStrictOrNull() ?: defaults.tunerHaptics,
                 customTunings = parseCustomTunings(values[Preference.TUNER_CUSTOM_TUNINGS]),
+                favoriteTuningIds = parseFavoriteTunings(values[Preference.TUNER_FAVORITE_TUNINGS]),
                 searchTabTypes = parseTabTypes(values[Preference.SEARCH_TAB_TYPES]) ?: defaults.searchTabTypes,
                 chordSimplifyLevel = values[Preference.CHORD_SIMPLIFY_LEVEL]?.toIntOrNull()?.takeIf { it in 0..ChordProfile.ORIGINAL_LEVEL }
                     ?: defaults.chordSimplifyLevel,
@@ -231,6 +235,17 @@ data class Settings(
                 Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't read custom tunings: ${ex.message}", ex)
+                emptyList()
+            }
+        }
+
+        /** The tuning IDs in [json]; empty if it's missing or unreadable */
+        private fun parseFavoriteTunings(json: String?): List<String> {
+            if (json.isNullOrBlank()) return emptyList()
+            return try {
+                Json.decodeFromString<List<String>>(json).distinct()
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't read favorite tunings: ${ex.message}", ex)
                 emptyList()
             }
         }
@@ -344,6 +359,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     /** Saves [Settings.customTunings] */
     suspend fun setCustomTunings(tunings: List<Tuning>) =
         save(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(tunings.map { it.toStored() }))
+    /** Saves [Settings.favoriteTuningIds] */
+    suspend fun setFavoriteTuningIds(ids: List<String>) = save(Preference.TUNER_FAVORITE_TUNINGS, Json.encodeToString(ids))
 
     /** Saves [Settings.searchTabTypes]; throws if [types] is empty */
     suspend fun setSearchTabTypes(types: Set<TabType>) {
