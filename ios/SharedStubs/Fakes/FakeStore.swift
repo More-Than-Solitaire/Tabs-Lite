@@ -117,6 +117,10 @@ public final class FakeStore {
             DraftSummary(editor: "fix:\(tab.tabId)", kind: .fix, startedFrom: tab.tabId, songId: tab.songId, songName: tab.songName, artistName: tab.artistName, firstLine: "Amazing grace, how sweet the sound"),
         ]
     }
+    /// The tabs that drafts change were edited after the drafts were saved (`-tabChangedSinceDraft`)
+    public var tabsChangedSinceDrafts = false
+    /// The tab editor can't load its song's details until it tries again (`-songLoadFails`)
+    public var songLoadFails = false
     public var ratings: [String: Int] = [:]
     public var notes: [String: String] = ["sample-amazing-grace": "Slow down on the last line."]
     public var customTunings: [Tuning] = [

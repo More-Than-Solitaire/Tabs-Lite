@@ -30,6 +30,12 @@ struct LaunchArguments {
     /// `-drafts`: the fakes' user has unfinished tabs
     var drafts: Bool { has("-drafts") }
 
+    /// `-tabChangedSinceDraft`: with `-drafts`, the tab the fakes' drafted fix is for has changed since
+    var tabChangedSinceDraft: Bool { has("-tabChangedSinceDraft") }
+
+    /// `-songLoadFails`: the fakes' tab editor can't load its song's details until it tries again
+    var songLoadFails: Bool { has("-songLoadFails") }
+
     /// `-filterFavorites`: Favorites starts with its filter open
     var filtersFavorites: Bool { has("-filterFavorites") }
 

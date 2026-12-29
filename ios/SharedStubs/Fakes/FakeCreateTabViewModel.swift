@@ -12,6 +12,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private let editTabId: String?
     private var form = CreateTabUiState()
     private var original: String = ""
+    /// The name and artist of the song the editor opened for, which `retrySongDetails` fills in
+    private var songDetails = (name: "", artist: "")
 
     /// `TuningRequest`: why the tuning sheet is open
     private enum TuningRequest { case tablature, insertTablature }
@@ -37,8 +39,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if let songId {
             let song = store.tabs.values.first { $0.songId == songId }
             let created = store.newSongs[songId]
-            form.songName = song?.songName ?? created?.name ?? ""
-            form.artistName = song?.artistName ?? created?.artist ?? ""
+            songDetails = (song?.songName ?? created?.name ?? "", song?.artistName ?? created?.artist ?? "")
+            form.songLoadFailed = store.songLoadFails
+            if !store.songLoadFails { showSongDetails() }
         } else if let songQuery, !songQuery.trimmingCharacters(in: .whitespaces).isEmpty {
             form.songPicker.query = songQuery
             form.songPicker.newSongName = songQuery
@@ -61,6 +64,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if let draft = store.drafts.first(where: { $0.editor == draft }) {
             form.isSavedDraft = true
             if form.mode == .newTab { form.content = draft.firstLine }
+            if store.tabsChangedSinceDrafts && editTabId != nil {
+                form.tabChangedSinceDraft = true
+                form.content += "\n\n[Outro]\n" + draft.firstLine
+            }
         }
         form.detailsRevision = 1
         startEditing(form.content)
@@ -104,6 +111,23 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.newVersionOf = NewVersionOf(songId: songId, tabId: editTabId, openReview: openReview)
     }
     public func retryTabLoad() {}
+    public func retrySongDetails() {
+        guard form.songLoadFailed else { return }
+        form.songLoadFailed = false
+        showSongDetails()
+    }
+    private func showSongDetails() {
+        form.songName = songDetails.name
+        form.artistName = songDetails.artist
+    }
+    public func loadLatestVersion() {
+        guard form.tabChangedSinceDraft else { return }
+        form.tabChangedSinceDraft = false
+        form.isSavedDraft = false
+        form.content = original
+        form.detailsRevision += 1
+        startEditing(original)
+    }
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
     public func kindUpdated(kind: NewTabKind) {
         guard form.canChangeType else { return }
