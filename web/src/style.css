@@ -3765,12 +3765,6 @@ fieldset.card legend {
   font-size: 0.85rem;
 }
 
-.switch-row input {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex-shrink: 0;
-}
-
 .tab-content.preview {
   margin-top: 0;
 }
@@ -4646,8 +4640,7 @@ fieldset.card legend {
     gap: 0;
   }
 
-  label.check input,
-  .switch-row input {
+  label.check input {
     flex: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -4755,11 +4748,6 @@ fieldset.card legend {
   flex-direction: column;
 }
 
-.action-list.ruled {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
-}
-
 .action-row {
   display: flex;
   align-items: center;
@@ -4787,17 +4775,6 @@ fieldset.card legend {
 .action-row.danger,
 .action-row.danger .icon {
   color: var(--error);
-}
-
-/* A field and the button that takes what's in it */
-.name-row {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.name-row input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* What just happened, for a few seconds (Snackbar.tsx), above any bars at the bottom of the screen */
@@ -4963,8 +4940,8 @@ fieldset.card legend {
   min-height: 2.75rem;
 }
 
-/* a switch, like the app's */
-.setting-row input[role='switch']:not([switch]) {
+/* A switch, like the app's (Switch.tsx), unless the browser draws its own */
+input[role='switch']:not([switch]) {
   flex: none;
   width: 3.25rem;
   height: 2rem;
@@ -4976,7 +4953,7 @@ fieldset.card legend {
   transition: background-color 0.15s;
 }
 
-.setting-row input[role='switch']:not([switch])::before {
+input[role='switch']:not([switch])::before {
   content: '';
   display: block;
   width: 1.5rem;
@@ -4986,11 +4963,11 @@ fieldset.card legend {
   transition: transform 0.15s;
 }
 
-.setting-row input[role='switch']:not([switch]):checked {
+input[role='switch']:not([switch]):checked {
   background: var(--primary);
 }
 
-.setting-row input[role='switch']:not([switch]):checked::before {
+input[role='switch']:not([switch]):checked::before {
   transform: translateX(1.25rem);
   background: var(--on-primary);
 }
