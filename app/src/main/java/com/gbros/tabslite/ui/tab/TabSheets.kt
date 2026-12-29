@@ -231,10 +231,7 @@ internal fun TvTabSheetsHost(
                 onTransposeDown = chordActions.onTransposeDown,
                 keyPicker = keyPicker(state, chordActions)?.takeIf { it.choices.isNotEmpty() },
                 onZoom = { bigger -> actions.zoomStep(bigger) },
-                onSpeed = {
-                    autoscrollActions.onSpeedChange(it)
-                    autoscrollActions.onSpeedChangeFinished()
-                },
+                onSpeedStep = autoscrollActions.onKeyboardSpeedStep,
                 onSimplify = { closeThen { sheets.openSimplify(chordActions.simplify) } },
                 onUseFlats = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
                 onCompactSpacing = actions.onCompactSpacingChange,

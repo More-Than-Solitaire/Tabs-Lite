@@ -64,6 +64,19 @@ class VolumeKeySpeedTest {
     }
 
     @Test
+    fun aTvsSpeedButtonStepsForThePressAndWhileHeld() {
+        var stepped = 0
+        fun press(keyCode: Int, action: Int, repeat: Int = 0) =
+            stepWhileHeld(KeyEvent(AndroidKeyEvent(0, 0, action, keyCode, repeat))) { stepped++ }
+        for (repeat in 0..4) assertTrue(press(AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.ACTION_DOWN, repeat))
+        assertTrue(press(AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.ACTION_UP))
+        assertEquals(3, stepped)
+        // moving to another button
+        assertFalse(press(AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.ACTION_DOWN))
+        assertEquals(3, stepped)
+    }
+
+    @Test
     fun otherKeysAreLeftAlone() {
         assertFalse(send(AndroidKeyEvent.KEYCODE_PAGE_DOWN))
         assertFalse(send(AndroidKeyEvent.KEYCODE_VOLUME_MUTE))

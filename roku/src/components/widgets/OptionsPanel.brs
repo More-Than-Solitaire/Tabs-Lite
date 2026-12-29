@@ -8,6 +8,8 @@ sub Init()
     m.focus.color = Theme().focused
     m.index = 0
     m.first = 0
+    m.hold = m.top.FindNode("hold")
+    m.hold.ObserveField("fire", "OnHold")
     ShowTitle()
     PlaceFocus()
 end sub
@@ -63,6 +65,7 @@ end sub
 
 ' Up and down move the highlight; left, right and OK ask for a change
 function OnKeyEvent(key as string, press as boolean) as boolean
+    m.hold.control = "stop"
     if not press then return false
     if key = "up" or key = "down"
         moved = m.index + 1
@@ -75,7 +78,23 @@ function OnKeyEvent(key as string, press as boolean) as boolean
         change = { id: m.top.options[m.index].id, step: 1, ok: key = "OK" }
         if key = "left" then change.step = -1
         m.top.change = change
+        ' the speed's steps are small, so holding the button keeps going
+        if change.id = "speed"
+            m.heldChange = change
+            m.heldTicks = 0
+            m.hold.control = "start"
+        end if
         return true
     end if
     return false
 end function
+
+' The button is still held; a press must be able to end before it counts as that, and its release goes elsewhere if the focus moved
+sub OnHold()
+    m.heldTicks = m.heldTicks + 1
+    if not m.top.HasFocus()
+        m.hold.control = "stop"
+    else if m.heldTicks >= 4
+        m.top.change = m.heldChange
+    end if
+end sub
