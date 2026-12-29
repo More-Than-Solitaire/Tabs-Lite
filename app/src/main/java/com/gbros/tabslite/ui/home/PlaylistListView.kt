@@ -62,10 +62,12 @@ fun PlaylistListView(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (items.isEmpty() && playlistCount + savedSearchCount > 0) {
+            // at the top, as the keyboard would cover it in the middle
             Box(
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
                     .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets(top = WindowInsets.safeDrawing.getTop(LocalDensity.current)))
                     .padding(all = 16.dp)
             ) {
                 InfoCard(text = stringResource(R.string.playlist_search_no_results))
