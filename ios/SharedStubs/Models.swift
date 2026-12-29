@@ -435,15 +435,6 @@ public enum SharedPlaylist {
     public static func link(shareId: String) -> String { "https://tabslite.com/playlist/" + shareId }
 }
 
-/// `com.gbros.tabslite.data.tab.TabLink`
-public enum TabLink {
-    public static func link(tabId: String) -> String { "https://tabslite.com/tab/" + tabId }
-    /// Bare numeric IDs from old links are Ultimate Guitar tabs, stored with a `7567-` prefix
-    public static func normalizeTabId(_ tabId: String) -> String {
-        !tabId.isEmpty && tabId.allSatisfy(\.isNumber) ? "7567-" + tabId : tabId
-    }
-}
-
 // MARK: - Settings
 
 /// `com.gbros.tabslite.ui.common.SortBy`

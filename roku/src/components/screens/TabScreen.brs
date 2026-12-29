@@ -13,6 +13,7 @@ sub Init()
     m.hint.color = Theme().muted
 
     m.tell = m.top.FindNode("tell")
+    m.hold = m.top.FindNode("hold")
     m.account = m.global.account
     m.cast = m.global.cast
     m.settings = LoadSettings()
@@ -36,6 +37,7 @@ sub Init()
     m.cast.ObserveField("command", "OnCastCommand")
     m.cast.ObserveField("casting", "OnCasting")
     m.tell.ObserveField("fire", "TellPhone")
+    m.hold.ObserveField("fire", "OnHold")
     OnCasting()
 end sub
 
@@ -218,15 +220,10 @@ function SignedNumber(value as integer) as string
     return value.ToStr()
 end function
 
-' The autoscroll speed, which the phone sets more finely than this remote
-function SpeedText() as string
-    return (Int(View().speed * 10 + 0.5) / 10).ToStr()
-end function
-
 ' Says what the remote does now
 sub ShowHint()
     if m.song = invalid then return
-    speed = "speed " + SpeedText()
+    speed = "speed " + SpeedText(View().speed)
     if m.playing
         m.hint.text = "Autoscroll on, " + speed + "   Left/Right: speed   Play/Pause: stop   *: options"
     else
@@ -251,16 +248,34 @@ sub OnEnd()
     SetPlaying(false)
 end sub
 
-' Changes the autoscroll speed by a step, between 1 and 9
+' Changes the autoscroll speed by a step of -1 or 1
 sub ChangeSpeed(stepBy as integer)
     TakeOver("speed")
-    speed = m.settings.speed + stepBy
-    if speed < 1 or speed > 9 then return
+    speed = SpeedStep(m.settings.speed, stepBy)
+    if speed = m.settings.speed then return
     m.settings.speed = speed
     SaveSettings(m.settings)
     if m.playing then m.reader.autoscroll = AutoscrollPixelsPerSecond(speed)
     ShowHint()
     TellPhone()
+end sub
+
+' Changes the speed by a step, and on while the button is held
+sub HoldSpeed(stepBy as integer)
+    ChangeSpeed(stepBy)
+    m.heldStep = stepBy
+    m.heldTicks = 0
+    m.hold.control = "start"
+end sub
+
+' The button is still held; a press must be able to end before it counts as that, and its release goes elsewhere if the focus moved
+sub OnHold()
+    m.heldTicks = m.heldTicks + 1
+    if not m.top.HasFocus()
+        m.hold.control = "stop"
+    else if m.heldTicks >= 4
+        ChangeSpeed(m.heldStep)
+    end if
 end sub
 
 ' Makes the phone's value of a setting this TV's own, for its remote to go on from
@@ -271,7 +286,6 @@ sub TakeOver(id as string)
     for each key in keys
         if m.phone.DoesExist(key)
             m.settings[key] = m.phone[key]
-            if key = "speed" then m.settings.speed = Int(m.phone.speed + 0.5)
             m.phone.Delete(key)
         end if
     end for
@@ -293,7 +307,6 @@ sub ShowOptions()
     end if
     rows.Push({ id: "transpose", label: "Transpose", value: SignedNumber(m.transpose) })
     settings = View()
-    settings.speed = Int(settings.speed + 0.5)
     rows.Append(SettingRows(settings, pro))
     ' while casting, rating is on the phone
     if HasAccounts() and not m.cast.casting then rows.Push({ id: "rate", label: "Your rating", value: RatingText() })
@@ -555,6 +568,7 @@ end sub
 
 ' The remote while the options are closed; Back, or * again, closes them
 function OnKeyEvent(key as string, press as boolean) as boolean
+    m.hold.control = "stop"
     if not press then return false
     if m.song = invalid
         if key = "OK" and m.failed = true
@@ -590,9 +604,9 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     else if key = "replay"
         m.reader.CallFunc("ScrollToTop")
     else if key = "left"
-        ChangeSpeed(-1)
+        HoldSpeed(-1)
     else if key = "right"
-        ChangeSpeed(1)
+        HoldSpeed(1)
     else
         return false
     end if

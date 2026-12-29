@@ -8,7 +8,8 @@ fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings
 fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
 command line, see `ViewModelSource`).
 
-Only `Bindings`, `Platform` and a few tests import `Shared`. Section 4 lists what implements each platform
+Only `Bindings`, `Platform` and a few tests import `Shared`. Rules the screens and `Router` ask
+Kotlin for directly, such as links to tabs, are in `Bindings/SharedRules.swift`. Section 4 lists what implements each platform
 interface.
 
 ### Two editions: `TabsLite` and `TabsLiteFree`

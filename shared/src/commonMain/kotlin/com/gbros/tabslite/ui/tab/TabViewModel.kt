@@ -1890,7 +1890,7 @@ class TabViewModel(
         showVolumeKeysTip()
     }
 
-    /** A keyboard shortcut changed the speed a step, here or on the TV that shows this tab; it's saved too */
+    /** A keyboard shortcut or the TV app's speed buttons changed the speed a step, here or on the TV that shows this tab; it's saved too */
     fun onKeyboardSpeedStep(faster: Boolean) {
         stepAutoscrollSpeed(faster)
         onVolumeKeyReleased()

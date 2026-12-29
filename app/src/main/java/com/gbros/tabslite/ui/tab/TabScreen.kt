@@ -40,7 +40,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -813,7 +812,7 @@ fun TabScreen(
         if (castSync != null) {
             CastScrollSyncEffects(castSync, scrollState, layout.firstBlockItemIndex, layout.stickyHeaderItemIndex, phoneLeads = state.wantsMicrophone)
         }
-        var volumeKeySteps by remember { mutableIntStateOf(0) }
+        val autoscrollControls = rememberAutoscrollControlsReveal(running = !state.autoscroll.paused)
         TabKeys(
             state = state,
             focus = focus,
@@ -826,12 +825,12 @@ fun TabScreen(
             chordActions = chordActions,
             onToggleAutoscroll = autoscrollActions.onButtonClick,
             onVolumeKeyStep = { faster ->
-                volumeKeySteps++
+                autoscrollControls.reveal()
                 autoscrollActions.onVolumeKeyStep(faster)
             },
             onVolumeKeyReleased = autoscrollActions.onVolumeKeyReleased,
             onAutoscrollSpeedStep = { faster ->
-                volumeKeySteps++
+                autoscrollControls.reveal()
                 autoscrollActions.onKeyboardSpeedStep(faster)
             },
         )
@@ -880,6 +879,7 @@ fun TabScreen(
                     state = scrollState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .revealsAutoscrollControls(autoscrollControls)
                         .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
                         .pinchToZoom(
                             onZoom = { factor ->
@@ -971,15 +971,24 @@ fun TabScreen(
                     AutoscrollFloatingActionButton(
                         sliderValue = state.autoscroll.sliderPosition,
                         onButtonClick = autoscrollActions.onButtonClick,
-                        onValueChange = autoscrollActions.onSpeedChange,
+                        onValueChange = {
+                            autoscrollControls.reveal()
+                            autoscrollActions.onSpeedChange(it)
+                        },
                         paused = state.autoscroll.paused,
-                        onValueChangeFinished = autoscrollActions.onSpeedChangeFinished,
+                        onValueChangeFinished = {
+                            autoscrollControls.reveal()
+                            autoscrollActions.onSpeedChangeFinished()
+                        },
                         mode = state.autoscroll.mode,
                         canFollowChords = state.autoscroll.canFollowChords,
                         followStatus = state.autoscroll.followStatus,
-                        onModeChange = autoscrollActions.onModeChange,
+                        onModeChange = {
+                            autoscrollControls.reveal()
+                            autoscrollActions.onModeChange(it)
+                        },
                         runningOpacity = state.autoscroll.buttonOpacity,
-                        revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused) or rememberRevealOnSpeedStep(volumeKeySteps),
+                        revealed = autoscrollControls.revealed,
                         atScreenEnd = !layout.panelAtEnd,
                     )
                 }

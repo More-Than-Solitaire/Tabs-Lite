@@ -181,38 +181,6 @@ public struct PianoChordVoicing: Hashable, Sendable {
 /// `ChordQuality`: the kinds of chord simplifying knows
 public enum ChordQuality: String, CaseIterable, Hashable, Sendable {
     case major, minor, dom7, min7, maj7, sus4, sus2, dim, aug, power, six, minorSix, add9, sevenSus4, minMaj7, dim7, halfDim
-
-    public var suffix: String {
-        switch self {
-        case .major: ""
-        case .minor: "m"
-        case .dom7: "7"
-        case .min7: "m7"
-        case .maj7: "maj7"
-        case .sus4: "sus4"
-        case .sus2: "sus2"
-        case .dim: "dim"
-        case .aug: "aug"
-        case .power: "5"
-        case .six: "6"
-        case .minorSix: "m6"
-        case .add9: "add9"
-        case .sevenSus4: "7sus4"
-        case .minMaj7: "m(maj7)"
-        case .dim7: "dim7"
-        case .halfDim: "m7b5"
-        }
-    }
-
-    /// How often this kind of chord shows up in songs
-    public var commonness: ChordCommonness {
-        switch self {
-        case .major, .minor, .dom7: .veryCommon
-        case .min7, .maj7, .sus4, .sus2, .power, .add9: .common
-        case .dim, .six, .sevenSus4, .dim7, .halfDim: .uncommon
-        case .aug, .minorSix, .minMaj7: .rare
-        }
-    }
 }
 
 /// `ChordCommonness`: how often a kind of chord shows up in songs, roughly
@@ -234,25 +202,8 @@ public struct ChordCustomization: Hashable, Sendable {
         self.keepRepeats = keepRepeats
     }
 
-    /// The qualities a simplify level keeps before customizing (`ChordProfile.forLevel(level).kept`)
-    public static func keptQualities(level: Int) -> Set<ChordQuality> {
-        let majorsAndMinors: Set<ChordQuality> = [.major, .minor]
-        let sevenths = majorsAndMinors.union([.dom7, .min7, .sus4, .sevenSus4])
-        switch level {
-        case 0: return [.major]
-        case 1: return majorsAndMinors
-        case 2, 3: return sevenths
-        default: return Set(ChordQuality.allCases)
-        }
-    }
-
     /// Whether this customization keeps repeated chords at `level`
     public func keepsRepeats(level: Int) -> Bool { keepRepeats ?? (level >= SimplifyChordsUiState.originalLevel) }
-
-    /// Whether this customization keeps `quality` at `level`
-    public func keeps(_ quality: ChordQuality, level: Int) -> Bool {
-        quality == .major || added.contains(quality) || (Self.keptQualities(level: level).contains(quality) && !removed.contains(quality))
-    }
 }
 
 /// `com.gbros.tabslite.audio.ChordFollowStatus`

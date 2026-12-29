@@ -32,7 +32,7 @@ public final class FakeTabViewModel: TabViewModeling {
 
     /// Open a tab by ID
     public convenience init(store: FakeStore = .shared, tabId: String, openedWithInvite: Bool = false, pdf: TabPdfRenderer? = nil) {
-        self.init(store: store, tabId: TabLink.normalizeTabId(tabId), entryId: nil, transpose: 0, pdf: pdf)
+        self.init(store: store, tabId: tabId, entryId: nil, transpose: 0, pdf: pdf)
         self.openedWithInvite = openedWithInvite
     }
 
@@ -499,7 +499,7 @@ public final class FakeTabViewModel: TabViewModeling {
     }
 
     public func onKeyboardSpeedStep(faster: Bool) {
-        onAutoscrollSliderValueChange(newValue: ((autoscroll.sliderPosition * 10).rounded() + (faster ? 1 : -1)) / 10)
+        onAutoscrollSliderValueChange(newValue: ((autoscroll.sliderPosition * 50).rounded() + (faster ? 1 : -1)) / 50)
     }
 
     /// The chords' instrument: a Pro one falls back to guitar without Pro, as `TabViewModel.instrument` does

@@ -20,6 +20,8 @@
         <Label id="heading" translation="[48, 60]" font="font:LargeBoldSystemFont" />
         <Rectangle id="focus" width="612" height="100" />
         <Group id="rows" translation="[48, 160]" />
+        <!-- Runs while a button that changes the speed is held, which a Roku doesn't repeat by itself -->
+        <Timer id="hold" duration="0.1" repeat="true" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
     <script type="text/brightscript" uri="OptionsPanel.brs" />

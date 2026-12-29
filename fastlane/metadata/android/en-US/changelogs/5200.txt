@@ -1,0 +1,11 @@
+Tabs Lite 5.2:
+- Tag songs, save searches, and find songs you played recently
+- Filter Favorites, or sort by most played
+- View lyrics only or a chord map, in columns, or fit to the page
+- Get easier keys suggested, with the capo to use
+- See which playlists a song is in
+- Import a folder of tabs, export a playlist's songs, and back up settings
+- Keep several drafts of tabs
+- Finer autoscroll speed steps
+- Immersive mode hides the system bars on tabs (Pro)
+- Sync tags and saved searches (Pro)
