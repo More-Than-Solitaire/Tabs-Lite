@@ -659,3 +659,69 @@ extension View {
         modifier(ReadableWidth(maxWidth: maxWidth))
     }
 }
+
+// MARK: - Keyboard
+
+/// Has Esc do `action` instead of going back while `isActive` and the view is on the screen
+private struct EscapeAction: ViewModifier {
+    let isActive: Bool
+    let action: () -> Void
+    @Environment(Router.self) private var router
+    @State private var id = UUID()
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                isShown = true
+                if isActive { router.setEscapeAction(id, action) }
+            }
+            .onDisappear {
+                isShown = false
+                router.removeEscapeAction(id)
+            }
+            .onChange(of: isActive) { _, isActive in
+                if isActive && isShown { router.setEscapeAction(id, action) } else { router.removeEscapeAction(id) }
+            }
+    }
+}
+
+/// `songSelectionShortcuts` without Esc
+private struct SongSelectionShortcuts: ViewModifier {
+    let isSelecting: Bool
+    let canRemove: Bool
+    let onSelectAll: () -> Void
+    let onRemove: () -> Void
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        content.background {
+            if isSelecting {
+                KeyHolder { key in
+                    switch key {
+                    case .escape: router.escape()
+                    case .selectAll: onSelectAll()
+                    case .delete where canRemove: onRemove()
+                    case .delete: return false
+                    }
+                    return true
+                }
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Has Esc do `action` instead of going back a screen, while `isActive`
+    func onEscape(when isActive: Bool, perform action: @escaping () -> Void) -> some View {
+        modifier(EscapeAction(isActive: isActive, action: action))
+    }
+
+    /// The keys for a list whose songs are being picked (`SongSelectionKeys`): ⌘A picks all of them, Delete asks to remove the
+    /// picked ones if `canRemove`, and Esc stops picking, through `Router.escape()`
+    func songSelectionShortcuts(isSelecting: Bool, canRemove: Bool, onSelectAll: @escaping () -> Void, onRemove: @escaping () -> Void, onDone: @escaping () -> Void) -> some View {
+        modifier(SongSelectionShortcuts(isSelecting: isSelecting, canRemove: canRemove, onSelectAll: onSelectAll, onRemove: onRemove))
+        .onEscape(when: isSelecting, perform: onDone)
+    }
+}

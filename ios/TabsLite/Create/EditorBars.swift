@@ -96,7 +96,7 @@ private struct PadKeyStyle: ButtonStyle {
 }
 
 /// Undo and Redo, each disabled while there's nothing for it to do
-private struct UndoRedoButtons: View {
+struct UndoRedoButtons: View {
     let history: EditorUndoRedo
 
     var body: some View {
