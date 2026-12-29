@@ -116,6 +116,9 @@ data class Preference(
         /** A JSON list of [com.gbros.tabslite.data.tuner.StoredCustomTuning] */
         const val TUNER_CUSTOM_TUNINGS: String = "TUNER_CUSTOM_TUNINGS"
 
+        /** A JSON list of tuning IDs */
+        const val TUNER_FAVORITE_TUNINGS: String = "TUNER_FAVORITE_TUNINGS"
+
         /** Comma-separated [com.gbros.tabslite.data.tab.TabType] names */
         const val SEARCH_TAB_TYPES: String = "SEARCH_TAB_TYPES"
 

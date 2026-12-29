@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,14 +31,18 @@ class MicrophoneCardTest {
     @Config(qualifiers = "w740dp-h360dp-land")
     fun soItIsOnAPhoneHeldSideways() = allowsTheMicrophone()
 
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land")
+    fun favoriteTuningsLeaveRoomForItHeldSideways() = allowsTheMicrophone(TunerUiState(favorites = listOf(TuningPresets.GUITAR_STANDARD)))
+
     /** Taps the card's button, which shows without scrolling, with text at twice its size */
-    private fun allowsTheMicrophone() {
+    private fun allowsTheMicrophone(state: TunerUiState = TunerUiState()) {
         RuntimeEnvironment.setFontScale(2f)
         var asked = 0
         compose.setContent {
             AppTheme {
                 TunerScreen(
-                    state = TunerUiState(),
+                    state = state,
                     permission = MicrophonePermission.NotRequested,
                     onNavigateBack = {},
                     onNavigateToAccount = {},
@@ -50,6 +55,9 @@ class MicrophoneCardTest {
                     onPlayTone = {},
                     onA4Change = {},
                     onHapticsChange = {},
+                    onSelectFavorite = {},
+                    onSendFeedback = { _, _, _ -> },
+                    onUserMessageShown = {},
                 )
             }
         }

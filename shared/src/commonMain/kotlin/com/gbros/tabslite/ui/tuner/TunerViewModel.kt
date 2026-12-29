@@ -17,11 +17,16 @@ import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
+import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.launchFeedback
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -49,6 +54,8 @@ data class TunerUiState(
 
     /** The tuning the tuner is using */
     val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
+    /** The starred tunings to switch between, of any instrument, without those that need Pro the user doesn't have */
+    val favorites: List<Tuning> = emptyList(),
     /** What notes are measured against: the nearest string (Auto), the selected one (Manual) or the nearest note */
     val mode: TunerMode = Settings().tunerMode,
     /** The index of the string being tuned in manual mode */
@@ -70,9 +77,17 @@ data class TunerUiState(
     val proAvailable: Boolean = true,
     /** Whether the microphone stopped working */
     val microphoneError: Boolean = false,
+    /** The signed in account's email address, to fill in the feedback form with, or null if signed out */
+    val accountEmail: String? = null,
+    /** Whether this edition has accounts */
+    val accountsAvailable: Boolean = true,
+    /** The screen calls [TunerViewModel.onUserMessageShown] once it has shown it */
+    val userMessage: UserMessage? = null,
 ) {
     /** Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not */
     val showA4: Boolean get() = proAvailable
+    /** Whether Send feedback is an email (without accounts) rather than the feedback form */
+    val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
 }
 
 /** The tuner screen's ViewModel: listens to the microphone and plays reference tones */
@@ -83,8 +98,12 @@ class TunerViewModel(
     /** The microphone */
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
+    /** Sends the feedback the user writes in the menu */
+    private val feedback: FeedbackSender,
     /** Where pitch detection and the reference tones run */
     private val audioDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Where feedback is sent, which blocks */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** Whether Pro features are shown at all in this edition, locked or not */
     private val proAvailable = account.proAvailable
@@ -93,6 +112,8 @@ class TunerViewModel(
     private data class Config(
         /** The tuning in use: a Pro tuning falls back to a free one without Pro */
         val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
+        /** The starred tunings the user can use */
+        val favorites: List<Tuning> = emptyList(),
         /** The saved tuner mode */
         val mode: TunerMode = Settings().tunerMode,
         /** The reference pitch of A4, in Hz: the saved one with Pro, else the default */
@@ -125,6 +146,7 @@ class TunerViewModel(
     private val config: StateFlow<Config> = combine(settings.settings, account.isPlus) { settings, isPlus ->
         Config(
             tuning = TuningPresets.current(settings.tunerTuningId, settings.customTunings, isPlus),
+            favorites = TuningPresets.favorites(settings.favoriteTuningIds, settings.customTunings).filter { it.isAvailable(isPlus) },
             mode = settings.tunerMode,
             a4Hz = if (isPlus) settings.tunerA4Hz else Note.DEFAULT_A4_HZ,
             hapticsEnabled = settings.tunerHaptics,
@@ -137,12 +159,16 @@ class TunerViewModel(
     /** What changes while listening */
     private val live = MutableStateFlow(Live())
 
+    /** The message for [TunerUiState.userMessage], or null */
+    private val userMessage = MutableStateFlow<UserMessage?>(null)
+
     /** What the tuner screen shows */
-    val state: StateFlow<TunerUiState> = combine(config, live) { config, live ->
+    val state: StateFlow<TunerUiState> = combine(config, live, account.currentUser, userMessage) { config, live, user, userMessage ->
         TunerUiState(
             reading = live.reading,
             trail = live.trail,
             tuning = config.tuning,
+            favorites = config.favorites,
             mode = config.mode,
             selectedString = live.selectedString,
             tunedStrings = live.tunedStrings,
@@ -153,8 +179,11 @@ class TunerViewModel(
             isPlus = config.isPlus,
             proAvailable = proAvailable,
             microphoneError = live.microphoneError,
+            accountEmail = user?.email,
+            accountsAvailable = account.accountsAvailable,
+            userMessage = userMessage,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(proAvailable = proAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(proAvailable = proAvailable, accountsAvailable = account.accountsAvailable))
 
     /** Turns detected pitches into readings for the current tuning, mode and selected string */
     private val tracker = PitchTracker()
@@ -249,6 +278,22 @@ class TunerViewModel(
         // the reference tone doesn't outlive the screen
         toneJob?.cancel()
         toneJob = viewModelScope.launch { tonePlayer.stop() }
+    }
+
+    /** Switches to [tuning], one of [TunerUiState.favorites] */
+    fun selectFavorite(tuning: Tuning) {
+        if (!tuning.isAvailable(config.value.isPlus)) return
+        save { setTunerTuningId(tuning.id) }
+        if (!tuning.isAvailable(isPlus = false)) account.onProFeatureUsed()
+    }
+
+    /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot) { userMessage.value = it }
+
+    /** Clears [TunerUiState.userMessage] */
+    fun onUserMessageShown() {
+        userMessage.value = null
     }
 
     /** Saves the tuner mode */

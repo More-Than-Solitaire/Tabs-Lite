@@ -13,6 +13,7 @@ class SentryScreensTest {
         assertEquals("HomeRoute", SentryScreens.routeName("com.gbros.tabslite.ui.home.HomeRoute"))
         assertEquals("TabRoute", SentryScreens.routeName("com.gbros.tabslite.ui.tab.TabRoute/{tabId}?transpose={transpose}"))
         assertEquals("SearchRoute", SentryScreens.routeName("com.gbros.tabslite.ui.search.SearchRoute?query={query}"))
+        assertEquals("TunerRoute", SentryScreens.routeName("com.gbros.tabslite.ui.tuner.TunerRoute"))
         assertNull(SentryScreens.routeName(null))
         assertNull(SentryScreens.routeName(""))
     }

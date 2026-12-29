@@ -134,6 +134,7 @@ class SettingsTest {
             Preference.AUTOSCROLL_DELAY to "fast",
             Preference.APP_THEME to "",
             Preference.TUNER_CUSTOM_TUNINGS to "not json",
+            Preference.TUNER_FAVORITE_TUNINGS to "not json",
             Preference.CHORD_TUNINGS to "not json",
             Preference.CHORD_FOLLOW_CALIBRATION to "not json",
         ))
@@ -144,6 +145,7 @@ class SettingsTest {
         assertEquals(0.5f, settings.autoscrollSpeed)
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(emptyList<Any>(), settings.customTunings)
+        assertEquals(emptyList<Any>(), settings.favoriteTuningIds)
         assertEquals(emptyMap<Instrument, String>(), settings.chordTunings)
         assertEquals(ChordFollowCalibration.DEFAULT, settings.chordFollowCalibration)
     }

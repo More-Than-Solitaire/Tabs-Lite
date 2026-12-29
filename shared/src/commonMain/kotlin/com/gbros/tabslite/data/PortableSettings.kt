@@ -60,9 +60,10 @@ internal object PortableSettings {
         choice("pageTurner", { it.pageTurnerMode }, ::pageTurnerName, withoutPro = { mode -> mode.takeIf { !it.needsPro } }) { setPageTurnerMode(it) },
         toggle("keepPlayHistory", { it.keepPlayHistory }) { setKeepPlayHistory(it) },
 
-        // before the tuning selected, which may be one of them
+        // before the tuning selected and the favorites, which may be some of them
         customTunings(),
         tunerTuning(),
+        favoriteTunings(),
         choice("tunerMode", { it.tunerMode }, ::tunerModeName) { setTunerMode(it) },
         tunerA4(),
         toggle("tunerHaptics", { it.tunerHaptics }) { setTunerHaptics(it) },
@@ -233,10 +234,19 @@ internal object PortableSettings {
         { settings -> settings.tunerTuningId?.let { JsonPrimitive(it) } },
         { element, current ->
             val id = element.textOrNull()
-            TuningPresets.byId(id) ?: current.customTunings.firstOrNull { it.id == id }
+            TuningPresets.find(id, current.customTunings)
         },
         withoutPro = { tuning -> tuning.takeIf { it.isAvailable(isPlus = false) } },
         save = { setTunerTuningId(it.id) },
+    )
+
+    /** The tunings starred in the tuner, by their IDs. The device keeps its others: restoring only adds. */
+    private fun favoriteTunings() = PortableSetting(
+        "favoriteTunings",
+        { settings -> JsonArray(TuningPresets.favorites(settings.favoriteTuningIds, settings.customTunings).map { JsonPrimitive(it.id) }) },
+        { element, current -> (element as? JsonArray)?.let { ids -> TuningPresets.favorites(ids.mapNotNull { it.textOrNull() }.distinct(), current.customTunings) } },
+        withoutPro = { tunings -> tunings.filter { it.isAvailable(isPlus = false) } },
+        save = { restored -> setFavoriteTuningIds((current().favoriteTuningIds + restored.map { it.id }).distinct()) },
     )
 
     /** The tuner's reference pitch, in Hz */
