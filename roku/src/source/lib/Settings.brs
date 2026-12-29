@@ -4,7 +4,7 @@
 function DefaultSettings() as object
     return {
         fontSize: 32,
-        speed: 5,
+        speed: 5.0,
         useFlats: false,
         simplify: OriginalLevel(),
         simplifyAdded: [],
@@ -35,6 +35,8 @@ function LoadSettings() as object
         if Type(saved[key]) <> "<uninitialized>" and saved[key] <> invalid
             if GetInterface(settings[key], "ifInt") <> invalid
                 if IsNumber(saved[key]) then settings[key] = Int(saved[key])
+            else if GetInterface(settings[key], "ifFloat") <> invalid
+                if IsNumber(saved[key]) then settings[key] = saved[key]
             else if GetInterface(settings[key], "ifString") <> invalid
                 if GetInterface(saved[key], "ifString") <> invalid then settings[key] = saved[key]
             else if GetInterface(settings[key], "ifArray") <> invalid
@@ -45,7 +47,7 @@ function LoadSettings() as object
         end if
     end for
     if settings.fontSize < MinFontSize() or settings.fontSize > MaxFontSize() then settings.fontSize = DefaultSettings().fontSize
-    if settings.speed < 1 or settings.speed > 9 then settings.speed = DefaultSettings().speed
+    if settings.speed < 0 or settings.speed > 10 then settings.speed = DefaultSettings().speed
     if settings.simplify < 0 or settings.simplify > OriginalLevel() then settings.simplify = OriginalLevel()
     return settings
 end function
@@ -96,7 +98,7 @@ function SettingRows(settings as object, pro as boolean) as object
     ' the other tunings need Pro, so without it there's nothing to choose
     if pro and choice.instrument.tunings.Count() > 1 then rows.Push({ id: "tuning", label: "Chord tuning", value: choice.tuning.name })
     rows.Push({ id: "fontSize", label: "Text size", value: settings.fontSize.ToStr() })
-    rows.Push({ id: "speed", label: "Autoscroll speed", value: settings.speed.ToStr() })
+    rows.Push({ id: "speed", label: "Autoscroll speed", value: SpeedText(settings.speed) })
     return rows
 end function
 
@@ -139,13 +141,26 @@ function StepSetting(settings as object, id as string, stepBy as integer, pro as
         if size < MinFontSize() or size > MaxFontSize() then return false
         settings.fontSize = size
     else if id = "speed"
-        speed = settings.speed + stepBy
-        if speed < 1 or speed > 9 then return false
+        speed = SpeedStep(settings.speed, stepBy)
+        if speed = settings.speed then return false
         settings.speed = speed
     else
         return false
     end if
     return true
+end function
+
+' The autoscroll speed a step of -1 or 1 from speed, on multiples of 0.2 from 0 to 10: the apps' steps (AutoscrollSpeed.kt)
+function SpeedStep(speed as float, stepBy as integer) as float
+    steps = Int(speed * 5 + 0.5) + stepBy
+    if steps < 0 then steps = 0
+    if steps > 50 then steps = 50
+    return steps / 5
+end function
+
+' An autoscroll speed as it's shown, to one decimal
+function SpeedText(speed as float) as string
+    return (Int(speed * 10 + 0.5) / 10).ToStr()
 end function
 
 ' How fast autoscroll moves at a speed from 0, stopped, to 10, in 1080p pixels a second: the Android TV app's curve (AutoscrollSpeed.kt), whose middle is 5

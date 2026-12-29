@@ -44,10 +44,10 @@ class AutoscrollDelayTest {
     }
 
     @Test
-    fun stepsLandOnTenthsAndStopAtTheEnds() {
-        assertEquals(0.6f, autoscrollSpeedStep(0.53f, faster = true))
-        assertEquals(0.4f, autoscrollSpeedStep(0.5f, faster = false))
-        assertEquals(1f, autoscrollSpeedStep(0.97f, faster = true))
+    fun stepsLandOnFiftiethsAndStopAtTheEnds() {
+        assertEquals(0.54f, autoscrollSpeedStep(0.523f, faster = true))
+        assertEquals(0.48f, autoscrollSpeedStep(0.5f, faster = false))
+        assertEquals(1f, autoscrollSpeedStep(0.99f, faster = true))
         assertEquals(0f, autoscrollSpeedStep(0f, faster = false))
     }
 }
