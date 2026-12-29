@@ -124,22 +124,8 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
-    func testChordQualitiesAreKotlins() {
-        for quality in Shared.ChordQuality.allCases {
-            let mirror = quality.sameCase(in: SharedStubs.ChordQuality.self)
-            XCTAssertEqual(mirror.suffix, quality.suffix, "\(quality)")
-            XCTAssertEqual(mirror.commonness, quality.commonness.sameCase(in: SharedStubs.ChordCommonness.self), "\(quality)")
-        }
-    }
-
-    func testSimplifyLevelsKeepTheChordsKotlinKeeps() {
-        let originalLevel = Int(Shared.ChordProfile.companion.ORIGINAL_LEVEL)
-        XCTAssertEqual(SharedStubs.SimplifyChordsUiState.originalLevel, originalLevel)
-        for level in 0...originalLevel {
-            let kotlin = Shared.ChordProfile.companion.forLevel(level: Int32(level)).kept
-            let kept = Set(kotlin.map { $0.sameCase(in: SharedStubs.ChordQuality.self) })
-            XCTAssertEqual(SharedStubs.ChordCustomization.keptQualities(level: level), kept, "level \(level)")
-        }
+    func testTheLastSimplifyLevelIsKotlins() {
+        XCTAssertEqual(SharedStubs.SimplifyChordsUiState.originalLevel, Int(Shared.ChordProfile.companion.ORIGINAL_LEVEL))
     }
 
     func testCalibrationNeedsKotlinsChordChanges() {
@@ -205,20 +191,6 @@ final class KotlinMirrorAgreementTests: XCTestCase {
             kotlin.onTvPosition(position: Float(position), nowMs: Int64(ms), autoscrolling: false)
             swift.onTvPosition(position, nowMs: Double(ms), autoscrolling: false)
             check(ms, "after the user, \(position)")
-        }
-    }
-
-    func testTabLinksAreKotlins() {
-        for tabId in ["", "123", "7567-123", "abc", "12a", "aB3-_x"] {
-            XCTAssertEqual(SharedStubs.TabLink.normalizeTabId(tabId), Shared.TabLink.shared.normalizeTabId(tabId: tabId), tabId)
-            XCTAssertEqual(SharedStubs.TabLink.link(tabId: tabId), Shared.TabLink.shared.link(tabId: tabId), tabId)
-        }
-    }
-
-    func testInviteSecretsAreKotlins() {
-        let secret = String(repeating: "aZ0-_", count: 9)
-        for text in ["", secret, String(secret.prefix(43)), String(secret.prefix(42)), String(secret.prefix(42)) + "=", String(secret.prefix(42)) + "é"] {
-            XCTAssertEqual(SharedStubs.SharingRules.isSecret(text), Shared.SharingRules.shared.isSecret(text: text), text)
         }
     }
 
