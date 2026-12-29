@@ -516,6 +516,9 @@ public protocol AccountViewModeling: AnyObject, Observable {
     func retryLink()
     func signOut()
     func deleteAccount()
+    /// Sends what the user wrote to priority support
+    func sendFeedback(message: String, email: String?)
+    func onUserMessageShown()
     func dismissError()
 }
 

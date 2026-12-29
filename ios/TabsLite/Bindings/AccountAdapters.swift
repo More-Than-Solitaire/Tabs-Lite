@@ -40,6 +40,8 @@ final class AccountAdapter: ViewModelAdapter<Shared.AccountViewModel, Shared.Acc
         kotlin.deleteAccount()
     }
     func dismissError() { kotlin.dismissError() }
+    func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
 
 extension SharedStubs.AccountUiState {

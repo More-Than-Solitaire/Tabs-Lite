@@ -834,7 +834,7 @@
     <string name="sponsor_notice_title_account" translation_description="Title of the dialog shown when the app opens, the first time after someone gave Tabs Lite Pro to only this user">You have Tabs Lite Pro</string>
     <string name="sponsor_notice_message" translation_description="Body of that dialog. %1$s is the name of the person who paid for Pro for everyone (or several names), %2$s is a date">Pro has been sponsored for everyone by %1$s, until %2$s.</string>
     <string name="sponsor_notice_message_account" translation_description="Body of the dialog shown when someone gave Pro to only this user. %1$s is the name of the person who gave it, %2$s is a date">Pro has been sponsored for you by %1$s, until %2$s.</string>
-    <string name="sponsor_notice_whats_included" translation_description="Button in the dialog that says someone gave this user Tabs Lite Pro: lists what Pro adds">What\'s included</string>
+    <string name="sponsor_notice_whats_included" translation_description="Button that lists what Tabs Lite Pro adds, in the dialog that says someone gave this user Pro and on the account screen of a user who has it">What\'s included</string>
     <string name="sponsor_notice_thanks" translation_description="Button in that dialog: thanks the sponsor and closes it">Thanks!</string>
     <string name="sponsor_names_and" translation_description="A list of names. %1$s is one name, or several separated by commas, and %2$s is the last one">%1$s and %2$s</string>
     <string name="sponsor_active" translation_description="Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$s is a date">Pro is sponsored for everyone until %1$s</string>
@@ -930,7 +930,8 @@
     <string name="account_link_other_account" translation_description="Shown when this device's Google Play subscription is already attached to a different Tabs Lite account">This Google Play subscription is already used by a different Tabs Lite account. Sign out and sign in with that account instead.</string>
     <string name="account_action_retry" translation_description="Button to try confirming the purchase again">Try again</string>
     <string name="account_action_manage_subscription" translation_description="Button that opens Google Play\'s subscription management page">Manage subscription</string>
-    <string name="account_action_contact_support" translation_description="Button that emails Tabs Lite Pro priority support">Contact priority support</string>
+    <string name="account_action_contact_support" translation_description="Button that opens a form for writing to Tabs Lite Pro priority support, and that form's title">Contact priority support</string>
+    <string name="account_action_email_support" translation_description="Link under the Contact priority support button that writes an email instead. %1$s is the email address.">Or email %1$s</string>
     <string name="account_action_sign_out" translation_description="Button to sign out of the Tabs Lite account">Sign out</string>
     <string name="account_action_delete" translation_description="Button to permanently delete the Tabs Lite account">Delete account</string>
     <string name="account_delete_confirm_title" translation_description="Title of the dialog that confirms deleting the account">Delete account?</string>
