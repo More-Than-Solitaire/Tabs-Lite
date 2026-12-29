@@ -94,11 +94,6 @@ fun NavController.navigateToCreateTab(importUri: String? = null, songQuery: Stri
     navigate(CreateTabContentRoute(importUri = importUri, songQuery = songQuery))
 }
 
-/** Write a new tab for the song with [songId], filled in from the tab file at [importUri] if given */
-fun NavController.navigateToCreateTabContent(songId: String, importUri: String? = null) {
-    navigate(CreateTabContentRoute(songId, importUri = importUri))
-}
-
 /** Write a new version of [songId] starting from the content of [tabId] */
 fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String) {
     navigate(CreateTabContentRoute(songId, tabId))

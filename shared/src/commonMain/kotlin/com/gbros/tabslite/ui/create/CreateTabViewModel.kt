@@ -897,11 +897,6 @@ class CreateTabViewModel(
 
     override fun keepPrivateUpdated(keepPrivate: Boolean) = form.update { if (it.keepsWhatWasSent) it else it.copy(keepPrivate = keepPrivate) }
 
-    /** Fills in the version description, so its field shows it */
-    private fun setVersionDescription(versionDescription: String) {
-        details.update { it.copy(versionDescription = versionDescription, revision = it.revision + 1) }
-    }
-
     override fun tuningUpdated(tuning: TabTuning) {
         if (tuning !in form.value.fields.tunings) return
         val request = form.value.tuningRequest
