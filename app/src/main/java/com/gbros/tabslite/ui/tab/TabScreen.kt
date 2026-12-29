@@ -363,7 +363,7 @@ private fun TabDestination(
         }
     }
     // on a TV, a phone can control it (Cast)
-    val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, tabId, viewModel, state) else null
+    val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, tabId, viewModel, tabScrollState) else null
 
     // a tab link that opened the app is fully shown once its content loads
     val tabShown = state.loadingState is LoadingState.Success
