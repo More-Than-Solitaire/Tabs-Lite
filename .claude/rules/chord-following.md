@@ -6,4 +6,6 @@ paths:
 
 # Chord following (Smart Scroll)
 
+`ChordFollowSession` (`ui/tab/`) is the tab screen's side of it: it opens and closes the microphone, keeps the position and runs calibrations. `TabViewModel` only forwards to it and shows its state. The microphone must be off whenever the screen is hidden or closed, which `ChordFollowingTest` checks with `FakeMicrophone.openCount`.
+
 Before changing how chord following (Smart Scroll) works, replay real players' recordings through it with the code as it is and again with the change: `./gradlew -q :shared:replayChordFollowing --args="<folder> --save before.json"`, then `--args="<folder> --compare before.json"`. Download the recordings with `gcloud storage cp "gs://tabslite.firebasestorage.app/chordFollowRecordings/*.tlcf" <folder>` to a folder outside the repo, and don't commit them. The scoring is `ChordFollowReplay` (`shared/src/androidHostTest`): calibrations are the best evidence, since the player said where they were throughout; in sessions only taps say so. A change to `ChordFollowCalibration.DEFAULT` needs a new `DEFAULTS_VERSION` and its values in `ChordFollowReplay.PAST_DEFAULTS`.

@@ -509,4 +509,138 @@ class ChordFollowingTest {
         assertTrue(report.calibrationOffered)
         assertTrue(report.calibrationStarted)
     }
+
+    @Test
+    fun theMicrophoneIsOnOnlyWhileListening() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        assertEquals(1, microphone.openCount)
+
+        tab.stopListening()
+        settle()
+        assertEquals(0, microphone.openCount)
+        assertNull(tab.state.shown().currentChord)
+
+        tab.startListening()
+        // asked twice, as after a permission answer and the screen resuming
+        tab.startListening()
+        settle()
+        assertEquals(1, microphone.openCount)
+    }
+
+    @Test
+    fun hidingTheScreenTurnsTheMicrophoneOffUntilAutoscrollIsStartedAgain() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+
+        tab.leaveApp()
+        tab.stopListening()
+        settle()
+        assertEquals(0, microphone.openCount)
+        assertEquals(false, tab.state.shown().wantsMicrophone)
+
+        tab.comeToFront()
+        settle()
+        assertEquals(0, microphone.openCount)
+        assertEquals(false, tab.state.shown().wantsMicrophone)
+
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(true, tab.state.shown().wantsMicrophone)
+    }
+
+    @Test
+    fun closingTheTabTurnsTheMicrophoneOff() = app.scenario {
+        val following = followChordsIn(longChordTab)
+        close(following)
+        assertEquals(0, microphone.openCount)
+
+        val calibrating = followChordsIn(longChordTab)
+        calibrating.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        assertEquals(1, microphone.openCount)
+        close(calibrating)
+        assertEquals(0, microphone.openCount)
+    }
+
+    @Test
+    fun aCalibrationCarriesOnAfterTheScreenWasHidden() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        repeat(3) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+
+        tab.leaveApp()
+        tab.stopListening()
+        settle()
+        assertEquals(0, microphone.openCount)
+        assertEquals(3, tab.state.shown().calibration?.chordChanges)
+        assertEquals(true, tab.state.shown().wantsMicrophone)
+
+        tab.comeToFront()
+        tab.startListening()
+        settle()
+        assertEquals(1, microphone.openCount)
+        repeat(4) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+        tab.finishCalibrating()
+        settle()
+        assertEquals(7, backend.chordFollowCalibrations.single().chordChanges)
+        // hiding the screen paused autoscroll, so it doesn't go back to following
+        assertEquals(0, microphone.openCount)
+    }
+
+    @Test
+    fun comingBackWhileACalibrationIsWorkedOutListensOnceItsDone() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        repeat(7) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+        val opened = microphone.timesOpened
+
+        tab.finishCalibrating()
+        tab.stopListening()
+        tab.startListening()
+        settle()
+
+        assertNull(tab.state.shown().calibration)
+        assertEquals(opened + 1, microphone.timesOpened)
+        assertEquals(1, microphone.openCount)
+    }
+
+    @Test
+    fun transposingWhileCalibratingGoesBackToFollowing() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+
+        tab.transposeUp()
+        settle()
+
+        assertNull(tab.state.shown().calibration)
+        assertNotNull(tab.state.shown().autoscroll.followStatus)
+        assertEquals(1, microphone.openCount)
+    }
+
+    @Test
+    fun aMicrophoneThatFailsWhileCalibratingEndsTheCalibration() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        microphone.failing = true
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+
+        assertNull(tab.state.shown().calibration)
+        assertEquals(Message.ChordFollowMicrophoneError, tab.state.shown().userMessage?.message)
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        assertEquals(0, microphone.openCount)
+    }
 }
