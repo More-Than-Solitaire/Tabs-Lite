@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -179,9 +180,8 @@ fun TabRemoteSheet(
         val maxSheetHeight = maxHeight - insets.calculateTopPadding() - 48.dp
         val wide = maxWidth > REMOTE_MAX_WIDTH + 32.dp
         // where the window is wide it sits at the end, as the chord sheet does, unless the pinned chords are there
-        val landscape = TabPageLayout.isLandscape(maxWidth.value, maxHeight.value)
-        val chordsInRail = state.showsChords && state.chords.isPinned(landscape) && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
-        val atStart = wide && chordsInRail
+        val tabLayout = TabScreenLayout(state, maxWidth.value, maxHeight.value, LocalConfiguration.current.smallestScreenWidthDp.toFloat(), isTv = false)
+        val atStart = wide && tabLayout.chordsInRail
         val endPadding = if (wide && !atStart) 16.dp + insets.calculateEndPadding(layoutDirection) else 0.dp
         val startPadding = if (atStart) 16.dp + insets.calculateStartPadding(layoutDirection) else 0.dp
 

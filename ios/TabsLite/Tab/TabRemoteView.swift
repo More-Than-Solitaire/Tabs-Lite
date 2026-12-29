@@ -9,6 +9,8 @@ struct TabRemotePanel: View {
     let remote: TabRemoteUiState
     let viewModel: any TabViewModeling
     let onPlaylistEntry: (Int) -> Void
+    /// Whether the pinned chords go down the trailing side, so it keeps to the other side where there's room for both
+    var besideChords = false
     /// Whether it shows all its controls, or only its bar
     @Binding var expanded: Bool
     /// How far the panel is being dragged, down positive
@@ -18,6 +20,8 @@ struct TabRemotePanel: View {
 
     /// How much of the bottom of the tab the collapsed panel covers, above the home indicator
     static let barHeight: CGFloat = 16 + 64 + 3
+    /// The widest it gets
+    private static let maxWidth: CGFloat = 640
 
     var body: some View {
         GeometryReader { space in
@@ -40,13 +44,14 @@ struct TabRemotePanel: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .frame(maxWidth: 640)
+            .frame(maxWidth: Self.maxWidth)
             // down under the home indicator too, so the tab doesn't show below it
             .background {
                 UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20).fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
             }
             .offset(y: expanded ? max(drag, 0) : min(drag, 0) / 3)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.leading, besideChords && space.size.width > Self.maxWidth + 32 ? 16 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: besideChords ? .bottomLeading : .bottom)
         }
     }
 

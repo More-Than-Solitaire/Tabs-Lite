@@ -234,17 +234,6 @@ extension SharedStubs.PianoChordVoicing {
     }
 }
 
-extension SharedStubs.ChordCustomization {
-    init(_ customization: Shared.ChordCustomization) {
-        self.init(
-            added: Set(customization.added.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
-            removed: Set(customization.removed.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
-            keepBass: customization.keepBass?.boolValue,
-            keepRepeats: customization.keepRepeats?.boolValue
-        )
-    }
-}
-
 extension SharedStubs.ChordEvent {
     init(_ event: Shared.ChordEvent) {
         self.init(index: Int(event.index), blockIndex: Int(event.blockIndex), charOffset: Int(event.charOffset), name: event.name)
@@ -732,7 +721,11 @@ extension SharedStubs.TabUiState {
         var simplify = SharedStubs.SimplifyChordsUiState()
         simplify.level = Int(state.chords.simplify.level)
         simplify.customize = state.chords.simplify.customize
-        simplify.customization = SharedStubs.ChordCustomization(state.chords.simplify.customization)
+        // without Pro the options show what the level keeps, which is what applies, as on Android
+        let profile = state.chords.simplify.isPlus ? state.chords.simplify.customProfile : Shared.ChordProfile.companion.forLevel(level: state.chords.simplify.level)
+        simplify.kept = Set(profile.kept.map { $0.sameCase(in: SharedStubs.ChordQuality.self) })
+        simplify.keepsBass = profile.keepBass
+        simplify.keepsRepeats = !profile.removeRepeats
         simplify.isPlus = state.chords.simplify.isPlus
         simplify.proAvailable = state.chords.simplify.proAvailable
         simplify.notation = state.chords.simplify.notation.sameCase(in: SharedStubs.ChordNotation.self)

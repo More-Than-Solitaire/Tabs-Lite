@@ -423,9 +423,9 @@ struct ChordRail: View {
         let chordHeight = PinnedChordButtons.diagramHeight(chords.instrument) + nameHeight
         let oneColumn = CGFloat(chords.pinnedCount) * (chordHeight + Self.gap) - Self.gap
         return TabPageLayout.chordRailColumns(
-            maxColumns: TabPageLayout.maxChordRailColumns(smallestWidth: min(space.width, space.height)),
-            oneColumnHeight: Int(oneColumn),
-            availableHeight: Int(gridHeight - Self.padding - bottomClearance)
+            space: space,
+            oneColumnHeight: oneColumn,
+            availableHeight: gridHeight - Self.padding - bottomClearance
         )
     }
 

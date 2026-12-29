@@ -188,24 +188,6 @@ public enum ChordCommonness: String, CaseIterable, Hashable, Sendable {
     case veryCommon, common, uncommon, rare
 }
 
-/// `ChordCustomization`: a Pro user's changes to what a simplify level keeps
-public struct ChordCustomization: Hashable, Sendable {
-    public var added: Set<ChordQuality>
-    public var removed: Set<ChordQuality>
-    public var keepBass: Bool?
-    /// Whether to keep repeated chords, or nil to do what the level does (only every chord as written keeps them)
-    public var keepRepeats: Bool?
-    public init(added: Set<ChordQuality> = [], removed: Set<ChordQuality> = [], keepBass: Bool? = nil, keepRepeats: Bool? = nil) {
-        self.added = added
-        self.removed = removed
-        self.keepBass = keepBass
-        self.keepRepeats = keepRepeats
-    }
-
-    /// Whether this customization keeps repeated chords at `level`
-    public func keepsRepeats(level: Int) -> Bool { keepRepeats ?? (level >= SimplifyChordsUiState.originalLevel) }
-}
-
 /// `com.gbros.tabslite.audio.ChordFollowStatus`
 public enum ChordFollowStatus: String, CaseIterable, Hashable, Sendable { case listening, following, lost }
 

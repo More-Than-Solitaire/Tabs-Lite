@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestCreateTabScreen
+import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,6 +107,86 @@ class LateWriteTest {
         assertTrue(screen.state.shown().isTabDeleted)
         assertNull(backend.tab(tab.tabId))
         assertEquals(emptyList<String>(), favorites())
+    }
+
+    /** Alice's private tab, shared with Bob, who's signed in and has opened it */
+    private fun TestApp.tabSharedWithBob(): Tab {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice", readers = listOf("bob"))
+        signIn("bob")
+        newTabScreen(tab.tabId).state.shown()
+        return tab
+    }
+
+    @Test
+    fun leavingATabThatArrivesLateClosesTheDialog() = app.scenario {
+        val tab = tabSharedWithBob()
+        val screen = newTabScreen(tab.tabId)
+        val share = newTabShareDialog(tab.tabId)
+        share.state.shown()
+
+        backend.failure = FakeTabsBackend.Failure.Late
+        share.leave()
+        val waiting = share.state.shown()
+        assertEquals(Message.SharingQueued, waiting.message?.message)
+        assertFalse(waiting.message!!.isError)
+        assertFalse(waiting.isLeaving)
+        assertFalse(waiting.hasLeft)
+        assertTrue(screen.state.shown().content.isNotEmpty())
+
+        backend.failure = null
+        assertTrue(share.state.shown().hasLeft)
+        assertFalse("bob" in backend.tab(tab.tabId)!!.readers)
+        // still open under the dialog, or after it was closed
+        assertEquals(LoadingState.Error(Message.TabAccessLost), screen.state.shown().loadingState)
+    }
+
+    @Test
+    fun someoneRemovedFromATabLateIsShownRemoved() = app.scenario {
+        val tab = tabSharedWithBob()
+        signInWithPro("alice")
+        newTabScreen(tab.tabId).state.shown()
+        val share = newTabShareDialog(tab.tabId)
+        share.state.shown()
+        share.loadPeople()
+        val bob = share.state.shown().people!!.single()
+        share.tapRemove(bob.name)
+        share.state.shown()
+
+        // the links they made are cancelled, then the connection goes
+        backend.lateReaderRemovals = true
+        share.confirmRemoval(InviteLinksChoice.Keep)
+        val waiting = share.state.shown()
+        assertEquals(Message.SharingQueued, waiting.message?.message)
+        assertFalse(waiting.message!!.isError)
+        assertEquals(emptyList<String>(), waiting.people?.map { it.name })
+
+        backend.lateReaderRemovals = false
+        settle()
+        assertFalse("bob" in backend.tab(tab.tabId)!!.readers)
+        assertEquals(1, share.state.shown().readerCount)
+    }
+
+    @Test
+    fun someoneWhoseLinksCouldntBeCancelledIsntSaidToBeRemovedLater() = app.scenario {
+        val tab = tabSharedWithBob()
+        signInWithPro("alice")
+        newTabScreen(tab.tabId).state.shown()
+        val share = newTabShareDialog(tab.tabId)
+        share.state.shown()
+        share.loadPeople()
+        val bob = share.state.shown().people!!.single()
+        share.tapRemove(bob.name)
+        share.state.shown()
+
+        backend.failure = FakeTabsBackend.Failure.Late
+        share.confirmRemoval(InviteLinksChoice.Keep)
+        val failed = share.state.shown()
+        assertEquals(Message.SharingNoInternet, failed.message?.message)
+        assertEquals(1, failed.people?.size)
+
+        backend.failure = null
+        settle()
+        assertTrue("bob" in backend.tab(tab.tabId)!!.readers)
     }
 
     @Test

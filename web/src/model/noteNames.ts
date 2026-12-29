@@ -11,6 +11,11 @@ export function noteNames(useFlats: boolean): readonly string[] {
   return useFlats ? FLATS : SHARPS;
 }
 
+/** `semitones` as a pitch class: from 0 to 11, whole octaves left out, also for a negative number. */
+export function mod12(semitones: number): number {
+  return ((semitones % 12) + 12) % 12;
+}
+
 /** A solfège note in capitals, starting a chord name or its bass; FAug and FAdd9 are F chords */
 const SOLFEGE = /(^|\/)(DO|RE|MI|FA(?!ug|dd)|SOL|LA|SI)/g;
 const SOLFEGE_LETTERS: Record<string, string> = { DO: 'C', RE: 'D', MI: 'E', FA: 'F', SOL: 'G', LA: 'A', SI: 'B' };

@@ -1330,7 +1330,13 @@ class TabViewModel(
         val tab = tabPart.state.tab
         tabPart.state.copy(
             // content means the tab loaded, even if a reload is in progress or failed
-            loadingState = if (tabPart.state.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
+            loadingState = when {
+                tabPart.state.content.isNotEmpty() -> LoadingState.Success
+                // leaving it reached the server late, with nothing else to say why its content went
+                screen.loadingState == LoadingState.Success && tab?.isPrivate == true && tab.content.isBlank() && user.signedInUid !in tab.readers ->
+                    LoadingState.Error(Message.TabAccessLost)
+                else -> screen.loadingState
+            },
             isReloading = screen.reloading,
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,

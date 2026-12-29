@@ -1,5 +1,5 @@
 import { CHORD_TAG, chordTag } from './markup';
-import { NATURALS, noteNames } from './noteNames';
+import { mod12, NATURALS, noteNames } from './noteNames';
 import { transposeTablature } from './tablature';
 
 /**
@@ -12,7 +12,7 @@ import { transposeTablature } from './tablature';
  * Splits a chord part into its root semitone and the rest (e.g. "F#m7" → 6, "m7"). A German H is
  * read as B, so it transposes and finds chord shapes.
  */
-function splitRoot(part: string): { semitone: number; rest: string } | null {
+export function splitRoot(part: string): { semitone: number; rest: string } | null {
   const natural = part.charAt(0) === 'H' ? NATURALS.B : NATURALS[part.charAt(0).toUpperCase()];
   if (natural === undefined) return null;
   const accidental = part.charAt(1);
@@ -29,8 +29,7 @@ export function transposeChord(chord: string, halfSteps: number, useFlats: boole
     .map((part) => {
       const root = splitRoot(part);
       if (!root) return part; // e.g. "N.C." or an empty part
-      const semitone = (((root.semitone + halfSteps) % 12) + 12) % 12;
-      return names[semitone] + root.rest;
+      return names[mod12(root.semitone + halfSteps)] + root.rest;
     })
     .join('/');
 }

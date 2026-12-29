@@ -100,7 +100,7 @@ async function poll(): Promise<void> {
       wait(null);
     } catch (e) {
       // the code is used up, so asking again can't help
-      if (!isExpected(e, navigator.onLine)) reportError(e, 'account.app_sign_in');
+      reportError(e, 'account.app_sign_in');
       wait(null, describeAuthError(e) || EXPIRED);
     }
   } catch (e) {

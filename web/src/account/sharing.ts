@@ -55,6 +55,7 @@ import { findSavedTabs } from '../store/offline';
 import { getAccount, loadAuth, subscribeAccount, useAccount, type AccountState } from './account';
 import { onProFeatureUsed } from './sponsorship';
 import { createStore, useStore } from '../store/state';
+import { reportError } from '../sentry';
 
 /**
  * Sharing, like the app's PlaylistSharing and TabRepository:
@@ -70,6 +71,16 @@ import { createStore, useStore } from '../store/state';
  */
 
 export class ShareError extends Error {}
+
+/**
+ * What to throw when sharing failed with `e`: `e` itself if it already says why, else a ShareError with `message`,
+ * after reporting `e` as `what` with `tags`, since the screens don't report a ShareError.
+ */
+function shareFailure(e: unknown, what: string, message: string, tags?: Record<string, string>): ShareError {
+  if (e instanceof ShareError) return e;
+  reportError(e, what, tags);
+  return new ShareError(message);
+}
 
 /** How one of the account's playlists is shared. */
 export interface PlaylistShare {
@@ -297,9 +308,7 @@ export async function sharePlaylist(id: string): Promise<string> {
     void onProFeatureUsed();
     return shareLink(id);
   } catch (e) {
-    if (e instanceof ShareError) throw e;
-    console.warn(`Couldn't share playlist ${id}`, e);
-    throw new ShareError("Couldn't share the playlist. Check your internet connection and try again.");
+    throw shareFailure(e, 'playlist.share', "Couldn't share the playlist. Check your internet connection and try again.");
   }
 }
 
@@ -311,8 +320,7 @@ export async function stopSharing(id: string): Promise<void> {
     await updateDoc(doc(db, PLAYLISTS, id), { visibility: VISIBILITY_PRIVATE });
     await refreshShare(uid, id);
   } catch (e) {
-    console.warn(`Couldn't stop sharing playlist ${id}`, e);
-    throw new ShareError("Couldn't stop sharing the playlist. Check your internet connection and try again.");
+    throw shareFailure(e, 'playlist.unshare', "Couldn't stop sharing the playlist. Check your internet connection and try again.");
   }
 }
 
@@ -373,9 +381,7 @@ export async function invitePlaylist(id: string): Promise<string> {
     await refreshShare(uid, id);
     return inviteLink('playlist', id, secret);
   } catch (e) {
-    if (e instanceof ShareError) throw e;
-    console.warn(`Couldn't invite people to playlist ${id}`, e);
-    throw new ShareError("Couldn't create the invite. Check your internet connection and try again.");
+    throw shareFailure(e, 'playlist.invite', "Couldn't create the invite. Check your internet connection and try again.");
   }
 }
 
@@ -409,8 +415,7 @@ export async function inviteToTab(tab: Tab): Promise<string> {
     const { secret } = await createInvite(doc(db, 'tabs', tab.id), uid);
     return inviteLink('tab', tab.id, secret);
   } catch (e) {
-    console.warn(`Couldn't invite people to tab ${tab.id}`, e);
-    throw new ShareError("Couldn't create the invite. Check your internet connection and try again.");
+    throw shareFailure(e, 'tab.invite', "Couldn't create the invite. Check your internet connection and try again.", { tab_id: tab.id });
   }
 }
 

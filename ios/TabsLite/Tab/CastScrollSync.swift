@@ -1,3 +1,4 @@
+import Shared
 import SharedStubs
 import UIKit
 
@@ -11,7 +12,7 @@ final class CastScrollSyncer: NSObject {
     var blockFrames: [Int: CGRect] = [:]
     /// Called with the content position and how far through the tab (0...1) the user scrolled to
     var onScrolledTo: ((Double, Double) -> Void)?
-    private let follower = CastScrollFollower()
+    private let follower = Shared.CastScrollFollower()
     private var displayLink: CADisplayLink?
     /// The TV's position last given to the follower, to give it each new one once
     private var lastTvPosition: Double?
@@ -24,7 +25,7 @@ final class CastScrollSyncer: NSObject {
     private static let followTimeConstant = 0.08
 
     /// Follows `remote` while it shows `tabId`, this screen's, and stops otherwise
-    func update(remote: TabRemoteUiState?, tabId: String?) {
+    func update(remote: SharedStubs.TabRemoteUiState?, tabId: String?) {
         guard let remote, remote.scrollsWith(tabId: tabId) else {
             stop()
             return
@@ -50,14 +51,14 @@ final class CastScrollSyncer: NSObject {
 
     @objc private func step(_ link: CADisplayLink) {
         guard let driver, let scrollView = driver.scrollView else { return }
-        let nowMs = link.timestamp * 1000
+        let nowMs = Int64(link.timestamp * 1000)
         // the line the two screens line up at: the top of what's visible, under the bars and pinned chords
         let line = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         let position = ContentPosition.at(y: line, blockFrames: blockFrames)
 
         if driver.userIsScrolling || driver.isAnimatingPage {
             if let position {
-                follower.onUserScrolled(position, nowMs: nowMs)
+                follower.onUserScrolled(position: Float(position), nowMs: nowMs)
                 onScrolledTo?(position, progress(scrollView))
             }
             userScrolled = true
@@ -65,16 +66,16 @@ final class CastScrollSyncer: NSObject {
         }
         if userScrolled, let position {
             // where it came to rest, in case the last one sent was dropped as too soon after another
-            follower.onUserScrolled(position, nowMs: nowMs)
+            follower.onUserScrolled(position: Float(position), nowMs: nowMs)
             onScrolledTo?(position, progress(scrollView))
         }
         userScrolled = false
 
         if let tv = pendingTv {
             pendingTv = nil
-            follower.onTvPosition(tv.position, nowMs: nowMs, autoscrolling: tv.autoscrolling)
+            follower.onTvPosition(position: Float(tv.position), nowMs: nowMs, autoscrolling: tv.autoscrolling)
         }
-        guard let target = follower.target(nowMs: nowMs), let targetY = ContentPosition.y(of: target, blockFrames: blockFrames) else { return }
+        guard let target = follower.target(nowMs: nowMs)?.doubleValue, let targetY = ContentPosition.y(of: target, blockFrames: blockFrames) else { return }
         let maxY = max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height, -scrollView.adjustedContentInset.top)
         let wanted = min(max(targetY - scrollView.adjustedContentInset.top, -scrollView.adjustedContentInset.top), maxY)
         let gap = wanted - scrollView.contentOffset.y

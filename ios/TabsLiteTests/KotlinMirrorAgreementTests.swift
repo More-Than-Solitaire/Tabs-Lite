@@ -135,59 +135,6 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         XCTAssertEqual(SharedStubs.ChordCalibrationUiState().minChordChanges, Int(Shared.ChordCalibrationRecording.companion.MIN_CHORD_CHANGES))
     }
 
-    func testPinnedChordLayoutIsKotlins() {
-        let kotlin = Shared.TabPageLayout.shared
-        for (width, height) in [(852.0, 393.0), (393.0, 852.0), (800.0, 800.0), (1194.0, 834.0)] {
-            XCTAssertEqual(SharedStubs.TabPageLayout.isLandscape(width: width, height: height), kotlin.isLandscape(widthDp: Float(width), heightDp: Float(height)))
-            XCTAssertEqual(SharedStubs.TabPageLayout.chordsInRail(width: width, height: height), kotlin.chordsInRail(widthDp: Float(width), heightDp: Float(height)))
-            let smallest = min(width, height)
-            XCTAssertEqual(SharedStubs.TabPageLayout.maxChordRailColumns(smallestWidth: smallest), Int(kotlin.maxChordRailColumns(smallestScreenWidthDp: Float(smallest))))
-        }
-        for height in [600, 700, 900] {
-            XCTAssertEqual(
-                SharedStubs.TabPageLayout.chordRailColumns(maxColumns: 2, oneColumnHeight: height, availableHeight: 700),
-                Int(kotlin.chordRailColumns(maxColumns: 2, oneColumnHeight: Int32(height), availableHeight: 700))
-            )
-        }
-        for width in [0.0, 100, 259, 260, 500] {
-            for count in [0, 2, 10] {
-                XCTAssertEqual(
-                    SharedStubs.TabPageLayout.widestChordRail(availableWidth: width, chordWidth: 56, gap: 12, chordCount: count),
-                    Int(kotlin.widestChordRail(availableWidth: Float(width), chordWidth: 56, gap: 12, chordCount: Int32(count))),
-                    "\(width) \(count)"
-                )
-            }
-        }
-        for distance in [-500.0, -60, -50, -40, 0, 40, 50, 60, 500] {
-            XCTAssertEqual(
-                SharedStubs.TabPageLayout.draggedChordRailColumns(startColumns: 2, distance: distance, columnWidth: 100, widest: 4),
-                Int(kotlin.draggedChordRailColumns(startColumns: 2, distance: Float(distance), columnWidth: 100, widest: 4)),
-                "\(distance)"
-            )
-            XCTAssertEqual(
-                SharedStubs.TabPageLayout.draggedPinnedChordRows(startRows: 2, distance: distance, rowHeight: 100, tallest: 3),
-                Int(kotlin.draggedPinnedChordRows(startRows: 2, distance: Float(distance), rowHeight: 100, tallest: 3)),
-                "\(distance)"
-            )
-        }
-        for count in [0, 1, 5, 7] {
-            for height in [0.0, 100, 211, 212, 500] {
-                XCTAssertEqual(
-                    SharedStubs.TabPageLayout.tallestPinnedChords(availableHeight: height, rowHeight: 100, gap: 12, chordCount: count),
-                    Int(kotlin.tallestPinnedChords(availableHeight: Float(height), rowHeight: 100, gap: 12, chordCount: Int32(count))),
-                    "\(height) \(count)"
-                )
-            }
-            for rows in 0...4 {
-                XCTAssertEqual(
-                    SharedStubs.TabPageLayout.pinnedChordsPerRow(rows: rows, chordCount: count),
-                    Int(kotlin.pinnedChordsPerRow(rows: Int32(rows), chordCount: Int32(count))),
-                    "\(rows) \(count)"
-                )
-            }
-        }
-    }
-
     func testTheChordAtATapIsKotlins() {
         let places = [(1, 0), (1, 9), (3, 4)]
         let kotlin = Shared.ChordSequence(
@@ -231,36 +178,6 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         for steps in [-12, -5, 0, 7, 12, 24] {
             let other = kotlin.doCopy(transpose: Int32(steps), key: "B", chords: [], harderChords: [], capo: 0)
             XCTAssertEqual(SharedStubs.KeyChoice(kotlin).isSameKey(as: SharedStubs.KeyChoice(other)), kotlin.isSameKeyAs(other: other), "\(steps)")
-        }
-    }
-
-    func testCastScrollFollowingIsKotlins() {
-        let kotlin = Shared.CastScrollFollower(graceMs: 1_000, caughtUpBlocks: 0.5, maxGuessMs: 400)
-        let swift = SharedStubs.CastScrollFollower(graceMs: 1_000, caughtUpBlocks: 0.5, maxGuessMs: 400)
-        // the TV autoscrolls, jumps, the user scrolls, the TV lags then catches up, and stops
-        let tv: [(position: Double, ms: Int, autoscrolling: Bool)] = [
-            (1, 0, true), (1.1, 100, true), (1.21, 210, true), (5, 300, true), (5.1, 400, true),
-        ]
-        func check(_ ms: Int, _ step: String) {
-            let expected = kotlin.target(nowMs: Int64(ms)).map { Double($0.floatValue) }
-            let actual = swift.target(nowMs: Double(ms))
-            XCTAssertEqual(actual == nil, expected == nil, step)
-            if let expected, let actual { XCTAssertEqual(actual, expected, accuracy: 0.001, step) }
-            XCTAssertEqual(swift.leading, kotlin.leading, step)
-        }
-        for update in tv {
-            kotlin.onTvPosition(position: Float(update.position), nowMs: Int64(update.ms), autoscrolling: update.autoscrolling)
-            swift.onTvPosition(update.position, nowMs: Double(update.ms), autoscrolling: update.autoscrolling)
-            check(update.ms + 50, "tv \(update.position)")
-            check(update.ms + 900, "tv \(update.position), later")
-        }
-        kotlin.onUserScrolled(position: 9, nowMs: 500)
-        swift.onUserScrolled(9, nowMs: 500)
-        check(500, "user")
-        for (position, ms) in [(5.2, 550), (9.1, 700), (9.2, 800)] {
-            kotlin.onTvPosition(position: Float(position), nowMs: Int64(ms), autoscrolling: false)
-            swift.onTvPosition(position, nowMs: Double(ms), autoscrolling: false)
-            check(ms, "after the user, \(position)")
         }
     }
 

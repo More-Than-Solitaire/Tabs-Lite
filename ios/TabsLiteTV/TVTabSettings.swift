@@ -126,15 +126,15 @@ struct TVTabSettings: View {
                 // major chords are always kept
                 ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
                     Toggle(simplify.notation.display("C" + quality.suffix), isOn: Binding(
-                        get: { simplify.customization.keeps(quality, level: simplify.level) },
+                        get: { simplify.kept.contains(quality) },
                         set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
                     ))
                 }
-                Toggle(isOn: Binding(get: { simplify.customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) {
+                Toggle(isOn: Binding(get: { simplify.keepsBass }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) {
                     Text(L.styled("simplify_keep_bass"))
                 }
                 Toggle(L.s("simplify_keep_repeats"), isOn: Binding(
-                    get: { simplify.customization.keepsRepeats(level: simplify.level) },
+                    get: { simplify.keepsRepeats },
                     set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }
                 ))
             }
