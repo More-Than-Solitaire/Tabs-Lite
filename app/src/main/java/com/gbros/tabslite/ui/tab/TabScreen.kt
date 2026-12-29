@@ -86,7 +86,6 @@ import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.utilities.noFocusRing
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
-import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.savedStateHandleIfKept
@@ -225,19 +224,7 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOffScreen():
     if (leavesTab()) slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(SLIDE_MS)) else null
 
 /** Registers the tab screen, for both tabs opened by ID ([TabRoute]) and playlist entries ([PlaylistEntryRoute]) */
-fun NavGraphBuilder.tabScreen(
-    onNavigateBack: () -> Unit,
-    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
-    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onOpenAsPlaylistEntry: (entryId: Int, place: TabPlace) -> Unit,
-    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
-    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
-    onNavigateToEditOwnTab: (songId: String, tabId: String) -> Unit,
-    onNavigateToDraft: (DraftSummary) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    onNavigateToSignIn: () -> Unit,
-) {
+fun NavGraphBuilder.tabScreen(navigation: TabNavigation) {
     composable<TabRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN }),
     ) { backStackEntry ->
@@ -250,17 +237,7 @@ fun NavGraphBuilder.tabScreen(
             invite = SharingRules.inviteToJoin(route.invite, accountsAvailable),
             source = UsageMetrics.TabSource.fromValue(route.source),
             lifecycleOwner = backStackEntry,
-            onNavigateBack = onNavigateBack,
-            onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
-            onNavigateToTabVersionById = onNavigateToTabVersionById,
-            onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
-            onOpenAsPlaylistEntry = onOpenAsPlaylistEntry,
-            onNavigateToNewVersion = onNavigateToNewVersion,
-            onNavigateToSuggestFix = onNavigateToSuggestFix,
-            onNavigateToEditOwnTab = onNavigateToEditOwnTab,
-            onNavigateToDraft = onNavigateToDraft,
-            onNavigateToAccount = onNavigateToAccount,
-            onNavigateToSignIn = onNavigateToSignIn,
+            navigation = navigation,
         )
     }
 
@@ -272,34 +249,16 @@ fun NavGraphBuilder.tabScreen(
             source = UsageMetrics.TabSource.fromValue(route.source),
             place = route.place,
             lifecycleOwner = backStackEntry,
-            onNavigateBack = onNavigateBack,
-            onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
-            onNavigateToTabVersionById = onNavigateToTabVersionById,
-            onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
-            onOpenAsPlaylistEntry = onOpenAsPlaylistEntry,
-            onNavigateToNewVersion = onNavigateToNewVersion,
-            onNavigateToSuggestFix = onNavigateToSuggestFix,
-            onNavigateToEditOwnTab = onNavigateToEditOwnTab,
-            onNavigateToDraft = onNavigateToDraft,
-            onNavigateToAccount = onNavigateToAccount,
-            onNavigateToSignIn = onNavigateToSignIn,
+            navigation = navigation,
         )
     }
 }
 
 /**
  * The tab screen as the pane beside a list of songs on a wide window ([TabListDetail]); moving through a playlist
- * or picking another version changes the tab in the pane, so the list stays.
+ * or picking another version changes the tab in the pane, so the list stays. Everything else goes by [navigation].
  */
-fun tabPane(
-    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
-    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
-    onNavigateToEditOwnTab: (songId: String, tabId: String) -> Unit,
-    onNavigateToDraft: (DraftSummary) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    onNavigateToSignIn: () -> Unit,
-) = TabPane { target, controls ->
+fun tabPane(navigation: TabNavigation) = TabPane { target, controls ->
     TabDestination(
         tabId = (target as? TabTarget.Tab)?.tabId,
         entryId = (target as? TabTarget.PlaylistEntry)?.entryId,
@@ -309,21 +268,16 @@ fun tabPane(
         },
         place = (target as? TabTarget.PlaylistEntry)?.place ?: TabPlace(),
         lifecycleOwner = LocalLifecycleOwner.current,
-        onNavigateBack = controls.onClose,
-        onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
-        onNavigateToTabVersionById = { id, source -> controls.onOpen(TabTarget.Tab(id, source)) },
-        onNavigateToPlaylistEntry = {
-            controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION))
+        navigation = remember(navigation, controls.onClose, controls.onOpen) {
+            navigation.copy(
+                onBack = controls.onClose,
+                toTab = { id, source -> controls.onOpen(TabTarget.Tab(id, source)) },
+                toPlaylistEntry = { controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION)) },
+                asPlaylistEntry = { entryId, place ->
+                    controls.onOpen(TabTarget.PlaylistEntry(entryId, UsageMetrics.TabSource.ADDED_TO_PLAYLIST, place))
+                },
+            )
         },
-        onOpenAsPlaylistEntry = { entryId, place ->
-            controls.onOpen(TabTarget.PlaylistEntry(entryId, UsageMetrics.TabSource.ADDED_TO_PLAYLIST, place))
-        },
-        onNavigateToNewVersion = onNavigateToNewVersion,
-        onNavigateToSuggestFix = onNavigateToSuggestFix,
-        onNavigateToEditOwnTab = onNavigateToEditOwnTab,
-        onNavigateToDraft = onNavigateToDraft,
-        onNavigateToAccount = onNavigateToAccount,
-        onNavigateToSignIn = onNavigateToSignIn,
         navigationIcon = controls.onToggleList?.let { onToggleList ->
             { ToggleListButton(listShown = controls.listShown, onClick = onToggleList) }
         },
@@ -353,17 +307,7 @@ private fun TabDestination(
     source: UsageMetrics.TabSource? = null,
     place: TabPlace = TabPlace(),
     lifecycleOwner: LifecycleOwner,
-    onNavigateBack: () -> Unit,
-    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
-    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onOpenAsPlaylistEntry: (entryId: Int, place: TabPlace) -> Unit,
-    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
-    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
-    onNavigateToEditOwnTab: (songId: String, tabId: String) -> Unit,
-    onNavigateToDraft: (DraftSummary) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    onNavigateToSignIn: () -> Unit,
+    navigation: TabNavigation,
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -415,7 +359,7 @@ private fun TabDestination(
         val added = state.openPlaylistEntry ?: return@LaunchedEffect
         viewModel.onPlaylistEntryOpened()
         if (!isTv && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) {
-            onOpenAsPlaylistEntry(added, placeKeeper.place.copy(autoscrolling = !state.autoscroll.paused))
+            navigation.asPlaylistEntry(added, placeKeeper.place.copy(autoscrolling = !state.autoscroll.paused))
         }
     }
     // on a TV, a phone can control it (Cast)
@@ -439,14 +383,6 @@ private fun TabDestination(
         stopListening = viewModel::stopListening,
     )
 
-    fun navigateToEntry(id: Int?) {
-        // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
-        // which would otherwise pop the just-added entry
-        if (id != null && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) {
-            onNavigateToPlaylistEntry(id)
-        }
-    }
-
     // the share dialog of a private tab
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     // the sheet to join a private tab opened from an invite link, which the user can close and reopen
@@ -467,24 +403,13 @@ private fun TabDestination(
     val castConnecting = remote?.connecting == true
     LaunchedEffect(castConnecting) { if (castConnecting) remoteExpanded = true }
     LaunchedEffect(remoteExpanded, remote != null) { if (remote != null) app.cast.remoteExpanded = remoteExpanded }
-    val playlist by rememberUpdatedState(state.playlist)
-    val navigation = remember(
-        lifecycleOwner, onNavigateBack, onNavigateToTabVersionById, onNavigateToArtistIdSongList, onNavigateToPlaylistEntry,
-        onNavigateToSignIn, onNavigateToAccount, onNavigateToNewVersion, onNavigateToSuggestFix, onNavigateToEditOwnTab,
-        onNavigateToDraft,
-    ) {
-        TabNavigation(
-            onBack = onNavigateBack,
-            toVersion = { onNavigateToTabVersionById(it, UsageMetrics.TabSource.VERSION) },
-            toArtist = onNavigateToArtistIdSongList,
-            toNextSong = { navigateToEntry(playlist?.nextEntryId) },
-            toPreviousSong = { navigateToEntry(playlist?.previousEntryId) },
-            toSignIn = onNavigateToSignIn,
-            toAccount = onNavigateToAccount,
-            toNewVersion = onNavigateToNewVersion,
-            toSuggestFix = onNavigateToSuggestFix,
-            toEditOwn = onNavigateToEditOwnTab,
-            toDraft = onNavigateToDraft,
+    val screenNavigation = remember(navigation, lifecycleOwner) {
+        navigation.copy(
+            toPlaylistEntry = {
+                // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
+                // which would otherwise pop the just-added entry
+                if (lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) navigation.toPlaylistEntry(it)
+            },
         )
     }
     val actions = remember(viewModel, invite) {
@@ -496,12 +421,12 @@ private fun TabDestination(
     CompositionLocalProvider(LocalTabTakesBarRoom provides (state.immersiveMode == ImmersiveMode.Always)) {
         // opaque, as it slides away over the screen Back returns to
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            CompositionLocalProvider(LocalUriHandler provides rememberTabUriHandler(onNavigateToTabVersionById)) {
+            CompositionLocalProvider(LocalUriHandler provides rememberTabUriHandler(navigation.toTab)) {
                 TabScreen(
                     state = state,
-                    navigation = navigation,
+                    navigation = screenNavigation,
                     actions = actions,
-                    chordActions = remember(viewModel, onNavigateToAccount) { viewModel.chordActions(onNavigateToAccount) },
+                    chordActions = remember(viewModel, navigation) { viewModel.chordActions(navigation.toAccount) },
                     autoscrollActions = remember(viewModel) { viewModel.autoscrollActions() },
                     ownTabActions = remember(viewModel) { viewModel.ownTabActions() },
                     scrollState = tabScrollState,
@@ -524,7 +449,7 @@ private fun TabDestination(
                     },
                     expanded = remoteExpanded,
                     onExpandedChange = { remoteExpanded = it },
-                    navigation = navigation,
+                    navigation = screenNavigation,
                     tabActions = actions,
                 )
             }
@@ -536,7 +461,7 @@ private fun TabDestination(
             id = tabId,
             secret = invite,
             onJoined = viewModel::onAccessChanged,
-            onNavigateToSignIn = onNavigateToSignIn,
+            onNavigateToSignIn = navigation.toSignIn,
             visible = showJoinSheet,
             onDismiss = { showJoinSheet = false },
         )
@@ -549,7 +474,7 @@ private fun TabDestination(
             title = sharedTab.songName,
             onDismiss = { showShareDialog = false },
             onLeft = viewModel::onAccessChanged,
-            onNavigateToAccount = onNavigateToAccount,
+            onNavigateToAccount = navigation.toAccount,
         )
     }
 }

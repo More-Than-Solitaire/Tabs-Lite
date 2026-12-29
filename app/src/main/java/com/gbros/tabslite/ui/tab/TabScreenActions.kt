@@ -11,22 +11,24 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
+import com.gbros.tabslite.ui.common.TabPlace
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.UsageMetrics
 
-/** Where the tab screen can go */
-class TabNavigation(
+/** Where the tab screen can go, built in `RootNavHost.kt`; a tab beside a list ([tabPane]) opens other tabs in its place */
+data class TabNavigation(
     /** Closes the tab */
     val onBack: () -> Unit = {},
-    /** Another version of the song */
-    val toVersion: (tabId: String) -> Unit = {},
+    /** Another tab in place of this one; the source is for usage metrics */
+    val toTab: (tabId: String, source: UsageMetrics.TabSource) -> Unit = { _, _ -> },
+    /** Another song in the playlist the tab was opened from */
+    val toPlaylistEntry: (entryId: Int) -> Unit = {},
+    /** This tab as the playlist entry it was just added as, still at this place */
+    val asPlaylistEntry: (entryId: Int, place: TabPlace) -> Unit = { _, _ -> },
     /** The artist's songs */
     val toArtist: (artistId: String, artistName: String) -> Unit = { _, _ -> },
-    /** The next song in the playlist the tab was opened from */
-    val toNextSong: () -> Unit = {},
-    /** The previous song in the playlist the tab was opened from */
-    val toPreviousSong: () -> Unit = {},
     /** Signing in, to rate the tab or write a note */
     val toSignIn: () -> Unit = {},
     /** The account screen, to get Pro */
@@ -39,7 +41,20 @@ class TabNavigation(
     val toEditOwn: (songId: String, tabId: String) -> Unit = { _, _ -> },
     /** The editor for one of the user's drafts */
     val toDraft: (DraftSummary) -> Unit = {},
-)
+) {
+    /** Another version of the song */
+    val toVersion: (tabId: String) -> Unit = { toTab(it, UsageMetrics.TabSource.VERSION) }
+
+    /** The next song in [playlist], if there is one */
+    fun toNextSong(playlist: TabPlaylistUiState) {
+        playlist.nextEntryId?.let(toPlaylistEntry)
+    }
+
+    /** The previous song in [playlist], if there is one */
+    fun toPreviousSong(playlist: TabPlaylistUiState) {
+        playlist.previousEntryId?.let(toPlaylistEntry)
+    }
+}
 
 /** What the tab screen does with the tab as a whole, and with the user's messages */
 class TabActions(

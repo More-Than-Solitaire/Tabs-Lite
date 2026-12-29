@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gbros.tabslite.ui.tab.TabNavigation
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.LocalIsTv
 import androidx.navigation.compose.DefaultNavTransitions
@@ -184,18 +185,23 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
-    // on a wide window, the lists of songs show the tab picked beside them
-    val tabPane = remember(navController, accounts) {
-        tabPane(
-            onNavigateToArtistIdSongList = navController::navigateToArtistSongs,
-            onNavigateToNewVersion = navigateToNewVersion,
-            onNavigateToSuggestFix = navigateToSuggestFix,
-            onNavigateToEditOwnTab = navigateToEditOwnTab,
-            onNavigateToDraft = navigateToDraft,
-            onNavigateToAccount = navigateToAccount,
-            onNavigateToSignIn = navigateToSignIn,
+    val tabNavigation = remember(navController, accounts) {
+        TabNavigation(
+            onBack = { navController.popBackStack() },
+            toTab = navController::swapToTab,
+            toPlaylistEntry = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST_NAVIGATION) },
+            asPlaylistEntry = navController::swapToPlaylistEntry,
+            toArtist = navController::navigateToArtistSongs,
+            toSignIn = navigateToSignIn,
+            toAccount = navigateToAccount,
+            toNewVersion = navigateToNewVersion,
+            toSuggestFix = navigateToSuggestFix,
+            toEditOwn = navigateToEditOwnTab,
+            toDraft = navigateToDraft,
         )
     }
+    // on a wide window, the lists of songs show the tab picked beside them
+    val tabPane = remember(tabNavigation) { tabPane(tabNavigation) }
 
     // Ctrl+F on a screen without a search bar (whose own handler comes first) opens one over it, which loses
     // nothing written there
@@ -278,19 +284,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToAccount = navigateToAccount
         )
 
-        tabScreen(
-            onNavigateBack = navController::popBackStack,
-            onNavigateToArtistIdSongList = navController::navigateToArtistSongs,
-            onNavigateToTabVersionById = navController::swapToTab,
-            onNavigateToPlaylistEntry = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST_NAVIGATION) },
-            onOpenAsPlaylistEntry = navController::swapToPlaylistEntry,
-            onNavigateToNewVersion = navigateToNewVersion,
-            onNavigateToSuggestFix = navigateToSuggestFix,
-            onNavigateToEditOwnTab = navigateToEditOwnTab,
-            onNavigateToDraft = navigateToDraft,
-            onNavigateToAccount = navigateToAccount,
-            onNavigateToSignIn = navigateToSignIn,
-        )
+        tabScreen(tabNavigation)
 
         playlistScreen(
             onNavigateToTabByPlaylistEntryId = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST) },

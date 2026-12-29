@@ -140,8 +140,8 @@ internal fun TabKeys(
                 TabShortcut.TransposeDown -> if (state.showsChords) chordActions.onTransposeDown() else return@handleShortcut false
                 // a held key repeats; toggling on every repeat would flicker autoscroll on and off
                 TabShortcut.ToggleAutoscroll -> if (event.nativeKeyEvent.repeatCount == 0) onToggleAutoscroll()
-                TabShortcut.NextInPlaylist -> if (playlist?.nextEntryId != null) navigation.toNextSong() else return@handleShortcut false
-                TabShortcut.PreviousInPlaylist -> if (playlist?.previousEntryId != null) navigation.toPreviousSong() else return@handleShortcut false
+                TabShortcut.NextInPlaylist -> if (playlist?.nextEntryId != null) navigation.toNextSong(playlist) else return@handleShortcut false
+                TabShortcut.PreviousInPlaylist -> if (playlist?.previousEntryId != null) navigation.toPreviousSong(playlist) else return@handleShortcut false
             }
             true
         }

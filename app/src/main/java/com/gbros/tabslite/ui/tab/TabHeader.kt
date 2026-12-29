@@ -277,8 +277,8 @@ internal fun PlaylistNavigation(playlist: TabPlaylistUiState, navigation: TabNav
         title = playlist.title,
         nextSongButtonEnabled = playlist.nextEntryId != null,
         previousSongButtonEnabled = playlist.previousEntryId != null,
-        onNextSongClick = navigation.toNextSong,
-        onPreviousSongClick = navigation.toPreviousSong,
+        onNextSongClick = { navigation.toNextSong(playlist) },
+        onPreviousSongClick = { navigation.toPreviousSong(playlist) },
     )
 }
 
