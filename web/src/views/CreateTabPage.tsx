@@ -1,4 +1,3 @@
-import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
@@ -16,17 +15,10 @@ import {
   DEFAULT_TAB_KIND,
   hasTunings,
   DIFFICULTIES,
-  DIFFICULTY_TEXT,
   MAX_CAPO,
-  MAX_DESCRIPTION_LENGTH,
-  MAX_SUMMARY_LENGTH,
-  isTabsKind,
   kindLabel,
   kindOfType,
   kindType,
-  NEW_TAB_KINDS,
-  NO_TUNING,
-  PROBLEM_TEXT,
   staffStrings,
   submitProblems,
   tuningFits,
@@ -42,7 +34,7 @@ import {
 import { addedStaff, changeStaffStrings, closeFretPad, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { isTouchScreen } from './links';
 import { afterTyping, isKeyboardTyping, type FretPadDisplay } from '../model/fretPadDisplay';
-import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
+import { NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { changedSinceDraft, draftKey, isDraftFor, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
 import {
@@ -61,28 +53,21 @@ import { deleteSavedDraft, keepWorkingDraft, saveAnotherDraft, savedDraft, saveD
 import { askToConfirm } from './components/ConfirmDialog';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
-import { Icon } from './components/Icon';
-import { InstrumentTuningPicker } from './components/InstrumentTuningPicker';
 import { Modal } from './components/Modal';
 import { SignInLink } from './components/SignInLink';
 import { inThisPlace } from './text';
-import { SignInToSubmit } from './components/SignInToSubmit';
-import { TermsNotice } from './components/TermsNotice';
 import { showSnackbar } from './components/Snackbar';
+import { REPLACES_EARLIER_FIX, ReviewTabDialog, type Mode, type Submission } from './components/ReviewTabDialog';
+import { StaffTuningDialog } from './components/StaffTuningDialog';
+import { capoText, DetailChip, DetailDialog, toCapo, type Detail, type Details } from './components/TabDetails';
+import { SongDialogContent, type ImportedSong } from './components/TabSongDialog';
+import { FixSubmittedDialog, TabCreatedDialog } from './components/TabSubmittedDialogs';
 import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../model/shortcuts';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
-import { createTabUrl, DRAFTS_PATH, songUrl, tabUrl } from './routes';
-import { SongPicker } from './SongPicker';
+import { createTabUrl, DRAFTS_PATH, tabUrl } from './routes';
 import { capitalize } from './text';
-
-/**
- * What the page is for: a tab of a song picked in the editor (`new`), another version of a song,
- * which can start from an existing tab's content (`version`), a fix to someone's tab (`fix`), or
- * changes to your own private or pending tab (`edit`). A fix and an edit start from the tab as it is.
- */
-type Mode = 'new' | 'version' | 'fix' | 'edit';
 
 const MODE_TEXT: Record<Mode, { title: string; failed: string }> = {
   new: { title: 'Create tab', failed: 'Couldn’t create tab.' },
@@ -90,12 +75,6 @@ const MODE_TEXT: Record<Mode, { title: string; failed: string }> = {
   fix: { title: 'Suggest a fix', failed: 'Couldn’t submit your fix.' },
   edit: { title: 'Edit tab', failed: 'Couldn’t save your changes.' },
 };
-
-/** Shown when submitting a fix replaces another the user suggested */
-const REPLACES_EARLIER_FIX = 'You already suggested another fix to this tab. Submitting this one replaces it.';
-
-/** A detail of the tab that opens in a dialog of its own, from its chip above the editor (the app's `TabDetail`) */
-type Detail = 'song' | 'summary' | 'type' | 'difficulty' | 'tuning' | 'capo' | 'description';
 
 /** Where to go to fix a problem: a detail's dialog, or the editor itself (null) */
 const PROBLEM_DETAIL: Record<SubmitProblem, Detail | null> = {
@@ -122,22 +101,7 @@ interface FileImport {
   song: TabFileSong | null;
 }
 
-/** The song an imported file names, for the song picker; `revision` goes up with each import */
-interface ImportedSong {
-  song: TabFileSong;
-  revision: number;
-}
-
-type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string; published: boolean };
-
-/** Everything about a tab but its content, which the editor holds */
-type Details = Omit<NewTabFields, 'content'>;
-
 const toDifficulty = (value: string): Difficulty | '' => ((DIFFICULTIES as readonly string[]).includes(value) ? (value as Difficulty) : '');
-
-const toCapo = (capo: number) => Math.min(MAX_CAPO, Math.max(0, Math.trunc(capo)));
-
-const capoText = (capo: number) => (capo === 0 ? 'none' : String(capo));
 
 /**
  * Write a new tab, for `songId` or a song picked in the editor (the song picker starts with
@@ -1065,7 +1029,7 @@ export function CreateTabPage({
       )}
 
       {showReview && (
-        <ReviewDialog
+        <ReviewTabDialog
           mode={mode}
           song={song}
           songIsNew={picked.kind === 'new'}
@@ -1136,530 +1100,4 @@ function reviewHint(mode: Mode, ownTab: Tab | null, publishes: boolean): string 
     case 'version':
       return 'It will be added to your Favorites so you can find it.';
   }
-}
-
-/** A chip for a detail of the tab, marked once the user has tried to submit without it */
-function DetailChip({ needsAttention = false, onClick, children }: { needsAttention?: boolean; onClick: () => void; children: ComponentChildren }) {
-  return (
-    <button type="button" class={`detail-chip${needsAttention ? ' needs-attention' : ''}`} onClick={onClick}>
-      {needsAttention && <span aria-hidden="true">⚠ </span>}
-      {children}
-    </button>
-  );
-}
-
-const DETAIL_TEXT: Record<Exclude<Detail, 'song'>, { title: string; hint: string }> = {
-  type: { title: 'Type', hint: 'Chords above the lyrics, or tablature. For tablature, also pick the instrument it’s for.' },
-  difficulty: { title: 'Difficulty', hint: 'How hard this version is to play, so players can find one at their level.' },
-  tuning: { title: 'Tuning', hint: 'How the strings are tuned for this version, from the lowest string to the highest.' },
-  capo: { title: 'Capo', hint: 'The fret the capo goes on. Write the chord shapes you play with the capo on.' },
-  description: { title: 'Description', hint: 'What makes this version different than other versions of this song?' },
-  summary: { title: 'What did you change?', hint: 'Optional. Helps moderators review your fix.' },
-};
-
-/** The dialog for changing one detail of the tab (the app's `TabDetailSheet`) */
-function DetailDialog({
-  detail,
-  details,
-  tabKind,
-  tunings: typeTunings,
-  onTabKind,
-  summary,
-  onDetailsChange,
-  onSummaryChange,
-  onTuning,
-  onClose,
-}: {
-  detail: Exclude<Detail, 'song'>;
-  details: Details;
-  tabKind: NewTabKind;
-  /** The tunings the tab's type can have */
-  tunings: { value: string; label: string }[];
-  /** `done` once the choice is complete: picking Tabs still needs an instrument */
-  onTabKind: (kind: NewTabKind, done: boolean) => void;
-  summary: string;
-  onDetailsChange: (change: Partial<Details>) => void;
-  onSummaryChange: (summary: string) => void;
-  onTuning: (tuning: string) => void;
-  onClose: () => void;
-}) {
-  const { title, hint } = DETAIL_TEXT[detail];
-  const { tuning, capo } = details;
-  const [showDifficulties, setShowDifficulties] = useState(false);
-  // a tuning the list doesn't have (from an existing tab) stays selectable
-  const tunings = !tuning || typeTunings.some((t) => t.value === tuning) ? typeTunings : [...typeTunings, { value: tuning, label: tuningLabel(tuning) }];
-  const done = (
-    <div class="actions">
-      <button type="button" class="primary" onClick={onClose}>
-        Done
-      </button>
-    </div>
-  );
-  return (
-    <Modal title={title} onClose={onClose}>
-      <div class="detail-hint">
-        <p class="hint">{hint}</p>
-        {detail === 'difficulty' && (
-          <button
-            type="button"
-            class="icon-button"
-            title="What the levels mean"
-            aria-label="What the levels mean"
-            aria-expanded={showDifficulties}
-            onClick={() => setShowDifficulties((show) => !show)}
-          >
-            <Icon name="info" />
-          </button>
-        )}
-      </div>
-      {detail === 'type' && (
-        <>
-          <Choices
-            options={[
-              { value: 'chords', label: 'Chords' },
-              { value: 'tabs', label: 'Tabs' },
-            ]}
-            selected={isTabsKind(tabKind) ? 'tabs' : 'chords'}
-            onSelect={(choice) => {
-              if (choice === 'chords') onTabKind('chords', true);
-              else if (!isTabsKind(tabKind)) onTabKind('guitarTabs', false);
-            }}
-          />
-          {isTabsKind(tabKind) && (
-            <div class="sub-choices">
-              <h3>Instrument</h3>
-              <TablatureInstrumentPicker kind={tabKind} type={kindType(tabKind)} tuning={tuning} onKind={(kind) => onTabKind(kind, false)} onTuning={(t) => onDetailsChange({ tuning: t })} />
-              {done}
-            </div>
-          )}
-        </>
-      )}
-      {detail === 'difficulty' && (
-        <Choices
-          options={DIFFICULTIES.map((d) => ({ value: d, label: capitalize(d), supporting: showDifficulties ? DIFFICULTY_TEXT[d] : undefined }))}
-          selected={details.difficulty}
-          onSelect={(difficulty) => {
-            onDetailsChange({ difficulty: difficulty as Difficulty });
-            onClose();
-          }}
-        />
-      )}
-      {detail === 'tuning' && (
-        <Choices options={tunings.map((t) => ({ value: t.value, label: t.label, supporting: t.label === t.value ? undefined : t.value }))} selected={tuning} onSelect={onTuning} />
-      )}
-      {detail === 'capo' && (
-        <>
-          <div class="capo-stepper">
-            <button type="button" aria-label="Lower the capo" disabled={capo <= 0} onClick={() => onDetailsChange({ capo: toCapo(capo - 1) })}>
-              −
-            </button>
-            <output aria-live="polite">{capo === 0 ? 'No capo' : `Fret ${capo}`}</output>
-            <button type="button" aria-label="Raise the capo" disabled={capo >= MAX_CAPO} onClick={() => onDetailsChange({ capo: toCapo(capo + 1) })}>
-              +
-            </button>
-          </div>
-          {done}
-        </>
-      )}
-      {detail === 'description' && (
-        <>
-          <textarea
-            class="detail-text"
-            rows={5}
-            value={details.versionDescription}
-            maxLength={MAX_DESCRIPTION_LENGTH}
-            aria-label="Description"
-            autoFocus
-            onInput={(e) => onDetailsChange({ versionDescription: e.currentTarget.value })}
-          />
-          {done}
-        </>
-      )}
-      {detail === 'summary' && (
-        <>
-          <textarea
-            class="detail-text"
-            rows={3}
-            value={summary}
-            maxLength={MAX_SUMMARY_LENGTH}
-            aria-label="What did you change?"
-            autoFocus
-            onInput={(e) => onSummaryChange(e.currentTarget.value)}
-          />
-          {done}
-        </>
-      )}
-    </Modal>
-  );
-}
-
-/** Picks the instrument and tuning tablature is for, as chords' are picked (the app's `TablatureInstrumentPicker`) */
-function TablatureInstrumentPicker({
-  kind,
-  type,
-  tuning,
-  onKind,
-  onTuning,
-}: {
-  /** Null if only the tuning can be picked */
-  kind: NewTabKind | null;
-  /** The type whose tunings to pick from */
-  type: string;
-  tuning: string;
-  onKind: (kind: NewTabKind) => void;
-  onTuning: (tuning: string) => void;
-}) {
-  return (
-    <div class="chord-instrument-picker">
-      <InstrumentTuningPicker
-        instruments={kind ? NEW_TAB_KINDS.filter((k) => isTabsKind(k.value)).map((k) => ({ value: k.value, label: k.instrument })) : []}
-        instrument={kind ?? DEFAULT_TAB_KIND}
-        onInstrument={onKind}
-        tunings={tuningsForType(type).map((t) => ({ value: t.value, label: t.label === t.value ? t.value : `${t.label} (${t.value})` }))}
-        tuning={tuning}
-        onTuning={onTuning}
-      />
-    </div>
-  );
-}
-
-/** Asks which instrument and tuning a staff of tablature is for, and whether the rest of the tab is too (the app's `StaffTuningSheet`) */
-function StaffTuningDialog({
-  tabKind,
-  type,
-  tuning,
-  otherStavesHaveNotes,
-  onChange,
-  onClose,
-}: {
-  /** What a new tab is; null for a fix or an edit, which can only change the tuning */
-  tabKind: NewTabKind | null;
-  /** The tab's type now */
-  type: string;
-  /** The tab's tuning now, or empty */
-  tuning: string;
-  /** Whether changing the whole tab renames the strings under other notes */
-  otherStavesHaveNotes: boolean;
-  /** `kind` is null if only the tuning can change */
-  onChange: (kind: NewTabKind | null, tuning: string, wholeTab: boolean) => void;
-  onClose: () => void;
-}) {
-  // tablature in a chords tab is for guitar
-  const [kind, setKind] = useState<NewTabKind | null>(tabKind === 'chords' ? 'guitarTabs' : tabKind);
-  const [chosen, setChosen] = useState(tuning);
-  const newType = kind ? kindType(kind) : type;
-  const fits = tuningFits(newType, chosen);
-  return (
-    <Modal title={kind ? 'Change instrument or tuning' : 'Change tuning'} onClose={onClose}>
-      <p class="hint">Renames the strings and keeps the frets as written. Strings the new instrument doesn’t have are removed, with their notes.</p>
-      <TablatureInstrumentPicker
-        kind={kind}
-        type={newType}
-        tuning={chosen}
-        onKind={(next) => {
-          setKind(next);
-          if (!tuningFits(kindType(next), chosen)) setChosen(tuningsForType(kindType(next))[0]?.value ?? NO_TUNING);
-        }}
-        onTuning={setChosen}
-      />
-      {otherStavesHaveNotes && <p class="notice">Other tablature in this tab already has notes. Changing the whole tab renames its strings too, but doesn’t move its notes.</p>}
-      <div class="actions">
-        <button type="button" disabled={!fits} onClick={() => onChange(kind, chosen, false)}>
-          Only this tablature
-        </button>
-        <button type="button" class="primary" disabled={!fits} onClick={() => onChange(kind, chosen, true)}>
-          Change the whole tab
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-/** One of a few options, picked by clicking it */
-function Choices({ options, selected, onSelect }: { options: { value: string; label: string; supporting?: string }[]; selected: string; onSelect: (value: string) => void }) {
-  return (
-    <div class="choices" role="radiogroup">
-      {options.map((option) => (
-        <button key={option.value} type="button" role="radio" aria-checked={option.value === selected} onClick={() => onSelect(option.value)}>
-          <span class="choice-label">{option.label}</span>
-          {option.supporting && <span class="hint">{option.supporting}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Shown before submitting (the app's `ReviewTabSheet`): what's still missing, with a way to fix each,
- * the tab's details, and the submit button
- */
-function ReviewDialog({
-  mode,
-  song,
-  songIsNew,
-  problems,
-  details,
-  tabKind,
-  keepPrivate,
-  onKeepPrivateChange,
-  hint,
-  resubmits,
-  publishes,
-  replacesEarlierFix,
-  onSignIn,
-  signedIn,
-  signInReady,
-  submission,
-  onMakeNewVersion,
-  failed,
-  onFix,
-  onSubmit,
-  onClose,
-}: {
-  mode: Mode;
-  song: { songName: string; artistName: string } | null;
-  songIsNew: boolean;
-  problems: SubmitProblem[];
-  details: Details;
-  /** What a new tab is; null for a fix or an edit, which keep the tab's type */
-  tabKind: NewTabKind | null;
-  keepPrivate: boolean;
-  /** Set for a new tab, which can be kept private */
-  onKeepPrivateChange?: (keepPrivate: boolean) => void;
-  hint: string;
-  /** Whether an edit sends the user's declined tab for review again, rather than just being saved */
-  resubmits: boolean;
-  /** Whether submitting publishes it at once, as an admin's */
-  publishes: boolean;
-  /** Whether a fix replaces an earlier one of the user's, which isn't filled in */
-  replacesEarlierFix: boolean;
-  /** The user is leaving to sign in */
-  onSignIn: () => void;
-  signedIn: boolean;
-  signInReady: boolean;
-  submission: Submission;
-  /** Set for a fix that's better as a new version */
-  onMakeNewVersion?: () => void;
-  failed: string;
-  onFix: (problem: SubmitProblem) => void;
-  onSubmit: () => void;
-  onClose: () => void;
-}) {
-  const { isAdmin } = useAccount();
-  const submitting = submission.kind === 'submitting';
-  /** Whether moderators get it, rather than it only being saved */
-  const submits = mode === 'fix' || resubmits || (mode !== 'edit' && !keepPrivate);
-  const submitText = publishes ? (mode === 'fix' ? 'Publish fix' : 'Publish') : mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Submit for review';
-  return (
-    <Modal title={publishes ? 'Ready to publish?' : submits ? 'Ready to submit?' : 'Ready to save?'} onClose={onClose} class="review-dialog">
-      {song?.songName && (
-        <p class="artist">
-          {song.songName} · {song.artistName}
-          {songIsNew && <span class="hint review-note">{publishes ? 'New song: it’s added along with your tab.' : 'New song: it’s added along with your tab, and shows in search once it’s reviewed.'}</span>}
-        </p>
-      )}
-      <ul class="review-problems">
-        {problems.length === 0 && (
-          <li class="ready">
-            <span aria-hidden="true">✓</span> Everything’s filled in.
-          </li>
-        )}
-        {problems.map((problem) => (
-          <li key={problem} class="problem">
-            <span aria-hidden="true">⚠</span>
-            <span class="problem-text">{PROBLEM_TEXT[problem]}</span>
-            {problem !== 'songNotLoaded' && problem !== 'tabNotLoaded' && (
-              <button type="button" class="link-button" onClick={() => onFix(problem)}>
-                Fix
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <dl class="review-details">
-        {tabKind && (
-          <>
-            <dt>Type</dt>
-            <dd>{kindLabel(tabKind)}</dd>
-          </>
-        )}
-        {details.difficulty && (
-          <>
-            <dt>Difficulty</dt>
-            <dd>{capitalize(details.difficulty)}</dd>
-          </>
-        )}
-        {details.tuning && (
-          <>
-            <dt>Tuning</dt>
-            <dd>{tuningLabel(details.tuning) === details.tuning ? details.tuning : `${tuningLabel(details.tuning)} (${details.tuning})`}</dd>
-          </>
-        )}
-        <dt>Capo</dt>
-        <dd>{capoText(details.capo)}</dd>
-      </dl>
-      {details.versionDescription.trim() && <p class="hint review-description">{details.versionDescription}</p>}
-      {onKeepPrivateChange && (
-        <label class="switch-row">
-          <span>
-            <strong>🔒 Keep private</strong>
-            <span class="hint">{keepPrivateHint(keepPrivate, isAdmin)}</span>
-          </span>
-          <input type="checkbox" role="switch" checked={keepPrivate} onChange={(e) => onKeepPrivateChange(e.currentTarget.checked)} />
-        </label>
-      )}
-      {onMakeNewVersion && (
-        <div class="notice big-fix">
-          <strong>This is a big change</strong>
-          <p>
-            {publishes ? 'It replaces the tab for everyone.' : 'Moderators may decline a fix this big.'} As a new version, it gets its own place beside the
-            original.
-          </p>
-          <button type="button" disabled={submitting} onClick={onMakeNewVersion}>
-            Make it a new version
-          </button>
-        </div>
-      )}
-      <p class="hint">
-        {hint} Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
-      </p>
-      <TermsNotice doing="saving or submitting" />
-      {submission.kind === 'error' && (
-        <p class="status error">
-          {failed} {submission.message}
-        </p>
-      )}
-      {replacesEarlierFix && submission.kind !== 'done' && <p class="notice">{REPLACES_EARLIER_FIX}</p>}
-      {signInReady && !signedIn ? (
-        <SignInToSubmit onSignIn={onSignIn} />
-      ) : (
-        <div class="actions">
-          <button type="button" class="primary" disabled={problems.length > 0 || !signedIn || submitting || submission.kind === 'done'} onClick={onSubmit}>
-            {submitting ? (publishes ? 'Publishing…' : submits ? 'Submitting…' : 'Saving…') : submitText}
-          </button>
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-function keepPrivateHint(keepPrivate: boolean, isAdmin: boolean): string {
-  if (isAdmin) return keepPrivate ? 'Only you can see this tab. You can publish it later.' : 'Everyone can find it in search within a few minutes.';
-  return keepPrivate ? 'Only you can see this tab. You can submit it for review later.' : 'Moderators review it, then everyone can find it in search.';
-}
-
-/** A song's name, linking to the song for the accounts that have song pages (Pro). */
-function SongLink({ name, songId }: { name: string; songId: string | undefined }) {
-  const { isPlus } = useAccount();
-  return isPlus && songId ? <a href={songUrl(songId)}>{name}</a> : <>{name}</>;
-}
-
-/** Picking the song a new tab is for, in its dialog (the app's `SongPickerSheet`) */
-function SongDialogContent({
-  loadFailure,
-  picked,
-  query,
-  onQueryChange,
-  newSong,
-  imported,
-  onPick,
-  onCancel,
-}: {
-  /** Why the song the page was opened for isn't picked, if it was opened for one */
-  loadFailure: 'notFound' | 'error' | null;
-  picked: PickedSong;
-  query: string;
-  onQueryChange: (query: string) => void;
-  /** Open on the new song's fields, named after `query` */
-  newSong: boolean;
-  /** The song an imported file names: the picker searches for it, and picks it if it's the one song found */
-  imported: ImportedSong | null;
-  onPick: (song: PickedSong) => void;
-  onCancel: () => void;
-}) {
-  /** The imported file's song, until the first search for it has found songs */
-  const lookingFor = useRef<TabFileSong | null>(imported?.song ?? null);
-  const song = pickedSongNames(picked);
-  return (
-    <div class="song-field">
-      {loadFailure === 'notFound' && !song && <p class="status">That song wasn’t found. Pick the song this is a tab of.</p>}
-      {loadFailure === 'error' && !song && <p class="status error">Couldn’t load the song. Pick it again, or check your connection.</p>}
-      {song && (
-        <p class="picked-song">
-          <span>
-            <strong>
-              <SongLink name={song.songName} songId={picked.kind === 'existing' ? picked.songId : undefined} />
-            </strong>{' '}
-            by {song.artistName}
-            {picked.kind === 'new' && <span class="chip">New song</span>}
-          </span>
-        </p>
-      )}
-      <SongPicker
-        // a new picker for each imported file, so its new song's fields start from the file's
-        key={imported?.revision ?? 0}
-        picked={picked}
-        query={query}
-        onQueryChange={onQueryChange}
-        startNewSong={newSong}
-        newSongName={imported?.song.title}
-        newSongArtist={imported?.song.artist ?? ''}
-        onFound={(songs) => {
-          const fileSong = lookingFor.current;
-          lookingFor.current = null;
-          const match = fileSong && picked.kind === 'none' ? importedSongMatch(fileSong, songs) : null;
-          if (match) onPick({ kind: 'existing', songId: match.id, songName: match.songName, artistName: match.artistName });
-        }}
-        onPick={onPick}
-        onCancel={onCancel}
-      />
-    </div>
-  );
-}
-
-function FixSubmittedDialog({ tabId, published }: { tabId: string; published: boolean }) {
-  const { isAdmin } = useAccount();
-  const backToTab = () => navigate(tabUrl(tabId), true);
-  return (
-    <Modal title={published ? 'Fix published' : 'Fix submitted'} onClose={backToTab}>
-      {published ? (
-        <p>Thanks! Everyone sees the tab with your fix now.</p>
-      ) : isAdmin ? (
-        <p>It couldn’t be published right away, so it’s waiting for review.</p>
-      ) : (
-        <p>Thanks! Moderators will review your fix. Once it’s approved, it replaces this tab.</p>
-      )}
-      <div class="actions">
-        <button type="button" class="primary" onClick={backToTab}>
-          Back to the tab
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-function TabCreatedDialog({ tabId, isPrivate, published }: { tabId: string; isPrivate: boolean; published: boolean }) {
-  const openTab = () => navigate(tabUrl(tabId), true);
-  return (
-    <Modal title={published ? 'Tab published!' : 'Tab created!'} onClose={openTab}>
-      {published ? (
-        <p>Thanks! Everyone can find your tab in search within a few minutes.</p>
-      ) : isPrivate ? (
-        <p>
-          Your private tab has been saved and added to your favorites. Only you can see it until you share it or submit it for
-          review. Keep it in your favorites to find it again, since private tabs don’t show up in search.
-        </p>
-      ) : (
-        <p>
-          Your tab has been created and added to your favorites. It won’t be visible in search until moderators approve it,
-          so don’t remove it from your favorites or you won’t be able to find it again.
-        </p>
-      )}
-      <div class="actions">
-        <button type="button" class="primary" onClick={openTab}>
-          Check it out
-        </button>
-      </div>
-    </Modal>
-  );
 }
