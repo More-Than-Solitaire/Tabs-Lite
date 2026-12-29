@@ -8,10 +8,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
@@ -25,13 +28,14 @@ import com.gbros.tabslite.utilities.openWebPage
 internal class TabSheets(
     simplify: MutableState<Boolean>,
     viewMode: MutableState<Boolean>,
-    note: MutableState<Boolean>,
+    noteDraft: MutableState<TextFieldValue?>,
     tags: MutableState<Boolean>,
     editChoice: MutableState<Boolean>,
     feedback: MutableState<Boolean>,
     tvSettings: MutableState<Boolean>,
     tvPlaylists: MutableState<Boolean>,
     textAndLayout: MutableState<Boolean>,
+    keyCalculator: MutableState<Boolean>,
 ) {
     /** The simplify chords sheet; open it with [openSimplify] */
     var simplify by simplify
@@ -39,8 +43,8 @@ internal class TabSheets(
     /** The picker of how much of the tab is shown */
     var viewMode by viewMode
 
-    /** The user's note on the tab */
-    var note by note
+    /** The note on the tab as the user is writing it, in the box above the tab; null while they aren't. Kept here since the box moves and scrolls away. */
+    var noteDraft by noteDraft
 
     /** The user's tags, to change which of them the tab has */
     var tags by tags
@@ -54,11 +58,19 @@ internal class TabSheets(
     /** The columns, fitting the text to the page, and the font */
     var textAndLayout by textAndLayout
 
+    /** The key calculator */
+    var keyCalculator by keyCalculator
+
     /** The TV's settings panel */
     var tvSettings by tvSettings
 
     /** The playlists to add the tab to, on a TV */
     var tvPlaylists by tvPlaylists
+
+    /** Opens the box to write a note on the tab, or to change [note], with the cursor at its end */
+    fun openNote(note: String?) {
+        noteDraft = note.orEmpty().let { TextFieldValue(it, TextRange(it.length)) }
+    }
 
     /** Opens the simplify chords sheet, telling [actions] */
     fun openSimplify(actions: SimplifyChordsActions) {
@@ -67,19 +79,26 @@ internal class TabSheets(
     }
 }
 
+/** Saves the note being written, and nothing while none is */
+private val NOTE_DRAFT_SAVER = Saver<TextFieldValue?, Any>(
+    save = { draft -> draft?.let { with(TextFieldValue.Saver) { save(it) } } },
+    restore = { saved -> with(TextFieldValue.Saver) { restore(saved) } },
+)
+
 /** The tab screen's sheets, all closed at first; the open ones are still open after the activity is recreated */
 @Composable
 internal fun rememberTabSheets(): TabSheets {
     val simplify = rememberSaveable { mutableStateOf(false) }
     val viewMode = rememberSaveable { mutableStateOf(false) }
-    val note = rememberSaveable { mutableStateOf(false) }
+    val noteDraft = rememberSaveable(stateSaver = NOTE_DRAFT_SAVER) { mutableStateOf(null) }
     val tags = rememberSaveable { mutableStateOf(false) }
     val editChoice = rememberSaveable { mutableStateOf(false) }
     val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvPlaylists = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, note, tags, editChoice, feedback, tvSettings, tvPlaylists, textAndLayout) }
+    val keyCalculator = rememberSaveable { mutableStateOf(false) }
+    return remember { TabSheets(simplify, viewMode, noteDraft, tags, editChoice, feedback, tvSettings, tvPlaylists, textAndLayout, keyCalculator) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -119,6 +138,17 @@ internal fun TabSheetsHost(
         )
     }
 
+    val keyCalculator = state.keyCalculator
+    if (sheets.keyCalculator && keyCalculator != null) {
+        KeyCalculatorSheet(
+            calculator = keyCalculator,
+            notation = state.chords.chordNotation,
+            onTransposeDown = chordActions.onTransposeDown,
+            onTransposeUp = chordActions.onTransposeUp,
+            onDismiss = { sheets.keyCalculator = false },
+        )
+    }
+
     if (sheets.viewMode) {
         ViewModeSheet(
             selected = state.viewMode,
@@ -135,17 +165,6 @@ internal fun TabSheetsHost(
     if (sheets.editChoice && tab != null) EditChoice(sheets, state, tab, navigation)
 
     if (sheets.tags) TagsDialog(state.tagChecklist, onChange = actions.onTagsChanged, onDismiss = { sheets.tags = false })
-
-    if (sheets.note && state.canEditNote && state.noteState == NoteState.Loaded) {
-        NoteDialog(
-            note = state.myNote,
-            onSave = { text ->
-                sheets.note = false
-                actions.onSaveNote(text)
-            },
-            onDismiss = { sheets.note = false }
-        )
-    }
 
     if (sheets.feedback) {
         FeedbackSheet(

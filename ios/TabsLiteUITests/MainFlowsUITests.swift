@@ -93,6 +93,102 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for
+    func testFretsAreTypedOnAKeyboard() {
+        launch("-fretPad", "-route", "tabslite://create/song-greensleeves/sample-greensleeves")
+        let clearNote = app.buttons["Clear note"].firstMatch
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+        app.typeKey("7", modifierFlags: [])
+        let hidden = text(containing: "fret pad hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: Self.wait), "the key didn't reach the staff")
+        XCTAssertFalse(clearNote.exists)
+        keepScreenshot("fret-typed-on-a-keyboard")
+        app.buttons["Show"].firstMatch.tap()
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+    }
+
+    /// Presses Esc in an app launched with `-backquoteIsEscape`, as the simulator doesn't pass on the real one
+    private func pressEscape() { app.typeKey("`", modifierFlags: []) }
+
+    /// Picking songs, ⌘A takes all of them and Esc stops
+    func testAKeyboardPicksSongs() {
+        launch("-backquoteIsEscape", "-tab", "favorites")
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
+        // the simulator can lose a shortcut that's the first key an app gets, so type one that does nothing here
+        app.typeKey("7", modifierFlags: [])
+        app.typeKey("a", modifierFlags: .command)
+        let selected = text(containing: " selected")
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.wait))
+        keepScreenshot("all-songs-selected")
+        pressEscape()
+        waitUntilGone(selected)
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait))
+    }
+
+    func testEscapeGoesBackFromAPlaylist() {
+        launch("-backquoteIsEscape", "-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        pressEscape()
+        waitUntilGone(edit)
+    }
+
+    /// Esc closes a tab, whose page turner has the keyboard
+    func testEscapeClosesATab() throws {
+        // on an iPad the tab is beside the list
+        try XCTSkipIf(isPad)
+        launch("-backquoteIsEscape", "-tab", "favorites", "-route", "tabslite://tab/sample-amazing-grace")
+        let simplify = app.buttons["Simplify"].firstMatch
+        XCTAssertTrue(simplify.waitForExistence(timeout: Self.wait))
+        pressEscape()
+        waitUntilGone(simplify)
+    }
+
+    /// Waits until the song's first verse starts at an x for which `isRight` is true
+    private func waitForVerse(_ isRight: @escaping (CGFloat) -> Bool) {
+        let verse = text(containing: "Verse")
+        let moved = NSPredicate { _, _ in verse.exists && isRight(verse.frame.minX) }
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: Self.wait)
+        XCTAssertEqual(result, .completed, "the song starts at \(verse.frame.minX)")
+    }
+
+    /// On an iPad in landscape with the list hidden there's room for two columns, and fitting the song shows all of it
+    func testASongInColumnsFitsOnThePage() throws {
+        try XCTSkipUnless(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-columns", "2", "-route", "tabslite://entry/1")
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        app.buttons["Hide the list"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        waitForVerse { $0 < 100 }
+        keepScreenshot("ipad-two-columns")
+        app.buttons["Show the list"].firstMatch.tap()
+        waitForVerse { $0 > 300 }
+        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/1")
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        app.buttons["Hide the list"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        waitForVerse { $0 < 100 }
+        keepScreenshot("ipad-two-columns-fitted")
+    }
+
+    /// Turning on Fit song on page sizes the song, and says so when it's too long
+    func testFittingTheSongFromTheSheet() throws {
+        try XCTSkipIf(isPad)
+        launch("-openSheet", "textAndLayout", "-route", "tabslite://tab/sample-amazing-grace")
+        let fit = app.switches["Fit song on page"].firstMatch
+        XCTAssertTrue(fit.waitForExistence(timeout: Self.wait))
+        // the middle of the row does nothing, only the switch itself
+        fit.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: fit)
+        waitForExpectations(timeout: Self.wait)
+        keepScreenshot("text-and-layout")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        keepScreenshot("fitted-song")
+    }
+
     /// Picking an easier key from the one under the title transposes the tab and says the capo for the original key
     func testPickingAnEasierKey() {
         launch("-route", "tabslite://tab/sample-when-the-saints")
@@ -397,6 +493,29 @@ final class MainFlowsUITests: XCTestCase {
 
         app.navigationBars.buttons["Playlists"].firstMatch.tap()
         XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
+    }
+
+    /// Only the playlists that match what's typed stay, until Cancel shows them all again
+    func testFindingAPlaylist() {
+        launch("-tab", "playlists")
+        let filter = app.buttons["Filter"].firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: Self.wait), "the Playlists page has no Filter button")
+        filter.tap()
+        let field = app.textFields["Search playlists"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.typeText("easy")
+        let wedding = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch
+        waitUntilGone(wedding)
+        XCTAssertTrue(campfireRow().exists)
+        keepScreenshot("playlists-filter")
+
+        field.typeText("x")
+        XCTAssertTrue(app.staticTexts["No playlists match your search."].firstMatch.waitForExistence(timeout: Self.wait))
+        keepScreenshot("playlists-filter-no-results")
+
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(wedding.waitForExistence(timeout: Self.wait), "Cancel didn't show every playlist again")
+        XCTAssertFalse(field.exists)
     }
 
     /// Recently played opens from the Playlists page, and deleting it can be undone there

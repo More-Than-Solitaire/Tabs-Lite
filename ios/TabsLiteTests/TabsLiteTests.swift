@@ -339,6 +339,42 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(firstChord, "A")
     }
 
+    func testColumnsShowTheSongOneAfterTheOther() {
+        func layout(_ chosen: SongColumns, width: CGFloat, height: CGFloat = 700, textSize: CGFloat = 14) -> TabColumnsLayout {
+            TabColumnsLayout(chosen: chosen, page: CGSize(width: width, height: height), textSize: textSize, longestFixedLine: 0, overlap: 40)
+        }
+        XCTAssertEqual(layout(.two, width: 358).count, 1, "an iPhone in portrait has no room for two")
+        let two = layout(.two, width: 1000)
+        XCTAssertEqual(two.count, 2)
+        XCTAssertEqual(two.width, 492)
+        XCTAssertEqual(two.stride, 660)
+        XCTAssertEqual(two.readableHeight, 1360)
+        XCTAssertEqual(two.heightAfterFirst, 660)
+        XCTAssertEqual(layout(.auto, width: 1000, textSize: 30).count, 1, "big text needs wide columns")
+        XCTAssertEqual(layout(.two, width: 1000, height: 100).count, 1, "a column would only be a line or two")
+        XCTAssertEqual(TabColumnsLayout.mostColumns(width: 1000), 3)
+        XCTAssertEqual(TabColumnsLayout.mostColumns(width: 0), 1)
+    }
+
+    func testZoomingStopsFittingSongsOnThePage() {
+        let store = FakeStore()
+        store.settings.fontSizeSp = 14
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        tab.onFitTextSize(fontSizeSp: 20)
+        XCTAssertEqual(tab.state.fontSizeSp, 14, "it isn't on")
+        tab.onFitSongOnPageChange(fit: true)
+        tab.onFitTextSize(fontSizeSp: 20)
+        XCTAssertEqual(tab.state.fontSizeSp, 20)
+        XCTAssertEqual(store.settings.fontSizeSp, 14, "the saved size stays")
+        tab.onFitTextSize(fontSizeSp: nil)
+        XCTAssertTrue(tab.state.songTooLongToFit)
+        XCTAssertEqual(tab.state.fontSizeSp, 14)
+        tab.onFitTextSize(fontSizeSp: 20)
+        tab.onZoom(zoomFactor: 1.5)
+        XCTAssertFalse(tab.state.fitSongOnPage)
+        XCTAssertEqual(tab.state.fontSizeSp, 30, accuracy: 0.001)
+    }
+
     func testViewModesKeepEveryBlock() {
         let store = FakeStore()
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
@@ -499,6 +535,23 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(L.lastPlayed(monthsAgo, addedAt: 1), "Last played 3 months ago")
         XCTAssertEqual(L.lastPlayed(nil, addedAt: Int64(monthsAgo.timeIntervalSince1970 * 1000)), "No recorded plays · Added 3 months ago")
         XCTAssertEqual(L.lastPlayed(nil, addedAt: 0), "No recorded plays")
+    }
+
+    func testPlaylistsAreFilteredByEveryWordTyped() {
+        let home = FakeHomeViewModel(store: FakeStore())
+        let all = home.state.playlistItems
+        home.searchPlaylists(query: "EASY camp")
+        XCTAssertEqual(home.state.playlistItems.count, 1)
+        XCTAssertEqual(home.state.playlists.map(\.title), ["Campfire"])
+
+        home.searchPlaylists(query: "recently")
+        XCTAssertEqual(home.state.playlistItems.count, 1)
+        XCTAssertEqual(home.state.playlists, [])
+        XCTAssertGreaterThan(home.state.playlistCount, 0)
+        XCTAssertEqual(home.state.savedSearchCount, 1)
+
+        home.searchPlaylists(query: " ")
+        XCTAssertEqual(home.state.playlistItems, all)
     }
 
     func testADeletedSavedSearchCanBeBroughtBack() {
@@ -709,6 +762,28 @@ final class RouterTests: XCTestCase {
         router.path(.favorites).wrappedValue = [.playlist(playlistId: 3), .playlistEntry(entryId: 4)]
         XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 3)])
         XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 4))
+    }
+
+    func testEscapeClosesWhatsOpenBeforeGoingBack() {
+        let router = Router()
+        router.push(.playlist(playlistId: 1))
+        router.push(.tab(tabId: "a"))
+        var asked = 0
+        let id = UUID()
+        router.setEscapeAction(id) { asked += 1 }
+        router.settingsPath = [.account]
+        router.showingSettings = true
+        router.escape()
+        XCTAssertEqual(router.settingsPath, [])
+        XCTAssertTrue(router.showingSettings)
+        router.escape()
+        XCTAssertFalse(router.showingSettings)
+        router.escape()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(router.paths[.favorites]?.count, 2)
+        router.removeEscapeAction(id)
+        router.escape()
+        XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 1)])
     }
 
     func testNarrowingTheWindowPutsTheTabBackOnTopOfTheList() {

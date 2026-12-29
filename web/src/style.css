@@ -1434,43 +1434,65 @@ span.more-versions {
   color: var(--primary);
 }
 
-/* The user's private note, before the tab content */
+/* The user's private note, under the tab's chips (TabNote.tsx) */
 .tab-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.75rem;
-  /* a button's height, so the tab stays put while the note loads */
-  min-height: 2.25rem;
-  margin: 0.75rem 0;
+  margin: 0.25rem 0 0.5rem;
 }
 
-.tab-note .label {
-  font-weight: 600;
+.tab-note-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: none;
+  border-radius: 0.65rem;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 0.9rem;
+  text-align: start;
 }
 
-.tab-note .text {
-  flex-basis: 100%;
-  order: 1;
-  margin: 0;
+.tab-note-card .text {
+  min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.tab-note .status {
-  flex-basis: 100%;
-  order: 2;
+/* centered on the note's first line */
+.tab-note-card .icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1lh;
 }
 
-.tab-note.editing {
+.note-editor {
   flex-direction: column;
   align-items: stretch;
 }
 
-.tab-note.editing .actions {
+/* grows with the note, up to a height that leaves its buttons above a phone's keyboard */
+.note-editor textarea {
+  field-sizing: content;
+  min-height: 4.5rem;
+  max-height: 12rem;
+  resize: vertical;
+}
+
+.note-editor .actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+/* so a short tab can be scrolled until the box is above the keyboard (TabNote.tsx) */
+article:has(.note-editor) {
+  padding-bottom: var(--keyboard-height, 0px);
 }
 
 .toolbar {
@@ -4392,9 +4414,9 @@ fieldset.card legend {
     min-width: 44px;
   }
 
-  /* as tall as its button, so the tab stays put while the note loads */
-  .tab-note {
-    min-height: 44px;
+  /* chips wrap onto more lines, which would be far apart at 44px */
+  .tab-chip {
+    min-height: 36px;
   }
 
   /* Part of a tab, or of the text around them, so they stay the size of their text */
@@ -4448,7 +4470,6 @@ fieldset.card legend {
   .home-contribute a,
   .settings fieldset p a,
   .library-banner p a,
-  .tab-note a,
   .tab-rating a {
     margin-block: -0.75rem;
     padding-block: 0.75rem;
@@ -5074,17 +5095,54 @@ fieldset.card legend {
   line-height: 1.1rem;
 }
 
-.tab-tags {
-  display: block;
-  min-height: 2rem;
-  padding: 0.25rem 0;
-  border: none;
-  background: none;
-  text-align: start;
+.tags-and-note {
+  margin-top: 0.5rem;
 }
 
-.tab-summary .tab-tags {
+.tab-summary .tags-and-note {
   flex-basis: 100%;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.tab-chips,
+.add-chips {
+  display: flex;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+
+.tab-chips {
+  flex-wrap: wrap;
+}
+
+/* what can be tapped is taller than the chip that's drawn */
+.tab-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  text-align: start;
+  text-decoration: none;
+}
+
+.add-chips .tag-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding-inline-start: 0.25rem;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.add-chips .icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .modal-title > .link-button {
@@ -5447,6 +5505,11 @@ fieldset.card legend {
 @media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
   :root[data-nav='rail'] body {
     padding-left: calc(4.75rem + var(--safe-left));
+  }
+
+  /* only a few lines and the buttons fit above the keyboard */
+  .note-editor {
+    --note-height: 3.25rem;
   }
 
   /* over the end of the tab's own column, so it's clear of the chords beside it */
@@ -5909,12 +5972,6 @@ fieldset.card legend {
     background: none;
   }
 
-  /* the sheet's title says it already */
-  .modal .tab-note.editing label {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
   /* the page behind a sheet stays where it is; without :has(), useSheetDrag.ts still keeps most drags from it */
   :root:has(dialog.modal[open]) {
     overflow: hidden;
@@ -5929,6 +5986,18 @@ fieldset.card legend {
     min-height: 0;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* it has no Cancel, and a mouse can't swipe */
+  @media (pointer: fine) {
+    .modal.tags-dialog .modal-close:not(:focus-visible) {
+      position: static;
+      width: auto;
+      min-width: 2.75rem;
+      height: auto;
+      min-height: 2.75rem;
+      clip-path: none;
+    }
   }
 
   /* takes no room, but its title and Close are still there for screen readers and keyboards */
@@ -6110,18 +6179,16 @@ fieldset.card legend {
     margin: 0 0 0.5rem;
   }
 
-  .tab-note-card {
+  /* the box and its buttons fit between the top bar and the keyboard */
+  .note-editor textarea {
+    min-height: var(--note-height, 4.5rem);
+    max-height: var(--note-height, 8rem);
+  }
+
+  .tab-note-card .text {
     display: -webkit-box;
-    width: 100%;
-    margin-bottom: 0.5rem;
-    padding: 0.6rem 0.75rem;
     overflow: hidden;
-    border: none;
-    border-radius: 0.65rem;
-    background: var(--secondary-container);
-    color: var(--on-secondary-container);
-    font-size: 0.9rem;
-    text-align: left;
+    white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
@@ -6580,6 +6647,7 @@ fieldset.card legend {
   .snackbar-area,
   .tab-rating,
   .tab-note,
+  .add-chips,
   .playlist-nav,
   .site-header,
   .site-footer,

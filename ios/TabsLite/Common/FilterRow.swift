@@ -93,17 +93,3 @@ enum FocusedTextField {
         return true
     }
 }
-
-private extension UIResponder {
-    private static weak var found: UIResponder?
-
-    /// What has the keyboard, if anything
-    static var current: UIResponder? {
-        found = nil
-        // an action sent to nobody goes to the first responder
-        UIApplication.shared.sendAction(#selector(reportFirstResponder), to: nil, from: nil, for: nil)
-        return found
-    }
-
-    @objc func reportFirstResponder() { UIResponder.found = self }
-}

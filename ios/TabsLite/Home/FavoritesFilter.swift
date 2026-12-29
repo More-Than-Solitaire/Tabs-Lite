@@ -1,8 +1,10 @@
 import SharedStubs
 import SwiftUI
 
-/// The field to find favorites in, over the list, with a button that closes the filter (`FavoritesFilter.kt`)
-struct FindInFavoritesField: View {
+/// The field to find favorites or playlists in, over the list, with a button that closes the filter (`FindField` in `FavoritesFilter.kt`)
+struct FindField: View {
+    /// What the empty field says it finds
+    let hint: String
     /// The screen's, as the ViewModel's text comes back too late to type into
     @Binding var text: String
     let focused: FocusState<Bool>.Binding
@@ -12,7 +14,7 @@ struct FindInFavoritesField: View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField(L.s("favorites_find_hint"), text: $text)
+                TextField(hint, text: $text)
                     .focused(focused)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
@@ -38,7 +40,7 @@ struct FindInFavoritesField: View {
 /// The row to filter Favorites with, above the keyboard
 struct FavoritesFilterRow: View {
     let filter: SongFilterUiState
-    /// The text of the `FindInFavoritesField`
+    /// The text of the `FindField`
     @Binding var text: String
     let viewModel: any HomeViewModeling
     let focused: FocusState<Bool>.Binding

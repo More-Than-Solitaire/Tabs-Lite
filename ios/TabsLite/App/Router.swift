@@ -186,6 +186,36 @@ final class Router {
 
     func popToRoot() { current = [] }
 
+    /// What's on the screen, which changes when another screen opens or this one closes
+    var shownScreen: [AnyHashable] { [selectedTab, current, details[selectedTab], listHidden] }
+
+    /// Whether a tab is on the screen, on its own or beside a list
+    var showsTab: Bool { details[selectedTab] != nil || current.last.map(Router.isTabRoute) == true }
+
+    /// What Esc does instead of going back, by what asked for it; the last one in front goes first (`onEscape`)
+    @ObservationIgnored private var escapeActions: [(id: UUID, action: () -> Void)] = []
+
+    /// Has Esc do `action` until `removeEscapeAction` is called with the same `id`
+    func setEscapeAction(_ id: UUID, _ action: @escaping () -> Void) {
+        removeEscapeAction(id)
+        escapeActions.append((id, action))
+    }
+
+    func removeEscapeAction(_ id: UUID) { escapeActions.removeAll { $0.id == id } }
+
+    /// Esc was pressed on a keyboard: closes what's open, or goes back a screen
+    func escape() {
+        if showingSettings {
+            if settingsPath.isEmpty { showingSettings = false } else { settingsPath.removeLast() }
+        } else if let action = escapeActions.last?.action {
+            action()
+        } else if listHidden && details[selectedTab] != nil {
+            listHidden = false
+        } else {
+            pop()
+        }
+    }
+
     /// `swapToTab`: open another version of the tab in place of this one, so Back skips it
     func swapToTab(tabId: String) {
         // beside a list, `push` replaces the tab there

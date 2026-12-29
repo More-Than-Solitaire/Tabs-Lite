@@ -87,9 +87,16 @@ public struct SongListUiState: Hashable, Sendable {
 public struct HomeUiState: Hashable, Sendable {
     public var favorites = SongListUiState()
     public var popular = SongListUiState(sortBy: .popularity)
+    /// Only the ones that match `playlistQuery`
     public var playlists: [Playlist] = []
-    /// `playlists` and the saved searches together, in the order they're listed
+    /// What the playlists and saved searches are filtered by; empty shows them all
+    public var playlistQuery = ""
+    /// `playlists` and the saved searches together, in the order they're listed; only the ones that match `playlistQuery`
     public var playlistItems: [PlaylistsItem] = []
+    /// How many playlists there are, whatever `playlistQuery` is
+    public var playlistCount = 0
+    /// How many saved searches there are, whatever `playlistQuery` is
+    public var savedSearchCount = 0
     public var playlistsSortBy: PlaylistsSortBy = .dateModified
     public var sharedPlaylistSyncIds: Set<String> = []
     /// The sync IDs of the playlists the account shares with people
@@ -619,6 +626,14 @@ public struct TabUiState: Hashable, Sendable {
     public var immersiveMode: ImmersiveMode = .whileAutoscrolling
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
+    /// Whether songs are sized to fit on the page; the screen then works out the size for `onFitTextSize`
+    public var fitSongOnPage = false
+    /// Whether songs are to fit on the page but this one doesn't at any size, so it has the size saved for it
+    public var songTooLongToFit = false
+    /// How many columns the tab is shown in, where there's room for more than one
+    public var songColumns = SongColumns.one
+    /// Whether the tab has less space between its lines and sections
+    public var compactSpacing = false
     public var pageTurnerMode: PageTurnerMode = .off
     /// Whether page turner presses would do something if the user had Pro
     public var pageTurnerNeedsPro = false
@@ -1055,6 +1070,8 @@ public struct AccountUiState: Hashable, Sendable {
     public var passkeysFailed = false
     public var isBusy = false
     public var errorMessage: String? = nil
+    /// Whether feedback was sent, until `onUserMessageShown`
+    public var userMessage: UserMessage? = nil
     public init() {}
 }
 

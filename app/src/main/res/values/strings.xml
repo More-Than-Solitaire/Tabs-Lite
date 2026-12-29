@@ -498,9 +498,9 @@
     </plurals>
     <string name="tab_not_rated" translation_description="What a screen reader says for the stars of a tab nobody has rated">Not rated yet</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
-    <string name="tab_add_note" translation_description="Menu item and small button on the tab screen that open a dialog to write a private note on the tab">Add note</string>
-    <string name="tab_add_note_chip" translation_description="Small button after a plus sign, above a tab, that adds a private note to it. As short as possible.">Note</string>
-    <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
+    <string name="tab_add_note" translation_description="Read by screen readers for the small Note button above a tab, which opens a box to write a private note on the tab">Add note</string>
+    <string name="tab_add_note_chip" translation_description="Small button after a note icon, above a tab, that adds a private note to it. As short as possible.">Note</string>
+    <string name="tab_edit_note" translation_description="Accessibility description of what a tap on the user's private note above a tab does: opens a box to change it">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
     <string name="tab_use_monospace" translation_description="Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
     <string name="tab_text_and_layout" translation_description="Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font">Text and layout</string>
@@ -526,10 +526,9 @@
     <string name="tab_view_mode_chord_map_description" translation_description="Describes the Chord map view mode">Just each section\'s chords, for when you know the words</string>
     <string name="tab_view_mode_chord_map_unavailable" translation_description="Under the Chord map view mode, which can\'t be picked for a tab without chords">This tab has no chords</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
-    <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
-    <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
-    <string name="tab_note_loading" translation_description="Menu item on the tab screen, greyed out, shown while the user's private note on the tab is loading">Loading your note…</string>
-    <string name="tab_note_reload" translation_description="Menu item on the tab screen, shown when the user's private note on the tab couldn't be loaded, that tries loading it again">Load your note again</string>
+    <string name="tab_sign_in_to_add_note" translation_description="Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
+    <string name="tab_note_title" translation_description="Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
+    <string name="tab_note_loading" translation_description="Shown greyed out on the tab screen while the user's private note on the tab is loading (iOS)">Loading your note…</string>
     <string name="tab_note_load_failed" translation_description="Shown above the tab, in place of the user's private note, when it couldn't be loaded (for example with no internet); a Try again button is next to it">Couldn\'t load your note</string>
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
@@ -538,6 +537,8 @@
     <string name="tab_easier_key" translation_description="Under a tab's title, after its key: the key it's easiest to play in (like G), or how many half steps to transpose it by (like -3). Tapping it opens a menu of easier keys. Keep it short.">Easier: %s</string>
     <string name="tab_easier_keys" translation_description="Row in the TV's settings panel that shows the keys a tab is easier to play in">Easier keys</string>
     <string name="tab_no_easier_key" translation_description="In the menu that opens from a tab's key, when no other key has chords that are clearly easier to play on a guitar">No other key is clearly easier on guitar</string>
+    <string name="tab_show_all_keys" translation_description="Last row in the menu of easier keys that opens from a tab's key: adds every other key to the menu">Show all keys</string>
+    <string name="tab_show_fewer_keys" translation_description="Replaces Show all keys once every key is in the menu: goes back to only the easier keys">Show fewer keys</string>
     <string name="tab_choose_key" translation_description="Accessibility description of what tapping a tab's key does: opens a menu of easier keys">Choose a key</string>
     <string name="tab_capo_for_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key. %1$d is the fret, %2$s the original key, like Bb. Keep it short.">Capo %1$d for %2$s</string>
     <string name="tab_capo_for_original_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key, for a tab whose key isn't known. Keep it short.">Capo %d for original key</string>
@@ -547,6 +548,26 @@
     <string name="tab_key_transposed" translation_description="A row in the menu of easier keys. %1$s is the key, like G, and %2$s how many half steps it transposes the tab by, like +2 or -3">Key of %1$s (%2$s)</string>
     <string name="tab_key_all_easy" translation_description="In the menu of easier keys, under a key whose chords all have an easy open shape on a guitar">All easy chords</string>
     <string name="tab_key_harder_chords" translation_description="In the menu of easier keys, under a key's chords: the ones without an easy open shape on a guitar, like Bb, F">Harder: %s</string>
+    <string name="key_calculator" translation_description="Item in the tab screen's menu, and the title of the sheet it opens, which works out which key (in music) the user is playing in">Key calculator</string>
+    <string name="key_calculator_major" translation_description="The name of a major key; %s is its note, like G">%s major</string>
+    <string name="key_calculator_minor" translation_description="The name of a minor key; %s is its note, like E">%s minor</string>
+    <string name="key_calculator_or" translation_description="Keys the song could be in, like: G major or E minor">%1$s or %2$s</string>
+    <string name="key_calculator_written" translation_description="Label in the key calculator, before the key the tab's author gave, like G major">Key on the tab</string>
+    <string name="key_calculator_not_given" translation_description="In the key calculator, in place of the tab's key when its author didn't give one">Not given</string>
+    <string name="key_calculator_transposed" translation_description="Label in the key calculator, before how many half steps the tab is transposed by, like +2, -3 or 0, usually with buttons to change it">Transposed by</string>
+    <string name="key_calculator_chords" translation_description="Label in the key calculator, before the names of the song's chords">Chords</string>
+    <string name="key_calculator_chords_fit" translation_description="Label in the key calculator, before the key or keys the song's chords belong to, like G major">Chords fit</string>
+    <string name="key_calculator_guess" translation_description="In the key calculator, for a song with only one or two different chords">With so few chords, the key is a guess.</string>
+    <string name="key_calculator_same_notes" translation_description="In the key calculator, when the song's key is given as one of these keys but its chords fit the other best. Both are keys, like G major and E minor">%1$s and %2$s use the same notes, so the same chords fit both.</string>
+    <string name="key_calculator_no_chords" translation_description="In the key calculator, for a tab without chords">This tab has no chords to check its key against.</string>
+    <string name="key_calculator_wrong_title" translation_description="Title of a warning in the key calculator: the key given for the tab doesn't match its chords">The key on this tab looks wrong</string>
+    <string name="key_calculator_wrong" translation_description="Warning in the key calculator. %1$s is the key given for the tab and %2$s the one its chords fit, like G major">The tab says %1$s, but its chords as written fit %2$s. The keys below come from the chords.</string>
+    <string name="key_calculator_wrong_with_capo" translation_description="Warning in the key calculator for a tab with a capo. %1$s is the key given for the tab, %2$s the one its chords fit, %3$d the capo's fret and %4$s the key heard with it">The tab says %1$s, but its chords as written fit %2$s, or %4$s with its capo on fret %3$d. The keys below come from the chords.</string>
+    <string name="key_calculator_transpose_hint" translation_description="Under the buttons in the key calculator that transpose the tab, unlike the ones for the capo">This changes the chords on the tab too.</string>
+    <string name="key_calculator_capo_hint" translation_description="Under the capo in the key calculator, which the user can change to try others">Try any fret. The tab keeps its own capo.</string>
+    <string name="key_calculator_playing" translation_description="Label in the key calculator, above the key of the chord shapes the user's fingers make, like G major">You play the chords of</string>
+    <string name="key_calculator_sounding" translation_description="Label in the key calculator, above the key that's heard with the capo on, like A major">It sounds in</string>
+    <string name="key_calculator_sounds_original" translation_description="In the key calculator, when the transposition and capo make the song sound in the key it was written in">This is the tab\'s original key</string>
     <string name="tab_transpose_reset" translation_description="Accessibility description of the button beside the transposition that sets it back to 0">Reset transposition</string>
     <string name="tab_transpose_down" translation_description="Accessibility description of the button that transposes the tab down a half step">Transpose down</string>
     <string name="tab_transpose_up" translation_description="Accessibility description of the button that transposes the tab up a half step">Transpose up</string>
@@ -834,7 +855,7 @@
     <string name="sponsor_notice_title_account" translation_description="Title of the dialog shown when the app opens, the first time after someone gave Tabs Lite Pro to only this user">You have Tabs Lite Pro</string>
     <string name="sponsor_notice_message" translation_description="Body of that dialog. %1$s is the name of the person who paid for Pro for everyone (or several names), %2$s is a date">Pro has been sponsored for everyone by %1$s, until %2$s.</string>
     <string name="sponsor_notice_message_account" translation_description="Body of the dialog shown when someone gave Pro to only this user. %1$s is the name of the person who gave it, %2$s is a date">Pro has been sponsored for you by %1$s, until %2$s.</string>
-    <string name="sponsor_notice_whats_included" translation_description="Button in the dialog that says someone gave this user Tabs Lite Pro: lists what Pro adds">What\'s included</string>
+    <string name="sponsor_notice_whats_included" translation_description="Button that lists what Tabs Lite Pro adds, in the dialog that says someone gave this user Pro and on the account screen of a user who has it">What\'s included</string>
     <string name="sponsor_notice_thanks" translation_description="Button in that dialog: thanks the sponsor and closes it">Thanks!</string>
     <string name="sponsor_names_and" translation_description="A list of names. %1$s is one name, or several separated by commas, and %2$s is the last one">%1$s and %2$s</string>
     <string name="sponsor_active" translation_description="Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$s is a date">Pro is sponsored for everyone until %1$s</string>
@@ -930,7 +951,8 @@
     <string name="account_link_other_account" translation_description="Shown when this device's Google Play subscription is already attached to a different Tabs Lite account">This Google Play subscription is already used by a different Tabs Lite account. Sign out and sign in with that account instead.</string>
     <string name="account_action_retry" translation_description="Button to try confirming the purchase again">Try again</string>
     <string name="account_action_manage_subscription" translation_description="Button that opens Google Play\'s subscription management page">Manage subscription</string>
-    <string name="account_action_contact_support" translation_description="Button that emails Tabs Lite Pro priority support">Contact priority support</string>
+    <string name="account_action_contact_support" translation_description="Button that opens a form for writing to Tabs Lite Pro priority support, and that form's title">Contact priority support</string>
+    <string name="account_action_email_support" translation_description="Link under the Contact priority support button that writes an email instead. %1$s is the email address.">Or email %1$s</string>
     <string name="account_action_sign_out" translation_description="Button to sign out of the Tabs Lite account">Sign out</string>
     <string name="account_action_delete" translation_description="Button to permanently delete the Tabs Lite account">Delete account</string>
     <string name="account_delete_confirm_title" translation_description="Title of the dialog that confirms deleting the account">Delete account?</string>
@@ -1208,7 +1230,7 @@
     <string name="search_text_phrase" translation_description="Button above the keyboard while searching: types quotation marks, for words that must be next to each other">Exact phrase</string>
     <string name="search_text_leave_out" translation_description="Button above the keyboard while searching: songs with the next word are left out of the results">Leave out</string>
     <!-- a tag is a personal label the user puts on songs, like Campfire; it isn't a guitar tab -->
-    <string name="title_tags" translation_description="The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them">Tags</string>
+    <string name="title_tags" translation_description="The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the buttons that open it or filter songs by them">Tags</string>
     <string name="tags_find_or_create" translation_description="Label of the field in the list of the user's own labels for songs (NOT guitar tabs), which finds one by its name or names a new one">Find or create a tag</string>
     <string name="tags_about" translation_description="Shown in the list of the user's own labels for songs (NOT guitar tabs) while there are none">Tags are your own labels for songs, like Campfire or Easy. You can filter Favorites and search by them.</string>
     <string name="title_new_tag" translation_description="Title of the dialog that asks for the color of a new label for songs (NOT a guitar tab), and the accessibility description of the plus button that opens it">New tag</string>

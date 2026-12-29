@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tab.KeyChoices
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -73,6 +75,19 @@ class KeyPickerTest {
         compose.onNodeWithText("Key: G").performClick()
         compose.onNode(hasText("Key of G, as written") and hasClickAction()).assertIsSelected()
         compose.onNodeWithText("No other key is clearly easier on guitar").assertIsDisplayed()
+    }
+
+    @Test
+    fun theOtherKeysAreBehindALink() {
+        show()
+        compose.onNodeWithText("Key: Bb · Easier: G").performClick()
+        compose.onNodeWithText("Key of Eb (+5)").assertDoesNotExist()
+        compose.onNodeWithText("Show all keys").performScrollTo().performClick()
+        // every key once
+        compose.onAllNodes(hasText("Key of", substring = true) and hasClickAction()).assertCountEquals(12)
+        compose.onNodeWithText("Show fewer keys").assertExists()
+        compose.onNodeWithText("Key of Eb (+5)").performScrollTo().performClick()
+        assertEquals(listOf(5), picked)
     }
 
     @Test

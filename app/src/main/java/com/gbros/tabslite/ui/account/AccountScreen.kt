@@ -78,15 +78,19 @@ import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PlusBenefitList
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.NoticeWithLink
+import com.gbros.tabslite.ui.common.SUPPORT_EMAIL
 import com.gbros.tabslite.ui.common.SizeClass
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.formatLongDate
 import com.gbros.tabslite.ui.common.sponsorNames
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.AppLinks
+import com.gbros.tabslite.utilities.Screenshot
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
@@ -115,8 +119,9 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
         val context = LocalContext.current
         val app = context.appContainer
         val account = app.account
-        val viewModel = viewModel { AccountViewModel(account, app.sponsorships) }
+        val viewModel = viewModel { AccountViewModel(account, app.sponsorships, app.feedback) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val signedInUid by account.signedInUid.collectAsStateWithLifecycle()
         // a TV stays on the account, as it always has
         if (closeOnSignIn && !LocalIsTv.current) CloseWhenSignedIn(state, onSignedIn)
         AccountScreen(
@@ -144,6 +149,9 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
             onDismissError = viewModel::dismissError,
             // typing a name on a TV is slow, and what's bought on a phone counts there too
             onSponsor = if (LocalIsTv.current) null else onNavigateToSponsor,
+            accountReference = signedInUid?.take(8),
+            onSendFeedback = viewModel::sendFeedback,
+            onUserMessageShown = viewModel::onUserMessageShown,
         )
     }
 }
@@ -184,6 +192,12 @@ fun AccountScreen(
     tvSignIn: (@Composable () -> Unit)? = null,
     /** Opens sponsoring Pro for everyone; null where it isn't offered */
     onSponsor: (() -> Unit)? = null,
+    /** A short reference to the account for emails to support, never the full ID; null leaves it out */
+    accountReference: String? = null,
+    /** Sends what the user wrote to priority support; the screenshot is always null, as this screen shows their email address */
+    onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
+    /** Called once [AccountUiState.userMessage] has been shown */
+    onUserMessageShown: () -> Unit = {},
 ) {
     // on a short window (a phone in landscape) the keyboard leaves room for the email field or the
     // top bar, not both with the button: hide the bar while typing. Back closes the keyboard first.
@@ -230,6 +244,8 @@ fun AccountScreen(
                     onSponsor = onSponsor,
                     onAddPasskey = onAddPasskey,
                     onRemovePasskey = onRemovePasskey,
+                    accountReference = accountReference,
+                    onSendFeedback = onSendFeedback,
                 )
             } else if (tvSignIn != null) {
                 tvSignIn()
@@ -246,6 +262,8 @@ fun AccountScreen(
             }
         }
     }
+
+    UserMessageSnackbarHost(message = state.userMessage, onMessageShown = onUserMessageShown)
 }
 
 /** Says that Pro is sponsored until [until], for everyone or [isForAccount], and by whom, if there are names to show */
@@ -505,6 +523,8 @@ private fun SignedInContent(
     onSponsor: (() -> Unit)?,
     onAddPasskey: () -> Unit,
     onRemovePasskey: (id: String) -> Unit,
+    accountReference: String?,
+    onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit,
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -522,6 +542,7 @@ private fun SignedInContent(
             val formattedDate = state.plusExpiresAt?.formatLongDate().orEmpty()
             InfoCard(text = stringResource(id = R.string.account_plus_active, formattedDate))
         }
+        WhatsIncluded()
     } else if (state.hasUnlinkedPurchase) {
         when (state.linkState) {
             AccountRepository.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
@@ -549,12 +570,7 @@ private fun SignedInContent(
     }
 
     if (state.isPlus) {
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = { uriHandler.tryOpenUri(proSupportEmailUri(context)) }
-        ) {
-            Text(text = stringResource(id = R.string.account_action_contact_support))
-        }
+        PrioritySupport(accountEmail = state.signedInEmail, accountReference = accountReference, onSend = onSendFeedback)
     }
 
     if (state.canSponsorPro && onSponsor != null) {
@@ -605,12 +621,59 @@ private fun SignedInContent(
     }
 }
 
-/**
- * A mailto link to priority support, tagged so Pro requests can be answered first, with a short account
- * reference instead of the full account ID
- */
-private fun proSupportEmailUri(context: Context): String =
-    supportEmailUri(context, subject = "[Pro] Tabs Lite support", accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: "")
+/** A link that lists what Pro adds, for an account that already has it */
+@Composable
+private fun WhatsIncluded() {
+    var isShown by rememberSaveable { mutableStateOf(false) }
+    TextButton(modifier = Modifier.fillMaxWidth(), onClick = { isShown = true }) {
+        Text(text = stringResource(id = R.string.sponsor_notice_whats_included))
+    }
+    if (isShown) {
+        AlertDialog(
+            onDismissRequest = { isShown = false },
+            title = { Text(text = stringResource(id = R.string.plus_title)) },
+            // scrolls, as the list is taller than a phone on its side
+            text = { PlusBenefitList(modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { isShown = false }) { Text(text = stringResource(id = R.string.generic_action_close)) }
+            },
+        )
+    }
+}
+
+/** The button that opens the feedback form, which starts with [accountEmail], and a link to an email with [accountReference] instead */
+@Composable
+private fun PrioritySupport(accountEmail: String?, accountReference: String?, onSend: (message: String, email: String?, screenshot: Screenshot?) -> Unit) {
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    Column {
+        Button(modifier = Modifier.fillMaxWidth(), onClick = { showFeedbackSheet = true }) {
+            Text(text = stringResource(id = R.string.account_action_contact_support))
+        }
+        TextButton(modifier = Modifier.fillMaxWidth(), onClick = { uriHandler.tryOpenUri(proSupportEmailUri(context, accountReference)) }) {
+            Text(text = stringResource(id = R.string.account_action_email_support, SUPPORT_EMAIL))
+        }
+    }
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(id = R.string.account_action_contact_support),
+            defaultEmail = accountEmail,
+            isPro = true,
+            // the account's email address is on this screen
+            offersScreenshot = false,
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                onSend(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false },
+        )
+    }
+}
+
+/** A mailto link to priority support, tagged so Pro requests can be answered first, with [accountReference] unless it's null */
+private fun proSupportEmailUri(context: Context, accountReference: String?): String =
+    supportEmailUri(context, subject = "[Pro] Tabs Lite support", accountReference = accountReference)
 
 /** Preview of [AccountScreen] signed out */
 @Composable @Preview
