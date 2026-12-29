@@ -462,7 +462,7 @@ public final class FakeTabViewModel: TabViewModeling {
     }
 
     public func onKeyboardSpeedStep(faster: Bool) {
-        onAutoscrollSliderValueChange(newValue: ((autoscroll.sliderPosition * 10).rounded() + (faster ? 1 : -1)) / 10)
+        onAutoscrollSliderValueChange(newValue: ((autoscroll.sliderPosition * 50).rounded() + (faster ? 1 : -1)) / 50)
     }
 
     /// The chords' instrument: a Pro one falls back to guitar without Pro, as `TabViewModel.instrument` does

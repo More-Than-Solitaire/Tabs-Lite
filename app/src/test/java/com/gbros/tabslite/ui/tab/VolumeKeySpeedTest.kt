@@ -41,7 +41,7 @@ class VolumeKeySpeedTest {
 
     @Test
     fun aHeldKeyStepsOnMoreSlowlyThanItRepeats() {
-        for (repeat in 0..8) assertTrue(send(AndroidKeyEvent.KEYCODE_VOLUME_UP, repeat = repeat))
+        for (repeat in 0..4) assertTrue(send(AndroidKeyEvent.KEYCODE_VOLUME_UP, repeat = repeat))
         assertEquals(listOf(true, true, true), steps)
     }
 
