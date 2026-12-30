@@ -58,7 +58,10 @@ object ChordFollowReplay {
         val landingSeconds: Double,
     )
 
-    /** How a session was followed, where the player's place is only known when they tapped a chord; percentages are of the sound heard */
+    /**
+     * How a session was followed; percentages are of the sound heard. The player's place is only known when they tapped a chord, which they
+     * do once it's far off and they have a moment (ANDROID-BJ): no tap doesn't mean it was right, nor that it was right until the tap.
+     */
     @Serializable
     data class SessionScore(
         /** Percent of the sound heard while following */

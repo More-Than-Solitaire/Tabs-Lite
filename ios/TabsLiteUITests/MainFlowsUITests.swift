@@ -107,7 +107,14 @@ final class MainFlowsUITests: XCTestCase {
         checkPickedSongsToolbar(["Add to favorites", "Playlists", "Tags", "Remove from playlist"], screenshot: "playlist-song-picked")
     }
 
-    /// Starts picking songs in the list on the screen, with this one
+    /// Popular has the same rows as Favorites, whose names have room while songs are picked
+    func testPickingASongInPopular() {
+        launch("-tab", "popular")
+        pickSong("Amazing Grace")
+        keepScreenshot("popular-song-picked")
+    }
+
+    /// Starts picking songs in the list on the screen, with this one, whose row stays a few lines high
     private func pickSong(_ name: String) {
         let edit = app.buttons["Edit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
@@ -116,6 +123,8 @@ final class MainFlowsUITests: XCTestCase {
         edit.tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
         song.tap()
+        // a name squeezed beside the rating has a line for each letter or two, hundreds of points in all
+        XCTAssertTrue(waitUntil { song.frame.height < 150 }, "\(name) is \(song.frame.height) points high")
     }
 
     /// Checks the toolbar for picked songs has these buttons beside Clear and all can be tapped, then clears the pick and stops picking

@@ -104,6 +104,15 @@ class ChordFollowReplayTest {
     }
 
     @Test
+    fun aSessionWithoutTapsIsNotReportedAsRight() {
+        // players don't tap every time it's wrong, only when it's far off (ANDROID-BJ)
+        val report = replayReport(listOf(ChordFollowReplay.replay("a", session())))
+        assertTrue(report, "no taps" in report)
+        assertTrue(report, "not known to be right: 1 of 1" in report)
+        assertFalse(report, "0/0" in report)
+    }
+
+    @Test
     fun theReportShowsWhatChanged() {
         val now = listOf(ChordFollowReplay.replay("a", session()), ChordFollowReplay.replay("new", session()))
         val before = listOf(now[0].copy(session = now[0].session!!.copy(lostPercent = 40.0)))

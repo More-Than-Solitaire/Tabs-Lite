@@ -60,13 +60,14 @@ internal fun replayReport(results: List<ChordFollowReplay.Result>, before: List<
                 ", landed after ${shown(seconds(score.landingSeconds), was?.let { seconds(it.landingSeconds) })}",
         )
     }
-    appendLine("Sessions (the player's place is only known when they tapped a chord)")
+    appendLine("Sessions (the player's place is only known when they tapped a chord. They mostly tap once it's far off, and often later, in a")
+    appendLine("break, so few taps or none don't mean it was right, and the share of taps where it was wrong isn't how often it is)")
     val sessions = results.filter { it.session != null }
     for (result in sessions) {
         val score = result.session!!
         val was = old?.get(result.name)?.session
         appendLine(
-            "  ${label(result)}  wrong at ${shown(wrongTaps(score), was?.let(::wrongTaps))} taps" +
+            "  ${label(result)}  ${shown(wrongTaps(score), was?.let(::wrongTaps))}" +
                 ", following ${shown(percent(score.followingPercent), was?.let { percent(it.followingPercent) })}" +
                 ", lost ${shown(percent(score.lostPercent), was?.let { percent(it.lostPercent) })}" +
                 ", key ${shown(key(score), was?.let(::key))}" +
@@ -94,6 +95,7 @@ private fun totals(results: List<ChordFollowReplay.Result>): Map<String, String>
         "calibrations, missed changes on average" to share(calibrations.map { it.missedChanges }.average()),
         "taps where it was ahead of the player" to ratio(taps.count { ChordFollowReplay.isWrong(it.ahead) && it.ahead > 0 }, taps.size),
         "taps where it was behind the player" to ratio(taps.count { ChordFollowReplay.isWrong(it.ahead) && it.ahead < 0 }, taps.size),
+        "sessions without a tap, so not known to be right" to ratio(sessions.count { score -> score.moves.none { it.isTap } }, sessions.size),
         "taps where the phone was wrong" to ratio(taps.count { ChordFollowReplay.isWrong(it.phoneAhead) }, taps.size),
         "scrolls that moved it back, which may be the player starting again" to ratio(scrolls.count { it.ahead > 0 }, scrolls.size),
         "sessions, lost on average" to percent(sessions.map { it.lostPercent }.average()),
@@ -105,10 +107,11 @@ private fun totals(results: List<ChordFollowReplay.Result>): Map<String, String>
 /** Which recording [result] is, short enough for a line */
 private fun label(result: ChordFollowReplay.Result) = "${result.name.take(8)} ${result.tabId.padEnd(13)} capo ${result.capo}"
 
-/** How many of the taps in [score] following was wrong at */
+/** How many of the taps in [score] following was wrong at; "no taps" says nothing about how well it was followed */
 private fun wrongTaps(score: ChordFollowReplay.SessionScore): String {
     val taps = score.moves.filter { it.isTap }
-    return "${taps.count { ChordFollowReplay.isWrong(it.ahead) }}/${taps.size}"
+    if (taps.isEmpty()) return "no taps"
+    return "wrong at ${taps.count { ChordFollowReplay.isWrong(it.ahead) }}/${taps.size} taps"
 }
 
 /** The key offset in [score], marked if it's an unexpected one */
