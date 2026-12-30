@@ -456,7 +456,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
 private fun PlaybackControls(state: TabUiState, remote: TabRemoteUiState, actions: TabRemoteActions) {
     val tv = remote.tv
     val smartScroll = state.castFollowsChords
-    if (state.autoscroll.canFollowChords && remote.scrollsWith(state.tab?.tabId)) {
+    if (state.autoscroll.offersFollowChords && remote.scrollsWith(state.tab?.tabId)) {
         SmartScrollChip(state, smartScroll, actions)
     }
     tv?.autoscrollSpeed?.takeUnless { smartScroll }?.let { speed ->

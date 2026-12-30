@@ -6,7 +6,14 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -45,11 +51,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.TabRepository
@@ -60,25 +70,26 @@ import kotlin.math.roundToInt
 /** The user's private note on the tab, shown above the tab's content; tapping calls [onClick] */
 @Composable
 fun TabNote(note: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val editLabel = stringResource(R.string.tab_edit_note)
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    val style = MaterialTheme.typography.bodyMedium
+    val color = MaterialTheme.colorScheme.onSecondaryContainer
+    // not a Card, which would take 48dp for a note of one line and push the music down; Compose widens where it takes touches
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
             .fillMaxWidth()
-            .semantics { onClick(label = editLabel) { onClick(); true } }
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(onClickLabel = stringResource(R.string.tab_edit_note), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.tab_note_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-            Text(text = note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.Notes,
+            contentDescription = stringResource(R.string.tab_note_title),
+            tint = color,
+            // centered on the note's first line
+            modifier = Modifier.width(18.dp).height(with(LocalDensity.current) { style.lineHeight.toDp() }),
+        )
+        Text(text = note, style = style, color = color)
     }
 }
 
@@ -132,7 +143,7 @@ internal fun TabNoteArea(
         note != null -> NoteAreaContent.Note
         else -> NoteAreaContent.Nothing
     }
-    val padding = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    val padding = Modifier.padding(vertical = 4.dp)
     AnimatedContent(
         // what's fading out keeps the text it had
         targetState = Triple(content, note, draft),
@@ -151,7 +162,8 @@ internal fun TabNoteArea(
                 onSave = onSave,
                 onCancel = onCancel,
                 onMoved = onEditorMoved,
-                modifier = padding,
+                // its buttons have room of their own below
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
     }
@@ -191,21 +203,27 @@ private fun NoteEditor(
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
         )
-        Row(modifier = Modifier.align(Alignment.End)) {
-            if (hasNote) {
-                TextButton(onClick = { onSave("") }) {
-                    Text(stringResource(R.string.generic_action_delete))
-                }
-            }
-            TextButton(onClick = onCancel) {
-                Text(stringResource(R.string.generic_action_cancel))
-            }
-            TextButton(onClick = { onSave(draft.text) }) {
-                Text(stringResource(R.string.generic_action_save))
+        // laid out less tall than a button's 48dp, which would leave a gap above the music; Compose still widens where they take touches
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            Row(modifier = Modifier.align(Alignment.End)) {
+                if (hasNote) NoteEditorButton(stringResource(R.string.generic_action_delete)) { onSave("") }
+                NoteEditorButton(stringResource(R.string.generic_action_cancel), onCancel)
+                NoteEditorButton(stringResource(R.string.generic_action_save)) { onSave(draft.text) }
             }
         }
     }
 }
+
+/** A button called [text] under the box a note is written in, no taller than it needs to be */
+@Composable
+private fun NoteEditorButton(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = NOTE_BUTTON_HEIGHT)) {
+        Text(text)
+    }
+}
+
+/** The height of the buttons under the box a note is written in, unless large text needs more */
+private val NOTE_BUTTON_HEIGHT = 32.dp
 
 /** Windows less tall than this get the small note box */
 private val SHORT_WINDOW_HEIGHT = 480.dp

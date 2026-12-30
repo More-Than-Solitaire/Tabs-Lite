@@ -112,7 +112,7 @@ class AutoscrollPacer(private val pxPerReferencePx: Float = 1f) {
 
 /**
  * Autoscroll's play/pause button; while running, a vertical speed slider (0 to 1, up is faster) in timed mode and a [mode]
- * toggle if [canFollowChords]. Unless [revealed] or in use, only the pause button is left, at [runningOpacity] (at 0, not even that).
+ * toggle if [offersFollowChords]. Unless [revealed] or in use, only the pause button is left, at [runningOpacity] (at 0, not even that).
  */
 @Composable
 fun AutoscrollFloatingActionButton(
@@ -123,7 +123,7 @@ fun AutoscrollFloatingActionButton(
     onButtonClick: () -> Unit,
     alignment: Alignment = Alignment.BottomEnd,
     mode: AutoscrollMode = AutoscrollMode.Timed,
-    canFollowChords: Boolean = false,
+    offersFollowChords: Boolean = false,
     followStatus: ChordFollowStatus? = null,
     onModeChange: (AutoscrollMode) -> Unit = {},
     runningOpacity: Float = 0.5f,
@@ -227,7 +227,7 @@ fun AutoscrollFloatingActionButton(
             }
 
             AnimatedVisibility(
-                visible = !paused && showAll && canFollowChords,
+                visible = !paused && showAll && offersFollowChords,
                 enter = fadeIn(tween(FADE_IN_MS)),
                 exit = fadeOut(tween(FADE_OUT_MS)),
             ) {
@@ -384,7 +384,7 @@ private fun AutoscrollFollowChordsPreview() {
             onButtonClick = {},
             onValueChangeFinished = {},
             mode = AutoscrollMode.FollowChords,
-            canFollowChords = true,
+            offersFollowChords = true,
             followStatus = ChordFollowStatus.Following,
         )
     }

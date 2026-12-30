@@ -12790,7 +12790,7 @@
       }
     },
     "tab_note_title": {
-      "comment": "Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen",
+      "comment": "Label of the box where the user writes a private note on a tab, and what screen readers call the icon beside that note on the tab screen",
       "extractionState": "manual",
       "localizations": {
         "en": {

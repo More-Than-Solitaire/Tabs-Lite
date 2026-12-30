@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.chord.ChordQuality
+import com.gbros.tabslite.data.AccountAction
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
@@ -865,6 +866,22 @@ class CastToTvTest {
         settle()
         assertFalse(tab.state.shown().wantsMicrophone)
         assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = true)), castTransport.commands)
+    }
+
+    @Test
+    fun pickingSmartScrollSignedOutLeavesTheTvsAutoscrollRunning() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = chordTab).tabId
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = true))
+        castTransport.sent.clear()
+
+        tab.remoteAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+
+        assertEquals(AccountAction.UseSmartScroll, tab.state.shown().signInFor)
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
     }
 
     @Test
