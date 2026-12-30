@@ -128,11 +128,13 @@ struct SongListScreen: View {
                 }
                 EditButton()
             }
-            if editMode.isEditing && !selectedHere.isEmpty {
+            if showsSelectionToolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
-                    Button(L.s("song_selection_action_clear")) { viewModel.clearSongSelection() }
+                    // an icon, since the text pushes the others off the edges of the narrow list beside a tab (iPad)
+                    Button(L.s("song_selection_action_clear"), systemImage: "xmark") { viewModel.clearSongSelection() }
                     Spacer()
-                    Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote)
+                    // iOS 26 cuts it short even where there's room, without a fixed size
+                    Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote).fixedSize()
                     Spacer()
                     SongSelectionButtons(
                         selection: state.selection,
@@ -148,6 +150,7 @@ struct SongListScreen: View {
                 }
             }
         }
+        .hidesTabBar(forSelectionToolbar: showsSelectionToolbar)
         .onEscape(when: filter != nil && !editMode.isEditing) { viewModel.closeFavoritesFilter() }
         .songSelectionShortcuts(
             isSelecting: editMode.isEditing && !finding,
@@ -239,6 +242,9 @@ struct SongListScreen: View {
     private var selectedHere: Set<Int> {
         state.selection.selectedEntryIds.intersection(songList.songs.map(\.entry.entryId))
     }
+
+    /// Whether the bottom toolbar for the picked songs is shown
+    private var showsSelectionToolbar: Bool { editMode.isEditing && !selectedHere.isEmpty }
 
     /// The list's selection, mirrored to and from the ViewModel's picked entries
     private var selection: Binding<Set<Int>> {

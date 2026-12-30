@@ -93,6 +93,70 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// The toolbar for picked songs isn't under the tab bar, which comes back when picking ends
+    func testPickedSongsToolbarInFavoritesCanBeTapped() {
+        launch("-tab", "favorites")
+        pickSong("Shenandoah")
+        checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked")
+    }
+
+    func testPickedSongsToolbarInAPlaylistCanBeTapped() {
+        launch("-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        // not a favorite, so the toolbar has all its buttons
+        pickSong("Oh! Susanna")
+        checkPickedSongsToolbar(["Add to favorites", "Playlists", "Tags", "Remove from playlist"], screenshot: "playlist-song-picked")
+    }
+
+    /// Starts picking songs in the list on the screen, with this one
+    private func pickSong(_ name: String) {
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        let song = text(containing: name)
+        XCTAssertTrue(song.waitForExistence(timeout: Self.wait), "\(name) isn't in the list")
+        edit.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
+        song.tap()
+    }
+
+    /// Checks the toolbar for picked songs has these buttons beside Clear and all can be tapped, then clears the pick and stops picking
+    private func checkPickedSongsToolbar(_ names: [String], screenshot: String) {
+        let clear = app.buttons["Clear selection"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: Self.wait), "picking a song didn't show the toolbar")
+        // other buttons have these names too, like the Playlists tab, so only those beside Clear count
+        func covered() -> [String] {
+            (["Clear selection"] + names).filter { name in
+                !app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+                    .contains { abs($0.frame.midY - clear.frame.midY) < 30 && $0.isHittable }
+            }
+        }
+        // the toolbar and the tab bar are animated
+        let canBeTapped = waitUntil { covered().isEmpty }
+        keepScreenshot(screenshot)
+        XCTAssertTrue(canBeTapped, "can't be tapped: \(covered())")
+        if !isPad { XCTAssertFalse(tabBarIsShown) }
+        clear.tap()
+        waitUntilGone(clear)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back")
+        keepScreenshot(screenshot + "-done")
+    }
+
+    /// Whether the condition became true before the time ran out
+    private func waitUntil(_ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(Self.wait)
+        while !condition() {
+            if Date() > deadline { return false }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return true
+    }
+
+    /// Whether the tab bar's Popular tab can be tapped (an iPad's tab bar has buttons named for their icons)
+    private var tabBarIsShown: Bool {
+        let popular = app.buttons.matching(NSPredicate(format: "identifier == 'flame' OR label == 'Popular'")).firstMatch
+        return popular.exists && popular.isHittable
+    }
+
     /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for
     func testFretsAreTypedOnAKeyboard() {
         launch("-fretPad", "-route", "tabslite://create/song-greensleeves/sample-greensleeves")
