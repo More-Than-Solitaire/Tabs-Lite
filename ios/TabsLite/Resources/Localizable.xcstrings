@@ -1128,6 +1128,18 @@
         }
       }
     },
+    "action_more_filters": {
+      "comment": "Button after the filters of a shared playlist's songs, such as Tags. It downloads the songs, and then filters that need them, such as Difficulty and Capo, take its place",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More filters"
+          }
+        }
+      }
+    },
     "action_move_chord_left": {
       "comment": "Menu item in the visual tab editor that moves a chord one character to the left",
       "extractionState": "manual",
@@ -10755,6 +10767,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save a copy"
+          }
+        }
+      }
+    },
+    "shared_playlist_details_failed": {
+      "comment": "Shown in a shared playlist when its songs couldn't be downloaded, which is needed to sort or filter them the way the user chose; a Try again button is next to it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't download these songs to sort and filter them. Check your internet connection and try again."
           }
         }
       }

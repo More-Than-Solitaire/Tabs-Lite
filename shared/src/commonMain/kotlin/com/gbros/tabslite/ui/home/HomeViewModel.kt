@@ -258,7 +258,7 @@ class HomeViewModel(
 
     /** Favorites, sorted, and filtered while the filter is open */
     private val favoritesList = SongListArrangement(
-        Playlist.FAVORITES_PLAYLIST_ID, page = "favorites", playlists, tags, playHistory,
+        playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID), Playlist.FAVORITES_PLAYLIST_ID, page = "favorites", playlists, tags, playHistory,
         chosenSort = settings.observe { it.favoritesSort }, sortOptions = SortBy::forFavorites, ioDispatcher, clock,
     )
 

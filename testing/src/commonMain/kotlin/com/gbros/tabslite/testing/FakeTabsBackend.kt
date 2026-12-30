@@ -425,7 +425,11 @@ class FakeTabsBackend :
     /** How many of the next [fetchTabs] can't reach the server, while others at the same time can */
     var unreachableTabFetches = 0
 
+    /** The IDs of every tab [fetchTabs] was asked for, in order */
+    val fetchedTabIds = mutableListOf<String>()
+
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
+        fetchedTabIds += tabIds
         if (unreachableTabFetches > 0) {
             unreachableTabFetches--
             throw TabsBackend.NoInternetException("Fake network lost this request")

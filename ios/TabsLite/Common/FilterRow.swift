@@ -5,12 +5,17 @@ import UIKit
 /// One scrolling row to filter songs with (`FilterRow.kt`): a menu for each group, and buttons that type search syntax
 struct FilterRow<Groups: View>: View {
     let onTextButton: (SearchTextButton) -> Void
+    /// Gets the groups that aren't there yet, with a button after the others, or nil if they all are
+    var onMoreFilters: (() -> Void)?
     @ViewBuilder let groups: () -> Groups
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 groups()
+                if let onMoreFilters {
+                    Button(action: onMoreFilters) { FilterRowLabel(text: L.s("action_more_filters")) }
+                }
                 ForEach(SearchTextButton.allCases, id: \.self) { button in
                     Button { onTextButton(button) } label: { FilterRowLabel(text: button.label) }
                 }
