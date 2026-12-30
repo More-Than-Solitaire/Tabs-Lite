@@ -63,9 +63,9 @@ fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToSig
     opaqueScreen<TvApprovalRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TvSignIn.APPROVE_LINK_PATTERN }),
     ) { backStackEntry ->
-        val account = LocalContext.current.appContainer.account
+        val app = LocalContext.current.appContainer
         val code = backStackEntry.toRoute<TvApprovalRoute>().code
-        val viewModel = viewModel { TvApprovalViewModel(account, code, createSavedStateHandle()) }
+        val viewModel = viewModel { app.viewModels.tvApproval(code, createSavedStateHandle()) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         TvApprovalScreen(
             state = state,

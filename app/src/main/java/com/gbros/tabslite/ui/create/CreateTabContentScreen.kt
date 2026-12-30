@@ -167,9 +167,14 @@ fun NavGraphBuilder.createTabContentScreen(
         val contentResolver = context.applicationContext.contentResolver
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
         val viewModel = viewModel {
-            CreateTabViewModel(
-                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback, app.reviews, app.editorClipboard,
-                importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery, draftToOpen = route.draft,
+            app.viewModels.createTab(
+                songId = route.songId,
+                startingTabId = route.tabId,
+                editTabId = route.editTabId,
+                editOwn = route.editOwn,
+                importFile = importFile,
+                songQuery = route.songQuery,
+                draft = route.draft,
                 // keeps the draft if the app's process is stopped while it's in the background
                 savedState = createSavedStateHandle(),
             )

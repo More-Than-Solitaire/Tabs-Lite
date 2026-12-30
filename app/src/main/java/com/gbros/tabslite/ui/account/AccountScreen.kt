@@ -108,7 +108,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
         val context = LocalContext.current
         val app = context.appContainer
         val account = app.account
-        val viewModel = viewModel { AccountViewModel(account, app.sponsorships, app.feedback) }
+        val viewModel = viewModel { app.viewModels.account() }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val signedInUid by account.signedInUid.collectAsStateWithLifecycle()
         // a TV stays on the account, as it always has

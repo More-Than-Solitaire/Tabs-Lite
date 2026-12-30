@@ -4,13 +4,10 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.history.Recent
-import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.data.tab.DraftSummary
-import com.gbros.tabslite.ui.drafts.DraftsViewModel
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.review.ReviewResponsesUiState
-import com.gbros.tabslite.ui.review.ReviewResponsesViewModel
 import android.content.Context
 import android.os.Parcel
 import androidx.core.os.bundleOf
@@ -23,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.AppContainer
 import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
+import com.gbros.tabslite.ViewModels
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
@@ -40,28 +38,14 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
-import com.gbros.tabslite.ui.tuner.TunerViewModel
-import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
-import com.gbros.tabslite.ui.create.CreateTabViewModel
-import com.gbros.tabslite.ui.account.AccountViewModel
-import com.gbros.tabslite.ui.account.SignInPromptViewModel
-import com.gbros.tabslite.ui.account.SponsorViewModel
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.ui.common.JoinViewModel
-import com.gbros.tabslite.ui.common.TabSharingViewModel
-import com.gbros.tabslite.ui.search.SongVersionViewModel
-import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
-import com.gbros.tabslite.ui.playlist.PlaylistViewModel
-import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
-import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.history.PlayHistoryRepository
-import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.MetricsSink
@@ -227,6 +211,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** The user's settings */
     val settings: SettingsRepository get() = container.settings
+
+    /** Makes the screens' ViewModels as the app does, for tests that don't open the screen with one of the helpers below */
+    val viewModels: ViewModels get() = container.viewModels
 
     /**
      * The app's clock, moved on by [passHours]
@@ -461,7 +448,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, tags = container.tags, localSearch = container.localSearch, savedSearches = container.savedSearches, playHistory = playHistory, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter, clock = clock))
+        val viewModel = keep(viewModels.home(recentlyPlayedName = "Recently played", storage = storage))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -469,44 +456,25 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Search for [query], as from the search bar
      */
     fun newSearch(query: String, tagIds: Set<Int> = emptySet(), recent: Recent? = null): TestSearchScreen =
-        newSearchScreen(SearchDefinition(query, tagIds = tagIds, recent = recent))
+        newSearchScreen(viewModels.search(SearchDefinition(query, tagIds = tagIds, recent = recent)))
 
     /** Open the saved search with [id], as from the Playlists tab */
-    fun newSavedSearch(id: Int): TestSearchScreen = newSearchScreen(savedSearchId = id)
+    fun newSavedSearch(id: Int): TestSearchScreen = newSearchScreen(viewModels.savedSearch(id))
 
     /**
      * Every song by the artist with [artistId], as from an artist's name on a tab
      */
     fun newArtistSongs(artistId: String, artistName: String = ""): TestSearchScreen =
-        newSearchScreen(artistId = artistId, artistName = artistName)
+        newSearchScreen(viewModels.artistSongs(artistId, artistName))
 
-    /** Opens the search screen for [definition], or for the songs of the artist with [artistId] or the saved search with [savedSearchId] if it's not null */
-    private fun newSearchScreen(definition: SearchDefinition = SearchDefinition(), artistId: String? = null, artistName: String = "", savedSearchId: Int? = null): TestSearchScreen {
-        val viewModel = keep(
-            SearchViewModel(
-                definition = definition,
-                artistId = artistId,
-                tabs = tabs,
-                songTags = container.tags,
-                localSearch = container.localSearch,
-                savedSearches = container.savedSearches,
-                playHistory = playHistory,
-                settings = settings,
-                account = account,
-                feedback = feedback,
-                artistName = artistName,
-                savedSearchId = savedSearchId,
-                ioDispatcher = dispatcher,
-            )
-        )
-        return TestSearchScreen(viewModel).also(::open)
-    }
+    /** Opens the search screen with [viewModel] */
+    private fun newSearchScreen(viewModel: SearchViewModel): TestSearchScreen = TestSearchScreen(keep(viewModel)).also(::open)
 
     /**
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, tags = container.tags, playHistory = playHistory, account = account, feedback = feedback, reviews = reviews, exporter = container.playlistExporter, ioDispatcher = dispatcher, clock = clock))
+        val viewModel = keep(viewModels.playlist(playlistId))
         return TestPlaylistScreen(viewModel, documents).also(::open)
     }
 
@@ -514,7 +482,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the playlist shared as [shareId], as from its link
      */
     fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
-        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists, tags = container.tags, playHistory = playHistory, account = account, ioDispatcher = dispatcher, clock = clock))
+        val viewModel = keep(viewModels.sharedPlaylist(shareId))
         return TestSharedPlaylistScreen(viewModel).also(::open)
     }
 
@@ -524,7 +492,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun newJoin(link: String): TestJoinSheet {
         val invite = requireNotNull(SharingRules.parseInviteLink(link)) { "Not an invite link: $link" }
-        val viewModel = keep(JoinViewModel(invite.target, invite.id, invite.secret, tabs, playlists, account))
+        val viewModel = keep(viewModels.join(invite.target, invite.id, invite.secret))
         return TestJoinSheet(viewModel).also(::open)
     }
 
@@ -539,11 +507,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /** Open Manage tags */
-    fun newManageTags(): TestManageTags = TestManageTags(keep(ManageTagsViewModel(container.tags))).also(::open)
+    fun newManageTags(): TestManageTags = TestManageTags(keep(viewModels.manageTags())).also(::open)
 
     /** Open the share dialog of the private tab with [tabId], as from the tab screen */
     fun newTabShareDialog(tabId: String): TestTabShareDialog {
-        val viewModel = keep(TabSharingViewModel(tabId, tabs, playlists, account))
+        val viewModel = keep(viewModels.tabSharing(tabId))
         return TestTabShareDialog(viewModel).also(::open)
     }
 
@@ -552,7 +520,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, tags = container.tags, localSearch = container.localSearch, settings = settings, initialType = type))
+        val viewModel = keep(viewModels.songVersions(songId, type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -560,7 +528,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the Tabs Lite Pro account screen
      */
     fun newAccountScreen(): TestAccountScreen {
-        val viewModel = keep(AccountViewModel(account, sponsorships, feedback, clock, dispatcher))
+        val viewModel = keep(viewModels.account())
         return TestAccountScreen(viewModel).also(::open)
     }
 
@@ -568,11 +536,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     fun newSignInPrompt(): TestSignInPrompt = TestSignInPrompt(keep(newSignInPromptViewModel())).also(::open)
 
     /** The popup's ViewModel on this app, for a test that draws the popup */
-    fun newSignInPromptViewModel() = SignInPromptViewModel(account, container.accountActions, sponsorships, clock)
+    fun newSignInPromptViewModel() = viewModels.signInPrompt()
 
     /** Open the screen for sponsoring Pro for everyone, from the account screen */
     fun newSponsorScreen(): TestSponsorScreen {
-        val viewModel = keep(SponsorViewModel(account, sponsorships, clock))
+        val viewModel = keep(viewModels.sponsor())
         return TestSponsorScreen(viewModel).also(::open)
     }
 
@@ -592,7 +560,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(settings, account, playHistory, container.accountActions))
+        val viewModel = keep(viewModels.advancedSettings())
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -605,12 +573,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private val editorClipboard: EditorClipboard get() = container.editorClipboard
 
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle(), draft: String? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, settings, account, feedback, reviews, editorClipboard, importFile = importFile, initialSongQuery = songQuery, draftToOpen = draft, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(viewModels.createTab(songId, startingTabId, importFile = importFile, songQuery = songQuery, draft = draft, savedState = savedState))
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
     /** Open the list of drafts, as from the main menu */
-    fun newDrafts(): TestDraftsScreen = TestDraftsScreen(keep(DraftsViewModel(tabs))).also(::open)
+    fun newDrafts(): TestDraftsScreen = TestDraftsScreen(keep(viewModels.drafts())).also(::open)
 
     /** The drafts on this device, as the list of them shows them */
     fun drafts(): List<DraftSummary> = newDrafts().state.shown().drafts
@@ -619,24 +587,27 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     fun openDraft(draft: DraftSummary, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
         val subject = draft.opensFor
         val viewModel = keep(
-            CreateTabViewModel(
-                subject.songId, subject.startingTabId, subject.editTabId,
-                tabs, playlists, settings, account, feedback, reviews, editorClipboard,
-                editOwn = subject.editOwn, draftToOpen = draft.editor, savedState = savedState, ioDispatcher = dispatcher,
+            viewModels.createTab(
+                subject.songId,
+                subject.startingTabId,
+                subject.editTabId,
+                editOwn = subject.editOwn,
+                draft = draft.editor,
+                savedState = savedState,
             )
         )
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
     /** Open the list of what moderators answered, as from the main menu */
-    fun newReviewResponses(): ReviewResponsesUiState = keep(ReviewResponsesViewModel(reviews)).state.shown()
+    fun newReviewResponses(): ReviewResponsesUiState = keep(viewModels.reviewResponses()).state.shown()
 
     /**
      * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
     fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, settings, account, feedback, reviews, editorClipboard, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(viewModels.createTab(songId, editTabId = tabId, importFile = importFile, savedState = savedState))
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
@@ -645,7 +616,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * from the tab screen's Edit tab, Edit your tab
      */
     fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, settings, account, feedback, reviews, editorClipboard, editOwn = true, ioDispatcher = dispatcher))
+        val viewModel = keep(viewModels.createTab(songId, editTabId = tabId, editOwn = true))
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
@@ -653,7 +624,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(settings, account, microphone, speaker, feedback, audioDispatcher = dispatcher, ioDispatcher = dispatcher))
+        val viewModel = keep(viewModels.tuner())
         return TestTunerScreen(viewModel).also(::open)
     }
 
@@ -662,7 +633,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * instruments if it's null
      */
     fun newTuningPicker(instrument: TunerInstrument? = TunerInstrument.Guitar): TestTuningPickerScreen {
-        val viewModel = keep(TuningPickerViewModel(settings, account, instrument))
+        val viewModel = keep(viewModels.tuningPicker(instrument))
         return TestTuningPickerScreen(viewModel).also(::open)
     }
 
@@ -683,26 +654,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** Opens the tab screen for [tabId] or the playlist entry [entryId], shown and settled */
     private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen {
         val viewModel = keep(
-            TabViewModel(
+            viewModels.tab(
                 tabId = tabId,
                 entryId = entryId,
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
-                tabs = tabs,
-                playlists = playlists,
-                songTags = container.tags,
-                account = account,
-                settings = settings,
-                reviews = reviews,
-                accountActions = container.accountActions,
-                notes = container.notes,
-                playHistory = playHistory,
-                ioDispatcher = dispatcher,
-                feedback = feedback,
-                audioInput = microphone,
-                documents = documents,
-                pdfWriter = pdfWriter,
                 openedFrom = from,
-                cast = cast,
                 savedState = savedState,
                 // as on a phone with the Play edition, whose review sheet the foss edition doesn't have
                 canAskForReview = edition == Edition.FULL,
@@ -867,6 +823,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         clock = clock,
         waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
     ) {
+        /** On the test's dispatcher and clock, and its [TestApp.cast], which seeks at once */
+        override val viewModels by lazy { ViewModels(this, ioDispatcher = dispatcher, audioDispatcher = dispatcher, clock = this@TestApp.clock, cast = this@TestApp.cast) }
+
         /**
          * Only the repositories' own work: what else a start of the app does (fetching Popular, reporting usage) is up to
          * the test ([refreshPopular], [reportUsage])

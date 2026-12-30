@@ -59,7 +59,7 @@ fun NavController.navigateToDrafts() {
 fun NavGraphBuilder.draftsScreen(onNavigateToDraft: (DraftSummary) -> Unit, onNavigateBack: () -> Unit) {
     opaqueScreen<DraftsRoute> {
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { DraftsViewModel(app.tabs) }
+        val viewModel = viewModel { app.viewModels.drafts() }
         val state by viewModel.state.collectAsStateWithLifecycle()
         DraftsScreen(
             state = state,

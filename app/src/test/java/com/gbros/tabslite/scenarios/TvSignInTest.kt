@@ -6,7 +6,6 @@ import com.gbros.tabslite.data.TvSignIn
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.account.AccountViewModel
-import com.gbros.tabslite.ui.account.TvApprovalViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -33,7 +32,7 @@ class TvSignInTest {
 
     /** The TV's account screen, for as long as the returned job runs */
     private fun TestApp.showOnTv(): Pair<AccountViewModel, Job> {
-        val viewModel = AccountViewModel(account, sponsorships, feedback = { _, _ -> true })
+        val viewModel = viewModels.account()
         val job = TestScope(dispatcher).launch { viewModel.tvSignIn.collect { statesShown += it } }
         pass(seconds = 1)
         return viewModel to job
@@ -116,7 +115,7 @@ class TvSignInTest {
     fun openingTheLinkDoesntApproveByItself() = app.scenario {
         val code = waitingTv()
         signIn("me")
-        val phone = TvApprovalViewModel(account, linkCode = code)
+        val phone = viewModels.tvApproval(linkCode = code)
         settle()
         assertEquals(code, phone.state.shown().code)
         assertTrue(phone.state.shown().canApprove)
@@ -132,7 +131,7 @@ class TvSignInTest {
     fun aCodeCanBeTypedAsItsShown() = app.scenario {
         val code = waitingTv()
         signIn("me")
-        val phone = TvApprovalViewModel(account, linkCode = null)
+        val phone = viewModels.tvApproval(linkCode = null)
         phone.onCodeChange(TvSignIn.formatCode(code).lowercase() + " ")
         phone.approve()
         settle()
@@ -144,9 +143,9 @@ class TvSignInTest {
         val code = waitingTv()
         signIn("me")
         val saved = SavedStateHandle()
-        TvApprovalViewModel(account, linkCode = "ZZZZZZZZ", savedState = saved).onCodeChange(code)
+        viewModels.tvApproval(linkCode = "ZZZZZZZZ", savedState = saved).onCodeChange(code)
 
-        val restored = TvApprovalViewModel(account, linkCode = "ZZZZZZZZ", savedState = saved)
+        val restored = viewModels.tvApproval(linkCode = "ZZZZZZZZ", savedState = saved)
         assertEquals(code, restored.state.shown().code)
     }
 
@@ -154,7 +153,7 @@ class TvSignInTest {
     fun aWrongOrUsedCodeSaysSo() = app.scenario {
         val code = waitingTv()
         signIn("me")
-        val phone = TvApprovalViewModel(account, linkCode = "ZZZZZZZZ")
+        val phone = viewModels.tvApproval(linkCode = "ZZZZZZZZ")
         phone.approve()
         settle()
         assertEquals(TvApproval.WrongCode, phone.state.shown().result)
@@ -169,7 +168,7 @@ class TvSignInTest {
 
     @Test
     fun aPhoneThatIsntSignedInCantApprove() = app.scenario {
-        assertFalse(TvApprovalViewModel(account, linkCode = "BCDFGHJK").state.shown().canApprove)
+        assertFalse(viewModels.tvApproval(linkCode = "BCDFGHJK").state.shown().canApprove)
     }
 
     @Test

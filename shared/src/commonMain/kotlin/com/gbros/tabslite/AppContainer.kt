@@ -211,6 +211,9 @@ open class AppContainer(
     /** The TV app as that remote controls it; commands only arrive with a real [CastReceiverTransport] */
     val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
 
+    /** Makes the screens' ViewModels */
+    open val viewModels: ViewModels by lazy { ViewModels(this) }
+
     /** Not reported while storage is full: the in-memory database would forget that it was reported. */
     protected val usage: UsageReporter by lazy {
         UsageReporter({ dataAccess }, settings, platform, account::awaitSignedInAndPro, today = { clock.todayIn(TimeZone.UTC) })

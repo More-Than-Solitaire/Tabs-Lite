@@ -17,7 +17,6 @@ import androidx.navigation.toRoute
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.isSiteHomeLink
 import com.gbros.tabslite.ui.cast.CastBar
-import com.gbros.tabslite.ui.cast.CastBarViewModel
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,7 +47,6 @@ import com.gbros.tabslite.ui.account.navigateToSignIn
 import com.gbros.tabslite.ui.account.navigateToSponsor
 import com.gbros.tabslite.ui.account.sponsorScreen
 import com.gbros.tabslite.ui.common.SponsorNoticeDialog
-import com.gbros.tabslite.ui.common.SponsorNoticeViewModel
 import com.gbros.tabslite.ui.account.tvApprovalScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
@@ -224,11 +222,11 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
     // over whichever screen is open
     KeyboardShortcutHelp.shownList?.let { KeyboardShortcutsDialog(it, onDismiss = KeyboardShortcutHelp::closeList) }
-    val sponsorNoticeViewModel = viewModel { SponsorNoticeViewModel(app.sponsorships) }
+    val sponsorNoticeViewModel = viewModel { app.viewModels.sponsorNotice() }
     val sponsorNotice by sponsorNoticeViewModel.state.collectAsStateWithLifecycle()
     sponsorNotice.notice?.let { SponsorNoticeDialog(it, onThank = sponsorNoticeViewModel::onThank, onDismiss = sponsorNoticeViewModel::onDismiss) }
 
-    val castBarViewModel = viewModel { CastBarViewModel(app.cast) }
+    val castBarViewModel = viewModel { app.viewModels.castBar() }
     val castBar by castBarViewModel.state.collectAsStateWithLifecycle()
     // not over the keyboard
     val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0

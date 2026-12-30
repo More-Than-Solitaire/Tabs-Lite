@@ -80,9 +80,7 @@ fun NavGraphBuilder.songVersionScreen(
     opaqueScreen<SongVersionRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel {
-            SongVersionViewModel(route.songId, app.tabs, app.account, app.reviews, app.tags, app.localSearch, app.settings, TabType.entries.firstOrNull { it.name == route.type })
-        }
+        val viewModel = viewModel { app.viewModels.songVersions(route.songId, TabType.entries.firstOrNull { it.name == route.type }) }
         SongVersionDestination(
             viewModel = viewModel,
             tabPane = tabPane,

@@ -48,7 +48,6 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.ui.tags.ManageTagsUiState
-import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** How tall the list of tags gets before it scrolls */
@@ -58,7 +57,7 @@ private val MAX_LIST_HEIGHT = 400.dp
 @Composable
 fun ManageTagsDialog(onDismiss: () -> Unit) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { ManageTagsViewModel(app.tags) }
+    val viewModel = viewModel { app.viewModels.manageTags() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     ManageTagsDialog(state, onUpdate = viewModel::update, onDelete = viewModel::delete, onDismiss = onDismiss)
 }

@@ -95,7 +95,7 @@ fun NavController.navigateToAdvancedSettings() {
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit, onNavigateToSignIn: () -> Unit) {
     opaqueScreen<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
-        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.playHistory, appContainer.accountActions) }
+        val viewModel = viewModel { appContainer.viewModels.advancedSettings() }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val context = LocalContext.current

@@ -107,7 +107,7 @@ fun CastPickerButton(modifier: Modifier = Modifier, tint: Color = LocalContentCo
         )
     }
     if (open && app != null) {
-        val viewModel = viewModel { CastPickerViewModel(app.cast) }
+        val viewModel = viewModel { app.viewModels.castPicker() }
         DisposableEffect(viewModel) {
             viewModel.opened()
             onDispose { viewModel.closed() }

@@ -58,7 +58,7 @@ fun JoinWithInvite(
     onDismiss: () -> Unit,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel(key = "join-${target.path}-$id") { JoinViewModel(target, id, secret, app.tabs, app.playlists, app.account) }
+    val viewModel = viewModel(key = "join-${target.path}-$id") { app.viewModels.join(target, id, secret) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var reported by rememberSaveable { mutableStateOf(false) }
 

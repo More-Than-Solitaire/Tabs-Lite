@@ -90,7 +90,6 @@ class TabActions(
     val onCompactSpacingChange: (compact: Boolean) -> Unit = {},
     /** The user picked how much of the tab to show */
     val onViewModeChange: (TabViewMode) -> Unit = {},
-    /** Hides the phone's status and navigation bars while tabs are open, or shows them */
     /** Rates the tab from 1 to 5 */
     val onRate: (stars: Int) -> Unit = {},
     /** Saves the user's note on the tab */
