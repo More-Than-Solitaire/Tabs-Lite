@@ -407,11 +407,4 @@ public final class FakeStore {
             }
         return SearchSuggestionsUiState(tabs: Array(tabSuggestions), searches: SampleData.searches.filter { $0.contains(q) && $0 != q }.map { SuggestedSearch(query: $0) })
     }
-
-    // MARK: tuner
-
-    public var allTunings: [Tuning] { TuningPresets.all + customTunings }
-
-    /// The tuner's tuning: a free one in place of the saved one when that needs Pro the account doesn't have
-    public var selectedTuning: Tuning { TuningPresets.current(savedId: settings.tuningId, customTunings: customTunings, isPlus: hasPro) }
 }

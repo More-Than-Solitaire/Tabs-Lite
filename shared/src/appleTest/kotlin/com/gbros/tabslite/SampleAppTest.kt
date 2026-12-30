@@ -9,6 +9,8 @@ import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TagColor
+import com.gbros.tabslite.data.tuner.TunerInstrument
+import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.testing.SampleApp
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
@@ -23,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The app the iOS app's `-fakes` opens its Kotlin screens in */
 class SampleAppTest {
@@ -110,16 +113,19 @@ class SampleAppTest {
         assertEquals(tab.songName, version.await { !it.songLoadFailed && it.songName.isNotEmpty() }.songName)
     }
 
-    /** Saves [autoscrollMode], [adminMode] and [keepPlayHistory], and the other settings as they are at first */
-    private fun SampleApp.updateSettings(autoscrollMode: AutoscrollMode = AutoscrollMode.Timed, adminMode: Boolean = false, keepPlayHistory: Boolean = true) = Settings().let {
-        updateSettings(it.fontStyle, it.appTheme, autoscrollMode, it.autoscrollButtonOpacity, it.immersiveMode, it.pageTurnerMode, it.chordNotation, adminMode, keepPlayHistory)
+    /** Saves [settings] */
+    private fun SampleApp.updateSettings(settings: Settings) = with(settings) {
+        updateSettings(
+            fontStyle, useFlats, appTheme, autoscrollMode, autoscrollButtonOpacity, immersiveMode, pageTurnerMode, chordNotation, adminMode, keepPlayHistory,
+            tunerTuningId, tunerMode, tunerA4Hz, tunerHaptics, customTunings,
+        )
     }
 
     @Test
     fun settingsAreTheOnesGivenAndTheirChangesAreToldOf() = runOnMainThread {
         var saved = Settings()
         val app = SampleApp(onSettingsChanged = { saved = it })
-        app.updateSettings(AutoscrollMode.FollowChords, adminMode = true)
+        app.updateSettings(Settings(autoscrollMode = AutoscrollMode.FollowChords, adminMode = true))
         app.updateAccount("you", hasPro = true, isAdmin = true)
         val screen = app.viewModels.advancedSettings()
         suspend fun await(condition: (AdvancedSettingsUiState) -> Boolean) = withTimeout(15_000) { screen.state.first(condition) }
@@ -173,5 +179,33 @@ class SampleAppTest {
         await()
         app.updateAccount("you")
         await("other")
+    }
+
+    @Test
+    fun theTunerHearsAFlatAString() = runOnMainThread {
+        val tuner = SampleApp().viewModels.tuner()
+        tuner.startListening()
+        val state = withTimeout(15_000) { tuner.state.first { it.trail.count { cents -> cents != null } > 5 } }
+        assertEquals(1 to false, state.reading?.let { it.stringIndex to it.inTune })
+        assertTrue(state.trail.filterNotNull().all { it in -25f..-3f }, "${state.trail}")
+        tuner.stopListening()
+        withTimeout(15_000) { tuner.state.first { it.reading == null } }
+    }
+
+    @Test
+    fun tuningsAreTheOnesGivenAndTheirChangesAreToldOf() = runOnMainThread {
+        var saved = Settings()
+        val app = SampleApp(onSettingsChanged = { saved = it })
+        val custom = Tuning("custom-1", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 62), isPlus = true, customName = "Double drop D")
+        app.updateSettings(Settings(tunerTuningId = custom.id, customTunings = listOf(custom)))
+        app.updateAccount("you", hasPro = true)
+        val picker = app.viewModels.tuningPicker(TunerInstrument.Guitar)
+        assertEquals(listOf(custom), withTimeout(15_000) { picker.state.first { it.selected == custom } }.customTunings)
+
+        picker.deleteCustomTuning(custom)
+        withTimeout(15_000) { while (saved.customTunings.isNotEmpty() || saved.tunerTuningId != "guitar_standard") delay(10) }
+        withTimeout(15_000) { picker.state.first { it.userMessage != null } }
+        picker.onUserMessageAction(UserMessage.Action.UndoDelete)
+        withTimeout(15_000) { while (saved.customTunings != listOf(custom) || saved.tunerTuningId != custom.id) delay(10) }
     }
 }

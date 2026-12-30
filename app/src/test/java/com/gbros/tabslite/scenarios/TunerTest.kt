@@ -263,6 +263,22 @@ class TunerTest {
     }
 
     @Test
+    fun allowingTheMicrophoneDoesntStartListeningByItself() = app.scenario {
+        val tuner = newTuner()
+
+        tuner.onPermissionResult(granted = true)
+        settle()
+        assertEquals(0, microphone.openCount)
+
+        tuner.startListening()
+        settle()
+        assertEquals(1, microphone.openCount)
+        tuner.pause()
+        settle()
+        assertEquals(0, microphone.openCount)
+    }
+
+    @Test
     fun theReferencePitchNeedsPro() = app.scenario {
         val tuner = newTuner()
 

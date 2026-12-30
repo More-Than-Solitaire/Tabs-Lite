@@ -488,6 +488,8 @@ private struct CustomTuningEditor: View {
     }
 }
 
+#if DEBUG
 #Preview("Tuner") {
-    NavigationStack { TunerScreen(viewModel: FakeTunerViewModel()) }.environment(Router())
+    NavigationStack { TunerScreen(viewModel: SampleViewModelFactory.shared.tuner()) }.environment(Router())
 }
+#endif

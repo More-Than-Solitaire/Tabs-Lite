@@ -86,20 +86,3 @@ extension JoinUiState {
         canJoin = isSignedIn && SharingRules.isValidName(name) && waiting
     }
 }
-
-extension TunerUiState {
-    mutating func fillDerivedValues() {
-        showA4 = proAvailable
-    }
-}
-
-extension TuningPickerUiState {
-    mutating func fillDerivedValues() {
-        let proAvailable = self.proAvailable
-        let isPlus = self.isPlus
-        shownInstruments = Set(TunerInstrument.allCases.filter { proAvailable || !$0.isPlus })
-        presets = Dictionary(grouping: TuningPresets.all.filter { proAvailable || $0.isAvailable(isPlus: isPlus) }, by: \.instrument)
-        showCustomTunings = proAvailable
-        listedCustomTunings = showCustomTunings ? Dictionary(grouping: customTunings, by: \.instrument) : [:]
-    }
-}

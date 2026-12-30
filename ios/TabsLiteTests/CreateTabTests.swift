@@ -181,6 +181,40 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("cleared the history") { store.visits.isEmpty && !settings.state.hasPlayHistory }
     }
 
+    /// The trail was empty for a while, as its floats were read as doubles
+    func testTheTunerDrawsWhatItHears() async throws {
+        let tuner = factory.tuner()
+        tuner.startListening()
+        try await waitUntil("heard the A string") { tuner.state.reading?.stringIndex == 1 && tuner.state.trail.compactMap { $0 }.count > 5 }
+        XCTAssertTrue(tuner.state.trail.compactMap { $0 }.allSatisfy { (-25 ... -3).contains($0) })
+        tuner.stopListening()
+        try await waitUntil("stopped") { tuner.state.reading == nil }
+    }
+
+    func testTunerSettingsAreSavedInTheStore() async throws {
+        store.isPlus = true
+        let tuner = factory.tuner()
+        try await waitUntil("showed Pro") { tuner.state.isPlus }
+        tuner.setA4(hz: 432)
+        tuner.setMode(newMode: .chromatic)
+        tuner.setHapticsEnabled(enabled: false)
+        try await waitUntil("saved the settings") { store.settings.tunerA4Hz == 432 && store.settings.tunerMode == .chromatic && !store.settings.tunerHaptics }
+    }
+
+    func testTuningsArePickedAndDeletedInTheStore() async throws {
+        store.isPlus = true
+        let doubleDropD = try XCTUnwrap(store.customTunings.first)
+        let picker = factory.tuningPicker(instrument: .guitar)
+        try await waitUntil("listed the custom tuning") { picker.state.isPlus && picker.state.customTuningsFor(.guitar) == [doubleDropD] }
+        let dadgad = try XCTUnwrap(picker.state.presetsFor(.guitar).first { $0.id == "guitar_dadgad" })
+        picker.selectTuning(tuning: dadgad)
+        try await waitUntil("picked DADGAD") { store.settings.tuningId == dadgad.id && picker.state.selected == dadgad }
+        picker.deleteCustomTuning(tuning: doubleDropD)
+        try await waitUntil("deleted the custom tuning") { store.customTunings.isEmpty && picker.state.userMessage?.action == .undoDelete }
+        picker.onUserMessageAction(action: .undoDelete)
+        try await waitUntil("put it back") { store.customTunings == [doubleDropD] }
+    }
+
     func testSmartScrollTurnsOnOnceSignedIn() async throws {
         store.signedInEmail = nil
         let settings = factory.advancedSettings()

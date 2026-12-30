@@ -108,7 +108,7 @@ extension SharedStubs.TunerUiState {
                 inTune: reading.inTune
             )
         }
-        trail = state.trail.map { ($0 as? KotlinDouble)?.doubleValue }
+        trail = state.trail.map { ($0 as? KotlinFloat)?.doubleValue }
         tuning = SharedStubs.Tuning(state.tuning)
         mode = state.mode.sameCase(in: SharedStubs.TunerMode.self)
         selectedString = Int(state.selectedString)
