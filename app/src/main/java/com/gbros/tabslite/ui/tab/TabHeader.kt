@@ -162,8 +162,7 @@ internal fun TabHeader(
                     tags = state.tagChecklist.onAll,
                     onTagsClick = { sheets.tags = true },
                     noteChip = when {
-                        !state.showNote || state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
-                        !state.canEditNote -> NoteChip(stringResource(R.string.tab_sign_in_to_add_note), navigation.toSignIn)
+                        state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
                         state.myNote == null -> NoteChip(stringResource(R.string.tab_add_note)) { sheets.openNote(null) }
                         else -> null
                     },
@@ -184,7 +183,7 @@ internal fun TabHeader(
     )
 
     // notes and tags need a keyboard, so the TV leaves them (and the chips above) to the phone
-    if (tab != null && !isTv && state.canEditNote) {
+    if (tab != null && !isTv) {
         TabNoteArea(
             note = state.myNote,
             noteState = state.noteState,
@@ -199,6 +198,7 @@ internal fun TabHeader(
             onRetry = actions.onRetryNote,
             onEditorMoved = onNoteEditorMoved,
         )
+        state.leftoverNote?.let { LeftoverNote(it, onDelete = actions.onDeleteLeftoverNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
     }
 }
 

@@ -21,7 +21,6 @@ struct TabDetails: View {
                 onArtist: { router.push(.artistSongs(artistId: tab.artistId)) },
                 onVersion: { router.swapToTab(tabId: $0.tabId) },
                 onDraft: { router.openDraft($0) },
-                onSignIn: { router.push(.signIn) },
                 onEditNote: { sheets.note = true },
                 onEditTags: { sheets.tags = true }
             )

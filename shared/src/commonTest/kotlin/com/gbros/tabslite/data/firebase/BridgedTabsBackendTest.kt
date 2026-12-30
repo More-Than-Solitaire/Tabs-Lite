@@ -261,6 +261,19 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun aNoteIsMergedWithTheServersCopy() = runTest {
+        uid = "u1"
+        val path = "notes/u1/tabs/t1"
+
+        assertTrue(backend.mergeNote("u1", "t1") { current -> "$current+Capo 2" })
+        assertEquals("null+Capo 2", firestore.documents[path]?.get("text"))
+        assertEquals(FirestoreFieldValue.ServerTimestamp, firestore.documents[path]?.get("updatedAt"))
+
+        assertFalse(backend.mergeNote("u1", "t1") { null })
+        assertEquals("null+Capo 2", firestore.documents[path]?.get("text"))
+    }
+
+    @Test
     fun makingOwnTabPrivateAddsTheAuthorAsReader() = runTest {
         uid = "u1"
 

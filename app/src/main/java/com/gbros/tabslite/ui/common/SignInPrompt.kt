@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -64,7 +65,12 @@ fun SignInPrompt(
     onNavigateToSignIn: () -> Unit,
     onDismiss: () -> Unit,
     onSignedIn: () -> Unit = {},
-) = AccountPrompt(text, needsPro = false, onOpenAccount = onNavigateToSignIn, onDismiss = onDismiss, onReady = onSignedIn)
+    /** What the user can do without an account instead, above the ways to sign in, so it shows without scrolling; null for nothing */
+    alternative: SignInAlternative? = null,
+) = AccountPrompt(text, needsPro = false, onOpenAccount = onNavigateToSignIn, onDismiss = onDismiss, onReady = onSignedIn, alternative = alternative)
+
+/** A button of [SignInPrompt] that goes on without an account; [onClick] closes the popup */
+class SignInAlternative(@StringRes val label: Int, val onClick: () -> Unit)
 
 /**
  * Says what was just tapped needs Pro ([text]), signs in right there if nobody is, and offers Pro if the account doesn't
@@ -82,7 +88,7 @@ fun ProNeededPrompt(
 /** [SignInPrompt] or, if it [needsPro], [ProNeededPrompt]; closes and calls [onReady] once the account has what's needed */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccountPrompt(@StringRes text: Int, needsPro: Boolean, onOpenAccount: () -> Unit, onDismiss: () -> Unit, onReady: () -> Unit) {
+private fun AccountPrompt(@StringRes text: Int, needsPro: Boolean, onOpenAccount: () -> Unit, onDismiss: () -> Unit, onReady: () -> Unit, alternative: SignInAlternative? = null) {
     val context = LocalContext.current
     val viewModel = signInPromptViewModel("sign-in-prompt")
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -129,6 +135,7 @@ private fun AccountPrompt(@StringRes text: Int, needsPro: Boolean, onOpenAccount
             onSignInWithPasskey = { context.findActivity()?.let { viewModel.signInWithPasskey(ActivityUiHost(it)) } },
             onSendEmailLink = viewModel::sendEmailLink,
             onGetPro = openAccount,
+            alternative = alternative,
         )
     }
 }
@@ -143,6 +150,7 @@ private fun AccountPromptContent(
     onSignInWithPasskey: () -> Unit,
     onSendEmailLink: (email: String) -> Unit,
     onGetPro: () -> Unit,
+    alternative: SignInAlternative? = null,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -163,6 +171,9 @@ private fun AccountPromptContent(
                     val sponsoredUntil = state.proSponsoredUntil
                     // someone may be paying for everyone's Pro, so signing in is all it takes
                     Text(if (sponsoredUntil == null) stringResource(R.string.pro_prompt_sign_in_first) else stringResource(R.string.sponsor_sign_in_to_get, sponsoredUntil.formatLongDate()))
+                }
+                if (alternative != null) {
+                    OutlinedButton(onClick = alternative.onClick, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(alternative.label)) }
                 }
                 WaysToSignIn(state, onSignInWithGoogle, onSignInWithPasskey, onSendEmailLink)
             }

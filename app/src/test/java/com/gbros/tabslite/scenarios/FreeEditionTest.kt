@@ -35,7 +35,7 @@ class FreeEditionTest {
     }
 
     @Test
-    fun tabsAreRatedNotedAndEditedInTheApp() = app.scenario {
+    fun tabsAreRatedAndEditedInTheApp() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
         signIn("alice")
 
@@ -43,7 +43,6 @@ class FreeEditionTest {
 
         assertTrue(state.showRating)
         assertTrue(state.canRate)
-        assertTrue(state.showNote)
         assertNull(state.newVersionOnWebUrl)
         assertNull(state.suggestFixOnWebUrl)
     }

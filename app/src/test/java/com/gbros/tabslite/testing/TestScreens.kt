@@ -956,6 +956,12 @@ class TestTabScreen internal constructor(
      */
     fun saveNote(text: String) = viewModel.onSaveNote(text)
 
+    /** Tap Save only on this device in the popup that asks to sign in for the note */
+    fun saveNotesOnDevice() = viewModel.onSaveNotesOnDevice()
+
+    /** Tap Delete under the note that's still only on this device */
+    fun deleteLeftoverNote() = viewModel.onDeleteLeftoverNote()
+
     /**
      * Tap Try again where the note that didn't load would be
      */

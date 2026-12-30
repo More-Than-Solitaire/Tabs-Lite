@@ -397,6 +397,28 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(stars.isSelected, "the rating wasn't given after signing in")
     }
 
+    /// Signed out, a note is saved on the device, and the popup that offers to sync it can be told not to ask again
+    func testNoteSignedOutCanStayOnTheDevice() {
+        launch("-signedOut", "-route", "tabslite://tab/sample-amazing-grace")
+        let details = app.buttons["tab-details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: Self.wait))
+        details.tap()
+        let add = app.buttons["Add note"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.wait))
+        add.tap()
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.tap()
+        field.typeText("Capo 2")
+        app.buttons["Save"].firstMatch.tap()
+        let onDevice = app.buttons["Save only on this device"].firstMatch
+        XCTAssertTrue(onDevice.waitForExistence(timeout: Self.wait))
+        keepScreenshot("note-signed-out")
+        onDevice.tap()
+        waitUntilGone(onDevice)
+        XCTAssertTrue(text(containing: "Capo 2").waitForExistence(timeout: Self.wait))
+    }
+
     /// The menu that picks the instrument can't show the alert itself, so the sheet it's in does
     func testAProInstrumentSaysItNeedsPro() {
         launch("-route", "tabslite://tab/sample-amazing-grace", "-openChord", "G")
