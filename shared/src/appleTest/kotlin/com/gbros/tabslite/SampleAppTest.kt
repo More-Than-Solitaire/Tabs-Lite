@@ -42,11 +42,12 @@ class SampleAppTest {
         fun draft(editor: String, songId: String?, firstLine: String) = DraftSummary(editor, songId, if (songId == null) "" else tab.songName, if (songId == null) "" else tab.artistName, firstLine, editedAt = 1)
         app.update(listOf(tab), listOf(draft("new", null, "Woke up"), draft("version:sample", "song", ""), draft("fix:sample", "song", "Amazing grace")), signedInUid = "you", FontStyle.Modern)
 
-        val new = app.viewModels.createTab(null, null, null, null, false, null, draft = "new").await { it.isSavedDraft }
+        // several threads stand in for the main one here, so a state can have the draft but not its text yet, which the app never shows
+        val new = app.viewModels.createTab(null, null, null, null, false, null, draft = "new").await { it.isSavedDraft && it.content.isNotEmpty() }
         assertContains(new.content, "Woke up")
-        val version = app.viewModels.createTab("song", "sample", null, null, false, null, draft = "version:sample").await { it.isSavedDraft }
+        val version = app.viewModels.createTab("song", "sample", null, null, false, null, draft = "version:sample").await { it.isSavedDraft && it.content.isNotEmpty() }
         assertEquals(tab.content, version.content)
-        val fix = app.viewModels.createTab("song", null, "sample", null, false, null, draft = "fix:sample").await { it.isSavedDraft && it.tabLoad == TabLoad.Done }
+        val fix = app.viewModels.createTab("song", null, "sample", null, false, null, draft = "fix:sample").await { it.isSavedDraft && it.content.isNotEmpty() && it.tabLoad == TabLoad.Done }
         assertContains(fix.content, "mazing grace")
     }
 
