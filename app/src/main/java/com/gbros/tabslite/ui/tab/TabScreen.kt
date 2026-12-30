@@ -118,8 +118,7 @@ import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.JoinWithInvite
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.ui.common.supportEmailUri
-import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
@@ -724,16 +723,15 @@ fun TabScreen(
     val phoneCasting by (tvRemote?.phoneConnected ?: noPhone).collectAsState()
     // a TV has the rating in its settings panel, and leaves it to the remote while a phone casts to it
     val showRating = state.showRating && !isTv
-    // without accounts problems are reported by email (the state says which)
-    val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
-    val onReportProblem = {
-        if (!state.reportsProblemsByEmail) {
-            sheets.feedback = true
-        } else {
-            uriHandler.tryOpenUri(supportEmailUri(context, subject = "Problem with a tab", about = state.tab?.let { "Tab: ${TabLink.link(it.tabId)}" }))
-        }
-    }
+    val onReportProblem = rememberFeedback(
+        title = stringResource(R.string.feedback_title_tab),
+        defaultEmail = state.accountEmail,
+        isPro = state.chords.isPlus,
+        byEmail = state.reportsProblemsByEmail,
+        emailSubject = "Problem with a tab",
+        emailAbout = state.tab?.let { "Tab: ${TabLink.link(it.tabId)}" },
+        onSend = actions.onSendFeedback,
+    )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
         val layout = TabScreenLayout(state, maxWidth.value, maxHeight.value, LocalConfiguration.current.smallestScreenWidthDp.toFloat(), isTv)

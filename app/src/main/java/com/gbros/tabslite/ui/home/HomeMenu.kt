@@ -17,15 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.create.TAB_FILE_MIME_TYPES
 import com.gbros.tabslite.data.FolderImportState
-import com.gbros.tabslite.ui.common.FeedbackSheet
-import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.utilities.openWebPage
-import com.gbros.tabslite.utilities.tryOpenUri
 
 /** The MIME type of a backup file */
 private const val BACKUP_MIME_TYPE = "application/json"
@@ -120,23 +117,15 @@ fun HomeMenu(
         )
     }
 
-    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
-    if (showFeedbackSheet) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title),
-            defaultEmail = state.accountEmail,
-            isPro = state.isPlus,
-            onSend = { message, email, screenshot ->
-                showFeedbackSheet = false
-                actions.onSendFeedback(message, email, screenshot)
-            },
-            onDismiss = { showFeedbackSheet = false }
-        )
-    }
+    val sendFeedback = rememberFeedback(
+        defaultEmail = state.accountEmail,
+        isPro = state.isPlus,
+        byEmail = state.sendsFeedbackByEmail,
+        onSend = actions.onSendFeedback,
+    )
 
     if (!visible) return
 
-    val uriHandler = LocalUriHandler.current
     fun closingMenu(action: () -> Unit): () -> Unit = {
         onDismiss()
         action()
@@ -178,13 +167,6 @@ fun HomeMenu(
         onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
         onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),
         onKeyboardShortcutsClicked = if (hasHardwareKeyboard()) closingMenu(KeyboardShortcutHelp::showList) else null,
-        // without accounts, feedback is an email
-        onSendFeedbackClicked = closingMenu {
-            if (!state.sendsFeedbackByEmail) {
-                showFeedbackSheet = true
-            } else {
-                uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
-            }
-        }
+        onSendFeedbackClicked = closingMenu(sendFeedback),
     )
 }

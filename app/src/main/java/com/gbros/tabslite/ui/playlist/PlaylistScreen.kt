@@ -32,15 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
-import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.RemovePersonDialog
-import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.Screenshot
-import com.gbros.tabslite.utilities.tryOpenUri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -226,12 +223,16 @@ fun PlaylistScreen(
     // saved like the confirmation of removing someone, which is in the ViewModel and shows over it
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showProNeeded by rememberSaveable { mutableStateOf(false) }
-    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    val sendFeedback = rememberFeedback(
+        defaultEmail = state.accountEmail,
+        isPro = state.isPlus,
+        byEmail = state.sendsFeedbackByEmail,
+        onSend = actions.onSendFeedback,
+    )
     var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
     var showExportDialog by rememberSaveable { mutableStateOf(false) }
     var showTagsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
-    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val shareError = state.shareError
@@ -259,11 +260,7 @@ fun PlaylistScreen(
                 onDeletePlaylist = { showDeleteConfirmation = true },
                 onSendFeedback = {
                     focusManager.clearFocus()  // saves an edited title or description first
-                    if (state.sendsFeedbackByEmail) {
-                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
-                    } else {
-                        showFeedbackSheet = true
-                    }
+                    sendFeedback()
                 },
                 // a TV has nowhere to pick to save files
                 onExport = if (state.canExport && !LocalIsTv.current) {
@@ -419,19 +416,6 @@ fun PlaylistScreen(
                 onDismiss = sharingActions.onDismissRemoveMember,
             )
         }
-    }
-
-    if (showFeedbackSheet) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title),
-            defaultEmail = state.accountEmail,
-            isPro = state.isPlus,
-            onSend = { message, email, screenshot ->
-                showFeedbackSheet = false
-                actions.onSendFeedback(message, email, screenshot)
-            },
-            onDismiss = { showFeedbackSheet = false }
-        )
     }
 
     if (shareError != null) {

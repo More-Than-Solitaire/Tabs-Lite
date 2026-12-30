@@ -68,7 +68,7 @@ import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
-import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.PlusBenefitList
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SUPPORT_EMAIL
@@ -514,30 +514,23 @@ private fun WhatsIncluded() {
 /** The button that opens the feedback form, which starts with [accountEmail], and a link to an email with [accountReference] instead */
 @Composable
 private fun PrioritySupport(accountEmail: String?, accountReference: String?, onSend: (message: String, email: String?, screenshot: Screenshot?) -> Unit) {
-    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    val sendFeedback = rememberFeedback(
+        title = stringResource(id = R.string.account_action_contact_support),
+        defaultEmail = accountEmail,
+        isPro = true,
+        // the account's email address is on this screen
+        offersScreenshot = false,
+        onSend = onSend,
+    )
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     Column {
-        Button(modifier = Modifier.fillMaxWidth(), onClick = { showFeedbackSheet = true }) {
+        Button(modifier = Modifier.fillMaxWidth(), onClick = sendFeedback) {
             Text(text = stringResource(id = R.string.account_action_contact_support))
         }
         TextButton(modifier = Modifier.fillMaxWidth(), onClick = { uriHandler.tryOpenUri(proSupportEmailUri(context, accountReference)) }) {
             Text(text = stringResource(id = R.string.account_action_email_support, SUPPORT_EMAIL))
         }
-    }
-    if (showFeedbackSheet) {
-        FeedbackSheet(
-            title = stringResource(id = R.string.account_action_contact_support),
-            defaultEmail = accountEmail,
-            isPro = true,
-            // the account's email address is on this screen
-            offersScreenshot = false,
-            onSend = { message, email, screenshot ->
-                showFeedbackSheet = false
-                onSend(message, email, screenshot)
-            },
-            onDismiss = { showFeedbackSheet = false },
-        )
     }
 }
 

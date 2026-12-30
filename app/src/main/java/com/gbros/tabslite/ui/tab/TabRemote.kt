@@ -102,7 +102,7 @@ import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
-import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -360,7 +360,13 @@ private fun RemoteMenu(state: TabUiState, actions: TabActions, title: String, ta
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var showPlaylists by rememberSaveable { mutableStateOf(false) }
-    var showFeedback by rememberSaveable { mutableStateOf(false) }
+    // casting is only in the edition with Sentry, so this is always the form (never an email)
+    val sendFeedback = rememberFeedback(
+        title = stringResource(R.string.feedback_title_cast),
+        defaultEmail = state.accountEmail,
+        isPro = state.chords.isPlus,
+        onSend = actions.onSendFeedback,
+    )
     val ownTab = tabId != null && tabId == state.tab?.tabId
     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more)) }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -392,26 +398,13 @@ private fun RemoteMenu(state: TabUiState, actions: TabActions, title: String, ta
                 },
             )
         }
-        // casting is only in the edition with Sentry, so this is always the form (never an email)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.menu_action_send_feedback)) },
             leadingIcon = { Icon(Icons.Default.Feedback, contentDescription = null) },
             onClick = {
                 expanded = false
-                showFeedback = true
+                sendFeedback()
             },
-        )
-    }
-    if (showFeedback) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title_cast),
-            defaultEmail = state.accountEmail,
-            isPro = state.chords.isPlus,
-            onSend = { message, email, screenshot ->
-                showFeedback = false
-                actions.onSendFeedback(message, email, screenshot)
-            },
-            onDismiss = { showFeedback = false },
         )
     }
     if (showPlaylists) {

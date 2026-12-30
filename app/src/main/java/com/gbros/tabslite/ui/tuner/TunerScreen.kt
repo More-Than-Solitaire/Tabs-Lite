@@ -66,7 +66,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -86,11 +85,10 @@ import com.gbros.tabslite.ui.common.opaqueScreen
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
-import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.nameRes
-import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.appContainer
@@ -109,7 +107,6 @@ import com.gbros.tabslite.utilities.onMicrophonePermissionGranted
 import com.gbros.tabslite.utilities.onMicrophonePermissionRefused
 import com.gbros.tabslite.utilities.openAppSettings
 import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
-import com.gbros.tabslite.utilities.tryOpenUri
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -252,9 +249,13 @@ fun TunerScreen(
     val microphoneError = state.microphoneError
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
+    val sendFeedback = rememberFeedback(
+        defaultEmail = state.accountEmail,
+        isPro = isPlus,
+        byEmail = state.sendsFeedbackByEmail,
+        emailAbout = "Screen: Tuner",
+        onSend = onSendFeedback,
+    )
 
     val haptics = LocalHapticFeedback.current
     // strings tuned before this was shown (the screen was rotated, or returned to) don't count
@@ -285,13 +286,7 @@ fun TunerScreen(
             actions = {
                 TunerMenu(
                     onOpenSettings = { showSettings = true },
-                    onSendFeedback = {
-                        if (state.sendsFeedbackByEmail) {
-                            uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback", about = "Screen: Tuner"))
-                        } else {
-                            showFeedbackSheet = true
-                        }
-                    }
+                    onSendFeedback = sendFeedback,
                 )
             }
         )
@@ -379,19 +374,6 @@ fun TunerScreen(
                 onNavigateToAccount()
             },
             onDismiss = { showSettings = false }
-        )
-    }
-
-    if (showFeedbackSheet) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title),
-            defaultEmail = state.accountEmail,
-            isPro = isPlus,
-            onSend = { message, email, screenshot ->
-                showFeedbackSheet = false
-                onSendFeedback(message, email, screenshot)
-            },
-            onDismiss = { showFeedbackSheet = false }
         )
     }
 
