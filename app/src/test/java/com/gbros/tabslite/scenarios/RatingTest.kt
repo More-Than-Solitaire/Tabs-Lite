@@ -18,13 +18,15 @@ class RatingTest {
     val app = TestApp()
 
     @Test
-    fun signedOutUsersCantRate() = app.scenario {
+    fun aSignedOutRatingIsntSentWithoutAnAccount() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
 
         val tabScreen = newTabScreen(wonderwall.tabId)
         assertEquals(false, tabScreen.state.shown().canRate)
 
         tabScreen.rate(5)
+        newSignInPrompt().dismiss()
+        tabScreen.signInPromptClosed()
         assertNull(tabScreen.state.shown().myRating)
         assertEquals(3, tabScreen.state.shown().tab?.votes)
     }

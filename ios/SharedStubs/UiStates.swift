@@ -631,6 +631,8 @@ public struct TabUiState: Hashable, Sendable {
     public var playlist: TabPlaylistUiState? = nil
     public var myRating: Int? = nil
     public var canRate = false
+    /// What the popup asking to sign in says (the key of a string), or nil while it's closed; `signInFor` in Kotlin
+    public var signInPrompt: String? = nil
     /// Only known once `noteState` is `.loaded`: until then nil doesn't mean there's no note
     public var myNote: String? = nil
     public var noteState: NoteState = .loaded
@@ -1068,6 +1070,20 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var keepPlayHistory = true
     /// Whether there is a play history to clear
     public var hasPlayHistory = false
+    /// Whether the user, signed out, turned Smart Scroll on, so the screen asks them to sign in
+    public var asksToSignIn = false
+    public init() {}
+}
+
+/// `ui.account.SignInPromptUiState`, without what's about Pro
+public struct SignInPromptUiState: Hashable, Sendable {
+    public var isSignedIn = false
+    public var arePasskeysAvailable = false
+    /// The address a sign-in link was last emailed to from the popup, or nil
+    public var emailLinkSentTo: String? = nil
+    public var isBusy = false
+    /// Why the last try to sign in failed, or nil
+    public var errorMessage: String? = nil
     public init() {}
 }
 

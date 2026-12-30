@@ -44,6 +44,29 @@ final class AccountAdapter: ViewModelAdapter<Shared.AccountViewModel, Shared.Acc
     func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
 
+final class SignInPromptAdapter: ViewModelAdapter<Shared.SignInPromptViewModel, Shared.SignInPromptUiState, SharedStubs.SignInPromptUiState>, SignInPromptViewModeling {
+    init(_ kotlin: Shared.SignInPromptViewModel) {
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.SignInPromptUiState($0) }
+    }
+
+    func signInWithApple(idToken: String, rawNonce: String) { kotlin.signInWithApple(idToken: idToken, rawNonce: rawNonce) }
+    func signInWithGoogle() { kotlin.signInWithGoogle(host: NoUiHost.shared) }
+    func signInWithPasskey() { kotlin.signInWithPasskey(host: NoUiHost.shared) }
+    func sendEmailLink(email: String) { kotlin.sendEmailLink(email: email) }
+    func onDismiss() { kotlin.onDismiss() }
+}
+
+extension SharedStubs.SignInPromptUiState {
+    init(_ state: Shared.SignInPromptUiState) {
+        self.init()
+        isSignedIn = state.isSignedIn
+        arePasskeysAvailable = state.arePasskeysAvailable
+        emailLinkSentTo = state.emailLinkSentTo
+        isBusy = state.isBusy
+        errorMessage = state.error.map { L.s($0.key) }
+    }
+}
+
 extension SharedStubs.AccountUiState {
     init(_ state: Shared.AccountUiState) {
         self.init()

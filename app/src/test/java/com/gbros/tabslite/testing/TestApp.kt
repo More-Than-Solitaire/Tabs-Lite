@@ -45,6 +45,7 @@ import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.account.SignInPromptViewModel
 import com.gbros.tabslite.ui.account.SponsorViewModel
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.JoinViewModel
@@ -562,6 +563,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         return TestAccountScreen(viewModel).also(::open)
     }
 
+    /** The popup that asks to sign in opens, over whichever screen asked */
+    fun newSignInPrompt(): TestSignInPrompt = TestSignInPrompt(keep(newSignInPromptViewModel())).also(::open)
+
+    /** The popup's ViewModel on this app, for a test that draws the popup */
+    fun newSignInPromptViewModel() = SignInPromptViewModel(account, container.accountActions, sponsorships, clock)
+
     /** Open the screen for sponsoring Pro for everyone, from the account screen */
     fun newSponsorScreen(): TestSponsorScreen {
         val viewModel = keep(SponsorViewModel(account, sponsorships, clock))
@@ -584,7 +591,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(settings, account, playHistory))
+        val viewModel = keep(AdvancedSettingsViewModel(settings, account, playHistory, container.accountActions))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -687,6 +694,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 account = account,
                 settings = settings,
                 reviews = reviews,
+                accountActions = container.accountActions,
                 playHistory = playHistory,
                 ioDispatcher = dispatcher,
                 feedback = feedback,

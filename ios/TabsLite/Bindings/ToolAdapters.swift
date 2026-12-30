@@ -60,6 +60,7 @@ final class AdvancedSettingsAdapter: ViewModelAdapter<Shared.AdvancedSettingsVie
 
     func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
     func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
+    func onSignInPromptClosed() { kotlin.onSignInPromptClosed() }
     func setAutoscrollButtonOpacity(opacity: Double) { kotlin.setAutoscrollButtonOpacity(opacity: Float(opacity)) }
     func setImmersiveMode(mode: SharedStubs.ImmersiveMode) { kotlin.setImmersiveMode(mode: mode.sameCase(in: Shared.ImmersiveMode.self)) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
@@ -163,5 +164,6 @@ extension SharedStubs.AdvancedSettingsUiState {
         adminMode = state.adminMode
         keepPlayHistory = state.keepPlayHistory
         hasPlayHistory = state.hasPlayHistory
+        asksToSignIn = state.asksToSignIn
     }
 }

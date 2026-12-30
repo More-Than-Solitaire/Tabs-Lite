@@ -625,12 +625,7 @@ struct SettingsScreen: View {
             case .folder: viewModel.scanFolder(folder: url)
             }
         }
-        .alert(L.s("title_import_folder"), isPresented: $askingToSignIn) {
-            Button(L.s("action_sign_in")) { router.push(.signIn) }
-            Button(L.s("generic_action_cancel"), role: .cancel) {}
-        } message: {
-            Text(L.s("message_import_folder_sign_in"))
-        }
+        .signInPrompt(Binding(get: { askingToSignIn ? "message_import_folder_sign_in" : nil }, set: { askingToSignIn = $0 != nil }), onSignedIn: importFolder)
         .folderImportSheet(state.folderImport, hidden: $importHidden, viewModel: viewModel) { router.push(.playlist(playlistId: $0)) }
         .sheet(isPresented: $sendingFeedback) {
             FeedbackSheet(title: L.s("feedback_title")) { message, email in

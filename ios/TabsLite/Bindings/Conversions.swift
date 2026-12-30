@@ -666,6 +666,12 @@ extension SharedStubs.TabUiState {
         }
         myRating = state.myRating.map { Int($0.intValue) }
         canRate = state.canRate
+        signInPrompt = state.signInFor.map { action in
+            switch onEnum(of: action) {
+            case .rateTab: "sign_in_prompt_rate"
+            case .useSmartScroll: "smart_scroll_sign_in_prompt"
+            }
+        }
         myNote = state.myNote
         noteState = state.noteState.sameCase(in: SharedStubs.NoteState.self)
         drafts = state.drafts.map(SharedStubs.DraftSummary.init)

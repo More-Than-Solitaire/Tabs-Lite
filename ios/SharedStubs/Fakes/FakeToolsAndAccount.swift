@@ -171,6 +171,7 @@ public final class FakeDraftsViewModel: DraftsViewModeling {
 @Observable
 public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     private let store: FakeStore
+    private var asksToSignIn = false
     public init(store: FakeStore = .shared) { self.store = store }
 
     public var state: AdvancedSettingsUiState {
@@ -188,12 +189,21 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.adminMode = store.hasAdminRole && store.settings.adminMode
         state.keepPlayHistory = store.settings.keepPlayHistory
         state.hasPlayHistory = !store.visits.isEmpty
+        state.asksToSignIn = asksToSignIn
         state.fillDerivedValues()
         return state
     }
 
     public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
-    public func setAutoscrollMode(mode: AutoscrollMode) { if store.isSignedIn { store.settings.autoscrollMode = mode } }
+    public func setAutoscrollMode(mode: AutoscrollMode) {
+        if store.isSignedIn {
+            store.settings.autoscrollMode = mode
+        } else if mode == .followChords {
+            store.onSignedIn = { [store] in store.settings.autoscrollMode = mode }
+            asksToSignIn = true
+        }
+    }
+    public func onSignInPromptClosed() { asksToSignIn = false }
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setImmersiveMode(mode: ImmersiveMode) { if store.hasPro || !mode.needsPro { store.settings.immersiveMode = mode } }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro || !mode.needsPro { store.settings.pageTurnerMode = mode } }
@@ -201,6 +211,34 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setAdminMode(on: Bool) { if store.hasAdminRole { store.settings.adminMode = on } }
     public func setKeepPlayHistory(on: Bool) { store.settings.keepPlayHistory = on }
     public func clearPlayHistory() { store.visits = [] }
+}
+
+@Observable
+public final class FakeSignInPromptViewModel: SignInPromptViewModeling {
+    private let store: FakeStore
+    private var emailLinkSentTo: String?
+
+    public init(store: FakeStore = .shared) { self.store = store }
+
+    public var state: SignInPromptUiState {
+        var state = SignInPromptUiState()
+        state.isSignedIn = store.isSignedIn
+        state.arePasskeysAvailable = true
+        state.emailLinkSentTo = emailLinkSentTo
+        return state
+    }
+
+    public func signInWithApple(idToken: String, rawNonce: String) { signIn() }
+    public func signInWithGoogle() { signIn() }
+    public func signInWithPasskey() { signIn() }
+    public func sendEmailLink(email: String) { emailLinkSentTo = email }
+    public func onDismiss() { if emailLinkSentTo == nil { store.onSignedIn = nil } }
+
+    private func signIn() {
+        store.signedInEmail = "you@example.com"
+        store.onSignedIn?()
+        store.onSignedIn = nil
+    }
 }
 
 @Observable
@@ -360,6 +398,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
     public func drafts() -> any DraftsViewModeling { FakeDraftsViewModel(store: store) }
     public func manageTags() -> any ManageTagsViewModeling { FakeManageTagsViewModel(store: store) }
+    public func signInPrompt() -> any SignInPromptViewModeling { FakeSignInPromptViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
     public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }

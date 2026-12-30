@@ -218,8 +218,6 @@ internal class TvTabSettingsActions(
     val onReportProblem: () -> Unit = {},
     /** Rates the tab with this many stars */
     val onRate: (stars: Int) -> Unit = {},
-    /** Opens the account screen, to sign in to rate the tab */
-    val onSignInToRate: () -> Unit = {},
     /** Opens the list of the artist's songs */
     val onArtist: () -> Unit = {},
 )
@@ -331,9 +329,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         if (showRating) {
             TabRating(
                 myRating = state.myRating,
-                canRate = state.canRate,
                 onRate = actions.onRate,
-                onSignInToRate = actions.onSignInToRate,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
         }

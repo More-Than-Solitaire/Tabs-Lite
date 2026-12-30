@@ -1,4 +1,3 @@
-import AuthenticationServices
 import CryptoKit
 import SharedStubs
 import SwiftUI
@@ -8,6 +7,8 @@ struct AdvancedSettingsScreen: View {
     let viewModel: any AdvancedSettingsViewModeling
     @Environment(Router.self) private var router
 
+    /// What was just tapped that needs Pro (the key of a string), or nil
+    @State private var proNeeded: String?
     /// Whether the question whether to clear the play history is shown
     @State private var asksToClearHistory = false
 
@@ -19,7 +20,7 @@ struct AdvancedSettingsScreen: View {
                 Picker(L.s("ios_appearance_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
                     ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
-                // chord following is a beta for signed-in users, so the picker is locked until sign-in
+                // chord following is a beta that needs an account, which picking it asks for
                 Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
                     ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
                 } label: {
@@ -31,16 +32,12 @@ struct AdvancedSettingsScreen: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .disabled(!state.signedIn)
-                if !state.signedIn {
-                    Button(L.s("smart_scroll_sign_in")) { router.push(.signIn) }
-                }
             }
 
             immersiveModeSection
 
-            // Pro settings: without Pro they're disabled at their defaults, and a button gets Pro. An
-            // edition without Pro leaves them out.
+            // Pro settings: without Pro they stay at their defaults, and changing one says it needs Pro. An edition without
+            // Pro leaves them out.
             if state.showProSettings {
                 autoscrollSection
                 pageTurnerSection
@@ -94,12 +91,16 @@ struct AdvancedSettingsScreen: View {
         .readableWidth()
         .navigationTitle(L.s("advanced_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
+        .proNeededAlert($proNeeded) { router.push(.account) }
+        .signInPrompt(Binding(get: { state.asksToSignIn ? "smart_scroll_sign_in_prompt" : nil }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }))
     }
 
     /// When the status bar and the toolbars are hidden on the tab screen; always needs Pro, and is left out of an edition without it
     private var immersiveModeSection: some View {
         Section {
-            Picker(L.s("immersive_mode_title"), selection: Binding(get: { state.immersiveMode }, set: { viewModel.setImmersiveMode(mode: $0) })) {
+            Picker(L.s("immersive_mode_title"), selection: Binding(get: { state.immersiveMode }, set: { mode in
+                if mode.needsPro && !state.isPlus { proNeeded = "message_immersive_pro_needed" } else { viewModel.setImmersiveMode(mode: mode) }
+            })) {
                 ForEach(ImmersiveMode.allCases.filter { state.proAvailable || !$0.needsPro }, id: \.self) { mode in
                     let locked = !state.isPlus && mode.needsPro
                     Group {
@@ -111,7 +112,6 @@ struct AdvancedSettingsScreen: View {
                         }
                     }
                     .tag(mode)
-                    .disabled(locked)
                 }
             }
         } footer: {
@@ -131,10 +131,15 @@ struct AdvancedSettingsScreen: View {
                 Slider(value: Binding(get: { state.autoscrollButtonOpacity }, set: { viewModel.setAutoscrollButtonOpacity(opacity: $0) }), in: 0...1, step: 0.05)
                     .accessibilityLabel(L.s("autoscroll_button_opacity_title"))
                     .disabled(!state.isPlus)
+                    .overlay {
+                        // a disabled slider takes no taps, so this says why it's locked
+                        if !state.isPlus {
+                            Button { proNeeded = "message_button_opacity_pro_needed" } label: { Color.clear.contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(L.s("autoscroll_button_opacity_title") + ", " + L.s("plus_setting_locked"))
+                        }
+                    }
                 Text(L.s("autoscroll_button_opacity_description")).font(.caption).foregroundStyle(.secondary)
-            }
-            if !state.isPlus {
-                Button(L.s("plus_action_get")) { router.push(.account) }
             }
         }
     }
@@ -142,7 +147,9 @@ struct AdvancedSettingsScreen: View {
     /// The page turner (Pro)
     private var pageTurnerSection: some View {
         Section {
-            Picker(selection: Binding(get: { state.pageTurnerMode }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
+            Picker(selection: Binding(get: { state.pageTurnerMode }, set: { mode in
+                if mode.needsPro && !state.isPlus { proNeeded = "message_page_turner_pro_needed" } else { viewModel.setPageTurnerMode(mode: mode) }
+            })) {
                 ForEach(PageTurnerMode.allCases, id: \.self) { mode in
                     let locked = !state.isPlus && mode.needsPro
                     Group {
@@ -154,13 +161,9 @@ struct AdvancedSettingsScreen: View {
                         }
                     }
                     .tag(mode)
-                    .disabled(locked)
                 }
             } label: {
                 HStack { Text(L.s("page_turner_selection_title")); ProBadge(isPlus: state.isPlus) }
-            }
-            if !state.isPlus {
-                Button(L.s("plus_action_get")) { router.push(.account) }
             }
         } footer: {
             Text(L.s("page_turner_setting_description"))
@@ -175,13 +178,10 @@ struct AccountScreen: View {
     /// Called once someone signs in, when the screen was opened to sign in for something else
     var onSignedIn: (() -> Void)?
     @Environment(\.openURL) private var openURL
-    @State private var email = ""
     @State private var confirmingDelete = false
     @State private var showingBenefits = false
     @State private var contactingSupport = false
     @State private var removingPasskey: PasskeyItem?
-    @State private var appleNonce = ""
-    @Environment(\.colorScheme) private var colorScheme
 
     private var state: AccountUiState { viewModel.state }
 
@@ -367,62 +367,12 @@ struct AccountScreen: View {
     }
 
     private var signInSection: some View {
-        Section {
-            SignInWithAppleButton(.signIn) { request in
-                request.requestedScopes = [.email]
-                let nonce = AppleNonce.make()
-                appleNonce = nonce.raw
-                request.nonce = nonce.hashed
-            } onCompletion: { result in
-                if case .success(let authorization) = result,
-                   let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                   let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) {
-                    viewModel.signInWithApple(idToken: token, rawNonce: appleNonce)
-                }
-            }
-            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            // the style is only read when the button is made
-            .id(colorScheme)
-            .frame(height: 48)
-            .listRowInsets(EdgeInsets())
-
-            Button { viewModel.signInWithGoogle() } label: {
-                Label {
-                    Text(L.s("account_action_sign_in_google"))
-                } icon: {
-                    Image("GoogleLogo").resizable().scaledToFit().frame(width: 18, height: 18)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-
-            if state.arePasskeysAvailable {
-                Button { viewModel.signInWithPasskey() } label: {
-                    Label(L.s("account_action_sign_in_passkey"), systemImage: "person.badge.key.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if let sentTo = state.emailLinkSentTo {
-                Text(L.s("account_email_link_sent", sentTo)).font(.footnote)
-            }
-            if state.needsEmailToFinishSignIn {
-                Text(L.s("account_email_link_confirm_prompt")).font(.footnote)
-            }
-            TextField(L.s("account_email_label"), text: $email)
-                .keyboardType(.emailAddress)
-                .textContentType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button(state.needsEmailToFinishSignIn ? L.s("account_action_finish_sign_in") : L.s("account_action_send_email_link")) {
-                state.needsEmailToFinishSignIn ? viewModel.finishEmailSignIn(email: email) : viewModel.sendEmailLink(email: email)
-            }
-            .disabled(!email.contains("@"))
-            Text(L.s("terms_agree_sign_in")).font(.footnote)
-            Link(L.s("terms_of_use"), destination: URL(string: "https://tabslite.com/terms")!).font(.footnote)
-        } header: {
-            Text(L.s("action_sign_in"))
-        }
+        SignInSection(
+            viewModel: viewModel,
+            arePasskeysAvailable: state.arePasskeysAvailable,
+            emailLinkSentTo: state.emailLinkSentTo,
+            onFinishEmailSignIn: state.needsEmailToFinishSignIn ? { viewModel.finishEmailSignIn(email: $0) } : nil
+        )
     }
 
     /// The account's passkeys, with adding and removing them

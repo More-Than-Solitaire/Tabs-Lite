@@ -370,6 +370,24 @@ final class MainFlowsUITests: XCTestCase {
         expectProNeeded("Sharing playlists needs Tabs Lite Pro.", screenshot: "pro-needed-share")
     }
 
+    /// Signed out, a star asks to sign in, and the rating is given once the user has
+    func testRatingSignedOutSignsInFirst() {
+        launch("-signedOut", "-route", "tabslite://tab/sample-amazing-grace")
+        let details = app.buttons["tab-details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: Self.wait))
+        details.tap()
+        let stars = app.buttons["Rate 4 stars"].firstMatch
+        XCTAssertTrue(stars.waitForExistence(timeout: Self.wait))
+        stars.tap()
+        let google = app.buttons["Sign in with Google"].firstMatch
+        XCTAssertTrue(google.waitForExistence(timeout: Self.wait))
+        keepScreenshot("sign-in-to-rate")
+        google.tap()
+        waitUntilGone(google)
+        XCTAssertTrue(stars.waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(stars.isSelected, "the rating wasn't given after signing in")
+    }
+
     /// The menu that picks the instrument can't show the alert itself, so the sheet it's in does
     func testAProInstrumentSaysItNeedsPro() {
         launch("-route", "tabslite://tab/sample-amazing-grace", "-openChord", "G")

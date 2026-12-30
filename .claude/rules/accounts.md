@@ -1,7 +1,7 @@
 ---
 paths:
   - "**/account/**"
-  - "**/*{Account,Sponsor,sponsor,Passkey,passkey,Admin,admin}*"
+  - "**/*{Account,Sponsor,sponsor,Passkey,passkey,Admin,admin,SignIn}*"
   - "**/{ReviewPage.tsx,reviews.ts}"
   - "**/data/{TabRepository.kt,publish.ts,tabs.ts}"
 ---
@@ -9,6 +9,8 @@ paths:
 # Sponsored Pro, admins and passkeys
 
 **Sponsored Pro.** One person can pay for Pro for every account for a year, once or yearly, on the website (Stripe) or through Google Play (`tabslite_sponsor_once`, `tabslite_sponsor_yearly`). The backend writes it to every account's entitlement, so `isPlus` needs nothing special. `SponsorshipRepository` (`:shared`, `web/src/account/sponsorship.ts` on the web) shows a dialog saying who sponsors it the first time an account that has Pro only for that reason uses a Pro feature, once the backend has an approved name. So call `account.onProFeatureUsed()` (`onProFeatureUsed()` on the web) wherever the user chooses something Pro, but not for what goes on while they play. Its rules (`noticeFor`, `isUsableName`) are in both, with the same tests. An admin can also sponsor Pro for one account (the backend's `sponsor-account`, no UI): its entitlement's `account_sponsor` source names "Tabs Lite staff", and the same dialog says "for you" instead of "for everyone". That one shows as soon as the account's entitlement has loaded (when the app opens or they sign in) rather than waiting for a Pro feature, and has a button that lists what Pro adds.
+
+**Asking for an account or Pro.** A control that needs either looks and works as usual, and tapping it opens a popup that says what for and signs in right there: `SignInPrompt` for a free account, `ProNeededPrompt` for Pro (`ui/common/SignInPrompt.kt`; `signInPrompt` and `proNeededAlert` on iOS). Don't disable the control or put a sign-in or Get Pro button beside it. What the user asked for is an `AccountAction`, given to `AccountActions.ask` (`data/AccountActions.kt`), which does it once they're signed in, even in a new process that an emailed link started; closing the popup without having sent a link drops it. Signing in for a Pro feature never starts a purchase.
 
 **Admins.** An account the maintainer makes an admin (the backend's `grant-admin`; `admin` on its entitlement, so `account.isAdmin` in the app and on the web, with or without Pro) publishes its own tabs and fixes without review. Clients submit as for anyone, as `pending`, and then call the backend's `publishSubmission` (`TabRepository`'s `publish` parameters, `web/src/data/publish.ts`), so if that fails the submission waits for review: say which happened (`wasPublished`). Admins also decide what the automatic review escalated, on the website only (`/review`, `web/src/views/ReviewPage.tsx`), and can open, but not change or share, everyone's private and taken-down tabs from their links. In the apps all of that needs admin mode (`Settings.adminMode`, a switch in the advanced settings that only admins see, off at first), so an admin can use the app as anyone does: check `account.isAdmin`, which is false while it's off, and `account.hasAdminRole` only for offering the switch. Only opening a tab uses an admin's access (`TabRepository.load`, `TabsBackend.fetchTabAsAdmin`), and on the website, which has no admin mode, `web/src/data/tabs.ts`, both once the usual queries didn't find it. What users read still says "moderators" for whoever reviews their tabs.
 

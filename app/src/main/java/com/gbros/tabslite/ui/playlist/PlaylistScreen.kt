@@ -2,7 +2,7 @@ package com.gbros.tabslite.ui.playlist
 
 import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
 import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
-import com.gbros.tabslite.ui.common.ProNeededDialog
+import com.gbros.tabslite.ui.common.ProNeededPrompt
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -313,10 +313,11 @@ fun PlaylistScreen(
     }
 
     if (showProNeeded) {
-        ProNeededDialog(
+        ProNeededPrompt(
             text = R.string.message_playlist_share_pro_needed,
             onGetPro = onNavigateToAccount,
             onDismiss = { showProNeeded = false },
+            onUnlocked = { showShareDialog = true },
         )
     }
 

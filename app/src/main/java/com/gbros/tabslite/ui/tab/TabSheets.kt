@@ -247,8 +247,8 @@ internal fun TvTabSheetsHost(
                 onPlaylists = { closeThen { sheets.tvPlaylists = true } },
                 onReload = { closeThen(actions.onReload) },
                 onReportProblem = { closeThen(onReportProblem) },
-                onRate = actions.onRate,
-                onSignInToRate = { closeThen(navigation.toSignIn) },
+                // signed out, it asks to sign in, over the tab
+                onRate = { if (state.canRate) actions.onRate(it) else closeThen { actions.onRate(it) } },
                 onArtist = {
                     closeThen {
                         val artistId = state.tab?.artistId

@@ -243,7 +243,10 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// Stops calibrating without changing anything
     func onCalibrationCancel()
     func onFavoriteButtonClick()
+    /// Rates the tab; signed out, `TabUiState.signInPrompt` asks to sign in first
     func onRate(stars: Int)
+    /// The popup asking to sign in closed
+    func onSignInPromptClosed()
     func onSaveNote(text: String)
     /// Submits the user's own private or declined tab for review
     func onSubmitForReview()
@@ -495,7 +498,10 @@ public protocol TuningPickerViewModeling: AnyObject, Observable {
 public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     var state: AdvancedSettingsUiState { get }
     func setAppTheme(theme: ThemeSelection)
+    /// Signed out, turning Smart Scroll on asks to sign in first (`AdvancedSettingsUiState.asksToSignIn`)
     func setAutoscrollMode(mode: AutoscrollMode)
+    /// The popup asking to sign in closed
+    func onSignInPromptClosed()
     func setAutoscrollButtonOpacity(opacity: Double)
     func setImmersiveMode(mode: ImmersiveMode)
     func setPageTurnerMode(mode: PageTurnerMode)
@@ -520,20 +526,32 @@ public protocol DraftsViewModeling: AnyObject, Observable {
     func onUserMessageAction(action: UserMessage.Action)
 }
 
+/// The ways to sign in, which the account screen and the popup that asks to sign in share
+public protocol SigningIn: AnyObject, Observable {
+    func signInWithApple(idToken: String, rawNonce: String)
+    func signInWithGoogle()
+    func signInWithPasskey()
+    /// Emails a sign-in link
+    func sendEmailLink(email: String)
+}
+
+/// `ui.account.SignInPromptViewModel`: the popup that asks to sign in for what was just tapped
+public protocol SignInPromptViewModeling: SigningIn {
+    var state: SignInPromptUiState { get }
+    /// The popup closed: what the user was doing is dropped, unless they signed in or can with the link emailed to them
+    func onDismiss()
+}
+
 /// `ui.account.AccountViewModel`, with Sign in with Apple and StoreKit in place of Play Billing
-public protocol AccountViewModeling: AnyObject, Observable {
+public protocol AccountViewModeling: SigningIn {
     var state: AccountUiState { get }
     /// Buy Pro with StoreKit, paid monthly or yearly (`subscribe(activity, plan)` on Android)
     func subscribe(monthly: Bool)
     /// Look for a subscription bought before with this App Store account
     func restorePurchases()
-    func signInWithApple(idToken: String, rawNonce: String)
-    func signInWithGoogle()
-    func signInWithPasskey()
     /// Add a passkey of this device to the account
     func addPasskey()
     func removePasskey(id: String)
-    func sendEmailLink(email: String)
     func finishEmailSignIn(email: String)
     func retryLink()
     func signOut()
@@ -579,6 +597,8 @@ public protocol ViewModelFactory: AnyObject {
     func drafts() -> any DraftsViewModeling
     func manageTags() -> any ManageTagsViewModeling
     func account() -> any AccountViewModeling
+    /// The popup that asks to sign in for what was just tapped
+    func signInPrompt() -> any SignInPromptViewModeling
     /// Joining `target` `id` with the invite `secret` from its link
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling
     /// The share sheet of the private tab `tabId`

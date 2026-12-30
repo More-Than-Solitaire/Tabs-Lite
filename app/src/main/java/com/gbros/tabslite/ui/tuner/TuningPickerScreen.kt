@@ -48,6 +48,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,7 +67,7 @@ import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.UserMessage
-import com.gbros.tabslite.ui.common.ProNeededDialog
+import com.gbros.tabslite.ui.common.ProNeededPrompt
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.appContainer
@@ -178,7 +179,8 @@ fun TuningPickerScreen(
     var editingTuningId by rememberSaveable { mutableStateOf<String?>(null) }
     // the message about the Pro option just tapped without Pro
     var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
-    proNeeded?.let { ProNeededDialog(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }) }
+    var onUnlocked by remember { mutableStateOf<() -> Unit>({}) }
+    proNeeded?.let { ProNeededPrompt(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() }) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val twoPane = maxWidth >= TWO_PANE_MIN_WIDTH
@@ -193,12 +195,26 @@ fun TuningPickerScreen(
             TuningList(
                 instrument = instrument,
                 state = state,
-                onSelectTuning = { if (it.isAvailable(state.isPlus)) onSelectTuning(it) else proNeeded = R.string.message_tuning_pro_needed },
-                onCreateCustom = { if (state.isPlus) { editingTuningId = null; editorInstrument = instrument } else proNeeded = R.string.message_custom_tuning_pro_needed },
+                onSelectTuning = {
+                    if (it.isAvailable(state.isPlus)) {
+                        onSelectTuning(it)
+                    } else {
+                        onUnlocked = { onSelectTuning(it) }
+                        proNeeded = R.string.message_tuning_pro_needed
+                    }
+                },
+                onCreateCustom = {
+                    val create = { editingTuningId = null; editorInstrument = instrument }
+                    if (state.isPlus) {
+                        create()
+                    } else {
+                        onUnlocked = create
+                        proNeeded = R.string.message_custom_tuning_pro_needed
+                    }
+                },
                 onEditCustom = { editingTuningId = it.id; editorInstrument = it.instrument },
                 onDeleteCustom = onDeleteCustomTuning,
                 onToggleFavorite = onToggleFavorite,
-                onNavigateToAccount = onNavigateToAccount,
                 modifier = modifier
             )
         }
@@ -333,7 +349,6 @@ private fun TuningList(
     onEditCustom: (Tuning) -> Unit,
     onDeleteCustom: (Tuning) -> Unit,
     onToggleFavorite: (Tuning) -> Unit,
-    onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier) {
@@ -394,10 +409,7 @@ private fun TuningList(
                     Text(stringResource(R.string.tuner_action_create_custom))
                 }
                 if (!state.isPlus) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onNavigateToAccount) {
-                        Text(stringResource(R.string.plus_action_get))
-                    }
+                    Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.tuner_plus_locked), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

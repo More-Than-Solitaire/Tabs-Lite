@@ -26,18 +26,6 @@ class FolderImportActions(
     val onClose: () -> Unit = {},
 )
 
-/** Says that importing a folder needs an account, with a button to sign in */
-@Composable
-fun ImportFolderSignInDialog(onSignIn: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.title_import_folder)) },
-        text = { Text(stringResource(R.string.message_import_folder_sign_in)) },
-        confirmButton = { TextButton(onClick = onSignIn) { Text(stringResource(R.string.action_sign_in)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_cancel)) } },
-    )
-}
-
 /**
  * Where importing a folder stands: what was found, to confirm, then the progress unless [progressHidden], and how it went;
  * nothing when there's no import

@@ -346,6 +346,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onCalibrationCancel() { kotlin.onCalibrationCancel() }
     func onFavoriteButtonClick() { kotlin.onFavoriteButtonClick() }
     func onRate(stars: Int) { kotlin.onRate(stars: Int32(stars)) }
+    func onSignInPromptClosed() { kotlin.onSignInPromptClosed() }
     func onSaveNote(text: String) { kotlin.onSaveNote(text: text) }
     func onRetryNote() { kotlin.onRetryNote() }
     func onSubmitForReview() { kotlin.onSubmitForReview() }

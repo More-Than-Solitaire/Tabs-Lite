@@ -49,6 +49,8 @@ import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.account.SignInPromptUiState
+import com.gbros.tabslite.ui.account.SignInPromptViewModel
 import com.gbros.tabslite.ui.account.SponsorUiState
 import com.gbros.tabslite.ui.account.SponsorViewModel
 import com.gbros.tabslite.ui.common.InviteLinksChoice
@@ -653,6 +655,30 @@ class TestAccountScreen internal constructor(
     fun deleteAccount() = viewModel.deleteAccount()
 }
 
+/** The popup that asks to sign in for what was just tapped, or says it needs Pro */
+class TestSignInPrompt internal constructor(
+    /** The popup's ViewModel */
+    private val viewModel: SignInPromptViewModel,
+) : OpenScreen() {
+
+    /** What the popup shows */
+    val state: StateFlow<SignInPromptUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /** Tap Sign in with Google and pick the account the device offers */
+    fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
+
+    /** Tap Sign in with a passkey and pick the newest one on the device */
+    fun signInWithPasskey() = viewModel.signInWithPasskey(TestUiHost)
+
+    /** Ask for a sign-in link to be emailed to [email] */
+    fun sendEmailLink(email: String) = viewModel.sendEmailLink(email)
+
+    /** Swipe the popup away */
+    fun dismiss() = viewModel.onDismiss()
+}
+
 /** The screen for sponsoring Pro for everyone */
 class TestSponsorScreen internal constructor(
     /** The screen's ViewModel */
@@ -699,6 +725,9 @@ class TestAdvancedSettingsScreen internal constructor(
      * Turn Smart Scroll on ([AutoscrollMode.FollowChords]) or off
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
+
+    /** The popup asking to sign in closes, as it does once the user has or swiped it away */
+    fun signInPromptClosed() = viewModel.onSignInPromptClosed()
 
     /** Turn remembering which tabs were opened and played on or off */
     fun setKeepPlayHistory(on: Boolean) = viewModel.setKeepPlayHistory(on)
@@ -888,6 +917,9 @@ class TestTabScreen internal constructor(
      * Tap one of the "Your rating" stars
      */
     fun rate(stars: Int) = viewModel.onRate(stars)
+
+    /** The popup asking to sign in closes, as it does once the user has or swiped it away */
+    fun signInPromptClosed() = viewModel.onSignInPromptClosed()
 
     /** The card with the moderators' answer appears, as it does as soon as the state has one */
     fun seeReviewCard() = viewModel.onReviewCardShown()

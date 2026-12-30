@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,7 +14,7 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.ui.common.InstrumentTuningPicker
 import com.gbros.tabslite.ui.common.PickerOption
-import com.gbros.tabslite.ui.common.ProNeededDialog
+import com.gbros.tabslite.ui.common.ProNeededPrompt
 import com.gbros.tabslite.ui.common.icon
 import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.ui.common.tuningNameWithNotes
@@ -37,17 +38,32 @@ fun InstrumentSelector(
 ) {
     /** The message about the Pro option just picked without Pro, or null */
     var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
-    proNeeded?.let { ProNeededDialog(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }) }
+    var onUnlocked by remember { mutableStateOf<() -> Unit>({}) }
+    proNeeded?.let { ProNeededPrompt(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() }) }
 
     InstrumentTuningPicker(
         instruments = instruments.map { PickerOption(it, label = stringResource(it.nameRes), icon = it.icon(), isPlus = it.isPlus) },
         instrument = instrument,
-        onInstrumentSelected = { if (isPlus || !it.isPlus) onInstrumentSelected(it) else proNeeded = R.string.message_instrument_pro_needed },
+        onInstrumentSelected = {
+            if (isPlus || !it.isPlus) {
+                onInstrumentSelected(it)
+            } else {
+                onUnlocked = { onInstrumentSelected(it) }
+                proNeeded = R.string.message_instrument_pro_needed
+            }
+        },
         tunings = tunings.map {
             PickerOption(it, label = it.name?.let { name -> stringResource(name.nameRes) } ?: it.notes, menuLabel = tuningNameWithNotes(it.name, it.notes), isPlus = it.isPlus)
         },
         tuning = tuning,
-        onTuningSelected = { if (it.isAvailable(isPlus)) onTuningSelected(it) else proNeeded = R.string.message_tuning_pro_needed },
+        onTuningSelected = {
+            if (it.isAvailable(isPlus)) {
+                onTuningSelected(it)
+            } else {
+                onUnlocked = { onTuningSelected(it) }
+                proNeeded = R.string.message_tuning_pro_needed
+            }
+        },
         modifier = modifier,
         isPlus = isPlus,
     )

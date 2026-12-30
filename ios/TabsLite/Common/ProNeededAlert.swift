@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// Says what was just tapped needs Pro (`message`, the key of a string, or nil) and offers it, so the account
-    /// screen doesn't open without a reason (`ProNeededDialog.kt`). Not on a view in a menu, where alerts don't show.
+    /// screen doesn't open without a reason (`ProNeededPrompt` on Android, in `SignInPrompt.kt`). Not on a view in a menu, where alerts don't show.
     func proNeededAlert(_ message: Binding<String?>, onGetPro: @escaping () -> Void) -> some View {
         alert(
             L.s("plus_title"),
