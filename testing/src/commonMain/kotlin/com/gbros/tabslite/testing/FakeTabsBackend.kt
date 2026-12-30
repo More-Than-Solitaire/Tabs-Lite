@@ -111,7 +111,10 @@ class FakeTabsBackend :
      */
     var topTabIds: List<String>? = null
 
-    /** Songs per page of Popular; 50 like the real server unless a test needs short pages */
+    /** Tab IDs in Newly added order, or null for a server that doesn't have that list yet */
+    var newlyAddedTabIds: List<String>? = emptyList()
+
+    /** Songs per page of Popular and Newly added; 50 like the real server unless a test needs short pages */
     var topTabsPageSize: Int = 50
 
     /**
@@ -444,10 +447,17 @@ class FakeTabsBackend :
     }
 
     override suspend fun fetchTopTabs(page: Int): SearchRequestType = respond {
-        val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }
-        // like the real server, Popular lists tabs without their content
-        val top = ids.mapNotNull { tabs[it]?.copy(content = "") }.drop((page - 1) * topTabsPageSize)
-        SearchRequestType(top.take(topTabsPageSize), hasMore = top.size > topTabsPageSize)
+        songList(topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }, page)
+    }
+
+    override suspend fun fetchNewlyAddedTabs(page: Int): SearchRequestType = respond {
+        songList(newlyAddedTabIds ?: throw NotFoundException("tabslite.com has no /new"), page)
+    }
+
+    /** Page [page] of the tabs [ids], without their content, like the real server's lists */
+    private fun songList(ids: List<String>, page: Int): SearchRequestType {
+        val rest = ids.mapNotNull { tabs[it]?.copy(content = "") }.drop((page - 1) * topTabsPageSize)
+        return SearchRequestType(rest.take(topTabsPageSize), hasMore = rest.size > topTabsPageSize)
     }
 
     // like the real one, it never fails, and a view sent while offline still arrives later

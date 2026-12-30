@@ -101,14 +101,23 @@ internal class TabsLiteApi(
      * Page [page] (1-based) of the most viewed songs with versions of [kinds], most popular first, each with those versions; throws
      * [IllegalArgumentException] if the answer can't be read
      */
-    suspend fun top(kinds: Set<TabType>, page: Int): SearchRequestType {
-        require(kinds.isNotEmpty()) { "Popular needs at least one tab type" }
+    suspend fun top(kinds: Set<TabType>, page: Int): SearchRequestType = songList("top", kinds, page)
+
+    /**
+     * Page [page] (1-based) of the songs with versions of [kinds] submitted to Tabs Lite, latest first, each with those versions, newest
+     * first; throws [NotFoundException] if the API doesn't have the list yet, and [IllegalArgumentException] if the answer can't be read
+     */
+    suspend fun newlyAdded(kinds: Set<TabType>, page: Int): SearchRequestType = songList("new", kinds, page)
+
+    /** Page [page] (1-based) of the song list at [path], with versions of [kinds] */
+    private suspend fun songList(path: String, kinds: Set<TabType>, page: Int): SearchRequestType {
+        require(kinds.isNotEmpty()) { "A song list needs at least one tab type" }
         val parameters = buildList {
             add("kinds" to kindsParameter(kinds))
             // left out for the first, so the CDN answers it from the same cache as older app versions
             if (page > 1) add("page" to page.toString())
         }
-        return SearchRequestType.fromFields(get(url(listOf("top"), *parameters.toTypedArray())))
+        return SearchRequestType.fromFields(get(url(listOf(path), *parameters.toTypedArray())))
     }
 
     /** Counts one anonymous view of each song in [songIds] (1 to [MAX_VIEWS_PER_REQUEST], repeats allowed) */

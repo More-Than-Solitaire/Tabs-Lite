@@ -33,7 +33,7 @@ data class SongListUiState(
     val filter: SongFilterUiState? = null,
     /** Every song in the list, whether or not it matches [filter] */
     val allSongs: List<PlaylistTab> = songs,
-    /** What can still be fetched, which only Popular has; null if that's nothing */
+    /** What can still be fetched, which only Popular has, and has while [songs] is empty if it's the newly added ones; null if that's nothing */
     val more: MoreSongsUiState? = null,
 
     /** The list hasn't been read yet, so the screen shows nothing rather than an empty list */

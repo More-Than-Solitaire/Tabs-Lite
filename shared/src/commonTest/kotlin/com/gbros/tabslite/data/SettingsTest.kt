@@ -27,6 +27,12 @@ class SettingsTest {
         }
     }
 
+    /** Popular could be sorted by date added until version 5.3.0, which listed it by popularity */
+    @Test
+    fun popularSortedByDateAddedIsStillByPopularity() {
+        assertEquals(SortBy.Popularity, Settings.fromPreferences(mapOf(Preference.POPULAR_SORT to SortBy.DateAdded.name)).popularSort)
+    }
+
     @Test
     fun aFreshInstallUsesTheDefaults() {
         val settings = Settings.fromPreferences(emptyMap())

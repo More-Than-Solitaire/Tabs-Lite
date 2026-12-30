@@ -52,6 +52,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchTopTabs(page: Int): SearchRequestType = tabsLiteSearch.fetchTopTabs(page)
 
+    override suspend fun fetchNewlyAddedTabs(page: Int): SearchRequestType = tabsLiteSearch.fetchNewlyAddedTabs(page)
+
     // this edition sends nothing about what the user reads
     override suspend fun recordTabView(songId: String) = Unit
 

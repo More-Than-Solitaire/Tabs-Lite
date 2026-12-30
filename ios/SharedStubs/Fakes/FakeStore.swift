@@ -323,6 +323,8 @@ public final class FakeStore {
         case .artistName: songs.sorted { $0.tab.artistName.localizedCaseInsensitiveCompare($1.tab.artistName) == .orderedAscending }
         // the last two need the visits, so `favorites` sorts by them
         case .dateAdded, .notPlayedRecently, .mostPlayed: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
+        // another list from the server, which the fakes don't have, so just another order
+        case .newlyAdded: songs.reversed()
         case .playlistOrder: songs
         }
     }

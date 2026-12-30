@@ -321,6 +321,7 @@ internal object PortableSettings {
         SortBy.Popularity -> "popularity"
         SortBy.NotPlayedRecently -> "notPlayedRecently"
         SortBy.MostPlayed -> "mostPlayed"
+        SortBy.NewlyAdded -> "newlyAdded"
         SortBy.PlaylistOrder -> "playlistOrder" // never saved
     }
 

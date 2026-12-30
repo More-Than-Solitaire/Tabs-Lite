@@ -21,7 +21,7 @@ extension FakeStore {
     /// Favorites in the order the settings say, or by date added if that needs a play history and none is kept
     func favorites() -> SongListUiState {
         let songs = playlistTabs(Playlist.favoritesPlaylistId)
-        let options = settings.keepPlayHistory ? SortBy.allCases.filter { $0 != .playlistOrder } : SortBy.forPopular
+        let options = SortBy.forFavorites(keepsPlayHistory: settings.keepPlayHistory)
         let sortBy = options.contains(settings.favoritesSort) ? settings.favoritesSort : .dateAdded
         guard sortBy == .notPlayedRecently || sortBy == .mostPlayed else {
             return SongListUiState(songs: Self.sortSongs(songs, by: sortBy), sortBy: sortBy, sortOptions: options)

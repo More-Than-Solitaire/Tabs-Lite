@@ -191,6 +191,22 @@ class TabsLiteSearchTest {
     }
 
     @Test
+    fun newlyAddedIsTheNewestSubmittedVersionOfEachSong() = runTest {
+        answer = {
+            HttpStatusCode.OK to """{"songs":[""" +
+                songJson("s1", "Hallelujah", versionJson("t2", votes = 0), versionJson("t1", votes = 3)) + "," +
+                songJson("s2", "Creep", versionJson("t3")) + """],"hasMore":true}"""
+        }
+
+        val page = search.fetchNewlyAddedTabs(page = 1)
+
+        assertEquals("/api/v1/new", requests.single().url.encodedPath)
+        assertEquals("Chords", requests.single().url.parameters["kinds"])
+        assertEquals(listOf("t2", "t3"), page.getSongs().map { it.tabId })
+        assertTrue(page.hasMore)
+    }
+
+    @Test
     fun laterPagesOfPopularAreAskedForByNumber() = runTest {
         answer = { HttpStatusCode.OK to """{"songs":[${songJson("s1", "Hallelujah", versionJson("t1"))}],"hasMore":true}""" }
 
