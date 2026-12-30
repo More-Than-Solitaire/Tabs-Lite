@@ -20,7 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.AppContainer
 import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
-import com.gbros.tabslite.ViewModelFactory
+import com.gbros.tabslite.ViewModels
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
@@ -213,7 +213,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     val settings: SettingsRepository get() = container.settings
 
     /** Makes the screens' ViewModels as the app does, for tests that don't open the screen with one of the helpers below */
-    val viewModels: ViewModelFactory get() = container.viewModels
+    val viewModels: ViewModels get() = container.viewModels
 
     /**
      * The app's clock, moved on by [passHours]
@@ -824,7 +824,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
     ) {
         /** On the test's dispatcher and clock, and its [TestApp.cast], which seeks at once */
-        override val viewModels by lazy { ViewModelFactory(this, ioDispatcher = dispatcher, audioDispatcher = dispatcher, clock = this@TestApp.clock, cast = this@TestApp.cast) }
+        override val viewModels by lazy { ViewModels(this, ioDispatcher = dispatcher, audioDispatcher = dispatcher, clock = this@TestApp.clock, cast = this@TestApp.cast) }
 
         /**
          * Only the repositories' own work: what else a start of the app does (fetching Popular, reporting usage) is up to

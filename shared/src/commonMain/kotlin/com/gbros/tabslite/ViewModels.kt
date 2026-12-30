@@ -40,7 +40,7 @@ import kotlin.time.Clock
  * Makes each screen's ViewModel from [app]'s repositories, on every platform and in the scenario tests. What differs by
  * platform or screen is a parameter; the constructor's others are only for tests.
  */
-class ViewModelFactory(
+class ViewModels(
     /** The repositories and services the ViewModels are built with */
     private val app: AppContainer,
     /** Where blocking work runs */

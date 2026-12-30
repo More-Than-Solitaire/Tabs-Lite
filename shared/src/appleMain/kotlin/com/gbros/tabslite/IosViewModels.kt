@@ -27,7 +27,7 @@ import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 
 /**
- * The ViewModels of the iOS and tvOS apps' screens, from the [ViewModelFactory] every platform shares. Kotlin default arguments aren't Swift
+ * The ViewModels of the iOS and tvOS apps' screens, from the [ViewModels] every platform shares. Kotlin default arguments aren't Swift
  * defaults, so the defaults are filled in here rather than in Swift.
  */
 class IosViewModels(

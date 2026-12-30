@@ -212,7 +212,7 @@ open class AppContainer(
     val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
 
     /** Makes the screens' ViewModels */
-    open val viewModels: ViewModelFactory by lazy { ViewModelFactory(this) }
+    open val viewModels: ViewModels by lazy { ViewModels(this) }
 
     /** Not reported while storage is full: the in-memory database would forget that it was reported. */
     protected val usage: UsageReporter by lazy {
