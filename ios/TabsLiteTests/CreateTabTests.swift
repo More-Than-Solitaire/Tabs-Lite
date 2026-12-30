@@ -167,14 +167,14 @@ final class SampleViewModelFactoryTests: XCTestCase {
 
     func testAdvancedSettingsAreSavedInTheStore() async throws {
         store.isPlus = true
-        store.settings.appTheme = .dark
+        store.settings.appTheme = .forceDark
         store.settings.autoscrollButtonOpacity = 0.35
         let settings = factory.advancedSettings()
-        try await waitUntil("showed the store's settings") { settings.state.isPlus && settings.state.appTheme == .dark && settings.state.hasPlayHistory }
+        try await waitUntil("showed the store's settings") { settings.state.isPlus && settings.state.appTheme == .forceDark && settings.state.hasPlayHistory }
         settings.setPageTurnerMode(mode: .pageDown)
         settings.setKeepPlayHistory(on: false)
         try await waitUntil("saved the settings") { store.settings.pageTurnerMode == .pageDown && !store.settings.keepPlayHistory }
-        XCTAssertEqual(store.settings.appTheme, .dark)
+        XCTAssertEqual(store.settings.appTheme, .forceDark)
         XCTAssertEqual(store.settings.autoscrollButtonOpacity, 0.35)
         XCTAssertFalse(store.visits.isEmpty)
         settings.clearPlayHistory()
