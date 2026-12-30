@@ -129,7 +129,8 @@ struct TVSongsPage: View {
             VStack(alignment: .leading, spacing: 40) {
                 // the button first, above the first song
                 HStack(spacing: 40) {
-                    if !songList.songs.isEmpty {
+                    // also over no songs in Popular, since the newly added ones may not have loaded
+                    if list == .popular || !songList.songs.isEmpty {
                         TVSortMenu(options: songList.sortOptions, selected: songList.sortBy, label: \.label) { sort in
                             list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
                         }
@@ -138,7 +139,9 @@ struct TVSongsPage: View {
                     Spacer()
                 }
                 .focusSection()
-                if songList.songs.isEmpty {
+                if songList.songs.isEmpty, let more = songList.more {
+                    moreSongs(more).frame(maxWidth: .infinity, minHeight: 400)
+                } else if songList.songs.isEmpty {
                     Text(L.s(list == .favorites ? "empty_favorites" : "empty_popular"))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 400)

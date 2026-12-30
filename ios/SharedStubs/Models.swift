@@ -448,9 +448,16 @@ public enum SortBy: String, CaseIterable, Hashable, Sendable {
     case notPlayedRecently
     /// The songs played the most times first, which only Favorites can be sorted by
     case mostPlayed
+    /// The songs last submitted to Tabs Lite first, which only Popular can be sorted by
+    case newlyAdded
 
     /// The ways Popular can be sorted
-    public static let forPopular = allCases.filter { $0 != .notPlayedRecently && $0 != .mostPlayed }
+    public static let forPopular: [SortBy] = [.newlyAdded, .name, .artistName, .popularity]
+
+    /// The ways Favorites can be sorted, with the ones that need a play history only while a play history is kept
+    public static func forFavorites(keepsPlayHistory: Bool) -> [SortBy] {
+        [.dateAdded, .name, .artistName, .popularity] + (keepsPlayHistory ? [.notPlayedRecently, .mostPlayed] : [])
+    }
 }
 
 /// `com.gbros.tabslite.ui.common.PlaylistsSortBy`

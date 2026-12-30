@@ -43,7 +43,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `songColumns` | `one`, `two`, `three`, `auto` |
 | `tabViewMode` | `default`, `lyricsOnly`, `chordMap` |
 | `favoritesSort` | `dateAdded`, `name`, `artist`, `popularity`, `notPlayedRecently`, `mostPlayed` (the last two shown as `dateAdded` while `keepPlayHistory` is false) |
-| `popularSort` | `dateAdded`, `name`, `artist`, `popularity` |
+| `popularSort` | `newlyAdded`, `name`, `artist`, `popularity` (up to app 5.3.0 also `dateAdded`, which was the same as `popularity` and isn't restored) |
 | `playlistSort` | `name`, `dateAdded`, `dateModified` |
 | `searchTabTypes` | list of `chords`, `tabs`, `ukulele`, `bass`, `drums` |
 | `instrument` | `guitar`, `guitar7` (Pro), `bass`, `ukulele`, `banjo`, `tenorBanjo` (Pro), `piano` |

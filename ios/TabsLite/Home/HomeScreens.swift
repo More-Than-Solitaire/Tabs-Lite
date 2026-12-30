@@ -85,7 +85,7 @@ struct SongListScreen: View {
         .overlay {
             if songList.songs.isEmpty, let filter, filter.isFiltering {
                 ContentUnavailableView(L.s("favorites_filter_no_results"), systemImage: "magnifyingglass")
-            } else if songList.songs.isEmpty {
+            } else if songList.songs.isEmpty && songList.more == nil {
                 ContentUnavailableView(
                     list == .favorites ? L.s("title_favorites_playlist") : L.s("title_popular_playlist"),
                     systemImage: list == .favorites ? "heart" : "flame",

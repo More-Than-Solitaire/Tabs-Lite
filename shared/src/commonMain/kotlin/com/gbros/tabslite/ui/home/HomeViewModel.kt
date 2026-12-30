@@ -15,7 +15,7 @@ import com.gbros.tabslite.data.FolderImportState
 import com.gbros.tabslite.data.FolderImporter
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
-import com.gbros.tabslite.data.PopularSongs
+import com.gbros.tabslite.data.PagedSongs
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -106,7 +107,7 @@ data class SongListUiState(
     val filter: SongFilterUiState? = null,
     /** Every song in the list, whether or not it matches [filter] */
     val allSongs: List<PlaylistTab> = songs,
-    /** What can still be fetched, which only Popular has; null if that's nothing */
+    /** What can still be fetched, which only Popular has, and has while [songs] is empty if it's the newly added ones; null if that's nothing */
     val more: MoreSongsUiState? = null,
 
     /** The list hasn't been read yet, so the screen shows nothing rather than an empty list */
@@ -285,12 +286,24 @@ class HomeViewModel(
     /** What the user is searching their playlists for */
     private val playlistQuery = MutableStateFlow("")
 
-    init {
-        // Popular's entries are all replaced each time it refreshes, so songs picked from it stay
-        // picked by their tab
-        selection.follow(playlists.popular.loaded.map { it.songs })
-        selection.unpickRemovedFrom(playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID))
+    /** Popular in the order the user chose, which can be the newly added songs instead */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val popular: Flow<SongListUiState> = settings.observe { it.popularSort }.flatMapLatest { sortBy ->
+        popularList(sortBy).loaded.map { listPopular(it, sortBy) }
     }
+
+    init {
+        // Popular's entries are all replaced each time it refreshes or shows the newly added songs instead, so
+        // songs picked from it stay picked by their tab
+        selection.follow(popular.map { it.songs })
+        selection.unpickRemovedFrom(playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID))
+        viewModelScope.launch {
+            settings.observe { it.popularSort }.collectLatest { if (it == SortBy.NewlyAdded) playlists.newlyAdded.loadFirst() }
+        }
+    }
+
+    /** The songs Popular shows sorted by [sortBy] */
+    private fun popularList(sortBy: SortBy): PagedSongs = if (sortBy == SortBy.NewlyAdded) playlists.newlyAdded else playlists.popular
 
     /** What Favorites is filtered by, or null while the filter is closed */
     private val favoritesFilter = MutableStateFlow<SongFilter?>(null)
@@ -386,14 +399,14 @@ class HomeViewModel(
     /** The song lists, playlists, settings and selection, before the account, sharing and progress are added */
     private val songLists = combine(
         favorites,
-        playlists.popular.loaded,
+        popular,
         playlists.observePlaylists(),
         settings.settings,
         selection.picks,
     ) { favorites, popular, playlistList, settings, picks ->
         HomeUiState(
             favorites = favorites,
-            popular = listPopular(popular, settings.popularSort),
+            popular = popular,
             playlists = sortPlaylists(playlistList, settings.playlistSort),
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
@@ -566,7 +579,7 @@ class HomeViewModel(
     suspend fun refreshPopular() {
         viewModelScope.launch {
             val problem = try {
-                playlists.popular.refresh()
+                popularList(settings.current().popularSort).refresh()
                 null
             } catch (ex: CancellationException) {
                 throw ex
@@ -583,7 +596,7 @@ class HomeViewModel(
     /** Fetches more songs for the end of Popular ([SongListUiState.more]), also after that failed */
     fun loadMorePopular() {
         if (state.value.popular.more?.loadingState is LoadingState.Loading) return
-        viewModelScope.launch { playlists.popular.loadMore() }
+        viewModelScope.launch { popularList(settings.current().popularSort).loadMore() }
     }
 
     /** So returning to the screen or rotating it doesn't count again */
@@ -764,21 +777,22 @@ class HomeViewModel(
         val ORDER_KEPT_FOR: Duration = 4.hours
 
         /** Popular in [sortBy]'s order */
-        private fun listPopular(popular: PopularSongs.Loaded, sortBy: SortBy): SongListUiState {
-            // by views as the server ranks them, not by votes: more songs then go at the end. They were all added at once, so by date too.
-            val asRanked = sortBy == SortBy.Popularity || sortBy == SortBy.DateAdded
+        private fun listPopular(popular: PagedSongs.Loaded, sortBy: SortBy): SongListUiState {
+            // by views as the server ranks them, not by votes: more songs then go at the end
+            val asRanked = sortBy == SortBy.Popularity || sortBy == SortBy.NewlyAdded
             val loadingState = when (popular.nextPage) {
-                PopularSongs.NextPage.None -> null
-                PopularSongs.NextPage.Ready -> LoadingState.NotStarted
-                PopularSongs.NextPage.Loading -> LoadingState.Loading
-                PopularSongs.NextPage.Offline -> LoadingState.Error(Message.SearchNoInternet)
-                PopularSongs.NextPage.Failed -> LoadingState.Error(Message.SharingNoInternet)
+                PagedSongs.NextPage.None -> null
+                PagedSongs.NextPage.Ready -> LoadingState.NotStarted
+                PagedSongs.NextPage.Loading -> LoadingState.Loading
+                PagedSongs.NextPage.Offline -> LoadingState.Error(Message.SearchNoInternet)
+                PagedSongs.NextPage.Failed -> LoadingState.Error(Message.SharingNoInternet)
             }
             return SongListUiState(
                 songs = if (asRanked) popular.songs else sortSongs(popular.songs, sortBy),
                 sortBy = sortBy,
-                // the first page comes from refreshing, not from loading more
-                more = loadingState?.takeIf { popular.songs.isNotEmpty() }?.let { MoreSongsUiState(it, loadsAtEnd = asRanked) },
+                sortOptions = SortBy.FOR_POPULAR,
+                // Popular's own first page comes from refreshing, not from loading more
+                more = loadingState?.takeIf { popular.songs.isNotEmpty() || sortBy == SortBy.NewlyAdded }?.let { MoreSongsUiState(it, loadsAtEnd = asRanked) },
             )
         }
 
@@ -790,6 +804,7 @@ class HomeViewModel(
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
             SortBy.NotPlayedRecently -> songs.sortedWith(compareBy({ plays.lastPlayed(it.tab) ?: it.entry.dateAdded }, { it.entry.dateAdded }))
             SortBy.MostPlayed -> songs.sortedWith(compareByDescending<PlaylistTab> { plays.count(it.tab) }.thenByDescending { plays.lastPlayed(it.tab) ?: it.entry.dateAdded })
+            SortBy.NewlyAdded -> songs // the server's order
         }
 
         /** The playlists with every word of [query] in their title or description, ignoring case; all of them if it's blank */

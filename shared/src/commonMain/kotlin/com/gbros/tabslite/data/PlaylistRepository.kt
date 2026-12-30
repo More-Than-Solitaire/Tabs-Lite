@@ -90,7 +90,10 @@ class PlaylistRepository(
     }
 
     /** The Popular list, of which only the first page is a stored playlist */
-    val popular = PopularSongs(database, backend, observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID))
+    val popular = PagedSongs(database, backend::fetchTopTabs, storedFirstPage = observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID))
+
+    /** The songs last submitted to Tabs Lite, which Popular can show instead; not stored, and empty until they're loaded */
+    val newlyAdded = PagedSongs(database, backend::fetchNewlyAddedTabs, storedFirstPage = null, firstEntryId = Int.MIN_VALUE / 2)
 
     /** Replaces Popular with the current most popular tabs; an empty or failed fetch leaves it as it is */
     suspend fun refreshTopTabs() {

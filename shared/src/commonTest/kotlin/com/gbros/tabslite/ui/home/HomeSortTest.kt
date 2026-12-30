@@ -104,6 +104,13 @@ class HomeSortTest {
             assertFalse(sortBy in SortBy.FOR_POPULAR)
             assertFalse(sortBy in SortBy.forFavorites(keepsPlayHistory = false))
         }
-        assertEquals(SortBy.entries, SortBy.forFavorites(keepsPlayHistory = true))
+        assertEquals(SortBy.entries - SortBy.NewlyAdded, SortBy.forFavorites(keepsPlayHistory = true))
+    }
+
+    /** Popular's songs aren't added by the user, and the newly added ones aren't favorites */
+    @Test
+    fun dateAddedIsForFavoritesAndNewlyAddedForPopular() {
+        assertFalse(SortBy.DateAdded in SortBy.FOR_POPULAR)
+        assertFalse(SortBy.NewlyAdded in SortBy.forFavorites(keepsPlayHistory = false))
     }
 }
