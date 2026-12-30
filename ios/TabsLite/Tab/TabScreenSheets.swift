@@ -125,7 +125,7 @@ struct TabScreenSheetsModifier: ViewModifier {
     /// Keeping the note that was just saved on this device only, in place of signing in to sync it
     private var noteAlternative: SignInAlternative? {
         guard state.signInPrompt == "sign_in_prompt_note" else { return nil }
-        return SignInAlternative(label: L.s("tab_note_save_on_device"), action: viewModel.onSaveNotesOnDevice)
+        return SignInAlternative(label: L.s("tab_note_save_on_device"), action: { viewModel.onSaveNotesOnDevice() })
     }
 
     /// The exported file's suggested name
