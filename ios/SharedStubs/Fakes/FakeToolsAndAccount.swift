@@ -369,7 +369,7 @@ open class FakeViewModelFactory: ViewModelFactory {
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
     public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
     open func drafts() -> any DraftsViewModeling { preconditionFailure("The drafts aren't faked in Swift") }
-    public func manageTags() -> any ManageTagsViewModeling { FakeManageTagsViewModel(store: store) }
+    open func manageTags() -> any ManageTagsViewModeling { preconditionFailure("The list of tags isn't faked in Swift") }
     public func signInPrompt() -> any SignInPromptViewModeling { FakeSignInPromptViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }

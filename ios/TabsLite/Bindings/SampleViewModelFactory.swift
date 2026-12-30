@@ -6,7 +6,7 @@ import Observation
 import Shared
 import SharedStubs
 
-/// Makes the Kotlin ViewModels of the tab editor and the drafts on what's in a `FakeStore`, and puts the tabs and drafts they
+/// Makes the Kotlin ViewModels of the tab editor, the drafts and the list of tags on what's in a `FakeStore`, and puts what they
 /// save there, for the other screens, whose ViewModels are still faked in Swift
 final class SampleViewModelFactory: FakeViewModelFactory {
     static let shared = SampleViewModelFactory(store: .shared)
@@ -19,6 +19,12 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         onDraftsChanged: { [store] drafts in
             let saved = drafts.map { SharedStubs.DraftSummary($0) }
             if saved != store.drafts { store.drafts = saved }
+        },
+        onTagsChanged: { [store] tags, tabsByTag in
+            let saved = tags.map { SharedStubs.SongTag($0) }
+            let tagged = Dictionary(uniqueKeysWithValues: tabsByTag.map { (Int($0.key.intValue), $0.value) })
+            if saved != store.tags { store.tags = saved }
+            if tagged != store.taggedTabs { store.taggedTabs = tagged }
         }
     )
 
@@ -34,6 +40,11 @@ final class SampleViewModelFactory: FakeViewModelFactory {
     override func drafts() -> any DraftsViewModeling {
         updateApp()
         return DraftsAdapter(app.viewModels.drafts())
+    }
+
+    override func manageTags() -> any ManageTagsViewModeling {
+        updateApp()
+        return ManageTagsAdapter(app.viewModels.manageTags())
     }
 
     /// The tab editor's ViewModel, as `IosViewModels.createTab` makes it
@@ -52,6 +63,10 @@ final class SampleViewModelFactory: FakeViewModelFactory {
             tabsChangedSinceDrafts: store.tabsChangedSinceDrafts,
             songLoadFails: store.songLoadFails
         )
+        app.updateTags(
+            tags: store.tags.map(\.kotlin),
+            tabsByTag: Dictionary(uniqueKeysWithValues: store.taggedTabs.map { (KotlinInt(int: Int32($0.key)), $0.value) })
+        )
         if !followsSignIn {
             followsSignIn = true
             followSignIn()
@@ -66,6 +81,11 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         }
         app.signIn(uid: uid)
     }
+}
+
+private extension SharedStubs.SongTag {
+    /// This tag, with an ID for syncing that's only used if Kotlin doesn't have the tag yet
+    var kotlin: Shared.SongTag { Shared.SongTag(tagId: Int32(tagId), name: name, color: color, syncId: UUID().uuidString, dateCreated: 0) }
 }
 
 private extension SharedStubs.Tab {
