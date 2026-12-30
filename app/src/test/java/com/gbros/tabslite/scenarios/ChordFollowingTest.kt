@@ -308,27 +308,31 @@ class ChordFollowingTest {
         val asking = tab.state.shown()
         assertEquals(SignInReason.SmartScroll, asking.signInFor)
         assertEquals(AutoscrollMode.Timed, asking.autoscroll.mode)
-        assertEquals("still scrolling", false, asking.autoscroll.paused)
+        assertEquals("waits behind the popup", true, asking.autoscroll.paused)
         assertEquals(false, asking.wantsMicrophone)
         assertEquals(0, microphone.openCount)
 
         newSignInPrompt().signInWithGoogle()
         settle()
+        assertEquals("not listening until the popup closes", false, tab.state.shown().wantsMicrophone)
         tab.signInPromptClosed()
         assertEquals(null, tab.state.shown().signInFor)
         assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
+        assertEquals(true, tab.state.shown().wantsMicrophone)
     }
 
     @Test
     fun smartScrollPickedSignedOutStaysOffIfThePopupIsClosed() = app.scenario {
         signIn(null)
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        tab.tapAutoscroll()
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         newSignInPrompt().dismiss()
         tab.signInPromptClosed()
         settle()
         assertEquals(null, tab.state.shown().signInFor)
         assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        assertEquals("carries on", false, tab.state.shown().autoscroll.paused)
 
         // nor later, when they sign in for something else
         signIn("player")
