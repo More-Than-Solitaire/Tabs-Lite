@@ -226,6 +226,30 @@ describe('three-way merge', () => {
   });
 });
 
+describe('content the account refuses', () => {
+  it("isn't uploaded again when the account's copy is rolled back", () => {
+    // the account refused to save "a"; rolling the write back left it without the playlist
+    const refused = content(['a']);
+    expect(plan([local(refused)], [], {}, { p1: hash(refused) })).toEqual([]);
+  });
+
+  it('is uploaded again once the playlist changes', () => {
+    const changed = local(content(['a', 'b']));
+    expect(plan([changed], [], {}, { p1: hash(content(['a'])) })).toEqual([{ kind: 'upload', syncId: 'p1', playlist: changed }]);
+  });
+
+  it("isn't merged again", () => {
+    const merged = content(['b', 'a']);
+    expect(plan([local(content(['a']))], [remote(content(['b']))], { p1: hash(content([])) }, { p1: hash(merged) })).toEqual([]);
+  });
+
+  it("doesn't hold back other playlists", () => {
+    const refused = content(['a']);
+    const actions = plan([local(refused, 'p1'), local(refused, 'p2')], [remote(content(['b']), 'p3')], {}, { p1: hash(refused) });
+    expect(actions.map((a) => a.syncId)).toEqual(['p2', 'p3']);
+  });
+});
+
 describe('deletions the account refuses', () => {
   it("don't bring the playlist back, and are sent again later", () => {
     const synced = content(['a']);

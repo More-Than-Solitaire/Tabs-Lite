@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteName, pianoVoicings } from '../src/model/pianoChord';
+import { allKeys, noteName, pianoVoicings } from '../src/model/pianoChord';
 
 // Cases ported from the app's PianoChordTest.kt
 const notes = (chord: string) => {
@@ -79,12 +79,47 @@ describe('pianoVoicings', () => {
     expect(noteName(gOverB[0].keys[0], false)).toBe('B');
     expect(gOverB[0].inversion).toBe(1);
     expect(pianoVoicings('D/F#')![0].bassKey).toBe(6);
+
+    // a bass note that isn't in the chord keeps root position first
+    const cOverBb = pianoVoicings('C/Bb')!;
+    expect(cOverBb[0].bassKey).toBe(10);
+    expect(cOverBb[0].inversion).toBe(0);
+  });
+
+  it('gives flats and sharps the same keys', () => {
+    const keys = (chord: string) => pianoVoicings(chord)!.map((v) => v.keys);
+    expect(keys('Bbm')).toEqual(keys('A#m'));
+    expect(keys('Gb7')).toEqual(keys('F#7'));
+    expect(keys('A#m')[0].map((k) => noteName(k, true))).toEqual(['Bb', 'Db', 'F']);
+  });
+
+  it('lists the inversions', () => {
+    const c = pianoVoicings('C')!;
+    expect(c.map((v) => v.inversion)).toEqual([0, 1, 2]);
+    expect(c.map((v) => v.keys)).toEqual([
+      [0, 4, 7],
+      [4, 7, 12],
+      [7, 12, 16],
+    ]);
+    expect(pianoVoicings('Am7')).toHaveLength(4);
+    // big extended chords only get root position
+    expect(pianoVoicings('D9')).toHaveLength(1);
+  });
+
+  it('keeps keys ascending from the first octave', () => {
+    for (const chord of ['C', 'B', 'Am7', 'G#m7b5', 'Bmaj7', 'B13', 'G/B', 'F#/A#', 'Ebadd9', 'Bbsus2']) {
+      for (const voicing of pianoVoicings(chord)!) {
+        expect(voicing.keys, chord).toEqual([...voicing.keys].sort((a, b) => a - b));
+        const all = allKeys(voicing);
+        expect(Math.min(...all), chord).toBeGreaterThanOrEqual(0);
+        expect(Math.min(...all), chord).toBeLessThan(12);
+        expect(Math.max(...all), chord).toBeLessThan(36);
+      }
+    }
   });
 
   it('rejects names it does not understand', () => {
-    expect(pianoVoicings('H7')).toBeNull();
-    expect(pianoVoicings('Cxyz')).toBeNull();
-    expect(pianoVoicings('C/xyz')).toBeNull();
+    for (const chord of ['', 'N.C.', 'x', 'H7', 'Hm', 'Cxyz', 'Cfoo', 'C/', 'C/X', 'C/xyz', 'C/Bm']) expect(pianoVoicings(chord), chord).toBeNull();
   });
 
   it('rejects malformed numbers without throwing', () => {

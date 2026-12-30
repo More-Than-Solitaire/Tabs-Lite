@@ -34,16 +34,15 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * needs to insert the entry.
  */
 internal class MissingTabDownloader(
-    /** Where downloaded tabs are stored */
-    private val database: AppDatabase,
+    /** Which tabs in playlists or with a tag have no content is read from here */
+    private val dataAccess: DataAccess,
     /** Where missing tabs are downloaded from */
     private val backend: TabsBackend,
+    /** Stores the downloaded tabs */
+    private val downloader: TabDownloader,
     /** Runs the watching and the downloads */
     private val scope: CoroutineScope,
 ) {
-    /** [database]'s DAO */
-    private val dataAccess = database.dataAccess()
-
     /** Where the downloads stand */
     private data class Downloads(
         /** Tabs being downloaded right now */
@@ -183,9 +182,7 @@ internal class MissingTabDownloader(
         var worked = false
         try {
             AppLog.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
-            val tabs = backend.fetchTabs(batch)
-            // one statement per batch, rather than Room's per-tab upsert
-            database.upsertTabs(tabs)
+            val tabs = downloader.store(backend.fetchTabs(batch))
             unavailable = batch.toSet() - tabs.filter { it.content.isNotBlank() }.map { it.tabId }.toSet()
             worked = true
         } catch (ex: CancellationException) {

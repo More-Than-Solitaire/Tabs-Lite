@@ -2700,9 +2700,16 @@ class TabViewModel(
                 }
             }
             viewModelScope.launch {
-                // the TV autoscrolls, and the phone follows it, so its own autoscroll (or listening for chords) stops
-                cast.uiState.map { it is CastUiState.Connecting || it is CastUiState.Connected }.distinctUntilChanged().collect { casting ->
-                    if (casting) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
+                // the TV autoscrolls, and the phone follows it, so its own autoscroll (or listening for chords) stops;
+                // but Smart Scroll carries on when a dropped link comes back, as the TV was following it
+                var before: CastUiState = CastUiState.Idle
+                cast.uiState.collect { now ->
+                    val starts = now.isCasting && !before.isCasting
+                    val linkReturned = now is CastUiState.Connected && before is CastUiState.Reconnecting
+                    before = now
+                    if (starts && !(linkReturned && autoscrollMode.value == AutoscrollMode.FollowChords)) {
+                        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
+                    }
                 }
             }
             viewModelScope.launch {
@@ -3006,6 +3013,9 @@ class TabViewModel(
         )
     }
 }
+
+/** Whether this phone is connected to a TV or connecting to one, rather than waiting for a dropped link to come back */
+private val CastUiState.isCasting: Boolean get() = this is CastUiState.Connecting || this is CastUiState.Connected
 
 /** How many times the TV is asked to open a tab while it starts */
 private const val OPEN_ON_TV_ATTEMPTS = 10
