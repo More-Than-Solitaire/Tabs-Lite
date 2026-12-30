@@ -10,7 +10,6 @@ struct TabHeader: View {
     let onArtist: () -> Void
     let onVersion: (Tab) -> Void
     let onDraft: (DraftSummary) -> Void
-    let onSignIn: () -> Void
     let onEditNote: () -> Void
     let onEditTags: () -> Void
     @State private var showingDetails = false
@@ -184,9 +183,7 @@ struct TabHeader: View {
             if !tab.contributorUserName.isEmpty { Text(L.s("tab_author", tab.contributorUserName)).foregroundStyle(.secondary) }
             // private tabs aren't rated
             if state.showRating { ratingRow }
-            if !state.canEditNote {
-                Button(L.s("tab_sign_in_to_add_note"), action: onSignIn)
-            } else if state.myNote == nil && state.noteState != .loading && state.noteState != .failed {
+            if state.myNote == nil && state.noteState != .loading && state.noteState != .failed {
                 Button(action: onEditNote) { Label(L.s("tab_add_note"), systemImage: "note.text.badge.plus") }
             }
         }
@@ -204,9 +201,9 @@ struct TabHeader: View {
 
     /// The user's own note, which is always shown since it's there to be seen while playing
     @ViewBuilder private var note: some View {
-        if state.canEditNote && state.noteState == .loading {
+        if state.noteState == .loading {
             Label(L.s("tab_note_loading"), systemImage: "note.text").font(.subheadline).foregroundStyle(.secondary)
-        } else if state.canEditNote && state.noteState == .failed {
+        } else if state.noteState == .failed {
             // not "no note": one may be there, which a new note would replace
             HStack {
                 Label(L.s("tab_note_load_failed"), systemImage: "exclamationmark.triangle").font(.subheadline)
@@ -228,6 +225,16 @@ struct TabHeader: View {
             .buttonStyle(.plain)
             .hoverEffect()
             .accessibilityHint(L.s("tab_edit_note"))
+        }
+        if let leftover = state.leftoverNote {
+            // signed in, but this one couldn't be added to the account's note; selectable, to copy it from
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L.s("tab_note_on_device")).font(.subheadline.bold())
+                Text(L.s("tab_note_on_device_description")).font(.footnote).foregroundStyle(.secondary)
+                Text(leftover).font(.subheadline).textSelection(.enabled)
+                Button(L.s("generic_action_delete"), role: .destructive) { viewModel.onDeleteLeftoverNote() }.font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

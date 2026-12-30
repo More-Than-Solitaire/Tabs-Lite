@@ -3,7 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.audio.ChordFollowRecording
 import com.gbros.tabslite.audio.ChordFollowTab
-import com.gbros.tabslite.data.AccountAction
+import com.gbros.tabslite.ui.tab.SignInReason
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestTabScreen
@@ -306,7 +306,7 @@ class ChordFollowingTest {
         settle()
 
         val asking = tab.state.shown()
-        assertEquals(AccountAction.UseSmartScroll, asking.signInFor)
+        assertEquals(SignInReason.SmartScroll, asking.signInFor)
         assertEquals(AutoscrollMode.Timed, asking.autoscroll.mode)
         assertEquals("waits behind the popup", true, asking.autoscroll.paused)
         assertEquals(false, asking.wantsMicrophone)

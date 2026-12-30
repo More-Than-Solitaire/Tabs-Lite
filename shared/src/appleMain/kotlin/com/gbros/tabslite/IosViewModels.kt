@@ -97,6 +97,7 @@ class IosViewModels(
         settings = app.settings,
         reviews = app.reviews,
         accountActions = app.accountActions,
+        notes = app.notes,
         playHistory = app.playHistory,
         audioInput = app.newAudioInput(),
         ioDispatcher = Dispatchers.IO,

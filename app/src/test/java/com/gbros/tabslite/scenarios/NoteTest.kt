@@ -19,23 +19,12 @@ class NoteTest {
     val app = TestApp()
 
     @Test
-    fun signedOutUsersCantWriteNotes() = app.scenario {
-        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-
-        val tabScreen = newTabScreen(wonderwall.tabId)
-        assertEquals(false, tabScreen.state.shown().canEditNote)
-
-        tabScreen.saveNote("Capo 2")
-        assertNull(tabScreen.state.shown().myNote)
-    }
-
-    @Test
     fun aFreeUserCanWriteANote() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         signIn("free-user")
 
         val tabScreen = newTabScreen(wonderwall.tabId)
-        assertEquals(true, tabScreen.state.shown().canEditNote)
+        assertEquals(NoteState.Loaded, tabScreen.state.shown().noteState)
         assertNull(tabScreen.state.shown().myNote)
 
         tabScreen.saveNote("  Capo 2 when playing with Sam \n")

@@ -25,6 +25,7 @@ import com.gbros.tabslite.data.AccountAction
 import com.gbros.tabslite.data.AccountActions
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.note.NoteRepository
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastDeviceKind
 import com.gbros.tabslite.data.cast.CastRepository
@@ -380,7 +381,19 @@ data class TabRemoteUiState(
     fun scrollsWith(tabId: String?): Boolean = ready && tabId != null && tv?.tabId == tabId
 }
 
-/** Whether the signed-in user's note on the tab has loaded */
+/** What the tab screen asks the user to sign in for */
+enum class SignInReason {
+    /** Rating the tab */
+    Rate,
+
+    /** Turning Smart Scroll on */
+    SmartScroll,
+
+    /** Having the note they just wrote on their other devices too; it's saved on this one already */
+    SyncNote,
+}
+
+/** Whether the user's note on the tab has loaded */
 enum class NoteState {
     Loading,
 
@@ -430,15 +443,15 @@ data class TabUiState(
     /** Whether the user can rate this tab: signed in, and it isn't private */
     val canRate: Boolean = false,
     /** What the user, signed out, tapped that needs an account, so the screen asks them to sign in; cleared with [TabViewModel.onSignInPromptClosed] */
-    val signInFor: AccountAction? = null,
+    val signInFor: SignInReason? = null,
 
     /** Only known once [noteState] is [NoteState.Loaded]: until then null doesn't mean there's no note. */
     val myNote: String? = null,
 
     /** The editor is only offered once the note has loaded, so a note that didn't load isn't replaced by a new one. */
     val noteState: NoteState = NoteState.Loaded,
-    /** Whether someone is signed in, which notes need */
-    val canEditNote: Boolean = false,
+    /** This device's note on the tab, signed in, while it couldn't be added to the account (no connection, or the two are too long together); null for none */
+    val leftoverNote: String? = null,
     /** Whether the signed-in user wrote this tab */
     val isOwnTab: Boolean = false,
     /** Whether [tab] is shown with the fix the signed-in user suggested, which only they see, or null if it's as everyone sees it */
@@ -551,8 +564,6 @@ data class TabUiState(
     /** Whether the keys were rated and none is easier than as written, which the key's menu then says */
     val hasNoEasierKey: Boolean get() =
         showsChords && keys?.easier?.isEmpty() == true && chords.tuning == ChordTuning.standard(Instrument.Guitar)
-    /** Whether the menu offers a note; there are none without accounts */
-    val showNote: Boolean get() = accountsAvailable
     /** Whether the share button opens the private tab's share dialog rather than sharing its link, as for an admin it isn't shared with */
     val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true && !isSeenAsAdmin
 
@@ -588,6 +599,8 @@ class TabViewModel(
     private val reviews: ReviewResponseRepository,
     /** Does what the user tapped once they've signed in for it */
     private val accountActions: AccountActions,
+    /** The notes written without an account */
+    private val notes: NoteRepository,
     /** Remembers that the tab was opened and played */
     playHistory: PlayHistoryRepository,
     /** Null if the screen can't listen */
@@ -646,7 +659,11 @@ class TabViewModel(
         /** The instrument the user picked while viewing this tab, if they did */
         val instrumentChosenHere: Instrument? = null,
         /** [TabUiState.signInFor] */
-        val signInFor: AccountAction? = null,
+        val signInFor: SignInReason? = null,
+        /** This device's note on this tab, or null; only known once [isDeviceNoteLoaded] */
+        val deviceNote: String? = null,
+        /** Whether [deviceNote] has been read */
+        val isDeviceNoteLoaded: Boolean = false,
         /** The rating the user gave signed out, until they've signed in and it's saved; null for none */
         val ratingToSend: Int? = null,
         /** How many stars the signed-in user rated this tab with, if they have */
@@ -1298,9 +1315,10 @@ class TabViewModel(
             myRating = screen.ratingToSend?.takeIf { signedIn || screen.signInFor != null } ?: screen.myRating,
             signInFor = screen.signInFor,
             canRate = signedIn && tab.isRated,
-            myNote = screen.myNote,
-            noteState = screen.noteState,
-            canEditNote = signedIn,
+            myNote = if (signedIn) screen.myNote else screen.deviceNote,
+            noteState = if (signedIn) screen.noteState else if (screen.isDeviceNoteLoaded) NoteState.Loaded else NoteState.Loading,
+            // while the account's note loads, this one is on its way there
+            leftoverNote = screen.deviceNote?.takeIf { signedIn && screen.noteState != NoteState.Loading },
             accountEmail = user.email,
             accountsAvailable = account.accountsAvailable,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
@@ -2147,11 +2165,20 @@ class TabViewModel(
     /** Whether autoscroll was paused by the popup asking to sign in, so it carries on when that closes */
     private var autoscrollsAfterSignIn = false
 
-    /** Has the screen ask the user to sign in for [action], which is done once they have; autoscroll waits meanwhile, so they don't lose their place */
+    /** Has the screen ask the user to sign in for [action], which is done once they have */
     private fun askToSignIn(action: AccountAction) {
         accountActions.ask(action)
+        val reason = when (action) {
+            is AccountAction.RateTab -> SignInReason.Rate
+            AccountAction.UseSmartScroll -> SignInReason.SmartScroll
+        }
+        showSignInPrompt(reason)
+    }
+
+    /** Shows the popup asking to sign in for [reason]; autoscroll waits meanwhile, so the user doesn't lose their place */
+    private fun showSignInPrompt(reason: SignInReason) {
         if (!screen.value.autoscroll.paused) autoscrollsAfterSignIn = true
-        screen.update { it.copy(signInFor = action, autoscroll = it.autoscroll.copy(paused = true)) }
+        screen.update { it.copy(signInFor = reason, autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
     /** The popup asking to sign in was closed, or the user signed in; autoscroll carries on if it was running, unless the screen was hidden since */
@@ -2190,7 +2217,66 @@ class TabViewModel(
     private val suggestedFix = OwnValue("suggested fix", reviews::refreshSuggestedFix) { _, _ -> }
 
     /** The signed-in user's note on the tab */
-    private val myNote = OwnValue("note", tabs::myNote) { note, state -> screen.update { it.copy(myNote = note, noteState = state) } }
+    private val myNote = OwnValue("note", ::loadMyNote) { note, state -> screen.update { it.copy(myNote = note, noteState = state) } }
+
+    /** The signed-in user's note on the tab [tabId], with this device's in it if there was one */
+    private suspend fun loadMyNote(tabId: String): String? {
+        moveDeviceNote(tabId)
+        return tabs.myNote(tabId)
+    }
+
+    /** Adds this device's note on the tab [tabId] to the account's; if that fails it stays, and [TabUiState.leftoverNote] shows it */
+    private suspend fun moveDeviceNote(tabId: String) {
+        try {
+            notes.moveToAccount(tabId)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            AppLog.w(TAG, "Couldn't add this device's note on tab $tabId to the account", ex)
+        }
+    }
+
+    /** Keeps this device's note on the tab up to date, and loads the account's again once this one has been added to it */
+    private fun followDeviceNote() {
+        viewModelScope.launch {
+            source.map { it?.tab?.tabId }.distinctUntilChanged().flatMapLatest { id -> if (id == null) flowOf(null) else notes.observe(id).map { id to it } }.collect { found ->
+                val before = screen.value
+                screen.update { it.copy(deviceNote = found?.second, isDeviceNoteLoaded = found != null) }
+                val wasMoved = before.deviceNote != null && found != null && found.second == null
+                // even while it loads, as it may have been read just before this one was added
+                if (wasMoved && account.signedInUid.value != null) myNote.retry()
+            }
+        }
+    }
+
+    /** Deletes the note that's only on this device ([TabUiState.leftoverNote]) */
+    fun onDeleteLeftoverNote() {
+        val tabId = source.value?.tab?.tabId ?: return
+        viewModelScope.launch { notes.save(tabId, "") }
+    }
+
+    /** Saves the note on this device only; unless the user chose that before, asks whether to sign in to sync it */
+    private fun saveNoteOnDevice(tabId: String, text: String) {
+        viewModelScope.launch {
+            try {
+                notes.save(tabId, text)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't save the note on tab $tabId on this device", ex, "note.save_on_device")
+                screen.update { it.copy(userMessage = UserMessage(Message.NoteFailed, isError = true)) }
+                return@launch
+            }
+            if (text.isBlank() || !account.accountsAvailable || settings.current().savesNotesOnDevice) return@launch
+            showSignInPrompt(SignInReason.SyncNote)
+        }
+    }
+
+    /** The user chose to keep the notes they write signed out on this device, so saving one doesn't ask again */
+    fun onSaveNotesOnDevice() {
+        onSignInPromptClosed()
+        viewModelScope.launch { settings.setSavesNotesOnDevice(true) }
+    }
 
     /** Loads the user's note again, after it failed to load */
     fun onRetryNote() {
@@ -2204,8 +2290,9 @@ class TabViewModel(
     fun onSaveNote(text: String) {
         val tabId = source.value?.tab?.tabId
         val noteState = screen.value.noteState
-        if (tabId == null || account.signedInUid.value == null || noteState != NoteState.Loaded) {
-            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}, note $noteState")
+        if (tabId != null && account.signedInUid.value == null) return saveNoteOnDevice(tabId, text)
+        if (tabId == null || noteState != NoteState.Loaded) {
+            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, note $noteState")
             return
         }
         val previous = screen.value.myNote
@@ -2215,6 +2302,8 @@ class TabViewModel(
         viewModelScope.launch(ioDispatcher) {
             try {
                 tabs.saveNote(tabId, text)
+                // there may be room for this device's note now
+                if (screen.value.deviceNote != null) moveDeviceNote(tabId)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -2579,6 +2668,7 @@ class TabViewModel(
         myRating.keepLoaded()
         if (account.accountsAvailable) followRatingToSend()
         myNote.keepLoaded()
+        followDeviceNote()
         suggestedFix.keepLoaded()
     }
 

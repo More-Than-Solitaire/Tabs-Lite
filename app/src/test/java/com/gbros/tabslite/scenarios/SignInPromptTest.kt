@@ -1,11 +1,11 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.Edition
-import com.gbros.tabslite.data.AccountAction
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.tab.SignInReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -53,7 +53,7 @@ class SignInPromptTest {
         val tabScreen = newTabScreen(wonderwall.tabId)
 
         tabScreen.rate(5)
-        assertEquals(AccountAction.RateTab(wonderwall.tabId, 5), tabScreen.state.shown().signInFor)
+        assertEquals(SignInReason.Rate, tabScreen.state.shown().signInFor)
         assertEquals(5, tabScreen.state.shown().myRating)
         assertEquals(3, tabScreen.state.shown().tab?.votes)
 
