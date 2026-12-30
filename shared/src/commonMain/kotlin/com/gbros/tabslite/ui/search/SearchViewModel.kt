@@ -414,11 +414,6 @@ class SearchViewModel(
     /** Forgets that the song in the results was opened or played */
     fun removeFromHistory(tab: Tab) = playHistory.forget(tab)
 
-    /** Forgets every tab that was opened or played */
-    fun clearPlayHistory() {
-        viewModelScope.launch { playHistory.clear() }
-    }
-
     /** Remembers which tabs are opened and played from now on, or stops */
     fun setKeepPlayHistory(keep: Boolean) {
         viewModelScope.launch { settings.setKeepPlayHistory(keep) }

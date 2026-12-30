@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,10 +19,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
-/** Send feedback in a saved search's menu: the form, or an email in the edition without accounts */
+/** A saved search's menu, and its Send feedback: the form, or an email in the edition without accounts */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // the form takes a screenshot, which draws the screen
-class SavedSearchFeedbackTest {
+class SavedSearchMenuTest {
     /** Draws the saved search's name and menu */
     @get:Rule
     val compose = createComposeRule()
@@ -29,8 +30,8 @@ class SavedSearchFeedbackTest {
     /** The links the menu opened */
     private val opened = mutableListOf<String>()
 
-    /** Shows a saved search in an edition with accounts or not, and taps Send feedback in its menu */
-    private fun tapSendFeedback(accountsAvailable: Boolean) {
+    /** Shows the saved search of played songs in an edition with accounts or not, and opens its menu */
+    private fun openMenu(accountsAvailable: Boolean) {
         val saved = SavedSearchUiState(id = 1, name = "Campfire")
         compose.setContent {
             CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
@@ -38,7 +39,7 @@ class SavedSearchFeedbackTest {
             }) {
                 AppTheme {
                     SavedSearchHeader(
-                        state = SearchUiState(saved = saved, accountsAvailable = accountsAvailable),
+                        state = SearchUiState(saved = saved, recent = Recent.Played, accountsAvailable = accountsAvailable),
                         saved = saved,
                         onSaveAsNew = {},
                         actions = SavedSearchActions(),
@@ -47,7 +48,21 @@ class SavedSearchFeedbackTest {
             }
         }
         compose.onNodeWithContentDescription("More options").performClick()
+    }
+
+    /** Taps Send feedback in the menu of a saved search */
+    private fun tapSendFeedback(accountsAvailable: Boolean) {
+        openMenu(accountsAvailable)
         compose.onNodeWithText("Send feedback").performClick()
+    }
+
+    @Test
+    fun thePlayHistoryIsOnlyChangedInTheSettings() {
+        openMenu(accountsAvailable = true)
+
+        compose.onNodeWithText("Rename").assertIsDisplayed()
+        compose.onNodeWithText("Keep play history").assertDoesNotExist()
+        compose.onNodeWithText("Clear play history").assertDoesNotExist()
     }
 
     @Test

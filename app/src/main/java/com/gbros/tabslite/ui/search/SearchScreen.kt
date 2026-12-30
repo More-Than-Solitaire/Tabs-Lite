@@ -227,7 +227,6 @@ private fun SearchDestination(
             onRename = viewModel::renameSaved,
             onDelete = viewModel::deleteSaved,
             onExplained = viewModel::onSavedSearchesExplained,
-            onClearHistory = viewModel::clearPlayHistory,
             onKeepHistoryChange = viewModel::setKeepPlayHistory,
             onSendFeedback = viewModel::sendFeedback,
         )

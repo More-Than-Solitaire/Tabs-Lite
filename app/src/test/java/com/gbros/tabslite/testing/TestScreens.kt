@@ -563,11 +563,8 @@ class TestSearchScreen internal constructor(
     /** Long press the song named [name] and tap Remove from history */
     fun removeFromHistory(name: String) = viewModel.removeFromHistory(state.value.localResults.first { it.tab.songName == name }.tab)
 
-    /** Tap Clear play history in the menu, confirming it */
-    fun clearHistory() = viewModel.clearPlayHistory()
-
-    /** Turn Keep play history on or off in the menu */
-    fun keepHistory(on: Boolean) = viewModel.setKeepPlayHistory(on)
+    /** Tap Turn on, above the played songs while the history is off */
+    fun turnHistoryOn() = viewModel.setKeepPlayHistory(true)
 
     /** Write [message] (and [email]) in the menu's Send feedback form and tap Send */
     fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)

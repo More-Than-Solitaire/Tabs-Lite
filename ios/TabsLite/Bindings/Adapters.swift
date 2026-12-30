@@ -274,7 +274,6 @@ final class SearchAdapter: ViewModelAdapter<Shared.SearchViewModel, Shared.Searc
         guard let found = kotlin.state.value.localResults.first(where: { $0.tab.tabId == tab.tabId }) else { return }
         kotlin.removeFromHistory(tab: found.tab)
     }
-    func clearPlayHistory() { kotlin.clearPlayHistory() }
     func setKeepPlayHistory(keep: Bool) { kotlin.setKeepPlayHistory(keep: keep) }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
