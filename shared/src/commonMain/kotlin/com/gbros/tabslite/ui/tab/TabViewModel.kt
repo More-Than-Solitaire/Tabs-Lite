@@ -27,10 +27,8 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.note.NoteRepository
 import com.gbros.tabslite.data.cast.CastCommand
-import com.gbros.tabslite.data.cast.CastDeviceKind
 import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastTvMessage
-import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
@@ -87,7 +85,6 @@ import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.launchFeedback
 import kotlin.concurrent.Volatile
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +92,6 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -104,7 +100,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -116,12 +111,10 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
 
@@ -137,7 +130,7 @@ private const val QUIET_RETRIES = 2
 private const val MIN_CHORDS_TO_FOLLOW = 4
 
 /** The level a TV simplifies chords to when it's turned on from a phone that shows every chord as written: majors and minors */
-private const val SIMPLIFY_START_LEVEL = 1
+internal const val SIMPLIFY_START_LEVEL = 1
 
 /** The saved state key the ID of a playlist entry's tab is kept under */
 private const val SHOWN_TAB_ID_KEY = "shownTabId"
@@ -378,7 +371,7 @@ data class TabRemoteUiState(
     fun showsAnotherTab(tabId: String?): Boolean = tv?.tabId != null && tv.tabId != tabId
 
     /** Whether the TV shows [tabId], this screen's, and can be told what to do: the two then scroll together */
-    fun scrollsWith(tabId: String?): Boolean = ready && tabId != null && tv?.tabId == tabId
+    fun scrollsWith(tabId: String?): Boolean = ready && tv?.shows(tabId) == true
 }
 
 /** What the tab screen asks the user to sign in for */
@@ -1359,24 +1352,6 @@ class TabViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
-    /** Why the TV doesn't show this tab, once waiting for it has been given up */
-    private val castProblem = MutableStateFlow<Message?>(null)
-
-    /** The TV this phone controls while connecting or connected, or null */
-    private val castPart: Flow<TabRemoteUiState?> = if (cast == null) {
-        flowOf(null)
-    } else {
-        combine(cast.uiState, cast.tvState, castProblem) { ui, tv, problem ->
-            when (ui) {
-                // the remote opens at once, rather than after the seconds the TV app takes to open
-                is CastUiState.Connecting -> TabRemoteUiState(ui.tvName, connecting = true, waitingForApp = ui.waitingForApp)
-                is CastUiState.Connected -> TabRemoteUiState(ui.tvName, tv, problem = problem)
-                is CastUiState.Reconnecting -> TabRemoteUiState(ui.tvName, tv, reconnecting = true)
-                else -> null
-            }
-        }
-    }
-
     /** The moderators' answer to show: the stored one, or the approval just seen */
     private val shownResponse: Flow<ReviewResponse?> =
         combine(storedResponse, screen.map { it.seenApproval }.distinctUntilChanged()) { stored, seen -> stored ?: seen }
@@ -1417,8 +1392,34 @@ class TabViewModel(
         storedResponse.value?.takeIf { it.isFix && !it.isApproved }?.let { reviews.discardFix(it.tabId) }
     }
 
+    /** How the screen shows chords simplified */
+    private fun shownSimplify(): SimplifyChordsUiState = state.value.chords.simplify
+
+    /** Null on a TV for a tab a phone opened, which is in the phone's history */
+    private val playRecorder = if (openedFrom == UsageMetrics.TabSource.REMOTE) null else playHistory.newRecorder(viewModelScope)
+
+    /** The phone as a remote for the TV it casts to */
+    private val castRemote = CastRemoteSession(
+        scope = viewModelScope,
+        cast = cast,
+        screenShown = screenShown,
+        currentTab = { source.value?.tab },
+        currentTabId = source.map { it?.tab?.tabId },
+        currentEntryId = ::currentEntryId,
+        chordSettings = chordSettings,
+        shownSimplify = ::shownSimplify,
+        currentTranspose = ::currentTranspose,
+        transposeHere = { halfSteps -> transpose(halfSteps) },
+        autoscrollMode = autoscrollMode,
+        isPausedHere = { screen.value.autoscroll.paused },
+        runAutoscrollHere = ::runAutoscrollHere,
+        changeAutoscrollMode = ::changeAutoscrollMode,
+        onPlaying = { playRecorder?.onPlaying() },
+        showMessage = { message -> screen.update { it.copy(userMessage = message) } },
+    )
+
     /** What the tab screen shows */
-    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone, shownResponse, escalated) { base, remote, copy, response, escalated ->
+    val state: StateFlow<TabUiState> = combine(baseState, castRemote.remote, copyFromPhone, shownResponse, escalated) { base, remote, copy, response, escalated ->
         base.copy(
             reviewCard = reviewCard(base, response),
             isReviewSlow = isReviewSlow(base, escalated),
@@ -1426,9 +1427,6 @@ class TabViewModel(
             cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
-
-    /** Null on a TV for a tab a phone opened, which is in the phone's history */
-    private val playRecorder = if (openedFrom == UsageMetrics.TabSource.REMOTE) null else playHistory.newRecorder(viewModelScope)
 
     /** The tab's ID, or null until it's resolved from the playlist entry */
     private val resolvedTabId: String? get() = shownTabId.value
@@ -1747,23 +1745,7 @@ class TabViewModel(
 
     /** Sends the problem the user reported with this tab; while casting, it also says how casting stands */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
-        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "tab_id" to (source.value?.tab?.tabId ?: tabId), *castFeedbackTags()) { screen.update { state -> state.copy(userMessage = it) } }
-
-    /** What feedback sent from the remote says about casting; nothing while not casting */
-    private fun castFeedbackTags(): Array<Pair<String, Any?>> {
-        val cast = cast ?: return emptyArray()
-        val castState = when (cast.uiState.value) {
-            is CastUiState.Connected -> "connected"
-            is CastUiState.Reconnecting -> "reconnecting"
-            else -> return emptyArray()
-        }
-        return arrayOf(
-            CastRepository.SESSION_TAG to cast.sessionId,
-            "cast_state" to castState,
-            "cast_tv_tab_id" to cast.tvState.value?.tabId,
-            "cast_problem" to castProblem.value?.name,
-        )
-    }
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "tab_id" to (source.value?.tab?.tabId ?: tabId), *castRemote.feedbackTags()) { screen.update { state -> state.copy(userMessage = it) } }
 
     /** Called once the UI has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {
@@ -1814,7 +1796,7 @@ class TabViewModel(
 
     /** Transposes the tab to [steps] from how it's written, here and on the TV if that shows it */
     private fun transposeTo(steps: Int) {
-        if (castTvShowingThisTab() != null) castTransposeTo(steps) else transpose(steps - currentTranspose())
+        if (castRemote.tvShowingThisTab() != null) castRemote.transposeTo(steps) else transpose(steps - currentTranspose())
     }
 
     /** Transposes the tab to [steps] half steps from how it's written, as a [KeyChoice] says */
@@ -1825,12 +1807,12 @@ class TabViewModel(
 
     /** Transposes the tab up a half step */
     fun onTransposeUpClick() {
-        if (castTvShowingThisTab() != null) onCastTranspose(1) else transpose(1)
+        if (castRemote.tvShowingThisTab() != null) onCastTranspose(1) else transpose(1)
     }
 
     /** Transposes the tab down a half step */
     fun onTransposeDownClick() {
-        if (castTvShowingThisTab() != null) onCastTranspose(-1) else transpose(-1)
+        if (castRemote.tvShowingThisTab() != null) onCastTranspose(-1) else transpose(-1)
     }
 
     /** Downloads the tab again; ignored while a reload shown over its content is running */
@@ -1888,11 +1870,8 @@ class TabViewModel(
 
     /** Changes the autoscroll speed a step, here or on the TV that shows this tab, without saving it here */
     private fun stepAutoscrollSpeed(faster: Boolean) {
-        val tv = castTvShowingThisTab()
-        if (tv != null) {
-            val speed = autoscrollSpeedStep(askedCastSpeed ?: tv.autoscrollSpeed ?: return, faster)
-            askedCastSpeed = speed
-            onCastAutoscrollSpeed(speed)
+        if (castRemote.tvShowingThisTab() != null) {
+            castRemote.stepAutoscrollSpeed(faster)
         } else {
             onAutoscrollSliderValueChange(autoscrollSpeedStep(screen.value.autoscroll.sliderPosition, faster))
         }
@@ -1900,7 +1879,7 @@ class TabViewModel(
 
     /** The volume key that changed the speed was let go; the TV saves its own speed */
     fun onVolumeKeyReleased() {
-        if (castTvShowingThisTab() == null) onAutoscrollSliderValueChangeFinished()
+        if (castRemote.tvShowingThisTab() == null) onAutoscrollSliderValueChangeFinished()
     }
 
     /** Whether this screen has checked for the volume keys tip, so quick presses don't show it twice before it's saved as shown */
@@ -1925,9 +1904,9 @@ class TabViewModel(
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */
     fun onAutoscrollButtonClick() {
-        val tv = castTvShowingThisTab()
+        val tv = castRemote.tvShowingThisTab()
         if (tv != null) {
-            onCastAutoscroll(!castAutoscrollRunning(tv))
+            castRemote.onAutoscroll(!castRemote.isAutoscrollRunning(tv))
             return
         }
         runAutoscrollHere(screen.value.autoscroll.paused)
@@ -1961,13 +1940,19 @@ class TabViewModel(
 
     /** Saved for every tab; picking chord following while [followChordsNeedsSignIn] asks to sign in first, and it turns on once they have */
     fun onAutoscrollModeChange(mode: AutoscrollMode) {
-        if (askToSignInToFollow(mode)) return
+        changeAutoscrollMode(mode)
+    }
+
+    /** Saves [mode] as the autoscroll mode, or asks to sign in if it needs that; returns whether it was saved */
+    private fun changeAutoscrollMode(mode: AutoscrollMode): Boolean {
+        if (askToSignInToFollow(mode)) return false
         if (mode == AutoscrollMode.FollowChords) {
             // picking it again is the way to retry after the microphone was refused
             chordFollow.retryMicrophone()
         }
         viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
+        return true
     }
 
     /** Asks the user to sign in for [mode] if it's chord following and an account is all that's missing; returns whether it did */
@@ -2484,7 +2469,7 @@ class TabViewModel(
         // transposing by 0 writes the chord with the right accidental
         screen.update { it.copy(tappedChord = it.tappedChord?.respelled(useFlats)) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
-        sendToTv(CastCommand.UseFlats(useFlats))
+        castRemote.send(CastCommand.UseFlats(useFlats))
     }
 
     /** Shows chord and note names in [notation], in this tab and in other tabs */
@@ -2540,9 +2525,9 @@ class TabViewModel(
 
     /** Simplifies chords on the TV as the settings just saved here do, if it shows this tab */
     private suspend fun simplifyOnTv() {
-        if (castTvShowingThisTab() == null) return
+        if (castRemote.tvShowingThisTab() == null) return
         val simplify = simplifyUiState(settings.current(), account.isPlus.value, phone = null)
-        sendToTv(castSimplify(simplify.active, simplify))
+        castRemote.simplifyAs(simplify)
     }
 
     /** On a TV, makes how the phone simplifies chords the TV's own setting, which is about to be changed here */
@@ -2672,68 +2657,8 @@ class TabViewModel(
         suggestedFix.keepLoaded()
     }
 
-    /** How many times the user asked to try again to show the tab on the TV */
-    private val castRetries = MutableStateFlow(0)
-
     init {
-        if (cast != null) {
-            viewModelScope.launch {
-                // while connected, show this tab on the TV. Only the screen the user is looking at does:
-                // the ones behind it stay open too, and would each ask for their own tab.
-                var retriesDone = 0
-                val connected = cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged()
-                combine(connected, screenShown, castRetries) { isConnected, isShown, retries -> retries.takeIf { isConnected && isShown } }
-                    .collectLatest { retries ->
-                        if (retries == null) return@collectLatest
-                        val retry = retries > retriesDone
-                        retriesDone = retries
-                        source.map { it?.tab?.tabId }.filterNotNull().distinctUntilChanged().collectLatest { showOnTv(it, retry) }
-                    }
-            }
-            viewModelScope.launch {
-                cast.tvMessages.collect {
-                    when (it) {
-                        is CastTvMessage.NeedsContent -> sendContentToTv(it.tabId)
-                        CastTvMessage.NotInstalled -> castProblem.value = Message.CastAppMissing
-                        else -> Unit
-                    }
-                }
-            }
-            viewModelScope.launch {
-                // the TV autoscrolls, and the phone follows it, so its own autoscroll (or listening for chords) stops;
-                // but Smart Scroll carries on when a dropped link comes back, as the TV was following it
-                var before: CastUiState = CastUiState.Idle
-                cast.uiState.collect { now ->
-                    val starts = now.isCasting && !before.isCasting
-                    val linkReturned = now is CastUiState.Connected && before is CastUiState.Reconnecting
-                    before = now
-                    if (starts && !(linkReturned && autoscrollMode.value == AutoscrollMode.FollowChords)) {
-                        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
-                    }
-                }
-            }
-            viewModelScope.launch {
-                // Smart Scroll on the phone and the TV's own autoscroll would pull the tab two ways, so the TV's started last wins
-                cast.tvState.map { it?.autoscroll == true }.distinctUntilChanged().collect { tvRuns ->
-                    if (tvRuns && castTvShowingThisTab() != null) runAutoscrollHere(false)
-                }
-            }
-            viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }
-            viewModelScope.launch {
-                cast.tvState.collect { tv -> if (tv == null || askedTranspose?.second?.let { sameKey(it, tv.transpose) } == true) askedTranspose = null }
-            }
-            viewModelScope.launch {
-                cast.tvState.collect { tv -> if (tv == null || tv.autoscrollSpeed?.let { said -> askedCastSpeed?.let { abs(it - said) < 0.01f } } == true) askedCastSpeed = null }
-            }
-            viewModelScope.launch {
-                // only a connection that fails now: the last error stays the state until the next try
-                cast.uiState.drop(1).collect { ui ->
-                    // a code that didn't connect is explained in the picker, where it was typed
-                    val shownInPicker = ui is CastUiState.Error && ui.kind == CastDeviceKind.TV_BROWSER
-                    if (ui is CastUiState.Error && !shownInPicker && screenShown.value) screen.update { it.copy(userMessage = UserMessage(Message.CastFailed, isError = true)) }
-                }
-            }
-        }
+        castRemote.start()
     }
 
     /** Called when the screen becomes visible, until [onScreenHidden] */
@@ -2743,190 +2668,37 @@ class TabViewModel(
     }
 
     /** The user asked to try again to show the tab on the TV */
-    fun onCastRetry() = castRetries.update { it + 1 }
-
-    /**
-     * Not if the TV shows [tabId] already (this phone reconnected, or the app came back to the front),
-     * or, unless [retry], somebody has since picked another tab on the TV.
-     */
-    private suspend fun showOnTv(tabId: String, retry: Boolean) {
-        val cast = cast ?: return
-        castProblem.value = null
-        val shownOnTv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }?.tabId
-        when {
-            shownOnTv == tabId -> cast.follow(tabId, currentEntryId())
-            shownOnTv != null && cast.requestedTabId == tabId && !retry -> Unit
-            else -> openOnTv(cast, tabId)
-        }
-    }
-
-    /** Only the tab on screen: the TV can't ask for any other. */
-    private suspend fun sendContentToTv(tabId: String) {
-        val tab = source.value?.tab?.takeIf { it.tabId == tabId && it.content.isNotEmpty() }
-        if (tab == null || !screenShown.value) return
-        val sent = cast?.sendContent(
-            CastCommand.ContentFallback(
-                tabId = tab.tabId,
-                markup = tab.content,
-                songName = tab.songName,
-                artistName = tab.artistName,
-                tabType = tab.type,
-                tabInstrument = tab.instrument,
-                tuning = tab.tuning,
-                capo = tab.capo,
-            )
-        )
-        if (sent == false) castProblem.value = Message.CastTabTooLong
-    }
-
-    /**
-     * The TV app may still be starting (Cast launches it), so the request is repeated until the TV
-     * says it shows the tab, or that it can't.
-     */
-    private suspend fun openOnTv(cast: CastRepository, tabId: String) {
-        // not from state, which a screen that has just opened hasn't worked out yet
-        val shown = chordSettings.first()
-        // what was changed on the remote carries over to the next tab
-        val onTv = cast.tvState.value?.takeIf { cast.requestedTabId != null && it.tabId != null }
-        val open = CastCommand.OpenTab(
-            tabId = tabId,
-            transpose = currentTranspose(),
-            instrument = shown.instrument.firestoreId,
-            tuning = shown.tuning?.notes,
-            simplify = onTv?.simplify ?: shown.simplify.active,
-            useFlats = onTv?.useFlats ?: shown.useFlats,
-            simplifyLevel = castSimplifyLevel(shown.simplify),
-            simplifyCustomization = castSimplifyCustomization(shown.simplify),
-        )
-        repeat(OPEN_ON_TV_ATTEMPTS) {
-            if (castProblem.value != null) return@repeat
-            cast.open(open, currentEntryId())
-            val shownOrProblem = combine(cast.tvState, castProblem) { tv, problem -> tv?.tabId == tabId || problem != null }
-            withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { shownOrProblem.first { it } }
-            if (cast.tvState.value?.tabId == tabId) {
-                UsageMetrics.castTabOpened(UsageMetrics.Outcome.SUCCESS)
-                return
-            }
-        }
-        AppLog.w(TAG, "The TV didn't show tab $tabId")
-        val problem = castProblem.updateAndGet { it ?: Message.CastTabNotShown }
-        UsageMetrics.castTabOpened(if (problem == Message.CastTabNotShown) UsageMetrics.Outcome.ERROR else UsageMetrics.Outcome.UNAVAILABLE)
-    }
-
-    /** How far this phone simplifies chords, or would once it's turned on */
-    private fun castSimplifyLevel(simplify: SimplifyChordsUiState): Int = if (simplify.active) simplify.level else SIMPLIFY_START_LEVEL
-
-    /** This phone's changes to that level, as JSON, or null without any that apply */
-    private fun castSimplifyCustomization(simplify: SimplifyChordsUiState): String? =
-        simplify.takeIf { it.isCustom }?.let { Json.encodeToString(it.customization) }
-
-    /** What the TV says it shows, if it's connected and shows this screen's tab */
-    private fun castTvShowingThisTab(): CastTvMessage.State? {
-        val cast = cast ?: return null
-        if (cast.uiState.value !is CastUiState.Connected) return null
-        return cast.tvState.value?.takeIf { it.tabId != null && it.tabId == source.value?.tab?.tabId }
-    }
-
-    /** Sends [command] to the TV, if this build can cast */
-    private fun sendToTv(command: CastCommand) {
-        viewModelScope.launch { cast?.send(command) }
-    }
+    fun onCastRetry() = castRemote.onRetry()
 
     /** Ends the cast session from the phone */
-    fun onCastStop() {
-        viewModelScope.launch { cast?.stop() }
-    }
+    fun onCastStop() = castRemote.onStop()
 
-    /** Kept until the TV says it has it, so quick taps add up */
-    private var askedTranspose: Pair<String?, Int>? = null
-
-    /** The speed the volume keys last asked the TV for, kept until the TV says it has it, so quick presses add up */
-    private var askedCastSpeed: Float? = null
-
-    /** If the TV shows this tab, it's transposed and saved here too, as the TV doesn't save it. */
-    fun onCastTranspose(halfSteps: Int) {
-        val tv = cast?.tvState?.value ?: return
-        val here = currentTranspose().takeIf { tv.tabId != null && tv.tabId == source.value?.tab?.tabId }
-        val shown = askedTranspose?.takeIf { it.first == tv.tabId }?.second ?: tvTranspose(tv.transpose, here)
-        castTransposeTo((shown + halfSteps) % 12)
-    }
-
-    /** Transposes the tab on the TV to [steps] from how it's written, and here too if it's this one */
-    private fun castTransposeTo(steps: Int) {
-        val tv = cast?.tvState?.value ?: return
-        askedTranspose = tv.tabId to steps
-        if (tv.tabId != null && tv.tabId == source.value?.tab?.tabId) transpose(steps - currentTranspose())
-        sendToTv(CastCommand.Transpose(steps))
-    }
+    /** Transposes the tab on the TV by [halfSteps], and here too if it's this one */
+    fun onCastTranspose(halfSteps: Int) = castRemote.onTranspose(halfSteps)
 
     /** Turns simplifying chords on the TV on or off, as far as this phone simplifies them */
-    fun onCastSimplify(enabled: Boolean) = sendToTv(castSimplify(enabled, state.value.chords.simplify))
-
-    /** The command to simplify chords on the TV as [simplify] says, or not to */
-    private fun castSimplify(enabled: Boolean, simplify: SimplifyChordsUiState): CastCommand =
-        if (enabled) CastCommand.Simplify(true, castSimplifyLevel(simplify), castSimplifyCustomization(simplify)) else CastCommand.Simplify(false)
+    fun onCastSimplify(enabled: Boolean) = castRemote.onSimplify(enabled)
 
     /** Simplifies the TV's chords to [level] as it is, without the phone's changes; [ChordProfile.ORIGINAL_LEVEL] shows them as written */
-    fun onCastSimplifyLevel(level: Int) {
-        sendToTv(if (level >= ChordProfile.ORIGINAL_LEVEL) CastCommand.Simplify(false) else CastCommand.Simplify(true, level.coerceAtLeast(0)))
-    }
+    fun onCastSimplifyLevel(level: Int) = castRemote.onSimplifyLevel(level)
 
-    /**
-     * Starts or pauses autoscroll on the TV, or with Smart Scroll ([AutoscrollMode.FollowChords]) on this phone, which
-     * listens and the TV follows, since a TV has no microphone to listen with
-     */
-    fun onCastAutoscroll(running: Boolean) {
-        if (running) playRecorder?.onPlaying()
-        if (autoscrollMode.value != AutoscrollMode.FollowChords || castTvShowingThisTab() == null) {
-            sendToTv(CastCommand.Autoscroll(running = running))
-            return
-        }
-        // the TV's own autoscroll would pull it away from the lines the phone follows
-        if (cast?.tvState?.value?.autoscroll == true) sendToTv(CastCommand.Autoscroll(running = false))
-        runAutoscrollHere(running)
-    }
-
-    /** As [TabUiState.castAutoscrollRunning], for [tv] showing this tab */
-    private fun castAutoscrollRunning(tv: CastTvMessage.State): Boolean =
-        tv.autoscroll || (autoscrollMode.value == AutoscrollMode.FollowChords && !screen.value.autoscroll.paused)
+    /** Starts or pauses autoscroll on the TV, or Smart Scroll on this phone, which the TV follows */
+    fun onCastAutoscroll(running: Boolean) = castRemote.onAutoscroll(running)
 
     /** Picks timed autoscroll on the TV or Smart Scroll on this phone from the remote, carrying on in the new one if it was running */
-    fun onCastAutoscrollModeChange(mode: AutoscrollMode) {
-        // before anything stops the TV's own autoscroll
-        if (askToSignInToFollow(mode)) return
-        val tv = castTvShowingThisTab()
-        val wasFollowing = autoscrollMode.value == AutoscrollMode.FollowChords
-        val running = tv != null && castAutoscrollRunning(tv)
-        onAutoscrollModeChange(mode)
-        if (tv == null || !running || (mode == AutoscrollMode.FollowChords) == wasFollowing) return
-        if (mode == AutoscrollMode.FollowChords) {
-            sendToTv(CastCommand.Autoscroll(running = false))
-            runAutoscrollHere(true)
-        } else {
-            runAutoscrollHere(false)
-            sendToTv(CastCommand.Autoscroll(running = true))
-        }
-    }
+    fun onCastAutoscrollModeChange(mode: AutoscrollMode) = castRemote.onAutoscrollModeChange(mode)
 
-    /** [speed] is from 0 (slowest) to 1 (fastest) */
-    fun onCastAutoscrollSpeed(speed: Float) = sendToTv(CastCommand.Autoscroll(speed = speed))
+    /** Sets the TV's autoscroll speed; [speed] is from 0 (slowest) to 1 (fastest) */
+    fun onCastAutoscrollSpeed(speed: Float) = castRemote.onAutoscrollSpeed(speed)
 
     /** Scrolls the tab on the TV a page down, or up */
-    fun onCastScrollPage(forward: Boolean) = sendToTv(CastCommand.ScrollBy(pages = if (forward) CAST_PAGE_FRACTION else -CAST_PAGE_FRACTION))
+    fun onCastScrollPage(forward: Boolean) = castRemote.onScrollPage(forward)
 
-    /**
-     * The user scrolled the phone's tab to the content [position] ([contentPosition]), [percent] (0..1) of the way
-     * through, so the TV goes there too; sent at most every so often while they scroll
-     */
-    fun onCastScrolledTo(position: Float, percent: Float) {
-        cast?.seekTo(percent, position)
-    }
+    /** The user scrolled the phone's tab to the content [position] ([contentPosition]), [percent] (0..1) of the way through, so the TV goes there too */
+    fun onCastScrolledTo(position: Float, percent: Float) = castRemote.onScrolledTo(position, percent)
 
     /** Makes the tab's text on the TV bigger or smaller */
-    fun onCastZoom(bigger: Boolean) {
-        val current = cast?.tvState?.value?.fontSizeSp?.takeIf { it > 0f } ?: return
-        sendToTv(CastCommand.Zoom(current * if (bigger) CAST_ZOOM_STEP else 1 / CAST_ZOOM_STEP))
-    }
+    fun onCastZoom(bigger: Boolean) = castRemote.onZoom(bigger)
 
     /** Shows the tab as the phone asked when it opened it: transposed, simplified, with flats or sharps, for its instrument and tuning */
     fun onRemoteOpen(open: CastCommand.OpenTab) {
@@ -2993,7 +2765,7 @@ class TabViewModel(
 
     override fun onCleared() {
         chordFollow.close()
-        cast?.tabScreenShown(this, false)
+        castRemote.close()
         UsageMetrics.tabSessionEnded(
             state = currentDisplayState(),
             flags = UsageMetrics.TabSessionFlags(
@@ -3013,19 +2785,3 @@ class TabViewModel(
         )
     }
 }
-
-/** Whether this phone is connected to a TV or connecting to one, rather than waiting for a dropped link to come back */
-private val CastUiState.isCasting: Boolean get() = this is CastUiState.Connecting || this is CastUiState.Connected
-
-/** How many times the TV is asked to open a tab while it starts */
-private const val OPEN_ON_TV_ATTEMPTS = 10
-/** How long to wait after each ask for the TV to show the tab, in milliseconds */
-private const val OPEN_ON_TV_WAIT_MS = 3_000L
-
-/** How long a TV that's already running gets to say what it shows before it's asked to open a tab, in milliseconds */
-private const val TV_STATE_WAIT_MS = 1_000L
-
-/** How far the remote's page buttons scroll the TV, in screens: half a page, so the next lines are easy to follow */
-private const val CAST_PAGE_FRACTION = 0.45f
-/** How much bigger or smaller each zoom from the remote makes the TV's text */
-private const val CAST_ZOOM_STEP = 1.1f
