@@ -34,6 +34,7 @@ import com.gbros.tabslite.data.sync.SharingException
 import com.gbros.tabslite.data.sync.SharingProblem
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.sync.WriteQueuedException
+import com.gbros.tabslite.data.sync.joinWithInvite
 import com.gbros.tabslite.data.sync.withQueuedWriteTimeout
 import com.gbros.tabslite.data.sync.withWriteTimeout
 import kotlinx.coroutines.CompletableDeferred
@@ -698,14 +699,8 @@ class TabRepository(
         fetchReadable(tabId)?.let { return it }
 
         val invite = backend.sharing.fetchTabInvite(tabId, secret)
-        when (val check = SharingRules.checkInvite(invite, clock.now().toEpochMilliseconds())) {
-            SharingRules.InviteCheck.Missing -> throw SharingException(SharingProblem.InviteNotWorking, "No such invite to tab $tabId")
-            SharingRules.InviteCheck.Expired -> throw SharingException(SharingProblem.InviteExpired, "The invite to tab $tabId expired")
-            is SharingRules.InviteCheck.Live -> try {
-                withQueuedWriteTimeout { backend.sharing.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
-            } catch (ex: AccessDeniedException) {
-                throw SharingException(SharingProblem.InviteNotWorking, "The server refused joining tab $tabId", ex)
-            }
+        joinWithInvite("tab $tabId", secret, invite, clock.now().toEpochMilliseconds()) { via ->
+            backend.sharing.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, via))
         }
         return fetchReadable(tabId) ?: throw SharingException(SharingProblem.InviteNotWorking, "Tab $tabId isn't readable after joining")
     }

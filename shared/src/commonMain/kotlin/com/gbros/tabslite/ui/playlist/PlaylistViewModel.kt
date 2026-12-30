@@ -24,12 +24,10 @@ import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
-import com.gbros.tabslite.data.sync.PrivateTabsException
-import com.gbros.tabslite.data.sync.ShareException
-import com.gbros.tabslite.data.sync.SharedWithPeopleException
+import com.gbros.tabslite.data.sync.SharingException
+import com.gbros.tabslite.data.sync.SharingProblem
 import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.ui.common.message
 import com.gbros.tabslite.ui.common.sharingFailureMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -244,21 +242,16 @@ class PlaylistViewModel(
         viewModelScope.launch {
             try {
                 action()
-            } catch (ex: WriteQueuedException) {
-                // the share sheet already shows the change, which is made once back online
-                userMessage.value = UserMessage(Message.SharingQueued)
-            } catch (ex: PrivateTabsException) {
-                userMessage.value = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)
-            } catch (ex: SharedWithPeopleException) {
-                userMessage.value = UserMessage(Message.PlaylistSharedWithPeople, isError = true)
-            } catch (ex: ShareException) {
-                shareProgress.update { it.copy(error = ex.problem.message()) }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                // e.g. the playlist was deleted on another device while it was open here
-                val message = sharingFailureMessage(ex, TAG, "Couldn't change how playlist $playlistId is shared", "playlist.share", failed)
-                shareProgress.update { it.copy(error = message) }
+                val message = sharingFailureMessage(ex, TAG, "Couldn't change how playlist $playlistId is shared", "playlist.share", failed, withLink = true)
+                when {
+                    // the share sheet already shows the change, which is made once back online
+                    ex is WriteQueuedException -> userMessage.value = UserMessage(message)
+                    ex is SharingException && ex.problem in PROBLEMS_WITH_THE_PLAYLIST -> userMessage.value = UserMessage(message, isError = true)
+                    else -> shareProgress.update { it.copy(error = message) }
+                }
             } finally {
                 shareProgress.update { it.copy(isUpdating = false) }
             }
@@ -390,3 +383,6 @@ class PlaylistViewModel(
         override suspend fun remove(uid: String) = playlists.removeMember(playlistId, uid)
     }
 }
+
+/** What keeps a playlist from being shared with a link that the user can change on its screen, so they're told there rather than in the share sheet */
+private val PROBLEMS_WITH_THE_PLAYLIST = setOf(SharingProblem.PrivateTabs, SharingProblem.SharedWithPeople)

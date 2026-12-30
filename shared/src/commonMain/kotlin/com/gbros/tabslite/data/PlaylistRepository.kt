@@ -472,11 +472,11 @@ class PlaylistRepository(
 
     /**
      * Gets its link if it's already shared. Needs a signed in Pro account.
-     * @throws com.gbros.tabslite.data.sync.ShareException if it couldn't be shared
+     * @throws com.gbros.tabslite.data.sync.SharingException if the playlist can't be shared with a link
      */
     suspend fun share(playlistId: Int): String = sharing.share(playlistId)
 
-    /** @throws com.gbros.tabslite.data.sync.ShareException if it couldn't be unshared */
+    /** @throws com.gbros.tabslite.data.sync.WriteQueuedException if the server didn't answer in time; sharing stops once it does */
     suspend fun stopSharing(playlistId: Int) = sharing.stopSharing(dataAccess.getPlaylist(playlistId).syncId)
 
     /**
