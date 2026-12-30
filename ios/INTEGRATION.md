@@ -6,8 +6,8 @@ mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, t
 `SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
 fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
 fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
-command line of a debug build, see `ViewModelSource`). The tab editor isn't faked in Swift: `-fakes` opens the Kotlin one,
-over fake servers and a database in memory (section 3, "The tab editor of `-fakes`").
+command line of a debug build, see `ViewModelSource`). The tab editor and the list of drafts aren't faked in Swift:
+`-fakes` opens the Kotlin ones, over fake servers and a database in memory (section 3, "The Kotlin ViewModels of `-fakes`").
 
 In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
 Kotlin's layout code: `CastScrollSync`, `FitSong` and `TabColumns`. In the Apple TV app, `TabsLiteTVApp`, `TVTabModel`,
@@ -121,8 +121,9 @@ to whoever asked through `OneShotCallback`, from the adapter's `received(_:)`.
 
 The conversions are convert-inits (`SharedStubs.TabUiState(_: Shared.TabUiState)`, in `Conversions.swift` and
 beside each adapter). Most names exist in both modules, so that code qualifies every type with its module. The
-screens use Swift structs rather than the Kotlin types so that previews and tests don't need the Kotlin
-framework, and to get value types that are `Hashable`.
+screens use Swift structs rather than the Kotlin types to get value types that are `Hashable`, with Swift's own
+types (`Int`, `Date`, `URL`) and default values. The app, its previews and its tests all link the Kotlin
+framework, so the structs don't save them from needing it.
 
 What keeps the mirrors honest:
 
@@ -139,12 +140,13 @@ What keeps the mirrors honest:
 - **Resource IDs become names.** Kotlin exposes string names where Android uses `R.string` IDs
   (`TuningName.key`, `Message.key`); the Swift types hold the name (`nameKey`).
 
-### The tab editor of `-fakes`
+### The Kotlin ViewModels of `-fakes`
 
-`SampleEditor` (`ios/TabsLite/Bindings`, debug builds only) opens Kotlin's `CreateTabViewModel` in a `SampleApp`
-(`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer` and a Room database in memory. Each time an
-editor opens, it copies the `FakeStore`'s tabs, drafts and account there, and the tabs and drafts the editor saves are put back in the
-store, where the ViewModels still faked in Swift show them. So sample data stays in `SampleData.swift`. Unlike the Swift fakes, it
+`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes the fakes over sample data, but for the tab editor
+and the list of drafts it makes Kotlin's `CreateTabViewModel` and `DraftsViewModel` in a `SampleApp`
+(`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer` and a Room database in memory. Each time one
+of them is made, it copies the `FakeStore`'s tabs, drafts and account there, and the tabs and drafts they save are put back in the
+store, where the ViewModels still faked in Swift show them. To move another screen, override its method there, and delete its Swift fake. So sample data stays in `SampleData.swift`. Unlike the Swift fakes, it
 loads in the background, so tests wait for what they expect. `SharedStubs/Editor` only has the types the editor's screens draw.
 
 ## 4. Platform services
