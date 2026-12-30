@@ -29,7 +29,7 @@ class HomeSortTest {
             PlaylistTab(Tab(tabId = it, songName = it, artistName = it), PlaylistEntry(playlistId = 1, tabId = it, nextEntryId = null, prevEntryId = null, dateAdded = 0, transpose = 0))
         }
         for (sortBy in listOf(SortBy.Name, SortBy.ArtistName)) {
-            assertEquals(listOf("acoustic", "Blues", "Zeppelin"), HomeViewModel.sortSongs(songs, sortBy).map { it.tab.songName })
+            assertEquals(listOf("acoustic", "Blues", "Zeppelin"), sortBy.sort(songs).map { it.tab.songName })
         }
     }
 
@@ -41,7 +41,7 @@ class HomeSortTest {
 
     /** The IDs of [songs], sorted by [plays] */
     private fun notPlayedRecently(songs: List<PlaylistTab>, vararg plays: TabPlays): List<String> =
-        HomeViewModel.sortSongs(songs, SortBy.NotPlayedRecently, SongPlays(plays.toSet())).map { it.tab.tabId }
+        SortBy.NotPlayedRecently.sort(songs, SongPlays(plays.toSet())).map { it.tab.tabId }
 
     @Test
     fun theSongPlayedLongestAgoIsFirst() {
@@ -72,7 +72,7 @@ class HomeSortTest {
 
     /** The IDs of [songs], sorted by how often they were played */
     private fun mostPlayed(songs: List<PlaylistTab>, vararg plays: TabPlays): List<String> =
-        HomeViewModel.sortSongs(songs, SortBy.MostPlayed, SongPlays(plays.toSet())).map { it.tab.tabId }
+        SortBy.MostPlayed.sort(songs, SongPlays(plays.toSet())).map { it.tab.tabId }
 
     @Test
     fun theSongPlayedTheMostTimesIsFirst() {
@@ -104,6 +104,6 @@ class HomeSortTest {
             assertFalse(sortBy in SortBy.FOR_POPULAR)
             assertFalse(sortBy in SortBy.forFavorites(keepsPlayHistory = false))
         }
-        assertEquals(SortBy.entries, SortBy.forFavorites(keepsPlayHistory = true))
+        assertEquals(SortBy.entries - SortBy.PlaylistOrder, SortBy.forFavorites(keepsPlayHistory = true))
     }
 }

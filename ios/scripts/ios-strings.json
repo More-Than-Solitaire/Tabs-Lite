@@ -1,7 +1,7 @@
 {
   "ios_favorites_filter_count": {
     "value": "%1$@ of %2$@",
-    "comment": "Beside what Favorites is filtered by: %1$@ is how many songs match and %2$@ how many favorites there are, e.g. 11 of 52"
+    "comment": "Beside what Favorites or a playlist is filtered by: %1$@ is how many songs match and %2$@ how many there are, e.g. 11 of 52"
   },
   "ios_backup_without_settings": {
     "value": "Favorites and playlists only",

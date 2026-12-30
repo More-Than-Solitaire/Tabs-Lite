@@ -1,5 +1,18 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.gbros.tabslite.ui.common.SongFilterActions
+import com.gbros.tabslite.ui.common.SongFilterRow
+import com.gbros.tabslite.ui.common.SongFilterSummary
+import com.gbros.tabslite.ui.common.SongListHeader
+import com.gbros.tabslite.ui.common.SongListUiState
+import com.gbros.tabslite.ui.common.SortBy
+import com.gbros.tabslite.ui.common.currentWindowSize
+import com.gbros.tabslite.ui.common.navigationBarPadding
+import com.gbros.tabslite.ui.common.rememberFindFieldState
 import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
 import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import com.gbros.tabslite.ui.common.ProNeededPrompt
@@ -76,8 +89,12 @@ fun NavGraphBuilder.playlistScreen(
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.tags, app.account, app.feedback, app.reviews, app.playlistExporter) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.tags, app.playHistory, app.account, app.feedback, app.reviews, app.playlistExporter) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        LifecycleResumeEffect(viewModel) {
+            viewModel.onShown()
+            onPauseOrDispose {}
+        }
         // sent from here, with the current activity, once the ViewModel made the link
         LaunchedEffect(state.linkToSend) {
             state.linkToSend?.let { link ->
@@ -89,6 +106,14 @@ fun NavGraphBuilder.playlistScreen(
             PlaylistActions(
                 onTitleChange = viewModel::titleChanged,
                 onDescriptionChange = viewModel::descriptionChanged,
+                onSort = viewModel::sort,
+                filter = SongFilterActions(
+                    onOpen = viewModel::openFilter,
+                    onClose = viewModel::closeFilter,
+                    onTextChange = viewModel::setFilterText,
+                    onToggle = viewModel::toggleFilter,
+                    onClear = viewModel::clearFilter,
+                ),
                 onMoveEntry = viewModel::moveEntry,
                 onRemoveEntry = viewModel::entryRemoved,
                 onDeletePlaylist = viewModel::playlistDeleted,
@@ -138,12 +163,16 @@ fun NavGraphBuilder.playlistScreen(
     }
 }
 
-/** Edits to a playlist and its songs */
+/** Edits to a playlist and its songs, and how they are shown */
 class PlaylistActions(
     /** Saves the playlist's new title */
     val onTitleChange: (newTitle: String) -> Unit = {},
     /** Saves the playlist's new description */
     val onDescriptionChange: (newDescription: String) -> Unit = {},
+    /** The user picked how to sort the songs on this screen */
+    val onSort: (SortBy) -> Unit = {},
+    /** Filtering the songs on this screen */
+    val filter: SongFilterActions = SongFilterActions(),
     /** Move the song in an entry to just after (if `after`) or before the one in `targetEntryId` */
     val onMoveEntry: (entryId: Int, targetEntryId: Int, after: Boolean) -> Unit = { _, _, _ -> },
     /** Removes a song from the playlist */
@@ -206,7 +235,19 @@ fun PlaylistScreen(
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val shareError = state.shareError
+    val find = rememberFindFieldState(actions.filter)
+    val filter = state.list.filter
+    val isShort = currentWindowSize().isShortAndWide
 
+    // the last one composed goes first, so the filter row's own Back has to come after these
+    // while songs are picked, back stops picking them (handled by the selection bar)
+    BackHandler(enabled = !state.selection.isSelecting) {
+        onNavigateBack()
+    }
+    BackHandler(enabled = filter != null && !state.selection.isSelecting, onBack = actions.filter.onClose)
+
+    // on a TV the row is under the sort, where the remote gets to it
+    val filterRow = filter.takeUnless { LocalIsTv.current }
     Column {
         Box {
             PlaylistHeader(
@@ -241,6 +282,16 @@ fun PlaylistScreen(
                 } else null,
                 isShared = state.shareLink != null,
                 isSharedWithPeople = state.memberCount > 0,
+                // with the keyboard open there's little room for the songs, above all in landscape; the selection bar covers the title
+                showTitle = !isShort || filterRow == null || state.selection.isSelecting,
+                showDescription = filter == null,
+                controlsBesideDescription = isShort,
+                songControls = {
+                    if (!state.isEmpty) Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                        SongListHeader(state.list, find, stringResource(R.string.playlist_find_hint), actions.onSort, actions.filter)
+                        if (filter != null && filterRow == null) SongFilterRow(filter, find, place = "playlist", onToggle = actions.filter.onToggle)
+                    }
+                },
             )
 
             if (state.selection.isSelecting) {
@@ -260,20 +311,39 @@ fun PlaylistScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        PlaylistSongList(
-            songs = state.songs,
-            newResponseTabIds = state.newResponseTabIds,
-            tagsOfTabs = state.tagsOfTabs,
-            isLoading = state.isLoading,
-            onNavigateToPlaylistEntry = { entryId ->
-                focusManager.clearFocus()  // saves an edited title or description first
-                onNavigateToPlaylistEntry(entryId)
-            },
-            onReorder = actions.onMoveEntry,
-            onRemove = { actions.onRemoveEntry(it.entry) },
-            selectedEntryIds = state.selection.selectedEntryIds,
-            onToggleSelected = selectionActions.onToggleSong,
-        )
+        Box(modifier = Modifier.weight(1f)) {
+            PlaylistSongList(
+                songs = state.songs,
+                newResponseTabIds = state.newResponseTabIds,
+                tagsOfTabs = state.tagsOfTabs,
+                isLoading = state.isLoading,
+                onNavigateToPlaylistEntry = { entryId ->
+                    focusManager.clearFocus()  // saves an edited title or description first
+                    onNavigateToPlaylistEntry(entryId)
+                },
+                onReorder = actions.onMoveEntry,
+                onRemove = { actions.onRemoveEntry(it.entry) },
+                selectedEntryIds = state.selection.selectedEntryIds,
+                onToggleSelected = selectionActions.onToggleSong,
+                canReorder = state.canReorder,
+                emptyListText = stringResource(if (state.isEmpty) R.string.playlist_empty_description else R.string.playlist_filter_no_results),
+                lastPlayed = state.list.lastPlayed,
+                timesPlayed = state.list.timesPlayed,
+                // the filter row ends above the navigation bar and the keyboard
+                bottomPadding = if (filterRow == null) navigationBarPadding(extra = 8.dp).calculateBottomPadding() else 8.dp,
+                header = filter?.takeIf { it.isFiltering }?.let {
+                    {
+                        SongFilterSummary(
+                            filter = it,
+                            countText = pluralStringResource(R.plurals.playlist_filter_count, it.totalCount, it.shownCount, it.totalCount),
+                            onToggle = actions.filter.onToggle,
+                            onClear = find.onClear,
+                        )
+                    }
+                },
+            )
+        }
+        if (filterRow != null) SongFilterRow(filterRow, find, place = "playlist", onToggle = actions.filter.onToggle)
     }
 
     PlaylistExportDialogs(
@@ -378,11 +448,6 @@ fun PlaylistScreen(
         message = state.userMessage.takeUnless { showShareDialog },
         onMessageShown = actions.onUserMessageShown,
     )
-
-    // while songs are picked, back stops picking them (handled by the selection bar)
-    BackHandler(enabled = !state.selection.isSelecting) {
-        onNavigateBack()
-    }
 }
 
 /** Preview of [PlaylistScreen] for a playlist shared with a link */
@@ -393,7 +458,7 @@ private fun PlaylistScreenPreview() {
             state = PlaylistUiState(
                 title = "Playlist title",
                 description = "Playlist description",
-                songs = playlistSongsForPreview(4),
+                list = SongListUiState(playlistSongsForPreview(4), SortBy.PlaylistOrder),
                 isPlus = true,
                 shareLink = "https://tabslite.com/playlist/abc123",
             ),

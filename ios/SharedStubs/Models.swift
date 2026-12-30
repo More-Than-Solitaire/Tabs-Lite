@@ -444,13 +444,15 @@ public enum SharedPlaylist {
 /// `com.gbros.tabslite.ui.common.SortBy`
 public enum SortBy: String, CaseIterable, Hashable, Sendable {
     case dateAdded, name, artistName, popularity
-    /// The songs last played longest ago first, which only Favorites can be sorted by
+    /// The songs last played longest ago first, which Popular can't be sorted by
     case notPlayedRecently
-    /// The songs played the most times first, which only Favorites can be sorted by
+    /// The songs played the most times first, which Popular can't be sorted by
     case mostPlayed
+    /// The order the user put the songs in, which only a playlist's own screen can be sorted by
+    case playlistOrder
 
     /// The ways Popular can be sorted
-    public static let forPopular = allCases.filter { $0 != .notPlayedRecently && $0 != .mostPlayed }
+    public static let forPopular = allCases.filter { ![.notPlayedRecently, .mostPlayed, .playlistOrder].contains($0) }
 }
 
 /// `com.gbros.tabslite.ui.common.PlaylistsSortBy`

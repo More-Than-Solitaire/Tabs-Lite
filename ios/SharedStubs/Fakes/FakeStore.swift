@@ -323,6 +323,7 @@ public final class FakeStore {
         case .artistName: songs.sorted { $0.tab.artistName.localizedCaseInsensitiveCompare($1.tab.artistName) == .orderedAscending }
         // the last two need the visits, so `favorites` sorts by them
         case .dateAdded, .notPlayedRecently, .mostPlayed: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
+        case .playlistOrder: songs
         }
     }
 
@@ -332,6 +333,47 @@ public final class FakeStore {
         case .dateAdded: playlists.sorted { $0.dateCreated > $1.dateCreated }
         case .dateModified: playlists.sorted { $0.dateModified > $1.dateModified }
         }
+    }
+
+    /// A stand-in for Kotlin's `filterSongs`: finds the words in names and artists, needs every picked value, and only offers
+    /// tags, other playlists than the one listed (`playlistId`) and kinds
+    func filtered(_ list: SongListUiState, of playlistId: Int = Playlist.favoritesPlaylistId, by filter: (text: String, picked: Set<FilterValue>)) -> SongListUiState {
+        let playlists = self.playlists.filter { $0.playlistId != playlistId }
+        func values(_ song: PlaylistTab) -> Set<FilterValue> {
+            var values = Set(playlists.filter { playlist in playlistTabs(playlist.playlistId).contains { $0.tab.tabId == song.tab.tabId } }
+                .map { FilterValue.inPlaylist($0.playlistId) })
+            if let type = song.tab.tabType { values.insert(.ofKind(type)) }
+            for (tagId, tabIds) in taggedTabs where tabIds.contains(song.tab.tabId) { values.insert(.withTag(tagId)) }
+            return values
+        }
+        let words = filter.text.lowercased().split(separator: " ")
+        let shown = list.songs.filter { song in
+            let names = (song.tab.songName + " " + song.tab.artistName).lowercased()
+            return words.allSatisfy { names.contains($0) } && filter.picked.isSubset(of: values(song))
+        }
+        var state = SongFilterUiState()
+        state.text = filter.text
+        state.playlistTitles = Dictionary(uniqueKeysWithValues: playlists.map { ($0.playlistId, $0.title) })
+        state.tags = Dictionary(uniqueKeysWithValues: tags.map { ($0.tagId, $0) })
+        state.shownCount = shown.count
+        state.totalCount = list.songs.count
+        let candidates: [(FilterGroup, [FilterValue])] = [
+            (.tags, tags.map { .withTag($0.tagId) }), (.playlists, playlists.map { .inPlaylist($0.playlistId) }), (.kind, TabType.allCases.map { .ofKind($0) }),
+        ]
+        for (group, groupValues) in candidates {
+            let options = groupValues.map { value in
+                FilterOption(value: value, count: shown.filter { values($0).contains(value) }.count, picked: filter.picked.contains(value))
+            }.filter { $0.count > 0 || $0.picked }
+            if !options.isEmpty { state.options[group] = options }
+        }
+        if words.isEmpty, filter.picked.count == 1, playlistId == Playlist.favoritesPlaylistId, case .inPlaylist(let pickedId)? = filter.picked.first {
+            let more = playlistTabs(pickedId).count - shown.count
+            if more > 0 { state.moreInPlaylist = .init(playlistId: pickedId, title: state.playlistTitles[pickedId] ?? "", count: more) }
+        }
+        var result = list
+        result.songs = shown
+        result.filter = state
+        return result
     }
 
     // MARK: search

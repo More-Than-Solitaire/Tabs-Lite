@@ -13,10 +13,14 @@ struct SongRow: View {
     /// One more line, or nil for none
     var detail: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.editMode) private var editMode
+
+    /// Whether the rating goes under the song: at the accessibility sizes and while the list is edited, whose
+    /// circles and handles take room too, the name would be left a few letters beside it
+    private var ratingIsBelow: Bool { dynamicTypeSize.isAccessibilitySize || editMode?.wrappedValue.isEditing == true }
 
     var body: some View {
-        // at the accessibility sizes the rating goes under the song, whose name would be left half the row
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let layout = ratingIsBelow
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         layout {
@@ -26,21 +30,39 @@ struct SongRow: View {
                 Text(tab.artistName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    if let type = tab.tabType { TabTypeLabel(type: type) }
-                    if showVersion { Text(L.s("tab_version_number", tab.version)).font(.caption).foregroundStyle(.secondary) }
-                    if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
-                    if let status = tab.reviewStatus { status.font(.caption).foregroundStyle(.secondary) }
+                // on lines of their own where one is too narrow, which would break their words
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { facts }
+                    VStack(alignment: .leading, spacing: 4) { facts }
                 }
                 if !tags.isEmpty { TagLabelLine(tags: tags).font(.caption) }
                 if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
-            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            if !ratingIsBelow { Spacer(minLength: 8) }
             if hasNewResponse { NewReviewResponseIcon() }
             RatingStars(rating: tab.rating, votes: tab.votes)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The kind of tab, and its version, capo and review status if there's one to show
+    @ViewBuilder private var facts: some View {
+        if let type = tab.tabType { TabTypeLabel(type: type) }
+        if showVersion { Text(L.s("tab_version_number", tab.version)).font(.caption).foregroundStyle(.secondary) }
+        if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
+        if let status = tab.reviewStatus { status.labelStyle(CompactLabelStyle()).font(.caption).foregroundStyle(.secondary) }
+    }
+}
+
+/// An icon right beside its title. A list's own style puts a wide gap between them that its width leaves out, so
+/// the title is broken where there's room for it, and starts the line between rows at the title.
+private struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 

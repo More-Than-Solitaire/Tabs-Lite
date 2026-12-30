@@ -37,7 +37,7 @@ internal object PortableSettings {
         toggle("compactSpacing", { it.compactSpacing }) { setCompactSpacing(it) },
         toggle("fitSongOnPage", { it.fitSongOnPage }) { setFitSongOnPage(it) },
         choice("tabViewMode", { it.tabViewMode }, ::tabViewModeName) { setTabViewMode(it) },
-        choice("favoritesSort", { it.favoritesSort }, ::sortName) { setFavoritesSort(it) },
+        choice("favoritesSort", { it.favoritesSort }, ::sortName, options = SortBy.forFavorites(keepsPlayHistory = true)) { setFavoritesSort(it) },
         choice("popularSort", { it.popularSort }, ::sortName, options = SortBy.FOR_POPULAR) { setPopularSort(it) },
         choice("playlistSort", { it.playlistSort }, ::playlistsSortName) { setPlaylistSort(it) },
         searchTabTypes(),
@@ -321,6 +321,7 @@ internal object PortableSettings {
         SortBy.Popularity -> "popularity"
         SortBy.NotPlayedRecently -> "notPlayedRecently"
         SortBy.MostPlayed -> "mostPlayed"
+        SortBy.PlaylistOrder -> "playlistOrder" // never saved
     }
 
     /** The playlist order's name in a backup */

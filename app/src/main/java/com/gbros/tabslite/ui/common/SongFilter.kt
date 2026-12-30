@@ -1,8 +1,5 @@
-package com.gbros.tabslite.ui.home
+package com.gbros.tabslite.ui.common
 
-import com.gbros.tabslite.ui.common.RemovableFilterChip
-import com.gbros.tabslite.ui.common.ManageTagsDialog
-import com.gbros.tabslite.ui.common.FilterRowAction
 import com.gbros.tabslite.data.filter.FilterGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +40,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,22 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.filter.SearchTextButton
-import com.gbros.tabslite.ui.common.BackButton
-import com.gbros.tabslite.ui.common.ClearFocusWhenKeyboardCloses
-import com.gbros.tabslite.ui.common.FilterRow
-import com.gbros.tabslite.ui.common.FilterRowGroup
-import com.gbros.tabslite.ui.common.FilterRowValue
-import com.gbros.tabslite.ui.common.ListMaxWidth
-import com.gbros.tabslite.ui.common.SongFilterUiState
-import com.gbros.tabslite.ui.common.SortBy
-import com.gbros.tabslite.ui.common.label
-import com.gbros.tabslite.ui.common.tagColor
-import com.gbros.tabslite.ui.common.readableWidth
-import com.gbros.tabslite.ui.common.withTyped
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.UsageMetrics
 
-/** What the filter of Favorites or Playlists does as the user changes it */
+/** What the filter of Favorites, Playlists or a playlist does as the user changes it */
 class SongFilterActions(
     /** Opens the filter, with nothing picked */
     val onOpen: () -> Unit = {},
@@ -85,7 +69,7 @@ class SongFilterActions(
 
 /**
  * What a page's find field shows, kept in the screen so typing never waits on the ViewModel, and shared by the field at the top and
- * the [FavoritesFilterRow] at the bottom
+ * the [SongFilterRow] at the bottom
  */
 class FindFieldState(
     /** The text and cursor in the field */
@@ -128,20 +112,20 @@ fun rememberFindFieldState(actions: SongFilterActions): FindFieldState {
     )
 }
 
-/** Above Favorites: how it's sorted and a button to filter it, or the find field while it's filtered. A TV keeps the sort, as it only has the [FavoritesFilterRow]. */
+/** Above a list of songs: how it's sorted and a button to filter it, or the find field ([hint] says what it finds) while it's filtered. A TV keeps the sort, as it only has the [SongFilterRow]. */
 @Composable
-fun FavoritesHeader(state: SongListUiState, find: FindFieldState, onSort: (SortBy) -> Unit, actions: SongFilterActions) {
+fun SongListHeader(state: SongListUiState, find: FindFieldState, hint: String, onSort: (SortBy) -> Unit, actions: SongFilterActions) {
     FilterHeader(
         isOpen = state.filter != null,
         canFilter = !state.isEmpty,
         showsField = !LocalIsTv.current,
         find = find,
-        hint = stringResource(R.string.favorites_find_hint),
+        hint = hint,
         onClose = actions.onClose,
     ) { SortByDropdown(state.sortBy, state.sortOptions, { it.label() }, onSort) }
 }
 
-/** Above a page of Home: its [sort] and, if it [canFilter], a button to filter it, or the find field in their place while the filter [isOpen] */
+/** Above a list: its [sort] and, if it [canFilter], a button to filter it, or the find field in their place while the filter [isOpen] */
 @Composable
 fun FilterHeader(
     isOpen: Boolean,
@@ -224,9 +208,9 @@ private fun FindField(state: FindFieldState, hint: String, onClose: () -> Unit, 
     }
 }
 
-/** Above the filtered favorites, on one line since the keyboard leaves little room: how many match, what they're filtered by, and Clear */
+/** Above filtered songs, on one line since the keyboard leaves little room: what they're filtered by, how many match ([countText]), and Clear */
 @Composable
-fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+fun SongFilterSummary(filter: SongFilterUiState, countText: String, onToggle: (FilterValue) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -237,7 +221,7 @@ fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) ->
                 RemovableFilterChip(value.label(filter.playlistTitles, filter.tags), onRemove = { onToggle(value) }, tagColor = value.tagColor(filter.tags))
             }
             Text(
-                text = pluralStringResource(R.plurals.favorites_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
+                text = countText,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 8.dp),
             )
@@ -246,22 +230,9 @@ fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) ->
     }
 }
 
-/** Below the favorites that are in the picked playlist: how many of its songs aren't favorites, and a button that opens it */
+/** The row to filter a list of songs with, to put above the keyboard; a TV has no field for the text buttons to type in. [place] is what metrics call the list. */
 @Composable
-fun MoreInPlaylist(more: SongFilterUiState.MoreInPlaylist, onOpenPlaylist: (playlistId: Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = pluralStringResource(R.plurals.favorites_filter_more_in_playlist, more.count, more.count, more.title),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
-        )
-        TextButton(onClick = { onOpenPlaylist(more.playlistId) }) { Text(stringResource(R.string.action_open_playlist)) }
-    }
-}
-
-/** The row to filter Favorites with, to put above the keyboard; a TV has no field for the text buttons to type in */
-@Composable
-fun FavoritesFilterRow(filter: SongFilterUiState, find: FindFieldState, onToggle: (FilterValue) -> Unit, modifier: Modifier = Modifier) {
+fun SongFilterRow(filter: SongFilterUiState, find: FindFieldState, place: String, onToggle: (FilterValue) -> Unit, modifier: Modifier = Modifier) {
     var managingTags by rememberSaveable { mutableStateOf(false) }
     if (managingTags) ManageTagsDialog(onDismiss = { managingTags = false })
     val manageTags = FilterRowAction(stringResource(R.string.action_manage_tags), onClick = { managingTags = true })
@@ -281,7 +252,7 @@ fun FavoritesFilterRow(filter: SongFilterUiState, find: FindFieldState, onToggle
         )
     }
     val type = { button: SearchTextButton ->
-        UsageMetrics.searchTextButtonUsed("favorites", button.metricName)
+        UsageMetrics.searchTextButtonUsed(place, button.metricName)
         find.onValueChange(find.value.withTyped(button))
     }
     FilterRow(groups, onTextButton = if (LocalIsTv.current) null else type, modifier = modifier)

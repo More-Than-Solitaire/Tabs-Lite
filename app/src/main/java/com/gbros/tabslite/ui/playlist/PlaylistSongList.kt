@@ -1,5 +1,10 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.MoreVert
+import com.gbros.tabslite.ui.common.playsLabel
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Text
 import androidx.compose.material3.DropdownMenuItem
@@ -54,7 +59,7 @@ import com.gbros.tabslite.ui.common.songCardColors
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** The songs of a playlist, which can be dragged into another order and swiped away */
+/** The songs of a playlist, which can be swiped away and, if they [canReorder], dragged into another order */
 @Composable
 fun PlaylistSongList(
     songs: List<PlaylistTab>,
@@ -75,6 +80,18 @@ fun PlaylistSongList(
     tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card */
     isLoading: Boolean = false,
+    /** Whether songs can be moved: not while they're in another order than the playlist's or some are left out, as where they'd go isn't clear */
+    canReorder: Boolean = true,
+    /** Shown while there are no songs */
+    emptyListText: String = stringResource(R.string.playlist_empty_description),
+    /** When each song was last played ([com.gbros.tabslite.ui.common.SongListUiState.lastPlayed]), which the songs then say; null to say nothing */
+    lastPlayed: Map<String, Long>? = null,
+    /** How many times each song was played ([com.gbros.tabslite.ui.common.SongListUiState.timesPlayed]), which the songs then say; null to say nothing */
+    timesPlayed: Map<String, Int>? = null,
+    /** The space below the last song, inside the scrolling list */
+    bottomPadding: Dp = navigationBarPadding(extra = 8.dp).calculateBottomPadding(),
+    /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
+    header: (@Composable () -> Unit)? = null,
 ) {
     // Only the order is kept here, for drag-to-reorder: each row reads its tab from [songs], so a
     // change to a tab (its content arriving, a new status or name) shows right away.
@@ -119,29 +136,33 @@ fun PlaylistSongList(
             followedOrder = incomingOrder
             entryOrder = if (drop == null) incomingOrder else incomingOrder.moved(entryId, drop.first, after = drop.second)
             movedEntryId = null
-            if (drop != null) onReorder(entryId, drop.first, drop.second)
+            if (drop != null && canReorder) onReorder(entryId, drop.first, drop.second)
         }
     }
 
     if (isLoading) {
         // shows nothing until the playlist is read, which is quick, so a spinner would only flash
-    } else if (songs.isEmpty()) {
+    } else if (songs.isEmpty() && header == null) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 16.dp)
         ) {
-            InfoCard(text = stringResource(id = R.string.playlist_empty_description))
+            InfoCard(text = emptyListText)
         }
     } else {
-        CenteredListWidth(contentPadding = navigationBarPadding(extra = 8.dp)) { padding ->
+        CenteredListWidth(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = bottomPadding)) { padding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
                 contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // always there, or a list at the top would follow its first song down when it's sorted, or scroll past a new header
+                item(key = "top") { Spacer(modifier = Modifier) }
+                if (header != null) item(key = "header") { header() }
+                if (songs.isEmpty()) item(key = "empty") { InfoCard(text = emptyListText) }
                 // key by entry ID, not the song itself: lazy list keys are kept in saved instance state, and
                 // the song includes the full tab content, which overflows the binder limit for big playlists
                 itemsIndexed(shownSongs, key = { _, song -> song.entry.entryId }) { index, song ->
@@ -161,14 +182,15 @@ fun PlaylistSongList(
                                 interactionSource = interactionSource,
                                 onClick = { if (selectedEntryIds.isEmpty()) onNavigateToPlaylistEntry(entryId) else onToggleSelected(entryId) },
                                 onLongClick = { onToggleSelected(entryId) },
+                                detail = playsLabel(song, lastPlayed, timesPlayed),
                             ) {
-                                SongHandle(
+                                if (canReorder) SongHandle(
                                     modifier = Modifier.draggableHandle(interactionSource = interactionSource),
                                     previousEntryId = shownSongs.getOrNull(index - 1)?.entry?.entryId,
                                     nextEntryId = shownSongs.getOrNull(index + 1)?.entry?.entryId,
                                     onMove = { targetEntryId, after -> onReorder(entryId, targetEntryId, after) },
                                     onRemove = { removingEntryId = entryId },
-                                )
+                                ) else SongMenu(onRemove = { removingEntryId = entryId })
                             }
                         }
                     }
@@ -229,6 +251,20 @@ private fun SongHandle(
     }
 }
 
+/** The button in place of a song's handle while it can't be moved, whose menu removes the song, for those who can't swipe */
+@Composable
+private fun SongMenu(onRemove: () -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { showMenu = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.playlist_menu_more))
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_song_remove)) }, onClick = { showMenu = false; onRemove() })
+        }
+    }
+}
+
 /**
  * A song's card in a playlist, with its [handle], which a check mark replaces while [selecting]. [interactionSource]
  * is shared by the card and the handle, so pressing either shows on the card.
@@ -243,6 +279,7 @@ private fun PlaylistSongRow(
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    detail: String?,
     handle: @Composable () -> Unit,
 ) {
     Card(
@@ -269,7 +306,7 @@ private fun PlaylistSongRow(
                 handle()
             }
             // the check mark beside it shows whether it's picked
-            SongListItemRow(song = song, showSelectedIcon = false, hasNewResponse = hasNewResponse, tags = tags)
+            SongListItemRow(song = song, showSelectedIcon = false, hasNewResponse = hasNewResponse, tags = tags, detail = detail)
         }
     }
 }

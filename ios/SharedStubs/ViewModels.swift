@@ -314,6 +314,20 @@ extension TabViewModeling {
 /// `ui.playlist.PlaylistViewModel`
 public protocol PlaylistViewModeling: AnyObject, Observable {
     var state: PlaylistUiState { get }
+    /// Show the songs in another order while this screen is open, leaving the playlist's own order as it is
+    func sort(sortBy: SortBy)
+    /// The screen came to the front, which may sort the songs by later plays
+    func onShown()
+    /// Start filtering the songs, with nothing picked (`PlaylistUiState.list.filter`)
+    func openFilter()
+    func closeFilter()
+    func setFilterText(text: String)
+    /// Pick a value to filter the songs by, or unpick it
+    func toggleFilter(value: FilterValue)
+    /// Unpick every value and empty the text, leaving the filter open
+    func clearFilter()
+    /// The user typed search syntax in the filter with a button, for the usage metrics
+    func onFilterTextButtonUsed(button: SearchTextButton)
     func share(onShared: @escaping (_ link: String) -> Void)
     func stopSharing()
     func dismissShareError()
