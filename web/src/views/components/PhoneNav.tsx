@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import type { AppLayout } from './usePhone';
 import { openSection } from '../../router';
-import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks, REVIEW } from '../navigation';
+import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks, REVIEW, upFrom } from '../navigation';
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { openFeedback } from './Feedback';
@@ -66,7 +66,7 @@ export function PhoneHeader({ path, layout }: { path: string; layout: AppLayout 
   if (!isMainPage(path)) {
     return (
       <TopBar>
-        <BackButton up={path.startsWith('/playlist/') ? '/playlists' : '/'} />
+        <BackButton up={upFrom(path)} />
       </TopBar>
     );
   }
@@ -96,7 +96,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: AppLayout }) 
   if (!shown) return null;
   return (
     <nav class={`phone-nav ${layout}`} aria-label="Main" data-move="fade">
-      {tablet && <div class="nav-back">{!isMainPage(path) && <BackButton key={path} up={path.startsWith('/playlist/') ? '/playlists' : '/'} />}</div>}
+      {tablet && <div class="nav-back">{!isMainPage(path) && <BackButton key={path} up={upFrom(path)} />}</div>}
       {layout === 'rail' && <AvatarButton />}
       {phoneLinks(isPlus).map(({ href, label, icon }) => (
         <a
