@@ -6,6 +6,7 @@ import com.gbros.tabslite.AppContainer
 import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.IosViewModels
+import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
@@ -30,21 +31,32 @@ import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TaggedTab
+import com.gbros.tabslite.data.tuner.Note
+import com.gbros.tabslite.data.tuner.StoredCustomTuning
+import com.gbros.tabslite.data.tuner.TunerMode
+import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with the
@@ -132,6 +144,7 @@ class SampleApp(
     /** Saves these settings, all at once so that no mix of old and new ones is told of. Returns once they're stored. */
     fun updateSettings(
         fontStyle: FontStyle,
+        useFlats: Boolean,
         appTheme: ThemeSelection,
         autoscrollMode: AutoscrollMode,
         autoscrollButtonOpacity: Float,
@@ -140,17 +153,24 @@ class SampleApp(
         chordNotation: ChordNotation,
         adminMode: Boolean,
         keepPlayHistory: Boolean,
+        tunerTuningId: String?,
+        tunerMode: TunerMode,
+        tunerA4Hz: Double,
+        tunerHaptics: Boolean,
+        customTunings: List<Tuning>,
     ) {
         val settings = Settings(
-            fontStyle = fontStyle, appTheme = appTheme, autoscrollMode = autoscrollMode, autoscrollButtonOpacity = autoscrollButtonOpacity,
+            fontStyle = fontStyle, useFlats = useFlats, appTheme = appTheme, autoscrollMode = autoscrollMode, autoscrollButtonOpacity = autoscrollButtonOpacity,
             immersiveMode = immersiveMode, pageTurnerMode = pageTurnerMode, chordNotation = chordNotation, adminMode = adminMode, keepPlayHistory = keepPlayHistory,
+            tunerTuningId = tunerTuningId, tunerMode = tunerMode, tunerA4Hz = tunerA4Hz, tunerHaptics = tunerHaptics, customTunings = customTunings,
         )
         runBlocking { database.dataAccess().upsertPreferences(settings.toPreferences()) }
     }
 
     /** The settings [updateSettings] sets, as [com.gbros.tabslite.data.SettingsRepository] stores them */
-    private fun Settings.toPreferences(): List<Preference> = listOf(
+    private fun Settings.toPreferences(): List<Preference> = listOfNotNull(
         Preference(Preference.FONT_STYLE, fontStyle.name),
+        Preference(Preference.USE_FLATS, useFlats.toString()),
         Preference(Preference.APP_THEME, appTheme.name),
         Preference(Preference.AUTOSCROLL_MODE, autoscrollMode.name),
         Preference(Preference.AUTOSCROLL_BUTTON_OPACITY, autoscrollButtonOpacity.toString()),
@@ -159,6 +179,11 @@ class SampleApp(
         Preference(Preference.CHORD_NOTATION, chordNotation.name),
         Preference(Preference.ADMIN_MODE, adminMode.toString()),
         Preference(Preference.KEEP_PLAY_HISTORY, keepPlayHistory.toString()),
+        tunerTuningId?.let { Preference(Preference.TUNER_TUNING_ID, it) },
+        Preference(Preference.TUNER_MODE, tunerMode.name),
+        Preference(Preference.TUNER_A4, tunerA4Hz.toString()),
+        Preference(Preference.TUNER_HAPTICS, tunerHaptics.toString()),
+        Preference(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(ListSerializer(StoredCustomTuning.serializer()), customTunings.map { it.toStored() })),
     )
 
     /** Makes the tabs of [plays] the ones in the play history; one that's there already keeps its times. Returns once that's stored. */
@@ -275,12 +300,33 @@ class SampleApp(
         documents = FakeDocuments(),
         tabPdfWriter = FakeTabPdfWriter(),
         feedback = FeedbackSender { _, _ -> false },
-        newAudioInput = { FakeMicrophone() },
+        newAudioInput = { FlatGuitar() },
         newAudioOutput = { FakeSpeaker() },
         compactDatabase = {},
         sponsorshipSource = accounts,
     ) {
         /** Only the repositories' own work, without what else a start of the app fetches and reports */
         fun start() = startRepositories()
+    }
+}
+
+/** A microphone that hears a guitar's A string as someone turns its peg, always a little flat */
+private class FlatGuitar : AudioInput {
+    override val sampleRate: Int = 48_000
+
+    override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
+        var seconds = 0.0
+        while (true) {
+            // from 22 to 6 cents flat and back, so it's never in tune
+            val hz = Note.frequency(A_STRING + (-14 + 8 * sin(seconds * 1.5)) / 100)
+            emit(FloatArray(windowSize) { i -> (0.5 * sin(2 * PI * hz * i / sampleRate)).toFloat() })
+            delay(hopSize * 1000L / sampleRate)
+            seconds += hopSize.toDouble() / sampleRate
+        }
+    }
+
+    private companion object {
+        /** The A string's MIDI note */
+        const val A_STRING = 45.0
     }
 }

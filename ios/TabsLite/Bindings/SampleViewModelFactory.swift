@@ -6,8 +6,8 @@ import Observation
 import Shared
 import SharedStubs
 
-/// Makes the Kotlin ViewModels of the tab editor, the lists of drafts, tags and moderators' answers, and the advanced settings on
-/// what's in a `FakeStore`, and puts what they save there, for the other screens, whose ViewModels are still faked in Swift
+/// Makes the Kotlin ViewModels of the tab editor, the lists of drafts, tags and moderators' answers, the advanced settings
+/// and the tuner on what's in a `FakeStore`, and puts what they save there, for the other screens, whose ViewModels are still faked in Swift
 final class SampleViewModelFactory: FakeViewModelFactory {
     static let shared = SampleViewModelFactory(store: .shared)
 
@@ -30,6 +30,8 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         onSettingsChanged: { [store] settings in
             let saved = store.settings.with(settings)
             if saved != store.settings { store.settings = saved }
+            let tunings = settings.customTunings.map { SharedStubs.Tuning($0) }
+            if tunings != store.customTunings { store.customTunings = tunings }
         },
         onPlayHistoryCleared: { [store] in
             if !store.visits.isEmpty { store.visits = [] }
@@ -72,6 +74,16 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         return AdvancedSettingsAdapter(app.viewModels.advancedSettings())
     }
 
+    override func tuner() -> any TunerViewModeling {
+        updateApp()
+        return TunerAdapter(app.viewModels.tuner())
+    }
+
+    override func tuningPicker(instrument: SharedStubs.TunerInstrument?) -> any TuningPickerViewModeling {
+        updateApp()
+        return TuningPickerAdapter(app.viewModels.tuningPicker(instrument: instrument?.sameCase(in: Shared.TunerInstrument.self)))
+    }
+
     override func reviewResponses() -> any ReviewResponsesViewModeling {
         updateApp()
         return ReviewResponsesAdapter(app.viewModels.reviewResponses())
@@ -92,6 +104,7 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         let settings = store.settings
         app.updateSettings(
             fontStyle: settings.fontStyle.sameCase(in: Shared.FontStyle.self),
+            useFlats: settings.useFlats,
             appTheme: settings.appTheme.sameCase(in: Shared.ThemeSelection.self),
             autoscrollMode: settings.autoscrollMode.sameCase(in: Shared.AutoscrollMode.self),
             autoscrollButtonOpacity: Float(settings.autoscrollButtonOpacity),
@@ -99,7 +112,12 @@ final class SampleViewModelFactory: FakeViewModelFactory {
             pageTurnerMode: settings.pageTurnerMode.sameCase(in: Shared.PageTurnerMode.self),
             chordNotation: settings.chordNotation.sameCase(in: Shared.ChordNotation.self),
             adminMode: settings.adminMode,
-            keepPlayHistory: settings.keepPlayHistory
+            keepPlayHistory: settings.keepPlayHistory,
+            tunerTuningId: settings.tuningId,
+            tunerMode: settings.tunerMode.sameCase(in: Shared.TunerMode.self),
+            tunerA4Hz: settings.tunerA4Hz,
+            tunerHaptics: settings.tunerHaptics,
+            customTunings: store.customTunings.map(\.kotlin)
         )
         app.updatePlayHistory(plays: store.visits.map(\.kotlin))
         if followsAccount {
@@ -139,6 +157,10 @@ private extension FakeSettings {
         changed.chordNotation = settings.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
         changed.adminMode = settings.adminMode
         changed.keepPlayHistory = settings.keepPlayHistory
+        if let id = settings.tunerTuningId { changed.tuningId = id }
+        changed.tunerMode = settings.tunerMode.sameCase(in: SharedStubs.TunerMode.self)
+        changed.tunerA4Hz = settings.tunerA4Hz
+        changed.tunerHaptics = settings.tunerHaptics
         return changed
     }
 }
