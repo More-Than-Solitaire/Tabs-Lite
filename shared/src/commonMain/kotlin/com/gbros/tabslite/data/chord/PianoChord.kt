@@ -69,7 +69,8 @@ object PianoChord {
 
     /** Null if the name couldn't be understood */
     internal fun notes(chordName: String): Notes? {
-        val name = NoteNames.withLetters(chordName.trim()).replace("6/9", "69")
+        // tabs mark a chord with a trailing * to point to a note about it, which isn't part of its name
+        val name = NoteNames.withLetters(chordName.trim()).trimEnd('*').replace("6/9", "69")
         // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
         val slashIndex = name.indices.firstOrNull { name[it] == '/' && !ADDED_AFTER_SLASH.matchesAt(name, it) } ?: -1
         val chordPart = if (slashIndex >= 0) name.substring(0, slashIndex) else name
@@ -149,9 +150,10 @@ object PianoChord {
         // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
         fun atMa() = (at("ma") || at("MA")) && suffix.getOrNull(i + 2)?.isAsciiDigit() == true
 
-        val majorPrefixes = listOf("maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
+        val majorPrefixes = listOf("major", "Major", "maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
         when {
             atMa() || majorPrefixes.any { at(it) } -> { /* major extension, handled in the loop */ }
+            at("minor") -> { third = 3; i += 5 }
             at("min") -> { third = 3; i += 3 }
             at("mi") -> { third = 3; i += 2 }
             at("m") || at("-") -> { third = 3; i += 1 }

@@ -68,6 +68,11 @@ describe('lookupName', () => {
       'Fmaj7add13': 'Fmaj13',
       'Dm7#5': 'Dm7#5',
       'G6add11': 'G6add11',
+      Cmajor: 'C',
+      Cmajor7: 'Cmaj7',
+      Aminor: 'Am',
+      'C/G*': 'C/G',
+      'Am7**': 'Am7',
     });
   });
 

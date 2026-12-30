@@ -71,6 +71,11 @@ class ChordLookupTest {
         "Fmaj7add13" to "Fmaj13",
         "Dm7#5" to "Dm7#5",
         "G6add11" to "G6add11",
+        "Cmajor" to "C",
+        "Cmajor7" to "Cmaj7",
+        "Aminor" to "Am",
+        "C/G*" to "C/G",
+        "Am7**" to "Am7",
     )
 
     @Test
