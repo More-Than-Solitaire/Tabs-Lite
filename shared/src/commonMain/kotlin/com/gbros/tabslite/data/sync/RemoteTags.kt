@@ -1,30 +1,17 @@
 package com.gbros.tabslite.data.sync
 
 import com.gbros.tabslite.data.tag.TagColor
-import kotlinx.coroutines.flow.Flow
-
-/** The account's tags for songs on the server. Only [TagSyncer] reaches them, so each platform can supply its own. */
-interface RemoteTagStore {
-    /** The live tags of [uid], not tombstones, as [RemotePlaylistStore.observeOwned] does for playlists */
-    fun observe(uid: String): Flow<RemotePlaylistStore.Snapshot>
-
-    /** The fields of [uid]'s tag [id], which may be a tombstone, asking the server; null if there's no such document */
-    suspend fun read(uid: String, id: String): Map<String, Any?>?
-
-    /** As [RemotePlaylistStore.mergeIfUnchanged], for [uid]'s tag [id] */
-    suspend fun mergeIfUnchanged(uid: String, id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean
-}
 
 /**
  * How a tag is stored in its `tags/{uid}/items/{syncId}` document. To sync, a tag is a playlist without transposes, whose title is
  * its name and whose description is its color, so a change of either is merged as a playlist's is. The website has the same logic in `web/src/model/remoteTags.ts`, so keep them in step.
  */
-object RemoteTags {
-    /** Most live tags read from an account; one with this many stops syncing, as with [RemotePlaylists.MAX_PLAYLISTS] */
-    const val MAX_SYNCED = 1000
+object RemoteTags : RemoteItems {
+    override val label = "tag"
 
-    /** The collection of [uid]'s tags */
-    fun collection(uid: String): String = "tags/$uid/items"
+    override val maxSynced = 1000
+
+    override fun collection(uid: String): String = "tags/$uid/items"
 
     /** The field holding a tag's name */
     private const val NAME_FIELD = "name"

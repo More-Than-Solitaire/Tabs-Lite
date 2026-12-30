@@ -13,7 +13,7 @@ class TagSyncer(
     private val dataAccess: DataAccess,
     account: AccountRepository,
     /** The account's tag documents */
-    private val store: RemoteTagStore,
+    private val store: RemoteItemStore,
     scope: CoroutineScope,
 ) : DocumentSyncer<String>("tag", account, scope) {
     override suspend fun prepareLocal(uid: String) {

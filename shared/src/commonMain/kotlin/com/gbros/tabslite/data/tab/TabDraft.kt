@@ -101,4 +101,25 @@ data class DraftSummary(
 
     /** The song (for a new tab) or the tab (otherwise) the editor was open for; null for a new tab started without a song */
     val startedFrom: String? get() = TabDraft.withoutNumber(editor).substringAfter(':', "").ifEmpty { null }
+
+    /** What to open the tab editor for to carry on from it, along with [editor] itself */
+    val opensFor: EditorSubject
+        get() = when (kind) {
+            DraftKind.NewTab -> EditorSubject(songId = startedFrom)
+            DraftKind.NewVersion -> EditorSubject(songId, startingTabId = startedFrom)
+            DraftKind.Fix -> EditorSubject(songId, editTabId = startedFrom)
+            DraftKind.OwnTab -> EditorSubject(songId, editTabId = startedFrom, editOwn = true)
+        }
 }
+
+/** What the tab editor is open for */
+data class EditorSubject(
+    /** The song the tab is for, or null to pick it in the editor (or, for a fix, if it isn't known) */
+    val songId: String?,
+    /** The tab whose content a new version starts from, or null */
+    val startingTabId: String? = null,
+    /** The tab to suggest a fix to (or change in place, with [editOwn]), or null for a new tab or version */
+    val editTabId: String? = null,
+    /** Whether [editTabId] is the user's own tab, changed in place instead of as a fix */
+    val editOwn: Boolean = false,
+)

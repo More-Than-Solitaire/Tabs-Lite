@@ -31,8 +31,7 @@ import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
 import com.gbros.tabslite.data.proxy.ProxyTabsBackend
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
-import com.gbros.tabslite.data.sync.RemoteSavedSearchStore
-import com.gbros.tabslite.data.sync.RemoteTagStore
+import com.gbros.tabslite.data.sync.RemoteItemStore
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.RemoteSettings
@@ -79,10 +78,10 @@ object EditionServices {
     fun remotePlaylists(): RemotePlaylistStore = ProxyRemotePlaylistStore()
 
     /** None: without accounts, tags stay on the device */
-    fun remoteTags(): RemoteTagStore? = null
+    fun remoteTags(): RemoteItemStore? = null
 
     /** None, as for tags */
-    fun remoteSavedSearches(): RemoteSavedSearchStore? = null
+    fun remoteSavedSearches(): RemoteItemStore? = null
 
     /** None: this edition has no Firebase, so it records nothing */
     fun remoteSettings(): RemoteSettings = RemoteSettings.None
