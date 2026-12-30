@@ -85,8 +85,14 @@ struct SearchResultsScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .tabSearch(viewModel.tabSearchBarViewModel) { definition in
-            // a saved search stays open, to save what it now looks for
-            if state.saved != nil { viewModel.changeTo(definition: definition) } else { router.push(.results(of: definition)) }
+            if viewModel.isThisArtist(definition: definition) {
+                viewModel.searchArtistAgain()
+            } else if state.saved != nil {
+                // a saved search stays open, to save what it now looks for
+                viewModel.changeTo(definition: definition)
+            } else {
+                router.push(.results(of: definition))
+            }
         }
         .modifier(SavedSearchModifier(viewModel: viewModel, isNaming: $isNaming))
         // a page can add no rows (all of another type) or the last row can already be on screen, so its onAppear

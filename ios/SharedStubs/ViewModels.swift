@@ -110,6 +110,10 @@ public protocol SearchViewModeling: AnyObject, Observable {
     func onRecentRemoved()
     /// Looks for something else here, which a saved search does with what its search field is asked for
     func changeTo(definition: SearchDefinition)
+    /// Whether `definition` is only the artist whose songs are listed, which the ID finds more accurately than the name
+    func isThisArtist(definition: SearchDefinition) -> Bool
+    /// Lists the artist's songs again, of the kinds the user has picked since
+    func searchArtistAgain()
     /// Saves this search under a name, which it then is
     func save(name: String)
     /// Has the saved search look for what's shown from now on
@@ -606,7 +610,8 @@ public protocol ViewModelFactory: AnyObject {
     func home() -> any HomeViewModeling
     func search(definition: SearchDefinition) -> any SearchViewModeling
     func savedSearch(id: Int) -> any SearchViewModeling
-    func artistSongs(artistId: String) -> any SearchViewModeling
+    /// `artistName`: what the search field starts with a search for, or empty if it isn't known
+    func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling
 
     func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling
     /// `openedWithInvite`: opened from an invite link to a private tab, which the user can't read until they join

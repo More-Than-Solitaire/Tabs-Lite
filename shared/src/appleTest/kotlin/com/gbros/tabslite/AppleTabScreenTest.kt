@@ -14,10 +14,12 @@ import com.gbros.tabslite.testing.FakeMicrophone
 import com.gbros.tabslite.testing.FakeSpeaker
 import com.gbros.tabslite.testing.FakeTabPdfWriter
 import com.gbros.tabslite.testing.FakeTabsBackend
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.utilities.FeedbackSender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,6 +68,42 @@ class AppleTabScreenTest {
             shown?.chords?.pinnedVariations?.map { it.chordId },
             "chords ${last.chordNames}, tuning ${last.chords.tuning}, instrument ${last.chords.instrument}, asked for ${backend.chordRequests}, loading ${last.loadingState}",
         )
+        lifetime.clear()
+    }
+
+    @Test
+    fun onlyATabOpenedOnTheTvSavesItsTransposition() = runOnMainThread {
+        val tabId = backend.addTab(songName = "Creep", content = "[tab]{ch:G}When you were here before[/tab]").tabId
+        app.playlists.addToFavorites(tabId, transpose = 0)
+        val cast = IosViewModels(app).castTab(tabId)
+        val castLifetime = ViewModelLifetime(cast)
+        withTimeout(15_000) { cast.state.first { it.tab != null } }
+        repeat(2) { cast.onTransposeUpClick() }
+        withTimeout(15_000) { cast.state.first { it.transpose == 2 } }
+
+        val own = IosViewModels(app).tab(tabId, openedWithInvite = false)
+        val ownLifetime = ViewModelLifetime(own)
+        assertEquals(0, withTimeout(15_000) { own.state.first { it.tab != null } }.transpose)
+        own.onTransposeUpClick()
+        withTimeout(15_000) { app.playlists.observeTabWithFavoriteTranspose(tabId).first { it?.transpose == 1 } }
+        castLifetime.clear()
+        ownLifetime.clear()
+    }
+
+    @Test
+    fun aPrivateTabAPhoneOpenedSaysItIsNotOnTheTv() = runOnMainThread {
+        val viewModel = IosViewModels(app).castTab("private-tab")
+        val lifetime = ViewModelLifetime(viewModel)
+        val error = withTimeout(15_000) { viewModel.state.first { it.loadingState is LoadingState.Error } }.loadingState
+        assertEquals(Message.TabNotOnTv, (error as LoadingState.Error).message)
+        lifetime.clear()
+    }
+
+    @Test
+    fun anArtistsSongsStartWithASearchForThem() = runOnMainThread {
+        val viewModel = IosViewModels(app).artistSongs("5", "Oasis")
+        val lifetime = ViewModelLifetime(viewModel)
+        assertEquals("artist:\"Oasis\"", viewModel.tabSearchBarViewModel.query)
         lifetime.clear()
     }
 }

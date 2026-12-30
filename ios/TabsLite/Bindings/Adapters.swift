@@ -265,6 +265,8 @@ final class SearchAdapter: ViewModelAdapter<Shared.SearchViewModel, Shared.Searc
     func onTagRemoved(tagId: Int) { kotlin.onTagRemoved(tagId: Int32(tagId)) }
     func onRecentRemoved() { kotlin.onRecentRemoved() }
     func changeTo(definition: SharedStubs.SearchDefinition) { kotlin.changeTo(definition: definition.kotlin) }
+    func isThisArtist(definition: SharedStubs.SearchDefinition) -> Bool { kotlin.isThisArtist(definition: definition.kotlin) }
+    func searchArtistAgain() { kotlin.searchArtistAgain() }
     func save(name: String) { kotlin.save(name: name) }
     func updateSaved() { kotlin.updateSaved() }
     func renameSaved(name: String) { kotlin.renameSaved(name: name) }

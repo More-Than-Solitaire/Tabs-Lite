@@ -19,8 +19,8 @@ enum Route: Hashable {
     case search(query: String, tagIds: Set<Int> = [], recent: Recent? = nil)
     /// `SavedSearchRoute(id)`
     case savedSearch(id: Int)
-    /// `ArtistSongsRoute(artistId)`
-    case artistSongs(artistId: String)
+    /// `ArtistSongsRoute(artistId, artistName)`: the search field starts with a search for `artistName`, which a link doesn't have
+    case artistSongs(artistId: String, artistName: String = "")
 
     /// `SongVersionRoute(songId, type)`
     case songVersion(songId: String, type: TabType?)

@@ -25,6 +25,7 @@ import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
+import com.gbros.tabslite.utilities.UsageMetrics
 
 /**
  * The ViewModels of the iOS and tvOS apps' screens, from the [ViewModels] every platform shares. Kotlin default arguments aren't Swift
@@ -53,14 +54,17 @@ class IosViewModels(
     /** The search screen's ViewModel, showing the saved search with [id] */
     fun savedSearch(id: Int): SearchViewModel = factory.savedSearch(id)
 
-    /** The search screen's ViewModel, listing the songs of the artist [artistId] */
-    fun artistSongs(artistId: String): SearchViewModel = factory.artistSongs(artistId, artistName = "")
+    /** The search screen's ViewModel, listing the songs of the artist [artistId]; the search bar starts with [artistName], or empty if it's blank */
+    fun artistSongs(artistId: String, artistName: String): SearchViewModel = factory.artistSongs(artistId, artistName)
 
     /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = factory.songVersions(songId, type)
 
     /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = factory.tab(tabId, entryId = null, defaultFontSize, openedWithInvite = openedWithInvite)
+
+    /** The tab screen's ViewModel for the tab [tabId] a phone opened on this TV; transposing it here isn't saved, as the phone does that */
+    fun castTab(tabId: String): TabViewModel = factory.tab(tabId, entryId = null, defaultFontSize, openedFrom = UsageMetrics.TabSource.REMOTE)
 
     /** The tab screen's ViewModel for the playlist entry [entryId] */
     fun playlistEntry(entryId: Int): TabViewModel = factory.tab(tabId = null, entryId, defaultFontSize)

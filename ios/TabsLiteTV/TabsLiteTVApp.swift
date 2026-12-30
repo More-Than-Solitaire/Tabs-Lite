@@ -153,8 +153,8 @@ enum TVScreens {
         return useFakes ? fakes.search(definition: definition) : SearchAdapter(kotlin.search(definition: definition.kotlin))
     }
 
-    static func artistSongs(_ artistId: String) -> any SearchViewModeling {
-        useFakes ? fakes.artistSongs(artistId: artistId) : SearchAdapter(kotlin.artistSongs(artistId: artistId))
+    static func artistSongs(_ artistId: String, name: String) -> any SearchViewModeling {
+        useFakes ? fakes.artistSongs(artistId: artistId, artistName: name) : SearchAdapter(kotlin.artistSongs(artistId: artistId, artistName: name))
     }
 
     static func settings() -> any AdvancedSettingsViewModeling {
@@ -179,15 +179,22 @@ enum TVScreens {
     static func tab(_ route: TVRoute) -> TVTabModel {
         let tabId: String?
         let entryId: Int?
+        var fromPhone = false
         switch route {
-        case .tab(let id): (tabId, entryId) = (id, nil)
+        case .tab(let id, let isCast): (tabId, entryId, fromPhone) = (id, nil, isCast)
         case .playlistEntry(let id): (tabId, entryId) = (nil, id)
         case .song, .artist, .playlist, .account: preconditionFailure("\(route) isn't a tab")
         }
         if useFakes {
             return TVTabModel(viewModel: entryId.map { fakes.playlistEntry(entryId: $0) } ?? fakes.tab(tabId: tabId ?? "", openedWithInvite: false))
         }
-        let tab = entryId.map { kotlin.playlistEntry(entryId: Int32($0)) } ?? kotlin.tab(tabId: tabId ?? "", openedWithInvite: false)
+        let tab = if let entryId {
+            kotlin.playlistEntry(entryId: Int32(entryId))
+        } else if fromPhone {
+            kotlin.castTab(tabId: tabId ?? "")
+        } else {
+            kotlin.tab(tabId: tabId ?? "", openedWithInvite: false)
+        }
         return TVTabModel(viewModel: TabAdapter(tab)) { scroller in
             Shared.TvTabRemote(receiver: TVSharedApp.shared.receiver, tabId: tabId, viewModel: tab, scroller: scroller)
         }

@@ -5,7 +5,8 @@ import SwiftUI
 enum TVRoute: Hashable {
     case song(songId: String, name: String)
     case artist(artistId: String, name: String)
-    case tab(tabId: String)
+    /// `fromPhone`: a phone opened it over Cast, so transposing it here isn't saved, and the phone may send it if this TV can't read it
+    case tab(tabId: String, fromPhone: Bool = false)
     /// A song in a playlist or Favorites, with the transposition saved there
     case playlistEntry(entryId: Int)
     case playlist(playlistId: Int)
@@ -61,9 +62,9 @@ final class TVRouter {
     /// Shows the tab a phone casts, in place of the tab shown if there's one, so Back doesn't go through them all
     func showCast(tabId: String) {
         switch path.last {
-        case .tab(let shown) where shown == tabId: break
-        case .tab, .playlistEntry: replaceTop(with: .tab(tabId: tabId))
-        default: open(.tab(tabId: tabId))
+        case .tab(let shown, _) where shown == tabId: break
+        case .tab, .playlistEntry: replaceTop(with: .tab(tabId: tabId, fromPhone: true))
+        default: open(.tab(tabId: tabId, fromPhone: true))
         }
     }
 
