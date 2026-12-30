@@ -2,6 +2,8 @@ package com.gbros.tabslite.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountAction
+import com.gbros.tabslite.data.AccountActions
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ImmersiveMode
@@ -12,6 +14,7 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -55,6 +58,8 @@ data class AdvancedSettingsUiState(
     val keepPlayHistory: Boolean = Settings().keepPlayHistory,
     /** Whether there is a play history to clear */
     val hasPlayHistory: Boolean = false,
+    /** Whether the user, signed out, turned Smart Scroll on, so the screen asks them to sign in; cleared with [AdvancedSettingsViewModel.onSignInPromptClosed] */
+    val asksToSignIn: Boolean = false,
 ) {
     /** Whether the Pro settings (autoscroll button opacity and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
@@ -72,9 +77,19 @@ class AdvancedSettingsViewModel(
     private val account: AccountRepository,
     /** The history that can be cleared here */
     private val playHistory: PlayHistoryRepository,
+    /** Turns Smart Scroll on once the user has signed in for it */
+    private val accountActions: AccountActions,
 ) : ViewModel() {
+    /** [AdvancedSettingsUiState.asksToSignIn] */
+    private val asksToSignIn = MutableStateFlow(false)
+
     /** What the advanced settings screen shows */
-    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, account.signedInUid, account.hasAdminRole, playHistory.hasHistory) { settings, isPlus, uid, hasAdminRole, hasPlayHistory ->
+    val state: StateFlow<AdvancedSettingsUiState> = combine(
+        settings.settings,
+        combine(account.isPlus, account.signedInUid, account.hasAdminRole, ::Triple),
+        playHistory.hasHistory,
+        asksToSignIn,
+    ) { settings, (isPlus, uid, hasAdminRole), hasPlayHistory, asksToSignIn ->
         AdvancedSettingsUiState(
             appTheme = settings.appTheme,
             autoscrollMode = if (uid != null) settings.autoscrollMode else AutoscrollMode.Timed,
@@ -91,6 +106,7 @@ class AdvancedSettingsViewModel(
             adminMode = hasAdminRole && settings.adminMode,
             keepPlayHistory = settings.keepPlayHistory,
             hasPlayHistory = hasPlayHistory,
+            asksToSignIn = asksToSignIn,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable, accountsAvailable = account.accountsAvailable))
 
@@ -99,11 +115,21 @@ class AdvancedSettingsViewModel(
         viewModelScope.launch { settings.setAppTheme(theme) }
     }
 
-    /** Saves how autoscroll moves through a tab; ignored while signed out */
+    /** Saves how autoscroll moves through a tab; while signed out, turning Smart Scroll on asks to sign in, and it's on once they have */
     fun setAutoscrollMode(mode: AutoscrollMode) {
-        if (account.signedInUid.value == null) return
+        if (account.signedInUid.value == null) {
+            if (mode != AutoscrollMode.FollowChords) return
+            accountActions.ask(AccountAction.UseSmartScroll)
+            asksToSignIn.value = true
+            return
+        }
         viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
+    }
+
+    /** The popup asking to sign in was closed, or the user signed in */
+    fun onSignInPromptClosed() {
+        asksToSignIn.value = false
     }
 
     /** Ignored without Pro */

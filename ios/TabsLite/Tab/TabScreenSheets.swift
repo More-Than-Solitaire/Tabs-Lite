@@ -58,6 +58,7 @@ struct TabScreenSheetsModifier: ViewModifier {
             TextAndLayoutSheet(viewModel: viewModel, mostColumns: mostColumns)
         }
         .proNeededAlert($sheets.proNeeded) { router.push(.account) }
+        .signInPrompt(Binding(get: { state.signInPrompt }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }))
         .sheet(isPresented: $sheets.playlists) {
             PlaylistChecklistSheet(
                 checklist: state.playlistChecklist,

@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.AccountAction
+import com.gbros.tabslite.ui.common.SignInPrompt
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -327,6 +329,7 @@ private fun TabDestination(
             account = app.account,
             settings = app.settings,
             reviews = app.reviews,
+            accountActions = app.accountActions,
             playHistory = app.playHistory,
             audioInput = if (hasMicrophone) app.newAudioInput() else null,
             feedback = app.feedback,
@@ -468,6 +471,12 @@ private fun TabDestination(
             onDismiss = { showJoinSheet = false },
         )
     }
+
+    when (state.signInFor) {
+        is AccountAction.RateTab -> R.string.sign_in_prompt_rate
+        AccountAction.UseSmartScroll -> R.string.smart_scroll_sign_in_prompt
+        null -> null
+    }?.let { SignInPrompt(text = it, onNavigateToSignIn = navigation.toSignIn, onDismiss = viewModel::onSignInPromptClosed) }
 
     val sharedTab = state.tab
     if (showShareDialog && sharedTab != null) {

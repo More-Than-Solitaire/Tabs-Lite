@@ -14,6 +14,7 @@ public final class FakeTabViewModel: TabViewModeling {
     private var autoscroll = AutoscrollUiState()
     private var chordDetails: ChordDetailsUiState?
     private var userMessage: UserMessage?
+    private var signInPrompt: String?
     private var fontSize: Double
     /// The size at which the whole song fits on the page, once the screen has worked it out
     private var fittedFontSize: Double?
@@ -148,6 +149,7 @@ public final class FakeTabViewModel: TabViewModeling {
         }
         state.myRating = store.ratings[tab.tabId]
         state.canRate = store.isSignedIn
+        state.signInPrompt = signInPrompt
         state.myNote = store.notes[tab.tabId]
         state.canEditNote = store.isSignedIn
         // the fake's user writes tabs as "you"
@@ -470,9 +472,14 @@ public final class FakeTabViewModel: TabViewModeling {
     }
 
     public func onRate(stars: Int) {
-        guard let tab, store.isSignedIn else { return }
-        store.ratings[tab.tabId] = min(max(stars, 1), 5)
+        guard let tab else { return }
+        let rate = { [store] in store.ratings[tab.tabId] = min(max(stars, 1), 5) }
+        if store.isSignedIn { return rate() }
+        store.onSignedIn = rate
+        signInPrompt = "sign_in_prompt_rate"
     }
+
+    public func onSignInPromptClosed() { signInPrompt = nil }
 
     public func onSaveNote(text: String) {
         guard let tab else { return }

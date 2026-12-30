@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -31,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.ProNeededPrompt
 import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -140,6 +142,10 @@ fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsAct
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions) {
+    var showProNeeded by rememberSaveable { mutableStateOf(false) }
+    if (showProNeeded) {
+        ProNeededPrompt(text = R.string.simplify_plus_needed, onGetPro = actions.onNavigateToAccount, onDismiss = { showProNeeded = false })
+    }
     // the slider moves as it's dragged, and the level is saved when it's let go
     var sliderLevel by remember { mutableIntStateOf(state.level) }
     LaunchedEffect(state.level) { sliderLevel = state.level }
@@ -204,6 +210,7 @@ internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simpli
             // without Pro, the checkboxes show what the slider's level keeps, which is what applies; so
             // do they while the slider is dragged, since moving it clears the changes
             val profile = if (state.isPlus && sliderLevel == state.level) state.customProfile else ChordProfile.forLevel(sliderLevel)
+            val ifPro = { change: () -> Unit -> if (state.isPlus) change() else showProNeeded = true }
             Text(stringResource(R.string.simplify_customize_description), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,20 +220,13 @@ internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simpli
                         quality = quality,
                         notation = state.notation,
                         kept = kept,
-                        enabled = state.isPlus,
                         // major chords are always kept, so that chip stays on
-                        onClick = { if (quality != ChordQuality.MAJOR) actions.onQualityToggled(quality, !kept) },
+                        onClick = { if (quality != ChordQuality.MAJOR) ifPro { actions.onQualityToggled(quality, !kept) } },
                     )
                 }
             }
-            CheckboxRow(R.string.simplify_keep_bass, profile.keepBass, state.isPlus, actions.onKeepBassToggled)
-            CheckboxRow(R.string.simplify_keep_repeats, !profile.removeRepeats, state.isPlus, actions.onKeepRepeatsToggled)
-            if (!state.isPlus) {
-                Text(stringResource(R.string.simplify_plus_needed), style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = actions.onNavigateToAccount) {
-                    Text(stringResource(R.string.plus_action_get))
-                }
-            }
+            CheckboxRow(R.string.simplify_keep_bass, profile.keepBass) { ifPro { actions.onKeepBassToggled(it) } }
+            CheckboxRow(R.string.simplify_keep_repeats, !profile.removeRepeats) { ifPro { actions.onKeepRepeatsToggled(it) } }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -298,15 +298,15 @@ private fun SimplifyLevelLabels(level: Int, notation: ChordNotation, onLevelClic
 
 /** A checkbox with its [label], for a customize option; tapping either toggles it. */
 @Composable
-private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun CheckboxRow(@StringRes label: Int, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
             .heightIn(min = 48.dp),
     ) {
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(horizontal = 12.dp))
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
         Text(styledStringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }

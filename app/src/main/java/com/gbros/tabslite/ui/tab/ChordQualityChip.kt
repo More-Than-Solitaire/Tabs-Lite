@@ -41,14 +41,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A kind of chord, shown on C with its suffix in bold ("C**maj7**"), that's selected while [kept]; tapping calls
- * [onClick] and a long press explains the kind, even while disabled.
+ * [onClick] and a long press explains the kind.
  */
 @Composable
 fun ChordQualityChip(
     quality: ChordQuality,
     notation: ChordNotation,
     kept: Boolean,
-    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
@@ -63,7 +62,6 @@ fun ChordQualityChip(
         selected = kept,
         onClick = onClick,
         label = { Text(chordLabel(quality, notation)) },
-        enabled = enabled,
         modifier = Modifier
             .onLongPress { currentOnLongPress() }
             .semantics { onLongClick(label = infoLabel) { onLongPress(); true } },

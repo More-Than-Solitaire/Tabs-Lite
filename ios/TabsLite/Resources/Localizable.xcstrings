@@ -6637,6 +6637,18 @@
         }
       }
     },
+    "message_button_opacity_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro tries to change the setting Autoscroll button visibility",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the autoscroll button's visibility needs Tabs Lite Pro."
+          }
+        }
+      }
+    },
     "message_cast_app_missing": {
       "comment": "Shown on the phone when the TV or Cast device it connected to doesn't have the Tabs Lite app, which can only be installed on an Android TV or Google TV",
       "extractionState": "manual",
@@ -7225,6 +7237,18 @@
         }
       }
     },
+    "message_immersive_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro picks to always hide the status bar and navigation bar on the tab screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always hiding the system bars needs Tabs Lite Pro."
+          }
+        }
+      }
+    },
     "message_import_backup": {
       "comment": "In the dialog shown before importing a backup that has settings in it, above the option to restore them",
       "extractionState": "manual",
@@ -7322,7 +7346,7 @@
       }
     },
     "message_import_folder_sign_in": {
-      "comment": "Shown when the user who isn't signed in wants to import a folder of tab files, above a Sign in button",
+      "comment": "In the popup shown when someone signed out wants to import a folder of tab files, above the ways to sign in",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -8127,6 +8151,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't save your rating. Please try again."
+          }
+        }
+      }
+    },
+    "message_reference_pitch_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro tries to change the tuner's reference pitch (the frequency of the note A4)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the reference pitch needs Tabs Lite Pro."
           }
         }
       }
@@ -10087,6 +10123,18 @@
         }
       }
     },
+    "pro_prompt_sign_in_first": {
+      "comment": "In the popup shown when someone signed out taps something that needs Tabs Lite Pro, after a line saying so and above the ways to sign in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in first. Accounts are free, and you can decide about Pro after that."
+          }
+        }
+      }
+    },
     "problem_capo_out_of_range": {
       "comment": "Shown on the review sheet before submitting a tab when the capo fret is too high",
       "extractionState": "manual",
@@ -11071,6 +11119,18 @@
         }
       }
     },
+    "sign_in_prompt_rate": {
+      "comment": "In the popup shown when someone signed out taps a star to rate a tab, under the heading Accounts are free and above the ways to sign in. The rating is saved once they've signed in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to rate this tab."
+          }
+        }
+      }
+    },
     "simplify_custom": {
       "comment": "Shown as the chosen simplify chords level when the user has customized which chords to keep",
       "extractionState": "manual",
@@ -11264,7 +11324,7 @@
       }
     },
     "simplify_plus_needed": {
-      "comment": "Shown in the simplify chords sheet to someone without Tabs Lite Pro",
+      "comment": "Shown in a popup when someone without Tabs Lite Pro tries to customize which chords are simplified",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -11371,14 +11431,14 @@
         }
       }
     },
-    "smart_scroll_sign_in": {
-      "comment": "Button under the Smart Scroll setting in Advanced settings, shown when signed out since Smart Scroll needs an account; opens the account screen",
+    "smart_scroll_sign_in_prompt": {
+      "comment": "In the popup shown when someone signed out turns on Smart Scroll, under the heading Accounts are free and above the ways to sign in. Smart Scroll is the name of a feature",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to use Smart Scroll"
+            "value": "Create a free account to use Smart Scroll."
           }
         }
       }
@@ -13114,7 +13174,7 @@
       }
     },
     "tab_sign_in_to_rate": {
-      "comment": "Button on the tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab",
+      "comment": "Button on an Apple TV's tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {

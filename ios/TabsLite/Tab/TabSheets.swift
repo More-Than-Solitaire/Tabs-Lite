@@ -194,14 +194,11 @@ struct TabHeader: View {
         .padding(.vertical, 4)
     }
 
-    @ViewBuilder private var ratingRow: some View {
-        if state.canRate {
-            HStack {
-                Text(L.s("tab_your_rating"))
-                RatingPicker(myRating: state.myRating) { viewModel.onRate(stars: $0) }
-            }
-        } else {
-            Button(L.s("tab_sign_in_to_rate"), action: onSignIn)
+    /// The user's stars; signed out, tapping one asks to sign in first
+    private var ratingRow: some View {
+        HStack {
+            Text(L.s("tab_your_rating"))
+            RatingPicker(myRating: state.myRating) { viewModel.onRate(stars: $0) }
         }
     }
 
@@ -291,6 +288,8 @@ struct SimplifyChordsSheet: View {
     let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var infoQuality: ChordQuality?
+    /// Whether an option was tapped without Pro (the key of what's said about it), or nil
+    @State private var proNeeded: String?
 
     var body: some View {
         NavigationStack {
@@ -311,10 +310,11 @@ struct SimplifyChordsSheet: View {
                     }
                 }
 
-                // anyone can open the options; without Pro they're disabled and show what the slider's level
-                // keeps, which is what applies, with a button to get Pro. An edition without Pro hides them.
+                // anyone can open the options; without Pro they show what the slider's level keeps, which is what
+                // applies, and changing one says it needs Pro. An edition without Pro hides them.
                 if simplify.showCustomize { customizeSection }
             }
+            .proNeededAlert($proNeeded, onGetPro: onGetPro)
             .navigationTitle(L.s("simplify_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -333,6 +333,11 @@ struct SimplifyChordsSheet: View {
         }
     }
 
+    /// Makes `change`, or without Pro says it's needed
+    private func ifPro(_ change: () -> Void) {
+        if simplify.isPlus { change() } else { proNeeded = "simplify_plus_needed" }
+    }
+
     /// Customizing what each level keeps (Pro)
     private var customizeSection: some View {
         Section {
@@ -349,21 +354,13 @@ struct SimplifyChordsSheet: View {
                         Spacer()
                         Toggle("", isOn: Binding(
                             get: { simplify.kept.contains(quality) },
-                            set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
+                            set: { keep in ifPro { viewModel.onSimplifyQualityToggled(quality: quality, keep: keep) } }
                         ))
                         .labelsHidden()
-                        .disabled(!simplify.isPlus)
                     }
                 }
-                Group {
-                    Toggle(isOn: Binding(get: { simplify.keepsBass }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) { Text(L.styled("simplify_keep_bass")) }
-                    Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { simplify.keepsRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
-                }
-                .disabled(!simplify.isPlus)
-                if !simplify.isPlus {
-                    Text(L.s("simplify_plus_needed")).font(.subheadline)
-                    Button(L.s("plus_action_get"), action: onGetPro)
-                }
+                Toggle(isOn: Binding(get: { simplify.keepsBass }, set: { keep in ifPro { viewModel.onSimplifyKeepBassToggled(keep: keep) } })) { Text(L.styled("simplify_keep_bass")) }
+                Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { simplify.keepsRepeats }, set: { keep in ifPro { viewModel.onSimplifyKeepRepeatsToggled(keep: keep) } }))
             }
         } footer: {
             if simplify.customize {

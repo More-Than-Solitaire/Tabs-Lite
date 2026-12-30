@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.SignInPrompt
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.utilities.launchFilePicker
 import android.content.Context
@@ -84,12 +85,11 @@ fun HomeMenu(
     }
     var showSignInToImportFolder by rememberSaveable { mutableStateOf(false) }
     if (showSignInToImportFolder) {
-        ImportFolderSignInDialog(
-            onSignIn = {
-                showSignInToImportFolder = false
-                navigation.toAccount()
-            },
+        SignInPrompt(
+            text = R.string.message_import_folder_sign_in,
+            onNavigateToSignIn = navigation.toAccount,
             onDismiss = { showSignInToImportFolder = false },
+            onSignedIn = { importFolderPicker.launchFilePicker(context, null) },
         )
     }
     var importProgressHidden by rememberSaveable { mutableStateOf(false) }

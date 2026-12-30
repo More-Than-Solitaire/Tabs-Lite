@@ -21,6 +21,8 @@ import com.gbros.tabslite.audio.ChordCalibrationRecording
 import com.gbros.tabslite.audio.ChordFollowStatus
 import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.audio.SeekPrecision
+import com.gbros.tabslite.data.AccountAction
+import com.gbros.tabslite.data.AccountActions
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.cast.CastCommand
@@ -427,6 +429,8 @@ data class TabUiState(
     val myRating: Int? = null,
     /** Whether the user can rate this tab: signed in, and it isn't private */
     val canRate: Boolean = false,
+    /** What the user, signed out, tapped that needs an account, so the screen asks them to sign in; cleared with [TabViewModel.onSignInPromptClosed] */
+    val signInFor: AccountAction? = null,
 
     /** Only known once [noteState] is [NoteState.Loaded]: until then null doesn't mean there's no note. */
     val myNote: String? = null,
@@ -582,6 +586,8 @@ class TabViewModel(
     private val settings: SettingsRepository,
     /** What moderators answered about the user's tabs and fixes */
     private val reviews: ReviewResponseRepository,
+    /** Does what the user tapped once they've signed in for it */
+    private val accountActions: AccountActions,
     /** Remembers that the tab was opened and played */
     playHistory: PlayHistoryRepository,
     /** Null if the screen can't listen */
@@ -639,6 +645,10 @@ class TabViewModel(
         val tappedChord: TappedChord? = null,
         /** The instrument the user picked while viewing this tab, if they did */
         val instrumentChosenHere: Instrument? = null,
+        /** [TabUiState.signInFor] */
+        val signInFor: AccountAction? = null,
+        /** The rating the user gave signed out, until they've signed in and it's saved; null for none */
+        val ratingToSend: Int? = null,
         /** How many stars the signed-in user rated this tab with, if they have */
         val myRating: Int? = null,
         /** The signed-in user's note on this tab, or null; only known once [noteState] is Loaded */
@@ -1284,7 +1294,9 @@ class TabViewModel(
             isReloading = screen.reloading,
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
-            myRating = screen.myRating,
+            // not while it only waits for a link that was emailed, as it isn't saved
+            myRating = screen.ratingToSend?.takeIf { signedIn || screen.signInFor != null } ?: screen.myRating,
+            signInFor = screen.signInFor,
             canRate = signedIn && tab.isRated,
             myNote = screen.myNote,
             noteState = screen.noteState,
@@ -2100,13 +2112,14 @@ class TabViewModel(
     /** The user's rating of the tab; one that didn't load shows as none: rating again replaces it, which is what the user meant */
     private val myRating = OwnValue("rating", tabs::myRating) { rating, _ -> screen.update { it.copy(myRating = rating) } }
 
-    /** Rates this tab [stars] (1-5); shows the new rating right away, and puts the old one back if saving it fails */
+    /** Rates this tab [stars] (1-5); shows the new rating right away, and puts the old one back if saving it fails. Signed out, it asks to sign in first. */
     fun onRate(stars: Int) {
         val tab = source.value?.tab
-        if (tab == null || account.signedInUid.value == null || stars !in 1..5) {
-            AppLog.w(TAG, "Rating ignored: tab loaded ${tab != null}, signed in ${account.signedInUid.value != null}, stars $stars")
+        if (tab == null || !account.accountsAvailable || stars !in 1..5) {
+            AppLog.w(TAG, "Rating ignored: tab loaded ${tab != null}, stars $stars")
             return
         }
+        if (account.signedInUid.value == null) return askToSignIn(AccountAction.RateTab(tab.tabId, stars))
         // a rating that's still loading would overwrite this one
         myRating.cancelLoad()
         val previous = screen.value.myRating
@@ -2115,7 +2128,7 @@ class TabViewModel(
         viewModelScope.launch(ioDispatcher) {
             var outcome = UsageMetrics.Outcome.ERROR
             try {
-                val result = tabs.rateTab(tab, stars, canAskForReview)
+                val result = tabs.rateTab(tab.tabId, stars, canAskForReview)
                 screen.update { it.copy(myRating = result.stars, askForReview = it.askForReview || result.askForReview) }
                 rated = true
                 outcome = UsageMetrics.Outcome.SUCCESS
@@ -2127,6 +2140,40 @@ class TabViewModel(
                 screen.update { it.copy(myRating = previous, userMessage = UserMessage(Message.RatingFailed, isError = true)) }
             }
             UsageMetrics.tabRated(stars, previous, tab.votes, secondsViewed, openContext?.source, outcome)
+        }
+    }
+
+    /** Has the screen ask the user to sign in for [action], which is done once they have */
+    private fun askToSignIn(action: AccountAction) {
+        accountActions.ask(action)
+        screen.update { it.copy(signInFor = action) }
+    }
+
+    /** The popup asking to sign in was closed, or the user signed in */
+    fun onSignInPromptClosed() = screen.update { it.copy(signInFor = null) }
+
+    /** Shows the rating the user gave signed out while it waits for them to sign in, and how saving it went */
+    private fun followRatingToSend() {
+        viewModelScope.launch {
+            combine(accountActions.pending, source.map { it?.tab?.tabId }.distinctUntilChanged()) { action, id ->
+                (action as? AccountAction.RateTab)?.takeIf { it.tabId == id }?.stars
+            }.collect { stars -> screen.update { it.copy(ratingToSend = stars) } }
+        }
+        viewModelScope.launch {
+            accountActions.ratings.collect { rated ->
+                val tab = source.value?.tab?.takeIf { it.tabId == rated.action.tabId } ?: return@collect
+                val result = rated.result
+                if (result != null) {
+                    // one still loading may be from before it was saved
+                    myRating.cancelLoad()
+                    screen.update { it.copy(myRating = result.stars) }
+                    this@TabViewModel.rated = true
+                } else {
+                    screen.update { it.copy(userMessage = UserMessage(Message.RatingFailed, isError = true)) }
+                }
+                val outcome = if (result != null) UsageMetrics.Outcome.SUCCESS else UsageMetrics.Outcome.ERROR
+                UsageMetrics.tabRated(rated.action.stars, null, tab.votes, secondsOpen(), openContext?.source, outcome)
+            }
         }
     }
 
@@ -2521,6 +2568,7 @@ class TabViewModel(
         }
 
         myRating.keepLoaded()
+        if (account.accountsAvailable) followRatingToSend()
         myNote.keepLoaded()
         suggestedFix.keepLoaded()
     }
