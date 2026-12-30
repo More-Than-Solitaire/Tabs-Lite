@@ -399,7 +399,7 @@ final class MainFlowsUITests: XCTestCase {
 
     /// Signed out, a note is saved on the device, and the popup that offers to sync it can be told not to ask again
     func testNoteSignedOutCanStayOnTheDevice() {
-        launch("-signedOut", "-route", "tabslite://tab/sample-amazing-grace")
+        launch("-signedOut", "-route", "tabslite://tab/sample-susanna")
         let details = app.buttons["tab-details"].firstMatch
         XCTAssertTrue(details.waitForExistence(timeout: Self.wait))
         details.tap()
@@ -416,7 +416,9 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("note-signed-out")
         onDevice.tap()
         waitUntilGone(onDevice)
-        XCTAssertTrue(text(containing: "Capo 2").waitForExistence(timeout: Self.wait))
+        // the note is a button, which hides the text in it
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Capo 2")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: Self.wait))
     }
 
     /// The menu that picks the instrument can't show the alert itself, so the sheet it's in does
