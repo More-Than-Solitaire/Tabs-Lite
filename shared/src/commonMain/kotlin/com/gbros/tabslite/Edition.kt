@@ -14,7 +14,4 @@ enum class Edition {
 
     /** Whether Pro features are shown, locked or not. Without it a subscriber's Pro does nothing. */
     val proAvailable: Boolean get() = this == FULL
-
-    /** Whether this edition sends error reports; the foss edition has no Sentry */
-    val errorReporting: Boolean get() = this != FOSS
 }
