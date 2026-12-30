@@ -16,20 +16,14 @@ import com.gbros.tabslite.testing.FakeTabPdfWriter
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.utilities.FeedbackSender
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** A tab screen's ViewModel as the iOS and tvOS apps build it, on their database and threads; the scenario tests run on Android's */
-@OptIn(ExperimentalCoroutinesApi::class)
 class AppleTabScreenTest {
     /** The tabs and chord shapes online */
     private val backend = FakeTabsBackend()
@@ -59,18 +53,11 @@ class AppleTabScreenTest {
         compactDatabase = {},
     )
 
-    // nothing runs the main thread's queue while a test blocks it
-    @BeforeTest
-    fun useAnotherMainThread() = Dispatchers.setMain(Dispatchers.Default)
-
     @AfterTest
-    fun close() {
-        app.database.close()
-        Dispatchers.resetMain()
-    }
+    fun close() = app.database.close()
 
     @Test
-    fun aTabShowsItsChordsDiagrams() = runBlocking(Dispatchers.Default) {
+    fun aTabShowsItsChordsDiagrams() = runOnMainThread {
         val tabId = backend.addTab(songName = "Creep", content = "[tab]{ch:G}When you were {ch:C}here before[/tab]").tabId
         backend.addChord("G", listOf(3, 0, 0, 0, 2, 3))
         backend.addChord("C", listOf(0, 1, 0, 2, 3, -1))
