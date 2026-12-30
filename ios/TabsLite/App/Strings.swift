@@ -85,6 +85,7 @@ extension SortBy {
         case .notPlayedRecently: L.s("sort_by_not_played_recently")
         case .mostPlayed: L.s("sort_by_most_played")
         case .newlyAdded: L.s("sort_by_newly_added")
+        case .playlistOrder: L.s("sort_by_playlist_order")
         }
     }
 }

@@ -308,6 +308,21 @@ class TestPlaylistScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
+    /** Pick how the songs are sorted, above them */
+    fun sort(sortBy: SortBy) = viewModel.sort(sortBy)
+
+    /** Tap Filter above the songs */
+    fun openFilter() = viewModel.openFilter()
+
+    /** Tap Back in the field that finds songs */
+    fun closeFilter() = viewModel.closeFilter()
+
+    /** Type [text] in the field that finds songs */
+    fun setFilterText(text: String) = viewModel.setFilterText(text)
+
+    /** Tap [value] in the filter row, or its chip */
+    fun toggleFilter(value: FilterValue) = viewModel.toggleFilter(value)
+
     /**
      * Drag the song at [fromIndex] to [toIndex]
      */

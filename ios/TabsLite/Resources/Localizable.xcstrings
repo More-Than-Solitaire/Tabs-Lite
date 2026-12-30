@@ -901,7 +901,7 @@
       }
     },
     "action_filter": {
-      "comment": "Button beside the Sort by button above Favorites, which opens a field to find songs in Favorites and ways to filter it",
+      "comment": "Button beside the Sort by button above Favorites, Playlists or a playlist, which opens a field to find songs in it and ways to filter it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5171,7 +5171,7 @@
       }
     },
     "ios_favorites_filter_count": {
-      "comment": "Beside what Favorites is filtered by: %1$@ is how many songs match and %2$@ how many favorites there are, e.g. 11 of 52",
+      "comment": "Beside what Favorites or a playlist is filtered by: %1$@ is how many songs match and %2$@ how many there are, e.g. 11 of 52",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -9607,6 +9607,54 @@
         }
       }
     },
+    "playlist_filter_count": {
+      "comment": "Above the filtered songs of a playlist: how many match. %1$lld is how many match and %2$lld how many songs the playlist has, which the plural is for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld of %2$lld song"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld of %2$lld songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "playlist_filter_no_results": {
+      "comment": "Shown in place of the list when no song in the open playlist matches what the user typed and picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No songs match"
+          }
+        }
+      }
+    },
+    "playlist_find_hint": {
+      "comment": "Hint in the field that finds songs in the playlist that's open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in this playlist"
+          }
+        }
+      }
+    },
     "playlist_menu_more": {
       "comment": "Screen reader label of the three dot button on a playlist's screen and the tuner, which opens a menu with options like Delete and Send feedback",
       "extractionState": "manual",
@@ -11601,6 +11649,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not Played Recently"
+          }
+        }
+      }
+    },
+    "sort_by_playlist_order": {
+      "comment": "Used to pick what order to show a playlist's songs in - the order the user put them in, which is the default",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlist Order"
           }
         }
       }

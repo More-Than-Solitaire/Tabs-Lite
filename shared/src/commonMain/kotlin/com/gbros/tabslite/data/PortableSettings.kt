@@ -322,6 +322,7 @@ internal object PortableSettings {
         SortBy.NotPlayedRecently -> "notPlayedRecently"
         SortBy.MostPlayed -> "mostPlayed"
         SortBy.NewlyAdded -> "newlyAdded"
+        SortBy.PlaylistOrder -> "playlistOrder" // never saved
     }
 
     /** The playlist order's name in a backup */

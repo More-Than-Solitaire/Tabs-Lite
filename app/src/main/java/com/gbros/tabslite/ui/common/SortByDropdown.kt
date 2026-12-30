@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.home
+package com.gbros.tabslite.ui.common
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -19,10 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.gbros.tabslite.R
-import com.gbros.tabslite.ui.common.ListMaxWidth
-import com.gbros.tabslite.ui.common.PlaylistsSortBy
-import com.gbros.tabslite.ui.common.SortBy
-import com.gbros.tabslite.ui.common.readableWidth
 
 /** The button above a list that says how it's sorted and opens the ways it can be */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +64,7 @@ fun SortBy.label(): String = stringResource(
         SortBy.NotPlayedRecently -> R.string.sort_by_not_played_recently
         SortBy.MostPlayed -> R.string.sort_by_most_played
         SortBy.NewlyAdded -> R.string.sort_by_newly_added
+        SortBy.PlaylistOrder -> R.string.sort_by_playlist_order
     }
 )
 
