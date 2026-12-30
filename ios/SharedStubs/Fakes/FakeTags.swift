@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 extension FakeStore {
     /// The checklist of the tags for the songs with `tabIds`, as `TagChecklistUiState.of` makes it
@@ -40,31 +39,5 @@ extension FakeStore {
             .filter { tab in tagIds.allSatisfy { taggedTabs[$0]?.contains(tab.tabId) == true } }
             .filter { tab in words.allSatisfy { (tab.songName + " " + tab.artistName).lowercased().contains($0) } }
             .sorted { $0.songName < $1.songName }
-    }
-}
-
-@Observable
-public final class FakeManageTagsViewModel: ManageTagsViewModeling {
-    private let store: FakeStore
-    public init(store: FakeStore = .shared) { self.store = store }
-
-    public var state: ManageTagsUiState {
-        ManageTagsUiState(tags: store.tags.map { .init(tag: $0, songCount: store.taggedTabs[$0.tagId]?.count ?? 0) })
-    }
-
-    public func update(tagId: Int, name: String, color: String) {
-        if let target = state.mergeTarget(tagId: tagId, name: name) {
-            store.taggedTabs[target.tagId, default: []].formUnion(store.taggedTabs[tagId] ?? [])
-            delete(tagId: tagId)
-        } else if let index = store.tags.firstIndex(where: { $0.tagId == tagId }) {
-            store.tags[index].name = SongTag.cleanName(name)
-            store.tags[index].color = color
-            store.tags.sort { SongTag.key($0.name) < SongTag.key($1.name) }
-        }
-    }
-
-    public func delete(tagId: Int) {
-        store.tags.removeAll { $0.tagId == tagId }
-        store.taggedTabs[tagId] = nil
     }
 }

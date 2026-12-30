@@ -150,6 +150,21 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("put the draft back") { store.drafts.first?.editor == "new" && list.state.drafts.count == 3 }
     }
 
+    func testTagsAreRenamedMergedAndDeletedInTheStore() async throws {
+        let list = factory.manageTags()
+        try await waitUntil("listed the tags") { list.state.tags.map(\.tag) == store.tags && list.state.tags.map(\.songCount) == [2, 2] }
+        list.update(tagId: 2, name: "Hard", color: SharedStubs.TagColor.red.rawValue)
+        try await waitUntil("renamed the tag") { store.tags.last == SharedStubs.SongTag(tagId: 2, name: "Hard", color: SharedStubs.TagColor.red.rawValue) }
+        // tagged on another screen, still a Swift fake, while the list was open
+        store.taggedTabs[2]?.insert("sample-shenandoah")
+        let reopened = factory.manageTags()
+        try await waitUntil("showed the new song") { reopened.state.tags.last?.songCount == 3 }
+        reopened.update(tagId: 2, name: "easy", color: SharedStubs.TagColor.red.rawValue)
+        try await waitUntil("merged the tags") { store.tags.map(\.tagId) == [1] && store.taggedTabs == [1: ["sample-amazing-grace", "sample-susanna", "sample-greensleeves", "sample-shenandoah"]] }
+        reopened.delete(tagId: 1)
+        try await waitUntil("deleted the tag") { store.tags.isEmpty && store.taggedTabs.isEmpty }
+    }
+
     func testSigningOutReachesAnOpenEditor() async throws {
         let new = factory.editor(songId: nil)
         try await waitUntil("signed in") { new.state.isSignedIn }

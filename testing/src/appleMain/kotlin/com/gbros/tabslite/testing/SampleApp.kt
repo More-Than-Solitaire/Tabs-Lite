@@ -19,11 +19,14 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -34,10 +37,15 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * The real app over the fakes and a database in memory, for the iOS app's `-fakes`, previews and tests, which fill it with [update]. Both
- * callbacks run on the main thread: [onTabSaved] before the ViewModel that saved a tab knows it did, and [onDraftsChanged] with every draft.
+ * The real app over the fakes and a database in memory, for the iOS app's `-fakes`, previews and tests, which fill it with [update] and
+ * [updateTags]. The callbacks run on the main thread: [onTabSaved] before the ViewModel that saved a tab knows it did, [onDraftsChanged] with
+ * every draft, and [onTagsChanged] with every tag, by name, and the IDs of the tabs with each, by the tag's ID (left out if it has none).
  */
-class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<DraftSummary>) -> Unit) {
+class SampleApp(
+    private val onTabSaved: (Tab) -> Unit,
+    onDraftsChanged: (List<DraftSummary>) -> Unit,
+    onTagsChanged: (List<SongTag>, Map<Int, Set<String>>) -> Unit,
+) {
     /** The tabs online */
     private val backend = FakeTabsBackend()
 
@@ -64,6 +72,7 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
 
     init {
         MainScope().launch { container.tabs.drafts.collect { onDraftsChanged(it) } }
+        MainScope().launch { combine(container.tags.tags, container.tags.tabsByTag, ::Pair).collect { (tags, tabsByTag) -> onTagsChanged(tags, tabsByTag) } }
     }
 
     /**
@@ -82,6 +91,23 @@ class SampleApp(private val onTabSaved: (Tab) -> Unit, onDraftsChanged: (List<Dr
             val stored = container.tabs.drafts.first().map { it.editor }
             (stored - drafts.map { it.editor }.toSet()).forEach { dataAccess.deleteTabDraft(it) }
             drafts.filter { it.editor !in stored }.forEach { dataAccess.saveTabDraft(it.toDraft(tabsChangedSinceDrafts)) }
+        }
+    }
+
+    /** Makes [tags] the user's tags, with the IDs they have, and [tabsByTag] the IDs of the tabs with each. Returns once that's stored. */
+    fun updateTags(tags: List<SongTag>, tabsByTag: Map<Int, Set<String>>) {
+        val dataAccess = database.dataAccess()
+        runBlocking {
+            val stored = dataAccess.getTags().associateBy { it.tagId }
+            (stored.keys - tags.map { it.tagId }.toSet()).forEach { dataAccess.deleteTag(it) }
+            for (tag in tags) {
+                val old = stored[tag.tagId]
+                if (old == null) dataAccess.insert(tag) else if (old.name != tag.name || old.color != tag.color) dataAccess.setTag(tag.tagId, tag.name, tag.color)
+                val tabIds = tabsByTag[tag.tagId].orEmpty()
+                val storedTabIds = dataAccess.getTabsWithTag(tag.tagId).map { it.tabId }.toSet()
+                (storedTabIds - tabIds).forEach { dataAccess.removeTagFromTab(tag.tagId, it) }
+                dataAccess.insertTaggedTabs((tabIds - storedTabIds).map { TaggedTab(tag.tagId, it, dateAdded = 0) })
+            }
         }
     }
 
