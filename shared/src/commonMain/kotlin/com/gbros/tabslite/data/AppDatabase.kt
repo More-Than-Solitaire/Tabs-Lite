@@ -14,6 +14,7 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.history.Play
+import com.gbros.tabslite.data.note.DeviceNote
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.sync.PlaylistSync
@@ -44,7 +45,7 @@ import kotlin.time.Clock
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, Play::class, SongTag::class, TaggedTab::class, SavedSearch::class, TagSyncState::class, SavedTagSyncState::class, SearchSyncState::class, SavedSearchSyncState::class], version = 37)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, Play::class, SongTag::class, TaggedTab::class, SavedSearch::class, TagSyncState::class, SavedTagSyncState::class, SearchSyncState::class, SavedSearchSyncState::class, DeviceNote::class], version = 38)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -646,6 +647,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the notes written without an account */
+        private val MIGRATION_37_38 = object : Migration(37, 38) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("CREATE TABLE IF NOT EXISTS device_note (tab_id TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(tab_id))")
+            }
+        }
+
         /** The text in this JSON object's field [name]; null if it has none, or there's no object */
         private fun JsonObject?.string(name: String): String? = (this?.get(name) as? JsonPrimitive)?.contentOrNull
 
@@ -661,7 +669,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
             MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
-            MIGRATION_36_37,
+            MIGRATION_36_37, MIGRATION_37_38,
         )
     }
 }

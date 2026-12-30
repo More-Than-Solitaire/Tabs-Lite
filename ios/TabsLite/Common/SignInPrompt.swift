@@ -10,14 +10,21 @@ extension EnvironmentValues {
 extension View {
     /// Says what was just tapped needs a free account (`message`, the key of a string, or nil) and signs in right there
     /// (`SignInPrompt.kt`), then calls `onSignedIn`
-    func signInPrompt(_ message: Binding<String?>, onSignedIn: @escaping () -> Void = {}) -> some View {
-        modifier(SignInPromptModifier(message: message, onSignedIn: onSignedIn))
+    func signInPrompt(_ message: Binding<String?>, alternative: SignInAlternative? = nil, onSignedIn: @escaping () -> Void = {}) -> some View {
+        modifier(SignInPromptModifier(message: message, alternative: alternative, onSignedIn: onSignedIn))
     }
+}
+
+/// A button of the popup that goes on without an account; `action` closes the popup
+struct SignInAlternative {
+    let label: String
+    let action: () -> Void
 }
 
 /// Shows the popup over the screen while there's a message
 private struct SignInPromptModifier: ViewModifier {
     @Binding var message: String?
+    let alternative: SignInAlternative?
     let onSignedIn: () -> Void
     @Environment(\.makeSignInPrompt) private var makeSignInPrompt
     /// Whether the popup closed because the user signed in; what they were doing waits until it's gone, since it may open another
@@ -30,7 +37,7 @@ private struct SignInPromptModifier: ViewModifier {
         }) {
             if let makeSignInPrompt, let message {
                 WithViewModel(make: makeSignInPrompt) { viewModel in
-                    SignInPromptSheet(viewModel: viewModel, message: message) {
+                    SignInPromptSheet(viewModel: viewModel, message: message, alternative: alternative) {
                         signedIn = true
                         self.message = nil
                     }
@@ -44,6 +51,7 @@ private struct SignInPromptModifier: ViewModifier {
 private struct SignInPromptSheet: View {
     let viewModel: any SignInPromptViewModeling
     let message: String
+    let alternative: SignInAlternative?
     let onSignedIn: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -52,7 +60,10 @@ private struct SignInPromptSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { Text(L.s(message)) }
+                Section {
+                    Text(L.s(message))
+                    if let alternative { Button(alternative.label, action: alternative.action) }
+                }
                 if let error = state.errorMessage {
                     Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 }

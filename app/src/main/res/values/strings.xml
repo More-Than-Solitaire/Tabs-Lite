@@ -487,6 +487,7 @@
     <string name="tab_tv_versions" translation_description="Heading in the TV's tab settings panel above the song's other versions">Other versions</string>
     <string name="tab_your_rating" translation_description="Label before the stars the user taps to rate the tab they're viewing">Your rating:</string>
     <string name="sign_in_prompt_rate" translation_description="In the popup shown when someone signed out taps a star to rate a tab, under the heading Accounts are free and above the ways to sign in. The rating is saved once they've signed in">Sign in to rate this tab.</string>
+    <string name="sign_in_prompt_note" translation_description="In the popup that opens after saving a note on a tab signed out, under the heading Accounts are free and above the ways to sign in">Your note is saved on this device. Sign in to have it on your other devices too. The notes you wrote here are added to your account.</string>
     <string name="tab_sign_in_to_rate" translation_description="Button on an Apple TV's tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab">Sign in to rate</string>
     <plurals name="tab_rate_stars" translation_description="Accessibility text for one of the five stars the user taps to rate a tab. %d is the number of stars (1-5).">
         <item quantity="one">Rate %d star</item>
@@ -527,11 +528,13 @@
     <string name="tab_view_mode_chord_map_description" translation_description="Describes the Chord map view mode">Just each section\'s chords, for when you know the words</string>
     <string name="tab_view_mode_chord_map_unavailable" translation_description="Under the Chord map view mode, which can\'t be picked for a tab without chords">This tab has no chords</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
-    <string name="tab_sign_in_to_add_note" translation_description="Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
     <string name="tab_note_title" translation_description="Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
     <string name="tab_note_loading" translation_description="Shown greyed out on the tab screen while the user's private note on the tab is loading (iOS)">Loading your note…</string>
     <string name="tab_note_load_failed" translation_description="Shown above the tab, in place of the user's private note, when it couldn't be loaded (for example with no internet); a Try again button is next to it">Couldn\'t load your note</string>
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
+    <string name="tab_note_save_on_device" translation_description="Button in the popup that asks to sign in after saving a note on a tab signed out: keeps this note and later ones on this device, without asking again">Save only on this device</string>
+    <string name="tab_note_on_device" translation_description="Heading above a note on a tab that was written signed out and couldn't be added to the account's note yet">Note on this device</string>
+    <string name="tab_note_on_device_description" translation_description="Under the heading Note on this device, why the note isn't in the account's note: there was no connection, or the two notes together are longer than a note can be">Not in your account yet: there was no connection, or the two notes are too long to combine.</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
     <string name="tab_transpose_by" translation_description="A row in the menu of easier keys for a tab that doesn't say its key: how many half steps it transposes by, like +2 or -3">Transpose %s</string>

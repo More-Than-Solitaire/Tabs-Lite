@@ -669,6 +669,14 @@ class FakeTabsBackend :
         Unit
     }
 
+    override suspend fun mergeNote(uid: String, tabId: String, merge: (current: String?) -> String?): Boolean = respond {
+        if (uid != signedInUid) throw IllegalStateException("Fake server: permission-denied")
+        val merged = merge(notes[uid to tabId]) ?: return@respond false
+        if (merged.length > 2000) throw IllegalArgumentException("Fake server: permission-denied")
+        notes[uid to tabId] = merged
+        true
+    }
+
     override suspend fun submitTabEdit(edit: TabEditRequestType): Unit = respond {
         // like firestore.rules: the signed in user's own edit of a tab that's approved or pending
         val uid = submitter()

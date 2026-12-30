@@ -541,6 +541,19 @@ class BridgedTabsBackend internal constructor(
         }
     }
 
+    override suspend fun mergeNote(uid: String, tabId: String, merge: (current: String?) -> String?): Boolean = firestoreCall {
+        // a transaction reads the server's note, not a copy from Firestore's cache that another device has changed since
+        val result = firestore.transaction("notes/$uid/tabs/$tabId") { document ->
+            val current = document?.fields?.get("text") as? String
+            val merged = merge(current)
+            FirestoreTransactionWrite(
+                merge = if (merged == null || merged == current) null else mapOf("text" to merged, "updatedAt" to FirestoreFieldValue.ServerTimestamp),
+                result = if (merged == null) "too long" else "merged",
+            )
+        }
+        result == "merged"
+    }
+
     /** The path of the signed-in user's suggested fix to [tabId]; throws [IllegalStateException] if nobody is signed in */
     private fun myEditPath(tabId: String): String = "$TABS/$tabId/edits/${signedInUidForSubmitting()}"
 

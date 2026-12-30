@@ -93,6 +93,8 @@ public final class FakeStore {
     public var signedInEmail: String? = "you@example.com"
     /// What a signed out user asked for, done once they sign in from the popup (`AccountActions`)
     public var onSignedIn: (() -> Void)?
+    /// Whether notes written signed out are saved without offering to sign in
+    public var savesNotesOnDevice = false
     public var sharedSyncIds: Set<String> = ["sync-campfire"]
     /// What moderators answered about the user's tabs and fixes; none by default (`-responses` adds some)
     public var reviewResponses: [ReviewResponse] = []

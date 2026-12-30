@@ -666,16 +666,17 @@ extension SharedStubs.TabUiState {
         }
         myRating = state.myRating.map { Int($0.intValue) }
         canRate = state.canRate
-        signInPrompt = state.signInFor.map { action in
-            switch onEnum(of: action) {
-            case .rateTab: "sign_in_prompt_rate"
-            case .useSmartScroll: "smart_scroll_sign_in_prompt"
+        signInPrompt = state.signInFor.map { reason in
+            switch reason {
+            case .rate: "sign_in_prompt_rate"
+            case .smartScroll: "smart_scroll_sign_in_prompt"
+            case .syncNote: "sign_in_prompt_note"
             }
         }
         myNote = state.myNote
         noteState = state.noteState.sameCase(in: SharedStubs.NoteState.self)
         drafts = state.drafts.map(SharedStubs.DraftSummary.init)
-        canEditNote = state.canEditNote
+        leftoverNote = state.leftoverNote
         canEditOwn = state.canEditOwn
         fixLimit = state.fixLimit.map { $0.sameCase(in: SharedStubs.FixLimit.self) }
         isOwnTab = state.isOwnTab

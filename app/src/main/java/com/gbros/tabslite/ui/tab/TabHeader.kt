@@ -175,28 +175,26 @@ internal fun TabHeader(
             tags = state.tagChecklist.onAll,
             onTagsClick = { sheets.tags = true },
             noteChip = when {
-                !state.showNote || state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
-                !state.canEditNote -> NoteChip(stringResource(R.string.tab_sign_in_to_add_note), navigation.toSignIn)
+                state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
                 state.myNote == null -> NoteChip(stringResource(R.string.tab_add_note)) { sheets.openNote(null) }
                 else -> null
             },
         )
-        if (state.canEditNote) {
-            TabNoteArea(
-                note = state.myNote,
-                noteState = state.noteState,
-                draft = sheets.noteDraft,
-                onDraftChange = { sheets.noteDraft = it },
-                onEdit = { sheets.openNote(state.myNote) },
-                onSave = { text ->
-                    sheets.noteDraft = null
-                    actions.onSaveNote(text)
-                },
-                onCancel = { sheets.noteDraft = null },
-                onRetry = actions.onRetryNote,
-                onEditorMoved = onNoteEditorMoved,
-            )
-        }
+        TabNoteArea(
+            note = state.myNote,
+            noteState = state.noteState,
+            draft = sheets.noteDraft,
+            onDraftChange = { sheets.noteDraft = it },
+            onEdit = { sheets.openNote(state.myNote) },
+            onSave = { text ->
+                sheets.noteDraft = null
+                actions.onSaveNote(text)
+            },
+            onCancel = { sheets.noteDraft = null },
+            onRetry = actions.onRetryNote,
+            onEditorMoved = onNoteEditorMoved,
+        )
+        state.leftoverNote?.let { LeftoverNote(it, onDelete = actions.onDeleteLeftoverNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
     }
 }
 

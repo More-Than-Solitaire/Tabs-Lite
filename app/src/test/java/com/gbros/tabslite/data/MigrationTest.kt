@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.data.note.DeviceNote
 import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -383,6 +384,17 @@ class MigrationTest {
         val id = dataAccess.insert(search).toInt()
 
         assertEquals(listOf(search.copy(id = id)), dataAccess.getSavedSearches())
+    }
+
+    @Test
+    fun notesCanBeSavedOnTheDeviceAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+
+        val dataAccess = open().dataAccess()
+        dataAccess.upsert(DeviceNote("favorite", "Capo 2"))
+
+        assertEquals("Capo 2", dataAccess.getDeviceNote("favorite")?.text)
+        assertEquals(listOf("favorite"), dataAccess.getDeviceNoteTabIds())
     }
 
     @Test

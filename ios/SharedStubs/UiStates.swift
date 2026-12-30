@@ -636,7 +636,8 @@ public struct TabUiState: Hashable, Sendable {
     /// Only known once `noteState` is `.loaded`: until then nil doesn't mean there's no note
     public var myNote: String? = nil
     public var noteState: NoteState = .loaded
-    public var canEditNote = false
+    /// Signed in, the note that's still only on this device, as it couldn't be added to the account's; nil for none
+    public var leftoverNote: String? = nil
     /// The signed-in user wrote this private, pending or declined tab, so can change it in place rather than suggest a fix
     public var canEditOwn = false
     /// What a fix the user suggests to the tab may change, or nil until it has loaded

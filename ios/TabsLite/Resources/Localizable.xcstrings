@@ -11059,6 +11059,18 @@
         }
       }
     },
+    "sign_in_prompt_note": {
+      "comment": "In the popup that opens after saving a note on a tab signed out, under the heading Accounts are free and above the ways to sign in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your note is saved on this device. Sign in to have it on your other devices too. The notes you wrote here are added to your account."
+          }
+        }
+      }
+    },
     "sign_in_prompt_rate": {
       "comment": "In the popup shown when someone signed out taps a star to rate a tab, under the heading Accounts are free and above the ways to sign in. The rating is saved once they've signed in",
       "extractionState": "manual",
@@ -12717,6 +12729,42 @@
         }
       }
     },
+    "tab_note_on_device": {
+      "comment": "Heading above a note on a tab that was written signed out and couldn't be added to the account's note yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note on this device"
+          }
+        }
+      }
+    },
+    "tab_note_on_device_description": {
+      "comment": "Under the heading Note on this device, why the note isn't in the account's note: there was no connection, or the two notes together are longer than a note can be",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in your account yet: there was no connection, or the two notes are too long to combine."
+          }
+        }
+      }
+    },
+    "tab_note_save_on_device": {
+      "comment": "Button in the popup that asks to sign in after saving a note on a tab signed out: keeps this note and later ones on this device, without asking again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save only on this device"
+          }
+        }
+      }
+    },
     "tab_note_title": {
       "comment": "Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen",
       "extractionState": "manual",
@@ -13085,18 +13133,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show fewer keys"
-          }
-        }
-      }
-    },
-    "tab_sign_in_to_add_note": {
-      "comment": "Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to add a note"
           }
         }
       }

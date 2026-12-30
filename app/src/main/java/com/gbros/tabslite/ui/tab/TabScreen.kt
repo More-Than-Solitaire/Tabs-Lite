@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
-import com.gbros.tabslite.data.AccountAction
+import com.gbros.tabslite.ui.common.SignInAlternative
 import com.gbros.tabslite.ui.common.SignInPrompt
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
@@ -330,6 +330,7 @@ private fun TabDestination(
             settings = app.settings,
             reviews = app.reviews,
             accountActions = app.accountActions,
+            notes = app.notes,
             playHistory = app.playHistory,
             audioInput = if (hasMicrophone) app.newAudioInput() else null,
             feedback = app.feedback,
@@ -470,11 +471,18 @@ private fun TabDestination(
         )
     }
 
-    when (state.signInFor) {
-        is AccountAction.RateTab -> R.string.sign_in_prompt_rate
-        AccountAction.UseSmartScroll -> R.string.smart_scroll_sign_in_prompt
-        null -> null
-    }?.let { SignInPrompt(text = it, onNavigateToSignIn = navigation.toSignIn, onDismiss = viewModel::onSignInPromptClosed) }
+    state.signInFor?.let { reason ->
+        SignInPrompt(
+            text = when (reason) {
+                SignInReason.Rate -> R.string.sign_in_prompt_rate
+                SignInReason.SmartScroll -> R.string.smart_scroll_sign_in_prompt
+                SignInReason.SyncNote -> R.string.sign_in_prompt_note
+            },
+            onNavigateToSignIn = navigation.toSignIn,
+            onDismiss = viewModel::onSignInPromptClosed,
+            alternative = if (reason == SignInReason.SyncNote) SignInAlternative(R.string.tab_note_save_on_device, viewModel::onSaveNotesOnDevice) else null,
+        )
+    }
 
     val sharedTab = state.tab
     if (showShareDialog && sharedTab != null) {
@@ -541,6 +549,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onViewModeChange = ::onViewModeChange,
     onRate = ::onRate,
     onSaveNote = ::onSaveNote,
+    onDeleteLeftoverNote = ::onDeleteLeftoverNote,
     onRetryNote = ::onRetryNote,
     onSharePrivateTab = onSharePrivateTab,
     onJoin = onJoin,
@@ -808,7 +817,7 @@ fun TabScreen(
         val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
         val pinching = remember { mutableStateOf(false) }
         val noteAboveKeyboard = rememberNoteAboveKeyboard(sheets.noteDraft)
-        val writingNote = sheets.noteDraft != null && state.canEditNote && state.noteState == NoteState.Loaded
+        val writingNote = sheets.noteDraft != null && state.noteState == NoteState.Loaded
         // autoscroll would take the box away from under the user's typing
         LaunchedEffect(writingNote) { if (writingNote && !state.autoscroll.paused) autoscrollActions.onButtonClick() }
         if (columns != null && !pinching.value) SideEffect { columns.settledFontSizeSp = state.fontSizeSp }
@@ -1232,7 +1241,6 @@ private fun TabViewPreview() {
                 myRating = 4,
                 canRate = true,
                 myNote = "Capo 2 when playing with Sam.",
-                canEditNote = true,
                 fontSizeSp = FALLBACK_FONT_SIZE_SP,
                 chords = TabChordsUiState(pinnedInPortrait = true),
             ),

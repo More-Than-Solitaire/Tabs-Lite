@@ -247,7 +247,12 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onRate(stars: Int)
     /// The popup asking to sign in closed
     func onSignInPromptClosed()
+    /// Saves the user's note; signed out, on this device, and `TabUiState.signInPrompt` offers to sign in to sync it
     func onSaveNote(text: String)
+    /// Keeps notes written signed out on this device without asking again
+    func onSaveNotesOnDevice()
+    /// Deletes the note that's only on this device (`TabUiState.leftoverNote`)
+    func onDeleteLeftoverNote()
     /// Submits the user's own private or declined tab for review
     func onSubmitForReview()
     /// Publishes the admin's own private or pending tab without review; if that fails, it waits for one

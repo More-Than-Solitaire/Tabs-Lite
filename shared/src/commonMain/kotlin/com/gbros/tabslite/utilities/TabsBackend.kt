@@ -150,6 +150,12 @@ interface TabsBackend {
     /** A blank [text] deletes the note. */
     suspend fun saveMyNote(tabId: String, text: String)
 
+    /**
+     * Replaces the note of the signed-in user [uid] on the tab [tabId] with what [merge] makes of the one on the server (null if there's
+     * none), in one step. Returns false, changing nothing, if it makes null; throws if the server can't be reached.
+     */
+    suspend fun mergeNote(uid: String, tabId: String, merge: (current: String?) -> String?): Boolean
+
     /** Also forgets the moderators' answer to an earlier one. Throws [IllegalStateException] if nobody is signed in. */
     suspend fun submitTabEdit(edit: TabEditRequestType)
 

@@ -695,6 +695,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 settings = settings,
                 reviews = reviews,
                 accountActions = container.accountActions,
+                notes = container.notes,
                 playHistory = playHistory,
                 ioDispatcher = dispatcher,
                 feedback = feedback,

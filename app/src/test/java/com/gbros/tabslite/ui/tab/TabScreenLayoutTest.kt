@@ -118,8 +118,8 @@ class TabScreenLayoutTest {
     /** How many times autoscroll was started or paused */
     private var autoscrollToggles = 0
 
-    /** How many times signing in was opened */
-    private var openedSignIn = 0
+    /** How many times the note on this device was deleted */
+    private var leftoverDeletes = 0
 
     /** How many times the note was loaded again */
     private var noteRetries = 0
@@ -137,8 +137,8 @@ class TabScreenLayoutTest {
                         scrollState = scrollState,
                         placeKeeper = rememberTabPlaceKeeper(scrollState, place),
                         autoscrollActions = TabAutoscrollActions(onButtonClick = { autoscrollToggles++; state = state.copy(autoscroll = state.autoscroll.copy(paused = !state.autoscroll.paused)) }, onContinue = { continued++ }, onFollowPositionSet = { followPositions += it }),
-                        actions = TabActions(onReload = { reloads++ }, onRetryNote = { noteRetries++ }, onSaveNote = { savedNotes += it; state = state.copy(myNote = it.ifEmpty { null }) }, onPageTurnerNeedsPro = { pageTurnerNeedsPro++ }, onUserMessageShown = { state = state.copy(userMessage = null) }, onUserMessageAction = { messageActions += it }),
-                        navigation = TabNavigation(toAccount = { openedAccount++ }, toSignIn = { openedSignIn++ }),
+                        actions = TabActions(onReload = { reloads++ }, onRetryNote = { noteRetries++ }, onDeleteLeftoverNote = { leftoverDeletes++ }, onSaveNote = { savedNotes += it; state = state.copy(myNote = it.ifEmpty { null }) }, onPageTurnerNeedsPro = { pageTurnerNeedsPro++ }, onUserMessageShown = { state = state.copy(userMessage = null) }, onUserMessageAction = { messageActions += it }),
+                        navigation = TabNavigation(toAccount = { openedAccount++ }),
                     )
                 }
             }
@@ -301,7 +301,7 @@ class TabScreenLayoutTest {
     }
 
     /** The state for someone signed in, with [note] on the tab */
-    private fun signedIn(note: String? = null) = loaded.copy(canEditNote = true, noteState = NoteState.Loaded, myNote = note)
+    private fun signedIn(note: String? = null) = loaded.copy(noteState = NoteState.Loaded, myNote = note)
 
     /** The chip or button screen readers call [description] */
     private fun chip(description: String) = compose.onNode(hasContentDescription(description) and hasClickAction())
@@ -342,20 +342,16 @@ class TabScreenLayoutTest {
         compose.waitForIdle()
         chip("Add note").assertDoesNotExist()
         compose.onNodeWithText("Capo 2 with Sam").assertIsDisplayed()
-
-        // an edition without accounts has no notes
-        state = loaded.copy(accountsAvailable = false)
-        compose.waitForIdle()
-        compose.onNodeWithText("Note", useUnmergedTree = true).assertDoesNotExist()
-        chip("Add tag").assertIsDisplayed()
     }
 
     @Test
-    fun theNoteChipAsksToSignInWhenSignedOut() {
+    fun theNoteThatIsStillOnThisDeviceIsShownToo() {
+        state = signedIn("Capo 2 with Sam").copy(leftoverNote = "Skip the bridge")
         open()
-        chip("Sign in to add a note").performClick()
-        assertEquals(1, openedSignIn)
-        noteBox().assertDoesNotExist()
+        compose.onNodeWithText("Capo 2 with Sam").assertIsDisplayed()
+        compose.onNodeWithText("Skip the bridge").assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        assertEquals(1, leftoverDeletes)
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
@@ -101,6 +102,19 @@ fun NoteLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
             TextButton(onClick = onRetry) {
                 Text(stringResource(R.string.generic_action_try_again))
             }
+        }
+    }
+}
+
+/** The [note] that's still only on this device, with why; its text can be selected to copy it into the account's note */
+@Composable
+fun LeftoverNote(note: String, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+            Text(text = stringResource(R.string.tab_note_on_device), style = MaterialTheme.typography.labelLarge)
+            Text(text = stringResource(R.string.tab_note_on_device_description), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            SelectionContainer { Text(text = note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp)) }
+            TextButton(onClick = onDelete, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.generic_action_delete)) }
         }
     }
 }
@@ -262,6 +276,14 @@ internal fun rememberNoteAboveKeyboard(draft: TextFieldValue?): NoteAboveKeyboar
 private fun TabNotePreview() {
     AppTheme {
         TabNote(note = "Capo 2 when playing with Sam.\nSkip the second bridge.", onClick = {}, modifier = Modifier.padding(8.dp))
+    }
+}
+
+/** Preview of a note that's still only on this device */
+@Composable @Preview(showBackground = true)
+private fun LeftoverNotePreview() {
+    AppTheme {
+        LeftoverNote(note = "Skip the second bridge.", onDelete = {}, modifier = Modifier.padding(8.dp))
     }
 }
 

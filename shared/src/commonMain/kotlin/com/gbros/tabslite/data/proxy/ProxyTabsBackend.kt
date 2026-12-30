@@ -160,6 +160,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun saveMyNote(tabId: String, text: String): Unit = throw AccountsUnavailableException()
 
+    override suspend fun mergeNote(uid: String, tabId: String, merge: (current: String?) -> String?): Boolean = throw AccountsUnavailableException()
+
     override suspend fun submitTabEdit(edit: TabEditRequestType): Unit = throw AccountsUnavailableException()
 
     // the foss edition sends nothing about how the app is used, and the public API is read-only

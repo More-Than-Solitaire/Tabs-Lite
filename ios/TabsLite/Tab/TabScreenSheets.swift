@@ -35,6 +35,8 @@ struct TabScreenSheetsModifier: ViewModifier {
     let mostColumns: Int
     @Binding var sheets: TabScreenSheets
     @Environment(Router.self) private var router
+    /// Whether the note sheet is still on screen: the popup asking to sign in can't open over it as it closes
+    @State private var noteSheetIsUp = false
 
     private var state: TabUiState { viewModel.state }
 
@@ -58,7 +60,7 @@ struct TabScreenSheetsModifier: ViewModifier {
             TextAndLayoutSheet(viewModel: viewModel, mostColumns: mostColumns)
         }
         .proNeededAlert($sheets.proNeeded) { router.push(.account) }
-        .signInPrompt(Binding(get: { state.signInPrompt }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }))
+        .signInPrompt(Binding(get: { noteSheetIsUp ? nil : state.signInPrompt }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }), alternative: noteAlternative)
         .sheet(isPresented: $sheets.playlists) {
             PlaylistChecklistSheet(
                 checklist: state.playlistChecklist,
@@ -69,8 +71,9 @@ struct TabScreenSheetsModifier: ViewModifier {
         .sheet(isPresented: $sheets.tags) {
             TagsSheet(checklist: state.tagChecklist) { viewModel.onTagsChanged(change: $0) }
         }
-        .sheet(isPresented: $sheets.note) {
+        .sheet(isPresented: $sheets.note, onDismiss: { noteSheetIsUp = false }) {
             NoteSheet(initial: state.myNote ?? "") { viewModel.onSaveNote(text: $0) }
+                .onAppear { noteSheetIsUp = true }
         }
         .sheet(isPresented: $sheets.editChoice) {
             if let tab = state.tab {
@@ -117,6 +120,12 @@ struct TabScreenSheetsModifier: ViewModifier {
         ) { result in
             if case .success(let url) = result { viewModel.onExport(format: sheets.exportFormat, exportFile: url) }
         }
+    }
+
+    /// Keeping the note that was just saved on this device only, in place of signing in to sync it
+    private var noteAlternative: SignInAlternative? {
+        guard state.signInPrompt == "sign_in_prompt_note" else { return nil }
+        return SignInAlternative(label: L.s("tab_note_save_on_device"), action: viewModel.onSaveNotesOnDevice)
     }
 
     /// The exported file's suggested name

@@ -150,7 +150,6 @@ public final class FakeTabViewModel: TabViewModeling {
         state.canRate = store.isSignedIn
         state.signInPrompt = signInPrompt
         state.myNote = store.notes[tab.tabId]
-        state.canEditNote = store.isSignedIn
         // the fake's user writes tabs as "you"
         state.isOwnTab = store.isSignedIn && tab.contributorUserName == "you"
         state.canEditOwn = state.isOwnTab && ["private", "pending", "rejected"].contains(tab.status)
@@ -477,7 +476,15 @@ public final class FakeTabViewModel: TabViewModeling {
         guard let tab else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         store.notes[tab.tabId] = trimmed.isEmpty ? nil : trimmed
+        if !store.isSignedIn && !trimmed.isEmpty && !store.savesNotesOnDevice { signInPrompt = "sign_in_prompt_note" }
     }
+
+    public func onSaveNotesOnDevice() {
+        store.savesNotesOnDevice = true
+        signInPrompt = nil
+    }
+
+    public func onDeleteLeftoverNote() {}
 
     public func onRetryNote() {}
 

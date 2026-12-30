@@ -167,6 +167,9 @@ data class Preference(
         /** Stores [Settings.recentlyPlayedAdded] */
         const val RECENTLY_PLAYED_ADDED: String = "RECENTLY_PLAYED_ADDED"
 
+        /** Stores [Settings.savesNotesOnDevice] */
+        const val SAVES_NOTES_ON_DEVICE: String = "SAVES_NOTES_ON_DEVICE"
+
         /** Stores [Settings.savedSearchesExplained] */
         const val SAVED_SEARCHES_EXPLAINED: String = "SAVED_SEARCHES_EXPLAINED"
 

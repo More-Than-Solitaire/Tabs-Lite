@@ -95,6 +95,8 @@ class TabActions(
     val onRate: (stars: Int) -> Unit = {},
     /** Saves the user's note on the tab */
     val onSaveNote: (text: String) -> Unit = {},
+    /** Deletes the note that's only on this device */
+    val onDeleteLeftoverNote: () -> Unit = {},
     /** Loads the user's note again, after it failed to load */
     val onRetryNote: () -> Unit = {},
     /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
