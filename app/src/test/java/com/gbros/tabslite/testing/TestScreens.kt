@@ -1264,6 +1264,24 @@ class TestSharedPlaylistScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
+    /** Pick how to sort the songs */
+    fun sort(sortBy: SortBy) = viewModel.sort(sortBy)
+
+    /** Tap Filter */
+    fun openFilter() = viewModel.openFilter()
+
+    /** Go back from the filter */
+    fun closeFilter() = viewModel.closeFilter()
+
+    /** Type [text] in the field that finds songs, replacing what's there */
+    fun setFilterText(text: String) = viewModel.setFilterText(text)
+
+    /** Pick [value] to filter by, or unpick it */
+    fun toggleFilter(value: FilterValue) = viewModel.toggleFilter(value)
+
+    /** Tap More filters, or Try again after the songs couldn't be downloaded */
+    fun downloadDetails() = viewModel.downloadDetails()
+
     /**
      * Tap Save a copy. The screen then opens the playlist in [SharedPlaylistUiState.savedCopyPlaylistId].
      */

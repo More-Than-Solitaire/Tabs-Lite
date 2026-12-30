@@ -1028,14 +1028,17 @@ final class ProGatingTests: XCTestCase {
         store.signedInEmail = nil
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
         XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
+        tab.onAutoscrollButtonClick()
         tab.onAutoscrollModeChange(mode: .followChords)
         XCTAssertEqual(tab.state.signInPrompt, "smart_scroll_sign_in_prompt")
+        XCTAssertTrue(tab.state.autoscroll.paused)
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
         let prompt = FakeSignInPromptViewModel(store: store)
         prompt.onDismiss()
         tab.onSignInPromptClosed()
         XCTAssertNil(tab.state.signInPrompt)
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+        XCTAssertFalse(tab.state.autoscroll.paused)
 
         tab.onAutoscrollModeChange(mode: .followChords)
         prompt.signInWithGoogle()
@@ -1158,6 +1161,27 @@ final class SharingTests: XCTestCase {
         guard case .loaded(let playlist, let locked, _) = shared.state.status else { return XCTFail("not loaded") }
         XCTAssertTrue(playlist.isMember)
         XCTAssertEqual(locked, ["sample-wade-water"])
+    }
+
+    func testASharedPlaylistIsSortedAndFiltered() {
+        let shared = FakeSharedPlaylistViewModel(store: FakeStore(), shareId: "band-list")
+        let own = shared.state.list.songs.map(\.tab.tabId)
+        XCTAssertEqual(own, SampleData.sharedPlaylist.entries.map(\.tabId))
+        shared.sort(sortBy: .name)
+        XCTAssertEqual(shared.state.list.songs.last?.tab.songName, "Scarborough Fair")
+        XCTAssertTrue(shared.state.hasMoreFilters)
+
+        shared.openFilter()
+        shared.setFilterText(text: "susanna")
+        XCTAssertEqual(shared.state.list.songs.map(\.tab.tabId), ["sample-susanna"])
+        XCTAssertNil(shared.state.list.filter?.options[.kind])
+        shared.setFilterText(text: "")
+        shared.downloadDetails()
+        XCTAssertFalse(shared.state.hasMoreFilters)
+        XCTAssertNotNil(shared.state.list.filter?.options[.kind])
+        shared.closeFilter()
+        shared.sort(sortBy: .playlistOrder)
+        XCTAssertEqual(shared.state.list.songs.map(\.tab.tabId), own)
     }
 
     func testTheAuthorSeesAndRemovesPeople() {

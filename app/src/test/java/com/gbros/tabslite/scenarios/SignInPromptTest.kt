@@ -22,6 +22,32 @@ class SignInPromptTest {
     val app = TestApp()
 
     @Test
+    fun autoscrollWaitsWhileAskedToSignIn() = app.scenario {
+        val tabScreen = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+
+        // paused already, so closing the popup doesn't start it
+        tabScreen.rate(5)
+        tabScreen.signInPromptClosed()
+        assertEquals(true, tabScreen.state.shown().autoscroll.paused)
+
+        tabScreen.tapAutoscroll()
+        tabScreen.rate(5)
+        assertEquals(true, tabScreen.state.shown().autoscroll.paused)
+        tabScreen.signInPromptClosed()
+        assertEquals(false, tabScreen.state.shown().autoscroll.paused)
+    }
+
+    @Test
+    fun autoscrollStaysPausedIfTheAppWasLeftWhileAskedToSignIn() = app.scenario {
+        val tabScreen = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        tabScreen.tapAutoscroll()
+        tabScreen.rate(5)
+        tabScreen.leaveApp()
+        tabScreen.signInPromptClosed()
+        assertEquals(true, tabScreen.state.shown().autoscroll.paused)
+    }
+
+    @Test
     fun aRatingGivenSignedOutIsSentOnceSignedIn() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
         val tabScreen = newTabScreen(wonderwall.tabId)

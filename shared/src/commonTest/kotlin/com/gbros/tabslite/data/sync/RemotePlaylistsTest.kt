@@ -125,10 +125,10 @@ class RemotePlaylistsTest {
 
     @Test
     fun sharedPlaylistsParseWithNames() {
-        val document = RemotePlaylists.document("alice", 0L, content(PlaylistSync.Entry("1", 2, 0L)), mapOf("1" to ("Wonderwall" to "Oasis"))) +
+        val document = RemotePlaylists.document("alice", 0L, content(PlaylistSync.Entry("1", 2, 5L)), mapOf("1" to ("Wonderwall" to "Oasis"))) +
             ("visibility" to "link")
         assertEquals(
-            SharedPlaylist.Snapshot("Gig", "Friday", listOf(SharedPlaylist.Entry("1", 2, "Wonderwall", "Oasis"))),
+            SharedPlaylist.Snapshot("Gig", "Friday", listOf(SharedPlaylist.Entry("1", 2, "Wonderwall", "Oasis", dateAdded = 5L))),
             RemotePlaylists.parseShared(document),
         )
     }

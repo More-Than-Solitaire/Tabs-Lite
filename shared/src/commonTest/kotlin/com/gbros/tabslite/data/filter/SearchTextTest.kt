@@ -58,6 +58,12 @@ class SearchTextTest {
     }
 
     @Test
+    fun onlyTextAfterLyricsSearchesThem() {
+        assertTrue(SearchText.parse("oasis -lyrics:maybe").searchesLyrics)
+        assertFalse(SearchText.parse("title:wonderwall oasis lyrics:").searchesLyrics)
+    }
+
+    @Test
     fun marksMostPeopleLeaveOutAreIgnored() {
         assertEquals("cafe", SearchText.fold("Cafe\u0301"))
         assertEquals("cafe", SearchText.fold("CAF\u00c9"))

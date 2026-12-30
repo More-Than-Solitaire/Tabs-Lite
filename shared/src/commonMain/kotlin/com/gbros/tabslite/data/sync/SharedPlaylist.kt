@@ -18,9 +18,9 @@ object SharedPlaylist {
 
     /**
      * The names are copied in so the playlist can be listed without downloading every tab first; they're
-     * blank if the owner's device didn't have the tab downloaded yet.
+     * blank if the owner's device didn't have the tab downloaded yet. [dateAdded] is in ms since the epoch, 0 if it isn't known.
      */
-    data class Entry(val tabId: String, val transpose: Int, val songName: String, val artistName: String)
+    data class Entry(val tabId: String, val transpose: Int, val songName: String, val artistName: String, val dateAdded: Long = 0)
 
     /**
      * [isMember]: the viewer joined with an invite, rather than opening a link anyone can open; the

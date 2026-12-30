@@ -135,6 +135,17 @@ final class SharedPlaylistAdapter: ViewModelAdapter<Shared.SharedPlaylistViewMod
     }
 
     func retry() { kotlin.retry() }
+    func downloadDetails() { kotlin.downloadDetails() }
+    func sort(sortBy: SharedStubs.SortBy) { kotlin.sort(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
+    func onShown() { kotlin.onShown() }
+    func openFilter() { kotlin.openFilter() }
+    func closeFilter() { kotlin.closeFilter() }
+    func setFilterText(text: String) { kotlin.setFilterText(text: text) }
+    func toggleFilter(value: SharedStubs.FilterValue) { kotlin.toggleFilter(value: value.kotlin) }
+    func clearFilter() { kotlin.clearFilter() }
+    func onFilterTextButtonUsed(button: SharedStubs.SearchTextButton) {
+        UsageMetrics.shared.searchTextButtonUsed(place: "shared_playlist", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
+    }
 
     func saveCopy(onSaved: @escaping (Int) -> Void) {
         onSavedCopy.wait(onSaved)
@@ -165,7 +176,9 @@ extension SharedStubs.SharedPlaylistUiState {
         self.init(
             status: status,
             isSaving: state.isSaving,
-            showSharedByPro: state.showSharedByPro
+            showSharedByPro: state.showSharedByPro,
+            list: SharedStubs.SongListUiState(state.list),
+            songDetails: state.songDetails.sameCase(in: SharedStubs.SongDetails.self)
         )
     }
 }

@@ -31,13 +31,15 @@ import kotlin.time.Instant
 /** How long songs stay where they are after they're played, which is long enough to go through the list in one sitting */
 private val ORDER_KEPT_FOR: Duration = 4.hours
 
-/** The songs of Favorites or a playlist as its screen shows them: sorted as the user chose and filtered, without changing the playlist itself */
+/** The songs of Favorites or a playlist, also a shared one, as its screen shows them: sorted as the user chose and filtered, without changing the playlist itself */
 class SongListArrangement(
-    /** The playlist whose songs are listed, which can be Favorites */
-    private val playlistId: Int,
+    /** The songs, in the playlist's own order */
+    private val songs: Flow<List<PlaylistTab>>,
+    /** The user's playlist whose songs are listed, which can be Favorites, or null if it's someone else's */
+    private val playlistId: Int?,
     /** What metrics call the screen */
     private val page: String,
-    /** The songs, and the playlists to filter by */
+    /** The playlists to filter by */
     private val playlists: PlaylistRepository,
     /** The tags to filter by */
     private val tags: TagRepository,
@@ -60,6 +62,9 @@ class SongListArrangement(
 
     /** The plays the songs are sorted by, or null to sort by the latest */
     private val heldPlays = MutableStateFlow<HeldPlays?>(null)
+
+    /** What the user typed to filter the songs, empty while the filter is closed */
+    val filterText: String get() = filter.value?.text.orEmpty()
 
     /** How to sort the songs */
     private class Order(
@@ -88,7 +93,6 @@ class SongListArrangement(
     /** The list, sorted, and filtered while the filter is open */
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: Flow<SongListUiState> = filter.map { it != null }.distinctUntilChanged().flatMapLatest { filtering ->
-        val songs = playlists.observePlaylistTabs(playlistId)
         if (!filtering) {
             combine(songs, order, ::listSongs)
         } else {

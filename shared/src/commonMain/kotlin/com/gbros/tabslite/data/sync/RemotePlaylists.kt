@@ -142,6 +142,7 @@ object RemotePlaylists {
                 transpose = (item["transpose"] as? Number)?.toInt() ?: 0,
                 songName = item["songName"] as? String ?: "",
                 artistName = item["artistName"] as? String ?: "",
+                dateAdded = (item["dateAdded"] as? Number)?.toLong() ?: 0L,
             )
         }
         return SharedPlaylist.Snapshot(fields[TITLE_FIELD] as? String ?: "", fields[DESCRIPTION_FIELD] as? String ?: "", entries, isMember = isMember && fields[VISIBILITY_FIELD] != LINK)

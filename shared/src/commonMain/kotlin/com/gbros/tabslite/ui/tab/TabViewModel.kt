@@ -1955,6 +1955,7 @@ class TabViewModel(
     fun onScreenHidden() {
         screenShown.value = false
         playRecorder?.onShown(false)
+        autoscrollsAfterSignIn = false
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
@@ -2161,6 +2162,9 @@ class TabViewModel(
         }
     }
 
+    /** Whether autoscroll was paused by the popup asking to sign in, so it carries on when that closes */
+    private var autoscrollsAfterSignIn = false
+
     /** Has the screen ask the user to sign in for [action], which is done once they have */
     private fun askToSignIn(action: AccountAction) {
         accountActions.ask(action)
@@ -2168,11 +2172,21 @@ class TabViewModel(
             is AccountAction.RateTab -> SignInReason.Rate
             AccountAction.UseSmartScroll -> SignInReason.SmartScroll
         }
-        screen.update { it.copy(signInFor = reason) }
+        showSignInPrompt(reason)
     }
 
-    /** The popup asking to sign in was closed, or the user signed in */
-    fun onSignInPromptClosed() = screen.update { it.copy(signInFor = null) }
+    /** Shows the popup asking to sign in for [reason]; autoscroll waits meanwhile, so the user doesn't lose their place */
+    private fun showSignInPrompt(reason: SignInReason) {
+        if (!screen.value.autoscroll.paused) autoscrollsAfterSignIn = true
+        screen.update { it.copy(signInFor = reason, autoscroll = it.autoscroll.copy(paused = true)) }
+    }
+
+    /** The popup asking to sign in was closed, or the user signed in; autoscroll carries on if it was running, unless the screen was hidden since */
+    fun onSignInPromptClosed() {
+        val resumes = autoscrollsAfterSignIn
+        autoscrollsAfterSignIn = false
+        screen.update { it.copy(signInFor = null, autoscroll = it.autoscroll.copy(paused = it.autoscroll.paused && !resumes)) }
+    }
 
     /** Shows the rating the user gave signed out while it waits for them to sign in, and how saving it went */
     private fun followRatingToSend() {
@@ -2254,7 +2268,7 @@ class TabViewModel(
                 return@launch
             }
             if (text.isBlank() || !account.accountsAvailable || settings.current().savesNotesOnDevice) return@launch
-            screen.update { it.copy(signInFor = SignInReason.SyncNote) }
+            showSignInPrompt(SignInReason.SyncNote)
         }
     }
 

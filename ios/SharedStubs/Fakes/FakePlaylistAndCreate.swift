@@ -174,35 +174,76 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
 public final class FakeSharedPlaylistViewModel: SharedPlaylistViewModeling {
     private let store: FakeStore
     private let shareId: String
-    public private(set) var state: SharedPlaylistUiState
+    /// The state without its songs
+    private var loaded: SharedPlaylistUiState
+    /// The order the songs are shown in
+    private var sortBy = SortBy.playlistOrder
+    /// What the songs are filtered by, or nil while the filter is closed
+    private var filter: (text: String, picked: Set<FilterValue>)?
 
     public init(store: FakeStore = .shared, shareId: String) {
         self.store = store
         self.shareId = shareId
-        state = SharedPlaylistUiState(showSharedByPro: store.proAvailable)
+        loaded = SharedPlaylistUiState(showSharedByPro: store.proAvailable)
         retry()
     }
+
+    public var state: SharedPlaylistUiState {
+        guard case .loaded(let playlist, _, _) = loaded.status else { return loaded }
+        var state = loaded
+        let songs = playlist.entries.enumerated().map { index, entry in
+            var tab = store.tabs[entry.tabId] ?? Tab(tabId: entry.tabId, type: "", difficulty: "", tuning: "")
+            tab.songName = entry.songName
+            tab.artistName = entry.artistName
+            return PlaylistTab(tab: tab, entry: PlaylistEntry(entryId: index + 1, playlistId: .min, tabId: entry.tabId, dateAdded: 0, transpose: entry.transpose))
+        }
+        state.list = SongListUiState(
+            songs: FakeStore.sortSongs(songs, by: sortBy), sortBy: sortBy,
+            sortOptions: [.playlistOrder] + SortBy.forFavorites(keepsPlayHistory: false)
+        )
+        if let filter { state.list = store.filtered(state.list, of: .min, by: filter) }
+        if state.hasMoreFilters {
+            for group in [FilterGroup.kind, .difficulty, .capo, .tuning] { state.list.filter?.options[group] = nil }
+        }
+        return state
+    }
+
+    public func sort(sortBy: SortBy) {
+        self.sortBy = sortBy
+        if sortBy == .popularity { downloadDetails() }
+    }
+    public func onShown() {}
+    public func openFilter() { if filter == nil { filter = ("", []) } }
+    public func closeFilter() { filter = nil }
+    public func setFilterText(text: String) {
+        filter?.text = text
+        if text.contains("lyrics:") { downloadDetails() }
+    }
+    public func toggleFilter(value: FilterValue) { filter?.picked.formSymmetricDifference([value]) }
+    public func clearFilter() { if filter != nil { filter = ("", []) } }
+    public func onFilterTextButtonUsed(button: SearchTextButton) {}
+    public func downloadDetails() { loaded.songDetails = .downloaded }
 
     /// `missing` isn't shared; `SampleData.memberPlaylists` are shared with people, and open once joined; any
     /// other ID is shared with a link
     public func retry() {
         if let snapshot = SampleData.memberPlaylists[shareId] {
-            state.status = store.joinedPlaylists.contains(shareId)
+            loaded.status = store.joinedPlaylists.contains(shareId)
                 ? .loaded(playlist: snapshot, lockedTabIds: store.lockedTabIds(snapshot))
                 : .notFound
         } else {
-            state.status = shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist)
+            loaded.status = shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist)
         }
     }
 
     public func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void) {
-        guard case .loaded(let snapshot, _, _) = state.status else { return }
-        state.isSaving = true
+        guard case .loaded(let snapshot, _, _) = loaded.status else { return }
+        loaded.isSaving = true
         let playlist = store.createPlaylist(title: snapshot.title, description: snapshot.description)
         for entry in snapshot.entries where store.tabs[entry.tabId] != nil {
             store.addEntry(playlistId: playlist.playlistId, tabId: entry.tabId, transpose: entry.transpose)
         }
-        state.isSaving = false
+        loaded.isSaving = false
         onSaved(playlist.playlistId)
     }
 }
