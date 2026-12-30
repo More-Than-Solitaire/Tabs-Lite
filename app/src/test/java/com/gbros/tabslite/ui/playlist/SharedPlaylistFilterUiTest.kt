@@ -108,6 +108,17 @@ class SharedPlaylistFilterUiTest {
     }
 
     @Test
+    fun closingTheFilterShowsWhatThePlaylistSaysAgain() {
+        // more than fit, so the list could stay below it
+        state = sharedPlaylistForPreview((1..30).map { "Song $it" to "Artist" })
+        showPlaylist()
+        compose.onNodeWithText("Filter").performClick()
+        compose.onNodeWithText("Song 1").assertIsDisplayed()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.onNodeWithText("Save a copy").assertIsDisplayed()
+    }
+
+    @Test
     fun moreFiltersIsThereUntilTheSongsAreDownloaded() {
         showPlaylist()
         compose.onNodeWithText("Filter").performClick()

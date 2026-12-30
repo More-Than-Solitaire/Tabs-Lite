@@ -290,7 +290,7 @@ private fun ColumnScope.LoadedPlaylist(
         Column(
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(if (isUnderStatusBar) sides + WindowInsetsSides.Top else sides))
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 16.dp),
         ) {
             SongListHeader(state.list, find, stringResource(R.string.playlist_find_hint), listActions.onSort, listActions.filter)
             if (isTv) filterRow?.invoke()
@@ -304,10 +304,11 @@ private fun ColumnScope.LoadedPlaylist(
         contentPadding = if (filterRow == null || isTv) navigationBarPadding(extra = 16.dp) else PaddingValues(16.dp),
     ) { contentPadding ->
         LazyColumn(contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-            if (filter == null) {
-                item(key = "about") { AboutPlaylist(loaded, state.isSaving, state.showSharedByPro, onSaveCopy) }
-            } else if (filter.isFiltering) {
-                item(key = "summary") {
+            // one item, as the list stays at the item at its top, which would leave a new one above it out of sight
+            item(key = "top") {
+                if (filter == null) {
+                    AboutPlaylist(loaded, state.isSaving, state.showSharedByPro, onSaveCopy)
+                } else if (filter.isFiltering) {
                     SongFilterSummary(
                         filter = filter,
                         countText = pluralStringResource(R.plurals.playlist_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
