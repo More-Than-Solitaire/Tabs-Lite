@@ -35,8 +35,7 @@ export interface ChordNotes {
 
 /** The notes of a chord name like Am7, G/B or F#m7b5, or null if not understood. */
 export function chordNotes(chordName: string): ChordNotes | null {
-  // tabs mark a chord with a trailing * to point to a note about it, which isn't part of its name
-  const name = withLetters(chordName.trim()).replace(/\*+$/, '').replace('6/9', '69');
+  const name = withLetters(chordName.trim()).replace('6/9', '69');
   // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
   const slash = name.search(/\/(?![#b+-]?[0-9])/);
   const chordPart = slash >= 0 ? name.slice(0, slash) : name;

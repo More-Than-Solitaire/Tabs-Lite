@@ -69,8 +69,7 @@ object PianoChord {
 
     /** Null if the name couldn't be understood */
     internal fun notes(chordName: String): Notes? {
-        // tabs mark a chord with a trailing * to point to a note about it, which isn't part of its name
-        val name = NoteNames.withLetters(chordName.trim()).trimEnd('*').replace("6/9", "69")
+        val name = NoteNames.withLetters(chordName.trim()).replace("6/9", "69")
         // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
         val slashIndex = name.indices.firstOrNull { name[it] == '/' && !ADDED_AFTER_SLASH.matchesAt(name, it) } ?: -1
         val chordPart = if (slashIndex >= 0) name.substring(0, slashIndex) else name

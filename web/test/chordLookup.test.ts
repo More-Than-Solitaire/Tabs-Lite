@@ -71,8 +71,6 @@ describe('lookupName', () => {
       Cmajor: 'C',
       Cmajor7: 'Cmaj7',
       Aminor: 'Am',
-      'C/G*': 'C/G',
-      'Am7**': 'Am7',
     });
   });
 

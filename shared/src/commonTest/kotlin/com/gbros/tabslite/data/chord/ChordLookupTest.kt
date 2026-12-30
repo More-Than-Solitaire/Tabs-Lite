@@ -74,8 +74,6 @@ class ChordLookupTest {
         "Cmajor" to "C",
         "Cmajor7" to "Cmaj7",
         "Aminor" to "Am",
-        "C/G*" to "C/G",
-        "Am7**" to "Am7",
     )
 
     @Test
