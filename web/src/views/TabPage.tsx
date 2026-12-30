@@ -1,42 +1,33 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { fullTypeOf } from '../model/versions';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
-import { fetchMyRating, rateTab } from '../data/ratings';
-import { cacheTab, fetchTab, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { fetchTab, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
-import { publishOwnTab, setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
-import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
-import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
-import { fixLimitOf } from '../model/fixLimit';
+import { isAuthor, isPrivate, isSecret } from '../model/sharing';
+import { PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { applyFix } from '../model/ownFix';
 import { useOwnFix } from '../data/ownFixes';
 import { useIsEscalated } from '../data/reviewResponses';
 import { ReviewResponseCard } from './components/ReviewResponses';
 import { replacePage } from '../router';
 import {
-  createTabUrl,
   dropInvite,
-  editTabUrl,
   playlistTabUrl,
   playlistUrl,
-  suggestFixUrl,
-  tabUrl,
   type PlaylistContext,
 } from './routes';
-import { EditTabDialog } from './components/EditTabDialog';
 import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
 import { PhoneTab, PhoneTabFrame, type TabFacts } from './components/PhoneTab';
 import { TabPagePlaceholder } from './components/Placeholders';
-import { showSnackbar } from './components/Snackbar';
 import { useFadingBars } from './components/useFadingBars';
 import { usePlayRecorder } from './components/usePlayRecorder';
 import { usePhone } from './components/usePhone';
 import { SignInLink } from './components/SignInLink';
-import { MembersIcon, TabShareDialog } from './components/Sharing';
+import { MembersIcon } from './components/Sharing';
 import { displayChord, normalizeTranspose, transposeChord, transposeContent, type ChordNotation } from '../model/chord';
 import { keyCalculator } from '../model/keyCalculator';
 import { keyChoices } from '../model/keyChoices';
@@ -44,41 +35,38 @@ import { customizes, effectiveProfile, simplifyContent } from '../model/chordSim
 import { KeyCalculatorDialog } from './components/KeyCalculatorDialog';
 import { KeyPicker } from './components/KeyPicker';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
-import { pageTurnerAction } from '../model/pageTurner';
-import { DEFAULT_TV_FONT_SIZE_SP } from '../model/tvView';
-import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcuts';
-import { ratingSummary, shortRating } from '../model/rating';
-import { ratingChange, votesBucket } from '../model/usage';
+import { DEFAULT_TV_FONT_SIZE_SP, TV_ZOOM_STEP } from '../model/tvView';
+import { shortRating } from '../model/rating';
 import { tabOpenContext } from '../usage';
-import { displayOrder, FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist, type Playlist } from '../model/playlists';
+import { FAVORITES_ID, getPlaylist, setEntryTranspose, updatePlaylist, type Playlist } from '../model/playlists';
 import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
-import { PlaylistsDialog } from './components/PlaylistsDialog';
 import { TagsAndNote, useTabNote } from './components/TabNote';
-import { TagsDialog } from './components/TagsDialog';
-import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
-import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
-import { autoscrollPxPerSecond, autoscrollSpeedStep, autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
+import { DEFAULT_FONT_SIZE, loadTabSettings, MAX_FONT_SIZE, MIN_FONT_SIZE, saveTabSettings, usePreferences, type TabSettings } from '../store/settings';
+import { autoscrollPxPerSecond, autoscrollSpeedStep } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument, standardTuning } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
 import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
 import { useCastScrollSync, useTabCast, type CastProblem } from './components/useTabCast';
 import { ChordDialog } from './components/ChordDialog';
-import { askToConfirm } from './components/ConfirmDialog';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ChordStrip } from './components/ChordStrip';
-import { openFeedback } from './components/Feedback';
 import { TabContentBlocks } from './components/TabContentBlocks';
-import { pinchedSize } from '../model/tabGestures';
-import { chordRailWidth, compactHeightRatio, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
+import { chordRailWidth, compactHeightRatio, defaultFontSize, isLandscape, isTablet } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
 import { useTabGestures } from './components/useTabGestures';
-import { useTabsById, type KnownTabs } from './components/useTabsById';
+import { PlaylistNavigation, usePlaylistOrder, type PlaylistPlace } from './components/PlaylistNavigation';
+import { TabRating, useMyRating, type Rating } from './components/TabRating';
+import { useAutoscroll } from './components/useAutoscroll';
+import { usePageTurner } from './components/usePageTurner';
+import { usePinchedText } from './components/usePinchedText';
+import { useTabActions, type TabActionsState } from './components/useTabActions';
+import { useTabShortcuts } from './components/useTabShortcuts';
 import { useWakeLock } from './components/useWakeLock';
 import { VersionPicker } from './components/VersionPicker';
 
@@ -234,10 +222,6 @@ export function TabPage({
   }
 }
 
-const MIN_FONT = 10;
-const MAX_FONT = 28;
-/** How much bigger or smaller each A+ or A− makes the TV's text while casting, as the app's remote does */
-const TV_ZOOM_STEP = 1.1;
 /** The level the TV starts simplifying at when it's turned on there, as in the app */
 const SIMPLIFY_START_LEVEL = 1;
 
@@ -331,7 +315,7 @@ function TabView({
   const viewport = useViewport();
   const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
   const changeFontSize = (delta: number) =>
-    updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, Math.max(MIN_FONT, (s.fontSize ?? fontSize) + delta)) }));
+    updateSettings((s) => ({ fontSize: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, (s.fontSize ?? fontSize) + delta)) }));
   const phone = usePhone();
   // portrait and landscape each remember whether the chords are pinned
   const landscape = isLandscape(viewport.width, viewport.height);
@@ -742,164 +726,11 @@ function TabHeader({
   );
 }
 
-/**
- * What the user can do with a tab: favorite, add to a playlist, share, and what its author (edit, submit for review) or
- * its other readers (write a new version, suggest a fix) can. Render `dialogs`.
- */
-function useTabActions({
-  tab,
-  uid,
-  transpose,
-  snackbar,
-  feedbackTags,
-  onTabChange,
-}: {
-  tab: Tab;
-  uid: string | null;
-  /** The transpose the tab is shown in, which a favorite or playlist entry made here keeps */
-  transpose: number;
-  /** Whether to say how it went in a snackbar, rather than in `message` and `error` */
-  snackbar: boolean;
-  /** What feedback about the tab says besides its ID */
-  feedbackTags: Record<string, string | undefined>;
-  onTabChange: (tab: Tab | null) => void;
-}) {
-  const library = useLibrary();
-  const localOnly = useLocalOnlyGuard();
-  const [choosingPlaylists, setChoosingPlaylists] = useState(false);
-  const [choosingTags, setChoosingTags] = useState(false);
-  const [sharingPrivately, setSharingPrivately] = useState(false);
-  const [choosingEdit, setChoosingEdit] = useState(false);
-  const [shareMessage, setShareMessage] = useState('');
-  const [statusBusy, setStatusBusy] = useState(false);
-  const [statusError, setStatusError] = useState('');
-  const favorite = isFavorite(library, tab.id);
-  const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
-  const privateTab = isPrivate(tab);
-  const editable = canEditDirectly(tab, uid);
-  const { isAdmin } = useAccount();
-  const publishes = isAdmin;
-  /** An admin can open a private tab that isn't shared with them, but not share or leave it */
-  const seenAsAdmin = privateTab && isAdmin && !!uid && !tab.readers.includes(uid);
-  const canContribute = !!tab.songId && !editable && !privateTab;
-
-  /** Runs a change of the author's tab, showing the tab as it is after it. */
-  const change = async (run: () => Promise<Tab>, publishing: boolean) => {
-    setStatusBusy(true);
-    setStatusError('');
-    const fail = (text: string) => (snackbar ? showSnackbar(text) : setStatusError(text));
-    try {
-      const changed = await run();
-      onTabChange(changed);
-      if (publishing && changed.status !== APPROVED) fail(NOT_PUBLISHED);
-    } catch (e) {
-      reportError(e, 'tab.set_status', { tab_id: tab.id });
-      fail(CHANGE_FAILED);
-    } finally {
-      setStatusBusy(false);
-    }
-  };
-
-  /** Publish the admin's own tab, private or waiting for review. */
-  const publish = async () => {
-    const sure = await askToConfirm({ title: 'Publish this tab?', text: 'Anyone can find it in search, and it stops being private.', action: 'Publish' });
-    if (!sure) return;
-    await change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
-  };
-
-  /** Submit the author's private tab for review, or take a pending one back. */
-  const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
-    // a declined tab isn't public any more, so there's nothing to warn about
-    const question =
-      tab.status === REJECTED
-        ? null
-        : status === PENDING
-        ? { title: 'Submit this tab for review?', text: 'Once moderators approve it, anyone can find it in search, and it stops being private.', action: 'Submit for review' }
-        : { title: 'Take this tab back from review?', text: 'It becomes private again, so only you and the people you share it with can see it.', action: 'Take it back' };
-    if (question && !(await askToConfirm(question))) return;
-    await change(() => setOwnTabStatus(tab, status), false);
-  };
-
-  const say = (text: string) => {
-    if (snackbar) showSnackbar(text);
-    else {
-      setShareMessage(text);
-      setTimeout(() => setShareMessage(''), 4000);
-    }
-  };
-
-  const share = async () => {
-    if (privateTab && !seenAsAdmin) {
-      setSharingPrivately(true);
-      return;
-    }
-    const url = location.origin + tabUrl(tab.id);
-    const title = `${tab.songName} by ${tab.artistName}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      say('Link copied');
-    } catch (e) {
-      if ((e as DOMException)?.name !== 'AbortError') say(url);
-    }
-  };
-
-  const dialogs = (
-    <>
-      {choosingPlaylists && <PlaylistsDialog songs={[{ tabId: tab.id, transpose, isPrivate: privateTab }]} onClose={() => setChoosingPlaylists(false)} />}
-      {choosingTags && <TagsDialog tabIds={[tab.id]} from="tab" onClose={() => setChoosingTags(false)} />}
-      {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
-      {choosingEdit && canContribute && (
-        <EditTabDialog
-          versionUrl={createTabUrl(tab.songId, tab.id)}
-          fixUrl={suggestFixUrl(tab.songId, tab.id)}
-          limit={fixLimitOf(tab, uid, publishes)}
-          onClose={() => setChoosingEdit(false)}
-        />
-      )}
-      {localOnly.dialog}
-    </>
-  );
-
-  return {
-    favorite,
-    toggleFavorite: () => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab)),
-    chooseTags: () => localOnly.guard(() => setChoosingTags(true)),
-    choosePlaylists: () => localOnly.guard(() => setChoosingPlaylists(true)),
-    share: () => void share(),
-    /** Where the author edits the tab, or null for anyone else */
-    editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
-    /** Submits the author's private tab for review, or makes a pending or declined one private */
-    changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
-    /** Publishes the tab without review, or null for anyone but an admin with a tab of their own to publish */
-    publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? () => void publish() : null,
-    statusBusy,
-    /** Asks other readers whether to write their own version or fix the tab, or null where they can't */
-    contribute: canContribute ? () => setChoosingEdit(true) : null,
-    sendFeedback: () => openFeedback({ tabId: tab.id, tags: feedbackTags }),
-    message: shareMessage,
-    error: statusError,
-    dialogs,
-  };
-}
-
 /** What feedback says about casting, with the app's names; nothing while not casting. The session's ID is on every report. */
 function castFeedbackTags(cast: CastState, problem: CastProblem | null): Record<string, string | undefined> {
   if (cast.status.kind !== 'connecting' && cast.status.kind !== 'connected') return {};
   return { cast_state: cast.status.kind, cast_tv_tab_id: cast.tv?.tabId ?? undefined, cast_problem: problem ?? undefined };
 }
-
-/** What a tab's page or menu offers to do with it (`useTabActions`) */
-export type TabActionsState = ReturnType<typeof useTabActions>;
-
-/** Shown when submitting a tab for review, or taking it back, failed */
-const CHANGE_FAILED = "Couldn't change the tab. Check your connection and try again.";
-
-/** Shown when an admin's tab couldn't be published, so it waits for review like anyone's */
-const NOT_PUBLISHED = "Couldn't publish the tab, so it's waiting for review. Try again later.";
 
 /** The buttons under the header, on tablets and computers. */
 function TabActions({
@@ -1019,11 +850,11 @@ function TextSizeButtons({
 }) {
   return (
     <div class="group" role="group" aria-label="Text size">
-      <button type="button" aria-label="Smaller text" disabled={!free && fontSize <= MIN_FONT} onClick={() => onChange(-1)}>
+      <button type="button" aria-label="Smaller text" disabled={!free && fontSize <= MIN_FONT_SIZE} onClick={() => onChange(-1)}>
         A−
       </button>
       {children}
-      <button type="button" aria-label="Larger text" disabled={!free && fontSize >= MAX_FONT} onClick={() => onChange(1)}>
+      <button type="button" aria-label="Larger text" disabled={!free && fontSize >= MAX_FONT_SIZE} onClick={() => onChange(1)}>
         A+
       </button>
     </div>
@@ -1128,223 +959,6 @@ function TabToolbar({
   );
 }
 
-/** A tab's average rating and how many people rated it */
-type Rating = Pick<Tab, 'rating' | 'votes'>;
-
-/**
- * The user's own rating of the tab, and `rate` to change it, which reports the new shared rating to `onSummaryChange`.
- * Anyone signed in can rate (not just Pro), like in the app; the backend's `rateTab` does the math. Private tabs have none.
- */
-function useMyRating(tab: Tab, summary: Rating, onSummaryChange: (summary: Rating) => void) {
-  const { ready, user } = useAccount();
-  const uid = isPrivate(tab) ? null : (user?.uid ?? null);
-  const [mine, setMine] = useState<number | null>(null);
-  const [error, setError] = useState('');
-  // Set once the user rates, so a slower load of their earlier rating doesn't overwrite it.
-  const ratedRef = useRef(false);
-
-  useEffect(() => {
-    setMine(null);
-    setError('');
-    ratedRef.current = false;
-    if (!uid) return;
-    let cancelled = false;
-    fetchMyRating(uid, tab.id)
-      .then((stars) => {
-        if (!cancelled && !ratedRef.current) setMine(stars);
-      })
-      .catch((e: unknown) => console.warn("Couldn't load your rating", e));
-    return () => {
-      cancelled = true;
-    };
-  }, [uid, tab.id]);
-
-  const rate = async (stars: number) => {
-    const previous = mine;
-    ratedRef.current = true;
-    setMine(stars);
-    setError('');
-    const rated = (outcome: Outcome) =>
-      recordMetric('tab.rating.stars', stars, undefined, {
-        outcome,
-        change: ratingChange(stars, previous),
-        previous_stars: previous ?? 0,
-        tab_votes: votesBucket(summary.votes),
-      });
-    try {
-      const result = await rateTab(tab.id, stars);
-      onSummaryChange({ rating: result.rating, votes: result.votes });
-      setMine(result.stars);
-      // so reopening the tab shows the new rating rather than the cached one
-      cacheTab({ ...tab, rating: result.rating, votes: result.votes });
-      rated('success');
-    } catch (e) {
-      console.warn("Couldn't save the rating", e);
-      rated(failureOutcome(e));
-      setMine(previous);
-      setError("Couldn't save your rating. Please try again.");
-    }
-  };
-
-  return { ready, signedIn: uid !== null, stars: mine, error, rate };
-}
-
-/** The tab's shared rating, and stars to give it your own, or a link to sign in to. */
-function TabRating({ summary, mine: { ready, signedIn, stars, error, rate } }: { summary: Rating; mine: ReturnType<typeof useMyRating> }) {
-  return (
-    <div class="tab-rating">
-      {signedIn ? (
-        <span class="rating-picker" role="group" aria-label="Your rating">
-          <span class="label">Your rating:</span>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              class={stars !== null && n <= stars ? 'star filled' : 'star'}
-              aria-label={`Rate ${n} ${n === 1 ? 'star' : 'stars'}`}
-              aria-pressed={stars === n}
-              onClick={() => void rate(n)}
-            >
-              {stars !== null && n <= stars ? '★' : '☆'}
-            </button>
-          ))}
-        </span>
-      ) : (
-        ready && <SignInLink>Sign in to rate</SignInLink>
-      )}
-      <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
-      {error && <span class="status error">{error}</span>}
-    </div>
-  );
-}
-
-/** What's known of the favorites when their names couldn't be loaded */
-const NO_TABS: KnownTabs = new Map();
-
-/** The order `playlist` is played in (`displayOrder`), or null until the names Favorites are sorted by are loaded. */
-function usePlaylistOrder(playlist: Playlist | undefined, sortBy: SortBy): number[] | null {
-  const byName = playlist?.id === FAVORITES_ID && sortBy !== 'dateAdded';
-  const loaded = useTabsById(byName ? playlist.entries.map((e) => e.tabId) : [], 'tab.playlist_order', useState<KnownTabs>(null));
-  // without the names the playlist can still be played, in some order
-  const tabs = loaded.tabs ?? (loaded.failed ? NO_TABS : null);
-  return useMemo(() => (playlist && (!byName || tabs) ? displayOrder(playlist, sortBy, tabs) : null), [playlist, sortBy, byName, tabs]);
-}
-
-/** Where the tab is in the playlist it was opened from. The links are null past either end. */
-export interface PlaylistPlace {
-  previous: string | null;
-  next: string | null;
-  name: string;
-  /** The playlist's own page */
-  url: string;
-  /** The song's number in it, from 1 */
-  number: number;
-  count: number;
-}
-
-/** Previous/next links through the playlist the tab was opened from. They replace the page, so Back returns to the playlist. */
-function PlaylistNavigation({ place: { previous, next, name, url, number, count } }: { place: PlaylistPlace }) {
-  return (
-    <nav class="playlist-nav" aria-label="Playlist">
-      {previous ? (
-        <a class="button" href={previous} rel="prev" data-replace>
-          ‹ Previous
-        </a>
-      ) : (
-        <span />
-      )}
-      <a href={url}>
-        {name} · {number} of {count}
-      </a>
-      {next ? (
-        <a class="button" href={next} rel="next" data-replace>
-          Next ›
-        </a>
-      ) : (
-        <span />
-      )}
-    </nav>
-  );
-}
-
-/**
- * What pinching the tab does (`useTabGestures`): `onSize` with the new text size in px, keeping the music under the
- * fingers where it is, or while `onTvStep` is set, `onTvStep` with 1 or -1 for each step the TV's text grows or shrinks.
- */
-function usePinchedText(article: RefObject<HTMLElement | null>, fontSize: number, onSize: (size: number) => void, onTvStep: ((step: number) => void) | null) {
-  const start = useRef({ size: fontSize, tvSteps: 0 });
-  /** The block of the tab between the fingers, how far down it they are (0 to 1), and where that is on the screen */
-  const anchor = useRef<{ block: Element; part: number; y: number } | null>(null);
-  useLayoutEffect(() => {
-    if (!anchor.current?.block.isConnected) return;
-    const { block, part, y } = anchor.current;
-    const rect = block.getBoundingClientRect();
-    window.scrollBy({ top: rect.top + part * rect.height - y, behavior: 'instant' });
-  }, [fontSize]);
-  return {
-    onPinchStart: (target: Element, y: number) => {
-      start.current = { size: fontSize, tvSteps: 0 };
-      const blocks = [...(article.current?.querySelectorAll('.tab-content > .block') ?? [])];
-      const block = target.closest('.block') ?? blocks.find((b) => b.getBoundingClientRect().bottom > y);
-      const rect = block?.getBoundingClientRect();
-      anchor.current = block && rect?.height ? { block, part: (y - rect.top) / rect.height, y } : null;
-    },
-    onPinch: (ratio: number) => {
-      if (onTvStep) {
-        const steps = Math.round(Math.log(ratio) / Math.log(TV_ZOOM_STEP));
-        const step = Math.sign(steps - start.current.tvSteps);
-        start.current.tvSteps += step;
-        if (step) onTvStep(step);
-        return;
-      }
-      const size = pinchedSize(start.current.size, ratio, MIN_FONT, MAX_FONT);
-      if (size !== fontSize) onSize(size);
-    },
-    onPinchEnd: () => void (anchor.current = null),
-  };
-}
-
-/** Keyboard and Bluetooth page-turner control, following the page turner setting. */
-function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, article: RefObject<HTMLElement | null>, toggleAutoscroll: () => void) {
-  const toggleRef = useRef(toggleAutoscroll);
-  toggleRef.current = toggleAutoscroll;
-  /** Whether focus was last moved by a click or tap, which leaves it on a control nobody means to use with the keyboard */
-  const focusByPointer = useRef(false);
-  useEffect(() => {
-    const onPointer = () => void (focusByPointer.current = true);
-    const onTab = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') focusByPointer.current = false;
-    };
-    window.addEventListener('pointerdown', onPointer, true);
-    window.addEventListener('keydown', onTab, true);
-    return () => {
-      window.removeEventListener('pointerdown', onPointer, true);
-      window.removeEventListener('keydown', onTab, true);
-    };
-  }, []);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest(`${TYPING_SELECTOR}, dialog`)) return;
-      // the arrows, Space and Enter are a control's own when it was reached with the keyboard (or a screen reader)
-      if (!focusByPointer.current && target?.closest('button, a, input')) return;
-      // a line of lyrics with its chords above it
-      const lineHeight = fontSize * TAB_LINE_HEIGHT * 2;
-      // the bars and pinned chords cover part of the screen, so a page is what shows between them
-      const covering = [...(article.current?.querySelectorAll<HTMLElement>('[data-covers]') ?? [])];
-      const readable = window.innerHeight - covering.reduce((sum, bar) => sum + bar.offsetHeight, 0);
-      const action = pageTurnerAction(event.key, event.repeat, mode, readable, lineHeight);
-      if (!action) return;
-      event.preventDefault();
-      if (action.kind === 'toggleAutoscroll') toggleRef.current();
-      else if (action.by) window.scrollBy({ top: action.by, behavior: 'smooth' });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mode, fontSize]);
-}
-
 /** The viewport's size in CSS px, updated when it changes (resizing, rotating). */
 function useViewport(): { width: number; height: number } {
   const read = () => ({ width: window.innerWidth, height: window.innerHeight });
@@ -1370,86 +984,4 @@ function useHeight(element: { current: HTMLElement | null }, layout: unknown): n
     observer.observe(el);
     return () => observer.disconnect();
   }, [layout]);  return height;
-}
-
-interface TabShortcutActions {
-  textBigger: () => void;
-  textSmaller: () => void;
-  textReset: () => void;
-  transposeUp: () => void;
-  transposeDown: () => void;
-  toggleAutoscroll: () => void;
-  autoscrollFaster: () => void;
-  autoscrollSlower: () => void;
-  /** Where the next and previous songs of the playlist are, or null where the shortcut does nothing */
-  nextSong: string | null;
-  previousSong: string | null;
-}
-
-/** The tab page's keyboard shortcuts (see `tabShortcut`), except while typing or in a dialog. */
-function useTabShortcuts(actions: TabShortcutActions) {
-  const actionsRef = useRef(actions);
-  actionsRef.current = actions;
-  useEffect(() => {
-    const apple = isApplePlatform(navigator.platform);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest(`${TYPING_SELECTOR}, dialog`)) return;
-      const shortcut = tabShortcut(event, apple);
-      if (!shortcut) return;
-      const a = actionsRef.current;
-      if (shortcut === 'nextSong' || shortcut === 'previousSong') {
-        const url = shortcut === 'nextSong' ? a.nextSong : a.previousSong;
-        if (!url) return; // left to the browser (⌘← is Back in some)
-        event.preventDefault();
-        replacePage(url, shortcut === 'nextSong' ? 'next' : 'previous');
-        return;
-      }
-      event.preventDefault();
-      // a held Ctrl+Enter repeats; toggling on every repeat would flicker autoscroll on and off
-      if (shortcut === 'toggleAutoscroll' && event.repeat) return;
-      a[shortcut]();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-}
-
-/** Scrolls the window at `speed` (CSS px per second) while `active`, waiting at the end of the page as the app does; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
-function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>) {
-  const speedRef = useRef(speed);
-  speedRef.current = speed;
-  useEffect(() => {
-    const content = article.current?.querySelector<HTMLElement>('.tab-content');
-    if (!active || !content) return;
-    let frame = 0;
-    let last = performance.now();
-    let carry = 0;
-    // a layer of its own, so moving it doesn't redraw the text every frame
-    content.style.willChange = 'transform';
-
-    const step = (now: number) => {
-      frame = requestAnimationFrame(step);
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1) {
-        // the offset would keep nudging a tab that can't scroll further
-        last = now;
-        carry = 0;
-        content.style.transform = '';
-        return;
-      }
-      const move = autoscrollStep(carry, Math.min(MAX_FRAME_MS, now - last), speedRef.current, window.devicePixelRatio);
-      last = now;
-      carry = move.carry;
-      if (move.scroll > 0) window.scrollBy(0, move.scroll);
-      content.style.transform = `translateY(${-move.offset}px)`;
-    };
-    frame = requestAnimationFrame(step);
-
-    return () => {
-      cancelAnimationFrame(frame);
-      content.style.transform = '';
-      content.style.willChange = '';
-    };
-  }, [active]);
 }

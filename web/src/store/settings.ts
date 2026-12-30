@@ -66,6 +66,9 @@ export interface Preferences {
 export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, autoscrollSpeed: DEFAULT_AUTOSCROLL_SPEED };
 /** The tab text size on phones; tablets show it bigger unless the tab has its own size (`defaultFontSize`). */
 export const DEFAULT_FONT_SIZE = 15;
+/** The smallest and largest text size a tab can be given, in px */
+export const MIN_FONT_SIZE = 10;
+export const MAX_FONT_SIZE = 28;
 const DEFAULT_PREFERENCES: Preferences = {
   useFlats: false,
   chordNotation: 'english',

@@ -8,6 +8,8 @@ import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, t
 const TV_HEIGHT_DP = 540;
 /** The text size a tab starts at on the TV, in sp: the app's default on a screen narrower than a tablet's 600 dp */
 export const DEFAULT_TV_FONT_SIZE_SP = 16;
+/** How much bigger or smaller each A+ or A− makes the TV's text while casting, as the app's remote does */
+export const TV_ZOOM_STEP = 1.1;
 /** The smallest text size Zoom goes to, in sp, as in the app */
 export const MIN_FONT_SIZE_SP = 6;
 /** The largest text size Zoom goes to, in sp, as in the app */
