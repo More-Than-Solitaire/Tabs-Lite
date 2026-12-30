@@ -15,6 +15,8 @@ public final class FakeTabViewModel: TabViewModeling {
     private var chordDetails: ChordDetailsUiState?
     private var userMessage: UserMessage?
     private var signInPrompt: String?
+    /// Whether autoscroll was paused by the popup asking to sign in, so it carries on when that closes
+    private var autoscrollsAfterSignIn = false
     private var fontSize: Double
     /// The size at which the whole song fits on the page, once the screen has worked it out
     private var fittedFontSize: Double?
@@ -365,6 +367,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onScreenShown() { store.tabScreens.insert(ObjectIdentifier(self)) }
     public func onScreenHidden() {
         store.tabScreens.remove(ObjectIdentifier(self))
+        autoscrollsAfterSignIn = false
         autoscroll.paused = true
     }
 
@@ -380,7 +383,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onAutoscrollModeChange(mode: AutoscrollMode) {
         if mode == .followChords && autoscroll.followChordsNeedsSignIn {
             store.onSignedIn = { [store] in store.settings.autoscrollMode = mode }
-            signInPrompt = "smart_scroll_sign_in_prompt"
+            askToSignIn("smart_scroll_sign_in_prompt")
             return
         }
         store.settings.autoscrollMode = mode
@@ -477,10 +480,21 @@ public final class FakeTabViewModel: TabViewModeling {
         let rate = { [store] in store.ratings[tab.tabId] = min(max(stars, 1), 5) }
         if store.isSignedIn { return rate() }
         store.onSignedIn = rate
-        signInPrompt = "sign_in_prompt_rate"
+        askToSignIn("sign_in_prompt_rate")
     }
 
-    public func onSignInPromptClosed() { signInPrompt = nil }
+    /// Shows the popup asking to sign in with the string `prompt`; autoscroll waits meanwhile
+    private func askToSignIn(_ prompt: String) {
+        if !autoscroll.paused { autoscrollsAfterSignIn = true }
+        autoscroll.paused = true
+        signInPrompt = prompt
+    }
+
+    public func onSignInPromptClosed() {
+        signInPrompt = nil
+        if autoscrollsAfterSignIn { autoscroll.paused = false }
+        autoscrollsAfterSignIn = false
+    }
 
     public func onSaveNote(text: String) {
         guard let tab else { return }

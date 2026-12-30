@@ -1028,14 +1028,17 @@ final class ProGatingTests: XCTestCase {
         store.signedInEmail = nil
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
         XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
+        tab.onAutoscrollButtonClick()
         tab.onAutoscrollModeChange(mode: .followChords)
         XCTAssertEqual(tab.state.signInPrompt, "smart_scroll_sign_in_prompt")
+        XCTAssertTrue(tab.state.autoscroll.paused)
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
         let prompt = FakeSignInPromptViewModel(store: store)
         prompt.onDismiss()
         tab.onSignInPromptClosed()
         XCTAssertNil(tab.state.signInPrompt)
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+        XCTAssertFalse(tab.state.autoscroll.paused)
 
         tab.onAutoscrollModeChange(mode: .followChords)
         prompt.signInWithGoogle()
