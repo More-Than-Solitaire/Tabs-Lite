@@ -1,7 +1,11 @@
 package com.gbros.tabslite
 
-import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.history.Play
 import com.gbros.tabslite.data.tab.DraftSummary
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TagColor
@@ -12,6 +16,7 @@ import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.create.TabLoad
 import com.gbros.tabslite.ui.drafts.DraftsUiState
+import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
@@ -19,7 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
-/** The app the iOS app's `-fakes` opens the tab editor, the drafts and the list of tags in */
+/** The app the iOS app's `-fakes` opens its Kotlin screens in */
 class SampleAppTest {
     /** The tab online, with an ID of its own as the iOS app's sample tabs have */
     private val tab = Tab(tabId = "sample", songId = "song", songName = "Amazing Grace", artistName = "John Newton", artistId = "artist", type = "Chords", version = 1, status = "approved", content = "[tab]A{ch:G}mazing grace[/tab]")
@@ -29,9 +34,10 @@ class SampleAppTest {
 
     @Test
     fun draftsMadeFromTheirSummariesOpen() = runOnMainThread {
-        val app = SampleApp(onTabSaved = {}, onDraftsChanged = {}, onTagsChanged = { _, _ -> })
+        val app = SampleApp()
         fun draft(editor: String, songId: String?, firstLine: String) = DraftSummary(editor, songId, if (songId == null) "" else tab.songName, if (songId == null) "" else tab.artistName, firstLine, editedAt = 1)
-        app.update(listOf(tab), listOf(draft("new", null, "Woke up"), draft("version:sample", "song", ""), draft("fix:sample", "song", "Amazing grace")), signedInUid = "you", FontStyle.Modern)
+        app.update(listOf(tab), listOf(draft("new", null, "Woke up"), draft("version:sample", "song", ""), draft("fix:sample", "song", "Amazing grace")))
+        app.updateAccount("you")
 
         val new = app.viewModels.createTab(null, null, null, null, false, null, draft = "new").await { it.isSavedDraft }
         assertContains(new.content, "Woke up")
@@ -44,9 +50,10 @@ class SampleAppTest {
     @Test
     fun aDraftDeletedFromTheListIsPutBack() = runOnMainThread {
         var saved = emptyList<DraftSummary>()
-        val app = SampleApp(onTabSaved = {}, onDraftsChanged = { saved = it }, onTagsChanged = { _, _ -> })
+        val app = SampleApp(onDraftsChanged = { saved = it })
         val drafts = listOf(DraftSummary("new", null, "", "", "Woke up", editedAt = 2), DraftSummary("fix:sample", "song", tab.songName, tab.artistName, "Amazing grace", editedAt = 1))
-        app.update(listOf(tab), drafts, signedInUid = "you", FontStyle.Modern)
+        app.update(listOf(tab), drafts)
+        app.updateAccount("you")
         val list = app.viewModels.drafts()
         suspend fun await(condition: (DraftsUiState) -> Boolean) = withTimeout(15_000) { list.state.first(condition) }
 
@@ -62,7 +69,7 @@ class SampleAppTest {
     @Test
     fun tagsKeepTheirIdsAndTheirChangesAreToldOf() = runOnMainThread {
         var saved: Pair<List<Pair<Int, String>>, Map<Int, Set<String>>>? = null
-        val app = SampleApp(onTabSaved = {}, onDraftsChanged = {}, onTagsChanged = { tags, tabsByTag -> saved = tags.map { it.tagId to it.name } to tabsByTag })
+        val app = SampleApp(onTagsChanged = { tags, tabsByTag -> saved = tags.map { it.tagId to it.name } to tabsByTag })
         suspend fun awaitSaved(tags: List<Pair<Int, String>>, tabsByTag: Map<Int, Set<String>>) = withTimeout(15_000) { while (saved != tags to tabsByTag) delay(10) }
         val easy = SongTag(tagId = 4, name = "Easy", dateCreated = 0)
         val hard = SongTag(tagId = 7, name = "Hard", dateCreated = 0)
@@ -82,9 +89,10 @@ class SampleAppTest {
 
     @Test
     fun aDraftOfAnOlderTabCanBeReplacedWithTheTabAsItIs() = runOnMainThread {
-        val app = SampleApp(onTabSaved = {}, onDraftsChanged = {}, onTagsChanged = { _, _ -> })
+        val app = SampleApp()
         val draft = DraftSummary("fix:sample", "song", tab.songName, tab.artistName, "Amazing grace", editedAt = 1)
-        app.update(listOf(tab), listOf(draft), signedInUid = "you", FontStyle.Modern, tabsChangedSinceDrafts = true)
+        app.update(listOf(tab), listOf(draft), tabsChangedSinceDrafts = true)
+        app.updateAccount("you")
         val fix = app.viewModels.createTab("song", null, "sample", null, false, null, draft = "fix:sample")
         assertContains(fix.await { it.tabChangedSinceDraft }.content, "[Outro]")
         fix.loadLatestVersion()
@@ -93,11 +101,77 @@ class SampleAppTest {
 
     @Test
     fun aSongThatFailedToLoadIsTriedAgain() = runOnMainThread {
-        val app = SampleApp(onTabSaved = {}, onDraftsChanged = {}, onTagsChanged = { _, _ -> })
-        app.update(listOf(tab), emptyList(), signedInUid = "you", FontStyle.Modern, songLoadFails = true)
+        val app = SampleApp()
+        app.update(listOf(tab), emptyList(), songLoadFails = true)
+        app.updateAccount("you")
         val version = app.viewModels.createTab("song", "sample", null, null, false, null, null)
         version.await { it.songLoadFailed }
         version.retrySongDetails()
         assertEquals(tab.songName, version.await { !it.songLoadFailed && it.songName.isNotEmpty() }.songName)
+    }
+
+    /** Saves [autoscrollMode], [adminMode] and [keepPlayHistory], and the other settings as they are at first */
+    private fun SampleApp.updateSettings(autoscrollMode: AutoscrollMode = AutoscrollMode.Timed, adminMode: Boolean = false, keepPlayHistory: Boolean = true) = Settings().let {
+        updateSettings(it.fontStyle, it.appTheme, autoscrollMode, it.autoscrollButtonOpacity, it.immersiveMode, it.pageTurnerMode, it.chordNotation, adminMode, keepPlayHistory)
+    }
+
+    @Test
+    fun settingsAreTheOnesGivenAndTheirChangesAreToldOf() = runOnMainThread {
+        var saved = Settings()
+        val app = SampleApp(onSettingsChanged = { saved = it })
+        app.updateSettings(AutoscrollMode.FollowChords, adminMode = true)
+        app.updateAccount("you", hasPro = true, isAdmin = true)
+        val screen = app.viewModels.advancedSettings()
+        suspend fun await(condition: (AdvancedSettingsUiState) -> Boolean) = withTimeout(15_000) { screen.state.first(condition) }
+        assertEquals(AutoscrollMode.FollowChords, await { it.isPlus && it.adminMode }.autoscrollMode)
+
+        screen.setPageTurnerMode(PageTurnerMode.PageDown)
+        screen.setAutoscrollButtonOpacity(0.5f)
+        withTimeout(15_000) { while (saved.pageTurnerMode != PageTurnerMode.PageDown || saved.autoscrollButtonOpacity != 0.5f) delay(10) }
+        assertEquals(AutoscrollMode.FollowChords, saved.autoscrollMode)
+
+        app.updateAccount("you")
+        await { !it.isPlus && !it.showAdminMode && it.autoscrollButtonOpacity == Settings().autoscrollButtonOpacity }
+    }
+
+    @Test
+    fun theFreeEditionHasNoProSettings() = runOnMainThread {
+        val app = SampleApp(edition = Edition.FREE)
+        app.updateAccount("you", hasPro = true)
+        val state = withTimeout(15_000) { app.viewModels.advancedSettings().state.first { it.signedIn } }
+        assertEquals(false to false, state.showProSettings to state.isPlus)
+    }
+
+    @Test
+    fun clearingThePlayHistoryIsToldOf() = runOnMainThread {
+        var cleared = 0
+        val app = SampleApp(onPlayHistoryCleared = { cleared++ })
+        app.updatePlayHistory(listOf(Play(tabId = "sample", openedAt = 1, playedAt = 2)))
+        app.updatePlayHistory(listOf(Play(tabId = "other", openedAt = 3)))
+        val screen = app.viewModels.advancedSettings()
+        withTimeout(15_000) { screen.state.first { it.hasPlayHistory } }
+        assertEquals(0, cleared)
+        screen.clearPlayHistory()
+        withTimeout(15_000) { while (cleared == 0) delay(10) }
+    }
+
+    @Test
+    fun answersAreListedInTheirOrderWhileSignedIn() = runOnMainThread {
+        val app = SampleApp()
+        val declined = ReviewResponse("sample", "you", isFix = false, isApproved = false, reason = "Too short", songName = tab.songName)
+        val approved = ReviewResponse("other", "you", isFix = true, isApproved = true, songName = "Shenandoah")
+        app.update(listOf(tab), emptyList())
+        app.updateReviewResponses(listOf(declined, approved))
+        app.updateAccount("you")
+        val list = app.viewModels.reviewResponses()
+        suspend fun await(vararg tabIds: String) = withTimeout(15_000) { list.state.first { state -> !state.isLoading && state.responses.map { it.tabId } == tabIds.toList() } }
+        assertEquals("Too short", await("sample", "other").responses.first().reason)
+
+        app.updateReviewResponses(listOf(approved))
+        await("other")
+        app.updateAccount(null)
+        await()
+        app.updateAccount("you")
+        await("other")
     }
 }

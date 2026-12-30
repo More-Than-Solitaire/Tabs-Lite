@@ -136,61 +136,6 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
     }
 }
 
-/// `ui.review.ReviewResponsesViewModel` on the fake store
-@Observable
-public final class FakeReviewResponsesViewModel: ReviewResponsesViewModeling {
-    private let store: FakeStore
-    public init(store: FakeStore = .shared) { self.store = store }
-
-    public var state: ReviewResponsesUiState { ReviewResponsesUiState(responses: store.reviewResponses) }
-}
-
-/// `ui.settings.AdvancedSettingsViewModel` on the fake store
-@Observable
-public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
-    private let store: FakeStore
-    private var asksToSignIn = false
-    public init(store: FakeStore = .shared) { self.store = store }
-
-    public var state: AdvancedSettingsUiState {
-        var state = AdvancedSettingsUiState()
-        state.appTheme = store.settings.appTheme
-        state.autoscrollMode = store.settings.autoscrollMode
-        state.autoscrollButtonOpacity = store.settings.autoscrollButtonOpacity
-        state.immersiveMode = store.settings.immersiveMode(isPlus: store.hasPro)
-        state.pageTurnerMode = store.settings.pageTurnerMode
-        state.isPlus = store.hasPro
-        state.signedIn = store.isSignedIn
-        state.proAvailable = store.proAvailable
-        state.chordNotation = store.settings.chordNotation
-        state.showAdminMode = store.hasAdminRole
-        state.adminMode = store.hasAdminRole && store.settings.adminMode
-        state.keepPlayHistory = store.settings.keepPlayHistory
-        state.hasPlayHistory = !store.visits.isEmpty
-        state.asksToSignIn = asksToSignIn
-        state.fillDerivedValues()
-        return state
-    }
-
-    public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
-    public func setAutoscrollMode(mode: AutoscrollMode) {
-        if store.isSignedIn {
-            store.settings.autoscrollMode = mode
-        } else if mode == .followChords {
-            store.onSignedIn = { [store] in store.settings.autoscrollMode = mode }
-            asksToSignIn = true
-        }
-    }
-    public func onSignInPromptClosed() { asksToSignIn = false }
-    public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
-    public func setImmersiveMode(mode: ImmersiveMode) { if store.hasPro || !mode.needsPro { store.settings.immersiveMode = mode } }
-    public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro || !mode.needsPro { store.settings.pageTurnerMode = mode } }
-    public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
-    public func setAdminMode(on: Bool) { if store.hasAdminRole { store.settings.adminMode = on } }
-    public func setKeepPlayHistory(on: Bool) { store.settings.keepPlayHistory = on }
-    public func clearPlayHistory() { store.visits = [] }
-}
-
 @Observable
 public final class FakeSignInPromptViewModel: SignInPromptViewModeling {
     private let store: FakeStore
@@ -366,8 +311,8 @@ open class FakeViewModelFactory: ViewModelFactory {
     }
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }
     public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
-    public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
-    public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
+    open func advancedSettings() -> any AdvancedSettingsViewModeling { preconditionFailure("The advanced settings aren't faked in Swift") }
+    open func reviewResponses() -> any ReviewResponsesViewModeling { preconditionFailure("The moderators' answers aren't faked in Swift") }
     open func drafts() -> any DraftsViewModeling { preconditionFailure("The drafts aren't faked in Swift") }
     open func manageTags() -> any ManageTagsViewModeling { preconditionFailure("The list of tags isn't faked in Swift") }
     public func signInPrompt() -> any SignInPromptViewModeling { FakeSignInPromptViewModel(store: store) }

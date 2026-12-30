@@ -449,6 +449,8 @@ enum AppleNonce {
     NavigationStack { AccountScreen(viewModel: FakeAccountViewModel()) }
 }
 
+#if DEBUG
 #Preview("Advanced settings") {
-    NavigationStack { AdvancedSettingsScreen(viewModel: FakeAdvancedSettingsViewModel()) }.environment(Router())
+    NavigationStack { AdvancedSettingsScreen(viewModel: SampleViewModelFactory.shared.advancedSettings()) }.environment(Router())
 }
+#endif

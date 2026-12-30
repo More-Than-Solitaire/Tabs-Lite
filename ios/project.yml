@@ -173,6 +173,7 @@ targetTemplates:
       - path: TabsLite/Bindings/AccountAdapters.swift
       - path: TabsLite/Bindings/Adapters.swift
       - path: TabsLite/Bindings/Conversions.swift
+      - path: TabsLite/Bindings/SampleViewModelFactory.swift
       - path: TabsLite/Bindings/SharedRules.swift
       - path: TabsLite/Bindings/SharingAdapters.swift
       - path: TabsLite/Bindings/ToolAdapters.swift

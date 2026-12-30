@@ -133,7 +133,11 @@ enum TVScreens {
         FakeStore.shared.isPlus = arguments.contains("-pro")
         if arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
         FakeStore.shared.tabs[wideTab.tabId] = wideTab
+        #if DEBUG
+        return SampleViewModelFactory.shared
+        #else
         return FakeViewModelFactory()
+        #endif
     }()
     /// A staff 240 characters wide, which only fits the screen if it's shrunk
     private static let wideTab = SharedStubs.Tab(

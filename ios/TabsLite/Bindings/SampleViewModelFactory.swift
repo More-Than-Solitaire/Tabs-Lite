@@ -6,15 +6,16 @@ import Observation
 import Shared
 import SharedStubs
 
-/// Makes the Kotlin ViewModels of the tab editor, the drafts and the list of tags on what's in a `FakeStore`, and puts what they
-/// save there, for the other screens, whose ViewModels are still faked in Swift
+/// Makes the Kotlin ViewModels of the tab editor, the lists of drafts, tags and moderators' answers, and the advanced settings on
+/// what's in a `FakeStore`, and puts what they save there, for the other screens, whose ViewModels are still faked in Swift
 final class SampleViewModelFactory: FakeViewModelFactory {
     static let shared = SampleViewModelFactory(store: .shared)
 
-    /// Whether signing in and out is passed on to Kotlin yet
-    private var followsSignIn = false
+    /// Whether changes to the account are passed on to Kotlin yet
+    private var followsAccount = false
     /// Kotlin's app, made when the first of its screens opens
     private lazy var app = CreateSampleAppKt.createSampleApp(
+        edition: store.proAvailable ? .full : .free,
         onTabSaved: { [store] tab in store.tabs[tab.tabId] = SharedStubs.Tab(tab) },
         onDraftsChanged: { [store] drafts in
             let saved = drafts.map { SharedStubs.DraftSummary($0) }
@@ -25,17 +26,36 @@ final class SampleViewModelFactory: FakeViewModelFactory {
             let tagged = Dictionary(uniqueKeysWithValues: tabsByTag.map { (Int($0.key.intValue), $0.value) })
             if saved != store.tags { store.tags = saved }
             if tagged != store.taggedTabs { store.taggedTabs = tagged }
+        },
+        onSettingsChanged: { [store] settings in
+            let saved = store.settings.with(settings)
+            if saved != store.settings { store.settings = saved }
+        },
+        onPlayHistoryCleared: { [store] in
+            if !store.visits.isEmpty { store.visits = [] }
         }
     )
 
     init(store: FakeStore) {
+        #if os(iOS)
         super.init(store: store, services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()))
+        #else
+        super.init(store: store)
+        #endif
     }
 
+    #if os(iOS)
     /// Without `importFile`, which nothing opens on the fakes
     override func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
         editor(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery, draft: draft)
     }
+
+    /// The tab editor's ViewModel, as `IosViewModels.createTab` makes it
+    func editor(songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, draft: String? = nil) -> any CreateTabViewModeling {
+        updateApp()
+        return CreateTabAdapter(app.viewModels.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: nil, editOwn: editOwn, songQuery: songQuery, draft: draft))
+    }
+    #endif
 
     override func drafts() -> any DraftsViewModeling {
         updateApp()
@@ -47,10 +67,14 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         return ManageTagsAdapter(app.viewModels.manageTags())
     }
 
-    /// The tab editor's ViewModel, as `IosViewModels.createTab` makes it
-    func editor(songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, draft: String? = nil) -> any CreateTabViewModeling {
+    override func advancedSettings() -> any AdvancedSettingsViewModeling {
         updateApp()
-        return CreateTabAdapter(app.viewModels.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: nil, editOwn: editOwn, songQuery: songQuery, draft: draft))
+        return AdvancedSettingsAdapter(app.viewModels.advancedSettings())
+    }
+
+    override func reviewResponses() -> any ReviewResponsesViewModeling {
+        updateApp()
+        return ReviewResponsesAdapter(app.viewModels.reviewResponses())
     }
 
     /// Gives Kotlin what's in the store, before each of its ViewModels is made
@@ -58,8 +82,6 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         app.update(
             tabs: store.tabs.values.map(\.kotlin),
             drafts: store.drafts.map(\.kotlin),
-            signedInUid: store.uid,
-            fontStyle: store.settings.fontStyle.sameCase(in: Shared.FontStyle.self),
             tabsChangedSinceDrafts: store.tabsChangedSinceDrafts,
             songLoadFails: store.songLoadFails
         )
@@ -67,19 +89,74 @@ final class SampleViewModelFactory: FakeViewModelFactory {
             tags: store.tags.map(\.kotlin),
             tabsByTag: Dictionary(uniqueKeysWithValues: store.taggedTabs.map { (KotlinInt(int: Int32($0.key)), $0.value) })
         )
-        if !followsSignIn {
-            followsSignIn = true
-            followSignIn()
+        let settings = store.settings
+        app.updateSettings(
+            fontStyle: settings.fontStyle.sameCase(in: Shared.FontStyle.self),
+            appTheme: settings.appTheme.sameCase(in: Shared.ThemeSelection.self),
+            autoscrollMode: settings.autoscrollMode.sameCase(in: Shared.AutoscrollMode.self),
+            autoscrollButtonOpacity: Float(settings.autoscrollButtonOpacity),
+            immersiveMode: settings.immersiveMode.sameCase(in: Shared.ImmersiveMode.self),
+            pageTurnerMode: settings.pageTurnerMode.sameCase(in: Shared.PageTurnerMode.self),
+            chordNotation: settings.chordNotation.sameCase(in: Shared.ChordNotation.self),
+            adminMode: settings.adminMode,
+            keepPlayHistory: settings.keepPlayHistory
+        )
+        app.updatePlayHistory(plays: store.visits.map(\.kotlin))
+        if followsAccount {
+            updateAccount()
+        } else {
+            followsAccount = true
+            followAccount()
         }
     }
 
-    /// Tells Kotlin who is signed in, now and whenever it changes: an open editor asks to sign in
-    private func followSignIn() {
-        let uid = withObservationTracking { store.uid } onChange: { [weak self] in
+    /// Tells Kotlin about the account, now and whenever it changes: an open editor asks to sign in, and a screen still faked in
+    /// Swift can take an answer out of an open list
+    private func followAccount() {
+        withObservationTracking { updateAccount() } onChange: { [weak self] in
             // it's called just before the change
-            DispatchQueue.main.async { self?.followSignIn() }
+            DispatchQueue.main.async { self?.followAccount() }
         }
-        app.signIn(uid: uid)
+    }
+
+    /// Tells Kotlin who is signed in, what the account has, and what moderators answered it
+    private func updateAccount() {
+        app.updateReviewResponses(responses: store.reviewResponses.map(\.kotlin))
+        app.updateAccount(uid: store.uid, hasPro: store.isPlus, isAdmin: store.hasAdminRole)
+    }
+}
+
+private extension FakeSettings {
+    /// These settings with those that Kotlin's screens can change as they are in `settings`
+    func with(_ settings: Shared.Settings) -> FakeSettings {
+        var changed = self
+        changed.appTheme = settings.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
+        changed.autoscrollMode = settings.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
+        // Kotlin's has fewer digits, so an opacity that wasn't changed would come back as another number
+        if Float(autoscrollButtonOpacity) != settings.autoscrollButtonOpacity { changed.autoscrollButtonOpacity = Double(settings.autoscrollButtonOpacity) }
+        changed.immersiveMode = settings.immersiveMode.sameCase(in: SharedStubs.ImmersiveMode.self)
+        changed.pageTurnerMode = settings.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
+        changed.chordNotation = settings.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
+        changed.adminMode = settings.adminMode
+        changed.keepPlayHistory = settings.keepPlayHistory
+        return changed
+    }
+}
+
+private extension FakeVisit {
+    /// This visit in the play history
+    var kotlin: Shared.Play {
+        Shared.Play(id: 0, tabId: tabId, openedAt: Int64(openedAt.timeIntervalSince1970 * 1000), playedAt: playedAt.map { KotlinLong(longLong: Int64($0.timeIntervalSince1970 * 1000)) })
+    }
+}
+
+private extension SharedStubs.ReviewResponse {
+    /// This answer, to the sample account; Kotlin's `SampleApp` dates it
+    var kotlin: Shared.ReviewResponse {
+        Shared.ReviewResponse(
+            tabId: tabId, accountUid: SampleData.youUid, isFix: outcome == .fixApproved || outcome == .fixDeclined, isApproved: outcome.isApproved,
+            isEscalated: false, reason: reason, reviewedAt: 0, isRead: isRead, songName: songName, artistName: artistName, fix: nil
+        )
     }
 }
 
