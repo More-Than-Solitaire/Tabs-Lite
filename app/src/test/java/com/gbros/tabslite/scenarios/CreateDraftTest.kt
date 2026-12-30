@@ -33,6 +33,7 @@ import com.gbros.tabslite.ui.create.TabLoad
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.Message
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -562,6 +563,64 @@ class CreateDraftTest {
         assertFalse(SubmitProblem.NoSong in restored.state.shown().problems)
     }
 
+    /** Checks that the draft in [savedState] is [expected], whatever order its fields are in */
+    private fun assertStored(expected: String, savedState: SavedStateHandle) =
+        assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(requireNotNull(savedState["create_tab_draft"])))
+
+    @Test
+    fun everyFieldOfADraftIsKept() = app.scenario {
+        val saved = """{"editing":{"content":"Today","versionDescription":"Easier","summary":"Changed","type":"Tabs","kind":"BanjoTabs","instrumentId":"banjo",""" +
+            """"difficulty":"novice","tuning":"BanjoDropC","capo":3,"songId":"12","newSongGenre":"Folk","newSongName":"First Song","newSongArtist":"Brand New Band"},""" +
+            """"baseline":{"versionDescription":"Hard","summary":"Nothing","type":"Bass","kind":"BassTabs","instrumentId":"bass",""" +
+            """"difficulty":"advanced","tuning":"BassDropD","capo":1,"songId":"34","newSongGenre":"Blues","newSongName":"Old Song","newSongArtist":"Old Band"},""" +
+            """"baselineContent":"Yesterday","original":{"content":"","versionDescription":"As it was","difficulty":"intermediate","tuning":"DropC","capo":5},"originalContent":"Tomorrow",""" +
+            """"songName":"First Song","artistName":"Brand New Band","newSongArtistId":"56","keepPrivate":false,"hasPendingFix":true,"replacesEarlierFix":true,""" +
+            """"declinedReason":"Wrong key","isOwnTabPrivate":true,"wasPublished":true,"submitted":true,"createdTabId":"78","isSavedDraft":true,""" +
+            """"unansweredTab":{"id":"90","songId":"12","isPrivate":true},"savedDraftEditor":"an editor","partlySent":true,"asSaved":true}"""
+        // the unknown field is only gone once the draft was written again
+        val savedState = SavedStateHandle(
+            mapOf(
+                "create_tab_draft" to saved.replaceFirst("{", """{"unknown":1,"""),
+                "create_tab_unanswered" to """{"id":"90","songId":"12","isPrivate":true}""",
+            )
+        )
+        val shown = newCreateTab(savedState = savedState).state.shown()
+
+        assertEquals("First Song" to "Brand New Band", shown.songName to shown.artistName)
+        assertFalse(shown.keepPrivate)
+        assertTrue(shown.hasPendingFix)
+        assertTrue(shown.replacesEarlierFix)
+        assertEquals("Wrong key", shown.declinedReason)
+        assertTrue(shown.isOwnTabPrivate)
+        assertTrue(shown.wasPublished)
+        assertEquals("78", shown.createdTabId)
+        assertFalse(shown.canChangeSong)
+        assertEquals(LoadingState.Success, shown.submissionStatus)
+        assertStored(saved, savedState)
+    }
+
+    @Test
+    fun aDraftFromBeforeTheNewerFieldsStillOpens() = app.scenario {
+        // only what every version has written, with nothing left out for being the default
+        fun draft(instrument: String) = """{"editing":{"content":"Today"$instrument},"baseline":{${instrument.removePrefix(",")}},"baselineContent":"","original":null,"originalContent":null,""" +
+            """"songName":"Wonderwall","artistName":"Oasis","newSongArtistId":null,"keepPrivate":true,"hasPendingFix":false,"submitted":false,"createdTabId":null}"""
+        val savedState = SavedStateHandle(mapOf("create_tab_draft" to draft(instrument = "")))
+        val shown = newCreateTab(savedState = savedState).state.shown()
+
+        assertEquals("Today", shown.content)
+        assertEquals("Wonderwall" to "Oasis", shown.songName to shown.artistName)
+        assertTrue(shown.keepPrivate)
+        assertFalse(shown.hasPendingFix)
+        assertFalse(shown.replacesEarlierFix)
+        assertEquals(null, shown.declinedReason)
+        assertFalse(shown.isOwnTabPrivate)
+        assertFalse(shown.wasPublished)
+        assertEquals(null, shown.createdTabId)
+        assertTrue(shown.canChangeSong)
+        assertFalse(shown.isSavedDraft)
+        assertStored(draft(instrument = ""","instrumentId":"guitar""""), savedState)
+    }
+
     @Test
     fun aNewVersionsDraftKeepsItsFormat() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
@@ -587,7 +646,7 @@ class CreateDraftTest {
         assertFalse(shown.keepPrivate)
         assertTrue(shown.hasUnsavedChanges)
         // written again as it was read
-        assertEquals(saved, savedState.get<String>("create_tab_draft"))
+        assertStored(saved, savedState)
     }
 
     @Test
@@ -600,7 +659,7 @@ class CreateDraftTest {
         assertEquals("First Song" to "Brand New Band", shown.songName to shown.artistName)
         assertTrue(shown.songIsNew)
         assertEquals("guitar", shown.instrumentId)
-        assertEquals(saved, savedState.get<String>("create_tab_draft"))
+        assertStored(saved, savedState)
     }
 
     @Test
@@ -618,7 +677,7 @@ class CreateDraftTest {
         assertEquals(4, shown.capo)
         assertTrue(shown.canSubmit)
         assertFalse(shown.tabChangedSinceDraft)
-        assertEquals(saved, savedState.get<String>("create_tab_draft"))
+        assertStored(saved, savedState)
     }
 
     @Test

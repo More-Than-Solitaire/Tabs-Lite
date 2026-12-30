@@ -96,11 +96,11 @@ final class CreateTabUiStateTests: XCTestCase {
     }
 }
 
-/// The tab editor `-fakes` opens: the Kotlin ViewModel, on what's in the Swift fakes' store
+/// The Kotlin ViewModels `-fakes` opens, on what's in the Swift fakes' store
 @MainActor
-final class SampleEditorTests: XCTestCase {
+final class SampleViewModelFactoryTests: XCTestCase {
     private let store = FakeStore()
-    private lazy var editor = SampleEditor(store: store)
+    private lazy var factory = SampleViewModelFactory(store: store)
 
     /// Waits until `condition` holds, as the ViewModel loads and saves in the background
     private func waitUntil(_ what: String, _ condition: () -> Bool) async throws {
@@ -109,7 +109,7 @@ final class SampleEditorTests: XCTestCase {
     }
 
     func testANewVersionIsSavedInTheStore() async throws {
-        let version = editor.open(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        let version = factory.editor(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
         try await waitUntil("loaded the tab") { version.state.tabLoad == .done && version.state.content.contains("sweet the") }
         XCTAssertEqual(version.state.mode, .newVersion)
         try await waitUntil("signed in") { version.state.isSignedIn }
@@ -130,9 +130,9 @@ final class SampleEditorTests: XCTestCase {
 
     func testDraftsAreTheStores() async throws {
         store.addDrafts()
-        let new = editor.open(songId: nil)
+        let new = factory.editor(songId: nil)
         try await waitUntil("offered the drafts") { new.state.draftsToOffer == 3 }
-        let draft = editor.open(songId: nil, draft: "new")
+        let draft = factory.editor(songId: nil, draft: "new")
         try await waitUntil("opened the draft") { draft.state.isSavedDraft }
         XCTAssertTrue(draft.state.content.contains("Woke up this morning"))
         draft.discardDraft()
@@ -140,8 +140,18 @@ final class SampleEditorTests: XCTestCase {
         XCTAssertFalse(store.drafts.contains { $0.editor == "new" })
     }
 
+    func testADraftDeletedFromTheListIsPutBack() async throws {
+        store.addDrafts()
+        let list = factory.drafts()
+        try await waitUntil("listed the drafts") { list.state.drafts.map(\.kind) == [.newTab, .newVersion, .fix] }
+        list.delete(editor: "new")
+        try await waitUntil("deleted the draft") { store.drafts.count == 2 && list.state.userMessage?.action == .undoDelete }
+        list.onUserMessageAction(action: .undoDelete)
+        try await waitUntil("put the draft back") { store.drafts.first?.editor == "new" && list.state.drafts.count == 3 }
+    }
+
     func testSigningOutReachesAnOpenEditor() async throws {
-        let new = editor.open(songId: nil)
+        let new = factory.editor(songId: nil)
         try await waitUntil("signed in") { new.state.isSignedIn }
         store.signedInEmail = nil
         try await waitUntil("signed out") { !new.state.isSignedIn }
@@ -150,7 +160,7 @@ final class SampleEditorTests: XCTestCase {
     func testTheLatestVersionReplacesADraftOfAChangedTab() async throws {
         store.addDrafts()
         store.tabsChangedSinceDrafts = true
-        let edit = editor.open(songId: "song-amazing-grace", editTabId: "sample-amazing-grace", draft: "fix:sample-amazing-grace")
+        let edit = factory.editor(songId: "song-amazing-grace", editTabId: "sample-amazing-grace", draft: "fix:sample-amazing-grace")
         try await waitUntil("said the tab changed") { edit.state.tabChangedSinceDraft }
         XCTAssertFalse(edit.state.problems.contains(.nothingChanged))
         let revision = edit.state.detailsRevision
@@ -162,7 +172,7 @@ final class SampleEditorTests: XCTestCase {
 
     func testSongDetailsThatFailedToLoadAreTriedAgain() async throws {
         store.songLoadFails = true
-        let version = editor.open(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        let version = factory.editor(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
         try await waitUntil("failed to load the song") { version.state.songLoadFailed && version.state.problems.contains(.songNotLoaded) }
         version.retrySongDetails()
         try await waitUntil("loaded the song") { version.state.songName == "Amazing Grace" }

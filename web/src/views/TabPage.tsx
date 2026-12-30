@@ -3,7 +3,7 @@ import { fullTypeOf } from '../model/versions';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
-import { cacheTab, fetchTab, fetchTabs, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { cacheTab, fetchTab, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { publishOwnTab, setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
@@ -78,6 +78,7 @@ import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
 import { useTabGestures } from './components/useTabGestures';
+import { useTabsById, type KnownTabs } from './components/useTabsById';
 import { useWakeLock } from './components/useWakeLock';
 import { VersionPicker } from './components/VersionPicker';
 
@@ -1217,23 +1218,15 @@ function TabRating({ summary, mine: { ready, signedIn, stars, error, rate } }: {
   );
 }
 
+/** What's known of the favorites when their names couldn't be loaded */
+const NO_TABS: KnownTabs = new Map();
+
 /** The order `playlist` is played in (`displayOrder`), or null until the names Favorites are sorted by are loaded. */
 function usePlaylistOrder(playlist: Playlist | undefined, sortBy: SortBy): number[] | null {
   const byName = playlist?.id === FAVORITES_ID && sortBy !== 'dateAdded';
-  const ids = byName ? playlist.entries.map((e) => e.tabId).join(',') : '';
-  const [tabs, setTabs] = useState<Map<string, Tab> | null>(null);
-  useEffect(() => {
-    if (!ids) return;
-    let cancelled = false;
-    const show = (result: Map<string, Tab>) => void (!cancelled && setTabs(result));
-    fetchTabs(ids.split(','), show).then(show, (e: unknown) => {
-      console.warn("Couldn't load the names of your favorites", e);
-      if (!cancelled) setTabs((known) => known ?? new Map());
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [ids]);
+  const loaded = useTabsById(byName ? playlist.entries.map((e) => e.tabId) : [], 'tab.playlist_order', useState<KnownTabs>(null));
+  // without the names the playlist can still be played, in some order
+  const tabs = loaded.tabs ?? (loaded.failed ? NO_TABS : null);
   return useMemo(() => (playlist && (!byName || tabs) ? displayOrder(playlist, sortBy, tabs) : null), [playlist, sortBy, byName, tabs]);
 }
 

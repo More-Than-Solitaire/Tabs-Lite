@@ -413,10 +413,10 @@ private struct TuningChoiceSheet: View {
 
 #if DEBUG
 #Preview("New tab") {
-    NavigationStack { CreateTabContentScreen(viewModel: SampleEditor.shared.open(songId: nil, songQuery: "amazing")) }.environment(Router())
+    NavigationStack { CreateTabContentScreen(viewModel: SampleViewModelFactory.shared.editor(songId: nil, songQuery: "amazing")) }.environment(Router())
 }
 
 #Preview("New version") {
-    NavigationStack { CreateTabContentScreen(viewModel: SampleEditor.shared.open(songId: "song-amazing-grace", tabId: "sample-amazing-grace")) }.environment(Router())
+    NavigationStack { CreateTabContentScreen(viewModel: SampleViewModelFactory.shared.editor(songId: "song-amazing-grace", tabId: "sample-amazing-grace")) }.environment(Router())
 }
 #endif
