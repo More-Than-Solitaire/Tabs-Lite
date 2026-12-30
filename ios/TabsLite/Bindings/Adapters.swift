@@ -276,6 +276,7 @@ final class SearchAdapter: ViewModelAdapter<Shared.SearchViewModel, Shared.Searc
     }
     func clearPlayHistory() { kotlin.clearPlayHistory() }
     func setKeepPlayHistory(keep: Bool) { kotlin.setKeepPlayHistory(keep: keep) }
+    func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
 

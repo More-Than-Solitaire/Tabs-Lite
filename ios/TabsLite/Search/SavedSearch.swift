@@ -97,6 +97,7 @@ struct SavedSearchModifier: ViewModifier {
     @State private var isDeleting = false
     @State private var isExplaining = false
     @State private var isClearing = false
+    @State private var isSendingFeedback = false
 
     private var state: SearchUiState { viewModel.state }
 
@@ -111,6 +112,9 @@ struct SavedSearchModifier: ViewModifier {
             .alert(L.s("saved_search_rename_title"), isPresented: $isRenaming) { nameField(confirm: L.s("action_rename")) { viewModel.renameSaved(name: $0) } }
             .onChange(of: isNaming) { _, naming in if naming { name = suggestedName } }
             .modifier(SavedSearchDialogs(viewModel: viewModel, isDeleting: $isDeleting, isExplaining: $isExplaining, isClearing: $isClearing))
+            .sheet(isPresented: $isSendingFeedback) {
+                FeedbackSheet(title: L.s("feedback_title")) { viewModel.sendFeedback(message: $0, email: $1) }
+            }
             .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
             .onChange(of: state.isDeleted, initial: true) { _, deleted in if deleted { router.pop() } }
     }
@@ -130,6 +134,7 @@ struct SavedSearchModifier: ViewModifier {
                 Button(L.s("play_history_clear"), systemImage: "clock.arrow.circlepath") { isClearing = true }
             }
             Button(L.s("saved_searches_about"), systemImage: "questionmark.circle") { isExplaining = true }
+            Button(L.s("menu_action_send_feedback"), systemImage: "envelope") { isSendingFeedback = true }
             Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { isDeleting = true }
         } label: {
             Label(L.s("playlist_menu_more"), systemImage: "ellipsis.circle")

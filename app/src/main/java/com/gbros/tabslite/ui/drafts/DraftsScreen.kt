@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.DraftSummary
@@ -57,7 +57,7 @@ fun NavController.navigateToDrafts() {
 
 /** Registers the list of the user's unfinished tabs */
 fun NavGraphBuilder.draftsScreen(onNavigateToDraft: (DraftSummary) -> Unit, onNavigateBack: () -> Unit) {
-    composable<DraftsRoute> {
+    opaqueScreen<DraftsRoute> {
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { DraftsViewModel(app.tabs) }
         val state by viewModel.state.collectAsStateWithLifecycle()

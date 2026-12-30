@@ -63,7 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
@@ -132,7 +132,7 @@ fun NavGraphBuilder.searchScreen(
     /** Shows a tab beside the results on a wide window */
     tabPane: TabPane? = null,
 ) {
-    composable<SearchRoute> { navBackStackEntry ->
+    opaqueScreen<SearchRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SearchRoute>()
         SearchDestination(
             definition = SearchDefinition(route.query, tagIds = route.tagIds.toSet(), recent = Recent.entries.firstOrNull { it.name == route.recent }),
@@ -157,7 +157,7 @@ fun NavGraphBuilder.savedSearchScreen(
     /** Shows a tab beside the results on a wide window */
     tabPane: TabPane? = null,
 ) {
-    composable<SavedSearchRoute> { navBackStackEntry ->
+    opaqueScreen<SavedSearchRoute> { navBackStackEntry ->
         SearchDestination(
             savedSearchId = navBackStackEntry.toRoute<SavedSearchRoute>().id,
             onNavigateToSongId = onNavigateToSongId,
@@ -182,7 +182,7 @@ fun NavGraphBuilder.artistSongsScreen(
     /** Shows a tab beside the results on a wide window */
     tabPane: TabPane? = null,
 ) {
-    composable<ArtistSongsRoute> { navBackStackEntry ->
+    opaqueScreen<ArtistSongsRoute> { navBackStackEntry ->
         SearchDestination(
             artistId = navBackStackEntry.toRoute<ArtistSongsRoute>().artistId,
             artistName = navBackStackEntry.toRoute<ArtistSongsRoute>().artistName,
@@ -215,7 +215,7 @@ private fun SearchDestination(
     val app = LocalContext.current.appContainer
     val viewModel = viewModel {
         SearchViewModel(
-            definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, artistName, savedSearchId,
+            definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, app.feedback, artistName, savedSearchId,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -229,6 +229,7 @@ private fun SearchDestination(
             onExplained = viewModel::onSavedSearchesExplained,
             onClearHistory = viewModel::clearPlayHistory,
             onKeepHistoryChange = viewModel::setKeepPlayHistory,
+            onSendFeedback = viewModel::sendFeedback,
         )
     }
 

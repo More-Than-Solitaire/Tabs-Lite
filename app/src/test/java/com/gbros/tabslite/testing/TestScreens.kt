@@ -553,6 +553,9 @@ class TestSearchScreen internal constructor(
 
     /** Turn Keep play history on or off in the menu */
     fun keepHistory(on: Boolean) = viewModel.setKeepPlayHistory(on)
+
+    /** Write [message] (and [email]) in the menu's Send feedback form and tap Send */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 }
 
 /**

@@ -597,6 +597,14 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(store.savedSearches.count, 1)
     }
 
+    func testFeedbackFromASavedSearchIsThanked() {
+        let search = FakeSearchViewModel(store: FakeStore(), savedSearchId: 1)
+
+        search.sendFeedback(message: "Let me sort these", email: nil)
+
+        XCTAssertEqual(search.state.userMessage?.message, .messageFeedbackSent)
+    }
+
     func testASavedSearchIsDescribedByWhatItLooksFor() {
         let definition = SearchDefinition(query: " oasis ", kinds: [.chords], recent: .played)
         let details = SavedSearchDetails(id: 1, name: "Mine", definition: definition, tagNames: ["Easy"])

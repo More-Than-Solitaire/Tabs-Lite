@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.readableWidth
@@ -91,7 +91,7 @@ fun NavController.navigateToAdvancedSettings() {
 
 /** Registers the advanced settings screen */
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit, onNavigateToSignIn: () -> Unit) {
-    composable<AdvancedSettingsRoute> {
+    opaqueScreen<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
         val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.playHistory) }
         val state by viewModel.state.collectAsStateWithLifecycle()

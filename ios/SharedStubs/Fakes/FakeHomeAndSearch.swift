@@ -382,6 +382,7 @@ public final class FakeSearchViewModel: SearchViewModeling {
     public func removeFromHistory(tab: Tab) { store.visits.removeAll { $0.tabId == tab.tabId } }
     public func clearPlayHistory() { store.visits = [] }
     public func setKeepPlayHistory(keep: Bool) { store.settings.keepPlayHistory = keep }
+    public func sendFeedback(message: String, email: String?) { userMessage = UserMessage(.messageFeedbackSent) }
     public func onUserMessageShown() { userMessage = nil }
 }
 

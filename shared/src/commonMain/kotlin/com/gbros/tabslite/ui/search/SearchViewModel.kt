@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.CreateOnWeb
+import com.gbros.tabslite.ui.common.launchFeedback
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,10 +27,15 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,6 +88,10 @@ data class SearchUiState(
     val allResultsLoaded: Boolean = false,
     /** Whether this edition has accounts */
     val accountsAvailable: Boolean = true,
+    /** Whether the user has Tabs Lite Pro */
+    val isPlus: Boolean = false,
+    /** The signed in account's email address, which the feedback form starts with, or null */
+    val accountEmail: String? = null,
 
     /** The saved search this is, or null if it isn't saved */
     val saved: SavedSearchUiState? = null,
@@ -102,6 +112,9 @@ data class SearchUiState(
 
     /** Whether there's nothing left to look for, as the only tags of the saved search were deleted */
     val hasNothingToFind: Boolean get() = saved?.hasMissingTag == true && query.isBlank() && tags.isEmpty() && recent == null
+
+    /** Whether Send feedback is an email (without accounts) rather than the feedback form */
+    val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
 
     /** Null for the app's own create screen */
     val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.create(query)
@@ -126,12 +139,16 @@ class SearchViewModel(
     private val playHistory: PlayHistoryRepository,
     /** Where the kinds of tab the user chose are saved */
     private val settings: SettingsRepository,
-    /** Says whether this edition has accounts */
+    /** Says whether this edition has accounts, and the signed in account's email and Pro status */
     private val account: AccountRepository,
+    /** Sends the feedback the user writes in a saved search's menu */
+    private val feedback: FeedbackSender,
     /** The search bar shows a search for this name when listing an artist's songs */
     artistName: String = "",
     /** The ID of the saved search to open instead of searching for [definition], or null */
     savedSearchId: Int? = null,
+    /** Where feedback is sent, which blocks */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     /** The results loaded so far and whether more are being fetched */
@@ -190,12 +207,15 @@ class SearchViewModel(
     /** What the search results screen shows */
     val state: StateFlow<SearchUiState> = combine(
         found, stored, combine(savedSearches.needsExplaining, settings.settings.map { it.keepPlayHistory }.distinctUntilChanged(), ::Pair), userMessage,
-    ) { found, stored, (needsExplaining, keepPlayHistory), message ->
+        combine(account.currentUser, account.isPlus, ::Pair),
+    ) { found, stored, (needsExplaining, keepPlayHistory), message, (user, isPlus) ->
         val current = shown.value
         val details = stored?.details
         val isChanged = details != null && current != null && current != details.definition.withKinds()
         found.copy(
             accountsAvailable = account.accountsAvailable,
+            isPlus = isPlus,
+            accountEmail = user?.email,
             saved = details?.let { SavedSearchUiState(it.id, it.search.name, isChanged, it.hasMissingTag) },
             canSave = artistId == null && current != null && !current.isEmpty && (stored == null || isChanged),
             explainSavedSearches = details != null && needsExplaining,
@@ -403,6 +423,10 @@ class SearchViewModel(
     fun setKeepPlayHistory(keep: Boolean) {
         viewModelScope.launch { settings.setKeepPlayHistory(keep) }
     }
+
+    /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot) { userMessage.value = it }
 
     /** Called once the screen has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {

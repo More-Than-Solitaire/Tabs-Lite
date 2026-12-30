@@ -123,6 +123,8 @@ public protocol SearchViewModeling: AnyObject, Observable {
     func removeFromHistory(tab: Tab)
     func clearPlayHistory()
     func setKeepPlayHistory(keep: Bool)
+    /// Sends the user's feedback; does nothing if `message` is blank
+    func sendFeedback(message: String, email: String?)
     func onUserMessageShown()
 }
 

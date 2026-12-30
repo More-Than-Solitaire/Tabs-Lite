@@ -35,7 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
@@ -72,7 +72,7 @@ fun NavGraphBuilder.playlistScreen(
     /** Shows a tab beside the playlist on a wide window */
     tabPane: TabPane? = null,
 ) {
-    composable<PlaylistRoute> { navBackStackEntry ->
+    opaqueScreen<PlaylistRoute> { navBackStackEntry ->
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
