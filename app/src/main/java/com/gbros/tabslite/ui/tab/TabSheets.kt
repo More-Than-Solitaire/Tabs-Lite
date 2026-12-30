@@ -12,10 +12,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.editor.FixLimit
@@ -69,7 +67,7 @@ internal class TabSheets(
 
     /** Opens the simplify chords sheet, telling [actions] */
     fun openSimplify(actions: SimplifyChordsActions) {
-        actions.onOpened()
+        actions.onSimplifyOpened()
         simplify = true
     }
 }
@@ -113,7 +111,7 @@ internal fun TabSheetsHost(
     mostColumns: Int,
 ) {
     if (sheets.simplify) {
-        SimplifyChordsSheet(state = state.chords.simplify, actions = chordActions.simplify, onDismiss = { sheets.simplify = false })
+        SimplifyChordsSheet(state = state.chords.simplify, actions = chordActions, onNavigateToAccount = navigation.toAccount, onDismiss = { sheets.simplify = false })
     }
 
     if (sheets.textAndLayout) {
@@ -124,9 +122,9 @@ internal fun TabSheetsHost(
             tooLongToFit = state.songTooLongToFit,
             compactSpacing = state.compactSpacing,
             monospace = state.fontStyle == FontStyle.Mono,
-            onColumnsChange = actions.onSongColumnsChange,
-            onFitSongChange = actions.onFitSongOnPageChange,
-            onCompactSpacingChange = actions.onCompactSpacingChange,
+            onColumnsChange = actions::onSongColumnsChange,
+            onFitSongChange = actions::onFitSongOnPageChange,
+            onCompactSpacingChange = actions::onCompactSpacingChange,
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
         )
@@ -137,8 +135,8 @@ internal fun TabSheetsHost(
         KeyCalculatorSheet(
             calculator = keyCalculator,
             notation = state.chords.chordNotation,
-            onTransposeDown = chordActions.onTransposeDown,
-            onTransposeUp = chordActions.onTransposeUp,
+            onTransposeDown = chordActions::onTransposeDownClick,
+            onTransposeUp = chordActions::onTransposeUpClick,
             onDismiss = { sheets.keyCalculator = false },
         )
     }
@@ -158,7 +156,7 @@ internal fun TabSheetsHost(
     val tab = state.tab
     if (sheets.editChoice && tab != null) EditChoice(sheets, state, tab, navigation)
 
-    if (sheets.tags) TagsDialog(state.tagChecklist, onChange = actions.onTagsChanged, onDismiss = { sheets.tags = false })
+    if (sheets.tags) TagsDialog(state.tagChecklist, onChange = actions::onTagsChanged, onDismiss = { sheets.tags = false })
 }
 
 /** Asks how to edit [tab], then opens the editor, or the website in an edition that can't edit */
@@ -213,20 +211,20 @@ internal fun TvTabSheetsHost(
         TvTabSettingsPanel(
             state = state,
             actions = TvTabSettingsActions(
-                onTransposeUp = chordActions.onTransposeUp,
-                onTransposeDown = chordActions.onTransposeDown,
+                onTransposeUp = chordActions::onTransposeUpClick,
+                onTransposeDown = chordActions::onTransposeDownClick,
                 keyPicker = keyPicker(state, chordActions)?.takeIf { it.choices.isNotEmpty() },
                 onZoom = { bigger -> actions.zoomStep(bigger) },
-                onSpeedStep = autoscrollActions.onKeyboardSpeedStep,
-                onSimplify = { closeThen { sheets.openSimplify(chordActions.simplify) } },
+                onSpeedStep = autoscrollActions::onKeyboardSpeedStep,
+                onSimplify = { closeThen { sheets.openSimplify(chordActions) } },
                 onUseFlats = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
-                onCompactSpacing = actions.onCompactSpacingChange,
+                onCompactSpacing = actions::onCompactSpacingChange,
                 onMonospace = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
                 onPreviousSong = { closeThen { state.playlist?.let(navigation::toPreviousSong) } },
                 onNextSong = { closeThen { state.playlist?.let(navigation::toNextSong) } },
                 onVersion = { closeThen { navigation.toVersion(it) } },
                 onPlaylists = { closeThen { sheets.tvPlaylists = true } },
-                onReload = { closeThen(actions.onReload) },
+                onReload = { closeThen(actions::onReload) },
                 onReportProblem = { closeThen(onReportProblem) },
                 // signed out, it asks to sign in, over the tab
                 onRate = { if (state.canRate) actions.onRate(it) else closeThen { actions.onRate(it) } },
@@ -244,8 +242,8 @@ internal fun TvTabSheetsHost(
     if (sheets.tvPlaylists) {
         PlaylistChecklistDialog(
             checklist = state.playlistChecklist,
-            onChange = actions.onPlaylistsChanged,
-            onCreatePlaylist = actions.onCreatePlaylist,
+            onChange = actions::onPlaylistsChanged,
+            onCreatePlaylist = actions::onCreatePlaylist,
             onDismiss = { sheets.tvPlaylists = false },
         )
     }

@@ -104,6 +104,8 @@ internal fun TabTopAppBar(
     navigation: TabNavigation,
     actions: TabActions,
     chordActions: TabChordActions,
+    /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
+    onSharePrivateTab: () -> Unit,
     onReportProblem: () -> Unit,
     /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
     navigationIcon: (@Composable () -> Unit)? = null,
@@ -175,7 +177,7 @@ internal fun TabTopAppBar(
             if (hasChords) {
                 CameraGap(buttonsAfterChords + 1)
                 // a toggle, so a screen reader says whether the chords are pinned
-                IconToggleButton(checked = chordsPinned, onCheckedChange = { chordActions.onPinnedToggled(it, landscape) }) {
+                IconToggleButton(checked = chordsPinned, onCheckedChange = { chordActions.onChordsPinnedToggled(it, landscape) }) {
                     Icon(
                         imageVector = ImageVector.vectorResource(if (chordsPinned) R.drawable.ic_chords_pinned else R.drawable.ic_chords),
                         contentDescription = stringResource(R.string.tab_pin_chords),
@@ -186,7 +188,7 @@ internal fun TabTopAppBar(
             if (canFavorite) {
                 CameraGap(3)
                 // a toggle too, so a screen reader says whether the tab is in Favorites
-                IconToggleButton(checked = state.isFavorite, onCheckedChange = { actions.onFavorite() }) {
+                IconToggleButton(checked = state.isFavorite, onCheckedChange = { actions.onFavoriteButtonClick() }) {
                     Icon(
                         imageVector = if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
@@ -196,7 +198,7 @@ internal fun TabTopAppBar(
             }
 
             CameraGap(2)
-            ShareTabButton(title = title, shareUrl = TabLink.link(tabId.orEmpty()), onShareClick = if (state.sharesPrivateTab) actions.onSharePrivateTab else null, enabled = tabId != null)
+            ShareTabButton(title = title, shareUrl = TabLink.link(tabId.orEmpty()), onShareClick = if (state.sharesPrivateTab) onSharePrivateTab else null, enabled = tabId != null)
 
             // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
             CameraGap(1)
@@ -240,7 +242,7 @@ internal fun TabTopAppBar(
                     Item(TabMenuItem.EDIT, Icons.Default.Edit, stringResource(R.string.action_edit_tab)) {
                         if (tabId != null) sheets.editChoice = true else AppLog.w(LOG_TAG, "Edit picked before the tab loaded")
                     }
-                    Item(TabMenuItem.RELOAD, Icons.Default.Refresh, stringResource(R.string.generic_action_reload), onClick = actions.onReload)
+                    Item(TabMenuItem.RELOAD, Icons.Default.Refresh, stringResource(R.string.generic_action_reload), onClick = actions::onReload)
                     Item(TabMenuItem.FEEDBACK, Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), onClick = onReportProblem)
                 }
             }
@@ -251,8 +253,8 @@ internal fun TabTopAppBar(
     if (showPlaylistsDialog) {
         PlaylistChecklistDialog(
             checklist = state.playlistChecklist,
-            onChange = actions.onPlaylistsChanged,
-            onCreatePlaylist = actions.onCreatePlaylist,
+            onChange = actions::onPlaylistsChanged,
+            onCreatePlaylist = actions::onCreatePlaylist,
             onDismiss = { showPlaylistsDialog = false }
         )
     }
@@ -285,8 +287,9 @@ private fun TabTopAppBarPreview() {
             landscape = false,
             sheets = rememberTabSheets(),
             navigation = TabNavigation(),
-            actions = TabActions(),
-            chordActions = TabChordActions(),
+            actions = NoTabActions,
+            chordActions = NoTabActions,
+            onSharePrivateTab = {},
             onReportProblem = {},
         )
     }

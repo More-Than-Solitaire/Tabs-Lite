@@ -24,7 +24,7 @@ class ReloadResetTest {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         val screen = newTabScreen(tab.tabId)
 
-        screen.reload()
+        screen.onReload()
 
         val message = screen.state.shown().userMessage
         assertEquals(Message.TabReloaded, message?.message)
@@ -36,13 +36,13 @@ class ReloadResetTest {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         val screen = newTabScreen(tab.tabId)
         // transpositions are saved for tabs in Favorites
-        screen.tapFavorite()
+        screen.onFavoriteButtonClick()
         val defaults = screen.state.shown()
         screen.zoom(1.5f)
-        screen.transposeUp()
+        screen.onTransposeUpClick()
         settle()
 
-        screen.reload()
+        screen.onReload()
 
         val shown = screen.state.shown()
         assertEquals(Message.TabReloadedResetZoomTranspose, shown.userMessage?.message)
@@ -62,18 +62,18 @@ class ReloadResetTest {
     fun undoPutsEverythingBack() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         val screen = newTabScreen(tab.tabId)
-        screen.tapFavorite()
+        screen.onFavoriteButtonClick()
         screen.zoom(1.5f)
         screen.setAutoscrollSpeed(0.8f)
-        screen.transposeUp()
-        screen.transposeUp()
+        screen.onTransposeUpClick()
+        screen.onTransposeUpClick()
         settle()
         val before = screen.state.shown()
 
-        screen.reload()
+        screen.onReload()
         assertEquals(Message.TabReloadedResetAll, screen.state.shown().userMessage?.message)
-        screen.tapMessageAction(UserMessage.Action.UndoReloadReset)
-        screen.dismissMessage()
+        screen.onUserMessageAction(UserMessage.Action.UndoReloadReset)
+        screen.onUserMessageShown()
 
         val shown = screen.state.shown()
         assertEquals(before.fontSizeSp, shown.fontSizeSp)
@@ -94,7 +94,7 @@ class ReloadResetTest {
         val screen = newTabScreen(tab.tabId)
         screen.setAutoscrollSpeed(0.2f)
 
-        screen.reload()
+        screen.onReload()
 
         assertEquals(Message.TabReloadedResetSpeed, screen.state.shown().userMessage?.message)
         assertEquals(0.5f, screen.state.shown().autoscroll.sliderPosition)

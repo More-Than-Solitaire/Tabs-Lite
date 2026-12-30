@@ -49,7 +49,7 @@ class AddToDeletedPlaylistTest {
     @Test
     fun addingPickedSongsToADeletedPlaylistAddsNothingAndSaysNothing() = app.scenario {
         val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
-        newTabScreen(creep.tabId).tapFavorite()
+        newTabScreen(creep.tabId).onFavoriteButtonClick()
         settle()
         newHome().createPlaylist("Gig")
         val home = newHome()

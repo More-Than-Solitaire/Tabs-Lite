@@ -60,7 +60,7 @@ class PlayHistoryTest {
         val tab = newTabScreen(wonderwall)
         assertEquals(emptyList<String>(), played())
 
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
 
         assertEquals(listOf(wonderwall), played())
     }
@@ -135,7 +135,7 @@ class PlayHistoryTest {
         newAdvancedSettings().setKeepPlayHistory(false)
         settle()
 
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
 
         assertEquals(emptyList<String>(), played())
     }

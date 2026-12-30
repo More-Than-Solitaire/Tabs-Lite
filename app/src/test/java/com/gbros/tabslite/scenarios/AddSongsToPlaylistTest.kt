@@ -25,7 +25,7 @@ class AddSongsToPlaylistTest {
     /** Adds a new tab of [songName] to Favorites. */
     private fun TestApp.favorite(songName: String) {
         val tab = backend.addTab(songName = songName, artistName = "Artist")
-        newTabScreen(tab.tabId).tapFavorite()
+        newTabScreen(tab.tabId).onFavoriteButtonClick()
         settle()
     }
 
@@ -117,9 +117,9 @@ class AddSongsToPlaylistTest {
     fun songsKeepTheirTranspositionWhenAddedFromFavorites() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         newTabScreen(wonderwall.tabId).apply {
-            tapFavorite()
+            onFavoriteButtonClick()
             settle()
-            transposeUp()
+            onTransposeUpClick()
         }
         settle()
         val gig = playlistOf("Gig")
@@ -191,13 +191,13 @@ class AddSongsToPlaylistTest {
     fun aPickedFavoriteThatsRemovedIsUnpicked() = app.scenario {
         favorite("Creep")
         val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Artist")
-        newTabScreen(hallelujah.tabId).tapFavorite()
+        newTabScreen(hallelujah.tabId).onFavoriteButtonClick()
         settle()
         val home = newHome()
         home.pickSong("Creep")
         home.pickSong("Hallelujah")
 
-        newTabScreen(hallelujah.tabId).tapFavorite()
+        newTabScreen(hallelujah.tabId).onFavoriteButtonClick()
         settle()
 
         assertEquals(listOf("Creep"), pickedSongs(home))
@@ -230,7 +230,7 @@ class AddSongsToPlaylistTest {
         val gig = playlistOf("Gig", "Creep", "Hallelujah")
         val gigScreen = newPlaylistScreen(gig)
         val creep = gigScreen.state.shown().songs.first().tab
-        newTabScreen(creep.tabId).tapFavorite()
+        newTabScreen(creep.tabId).onFavoriteButtonClick()
         settle()
 
         gigScreen.pickSong(0)

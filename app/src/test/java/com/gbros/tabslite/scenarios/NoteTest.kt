@@ -27,7 +27,7 @@ class NoteTest {
         assertEquals(NoteState.Loaded, tabScreen.state.shown().noteState)
         assertNull(tabScreen.state.shown().myNote)
 
-        tabScreen.saveNote("  Capo 2 when playing with Sam \n")
+        tabScreen.onSaveNote("  Capo 2 when playing with Sam \n")
 
         assertEquals("Capo 2 when playing with Sam", tabScreen.state.shown().myNote)
     }
@@ -36,7 +36,7 @@ class NoteTest {
     fun theNoteIsShownWhenTheTabIsOpenedAgainButNotToSomeoneElse() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         signIn("free-user")
-        newTabScreen(wonderwall.tabId).also { it.state.shown() }.saveNote("Capo 2")
+        newTabScreen(wonderwall.tabId).also { it.state.shown() }.onSaveNote("Capo 2")
         settle()
 
         assertEquals("Capo 2", newTabScreen(wonderwall.tabId).state.shown().myNote)
@@ -50,7 +50,7 @@ class NoteTest {
         val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
         val otherVersion = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2)
         signIn("free-user")
-        newTabScreen(chords.tabId).also { it.state.shown() }.saveNote("Capo 2")
+        newTabScreen(chords.tabId).also { it.state.shown() }.onSaveNote("Capo 2")
         settle()
 
         assertNull(newTabScreen(otherVersion.tabId).state.shown().myNote)
@@ -63,10 +63,10 @@ class NoteTest {
         signIn("free-user")
         val tabScreen = newTabScreen(wonderwall.tabId)
         tabScreen.state.shown()
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
 
-        tabScreen.saveNote("   ")
+        tabScreen.onSaveNote("   ")
 
         assertNull(tabScreen.state.shown().myNote)
         assertNull(newTabScreen(wonderwall.tabId).state.shown().myNote)
@@ -78,7 +78,7 @@ class NoteTest {
         signIn("free-user")
         val tabScreen = newTabScreen(wonderwall.tabId)
 
-        tabScreen.saveNote("x".repeat(2500))
+        tabScreen.onSaveNote("x".repeat(2500))
         settle()
 
         assertEquals(2000, newTabScreen(wonderwall.tabId).state.shown().myNote?.length)
@@ -89,11 +89,11 @@ class NoteTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         signIn("free-user")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
 
         backend.failure = FakeTabsBackend.Failure.Unexpected
-        tabScreen.saveNote("Capo 3")
+        tabScreen.onSaveNote("Capo 3")
 
         assertEquals("Capo 2", tabScreen.state.shown().myNote)
         assertEquals(Message.NoteFailed, tabScreen.state.shown().userMessage?.message)
@@ -115,11 +115,11 @@ class NoteTest {
 
         // nothing offers writing one now, and a save that gets through anyway is ignored
         backend.failure = null
-        tabScreen.saveNote("Something else")
+        tabScreen.onSaveNote("Something else")
         settle()
         assertEquals("Capo 2", backend.noteOf("free-user", wonderwall.tabId))
 
-        tabScreen.retryNote()
+        tabScreen.onRetryNote()
         val loaded = tabScreen.state.shown()
         assertEquals(NoteState.Loaded, loaded.noteState)
         assertEquals("Capo 2", loaded.myNote)
@@ -173,7 +173,7 @@ class NoteTest {
         signIn("free-user")
         assertEquals(NoteState.Loading, tabScreen.state.shown().noteState)
 
-        tabScreen.saveNote("   ")
+        tabScreen.onSaveNote("   ")
 
         // still loading, not "no note", and the note is still there
         assertEquals(NoteState.Loading, tabScreen.state.shown().noteState)

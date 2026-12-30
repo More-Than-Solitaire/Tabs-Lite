@@ -39,6 +39,25 @@ class TabRemoteTest {
     /** What the remote asked for, in words, oldest first */
     private val asked = mutableListOf<String>()
 
+    /** Writes what's asked for in [asked] */
+    private val actions = object : TabRemoteActions, TabActions, TabChordActions {
+        override fun onCastAutoscroll(running: Boolean) {
+            asked += "play $running"
+        }
+
+        override fun onCastScrollPage(forward: Boolean) {
+            asked += "page $forward"
+        }
+
+        override fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
+            asked += "flats $useFlats"
+        }
+
+        override fun onFavoriteButtonClick() {
+            asked += "favorite"
+        }
+    }
+
     /**
      * Shows the remote for [tab], in a playlist with a next song, with the TV showing [tv] (null while waiting for
      * it), pulled up if [expanded]
@@ -56,14 +75,11 @@ class TabRemoteTest {
                 TabRemoteSheet(
                     state = TabUiState(tab = tab, playlist = TabPlaylistUiState(title = "Campfire", nextEntryId = 2), chords = chords, songColumns = songColumns),
                     remote = TabRemoteUiState(tvName = "Den", tv = tv),
-                    actions = TabRemoteActions(
-                        onStop = {}, onPlayPause = { asked += "play $it" }, onPage = { asked += "page $it" }, onTranspose = {}, onSimplify = {},
-                        onUseFlats = { asked += "flats $it" },
-                        onZoom = {}, onSpeed = {}, onRetry = {},
-                    ),
+                    actions = actions,
                     expanded = open,
                     onExpandedChange = { open = it },
-                    tabActions = TabActions(onFavorite = { asked += "favorite" }),
+                    tabActions = actions,
+                    chordActions = actions,
                 )
             }
         }

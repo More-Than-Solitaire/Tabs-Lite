@@ -26,12 +26,12 @@ class SignInPromptTest {
         val tabScreen = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
 
         // paused already, so closing the popup doesn't start it
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         tabScreen.signInPromptClosed()
         assertEquals(true, tabScreen.state.shown().autoscroll.paused)
 
-        tabScreen.tapAutoscroll()
-        tabScreen.rate(5)
+        tabScreen.onAutoscrollButtonClick()
+        tabScreen.onRate(5)
         assertEquals(true, tabScreen.state.shown().autoscroll.paused)
         tabScreen.signInPromptClosed()
         assertEquals(false, tabScreen.state.shown().autoscroll.paused)
@@ -40,8 +40,8 @@ class SignInPromptTest {
     @Test
     fun autoscrollStaysPausedIfTheAppWasLeftWhileAskedToSignIn() = app.scenario {
         val tabScreen = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-        tabScreen.tapAutoscroll()
-        tabScreen.rate(5)
+        tabScreen.onAutoscrollButtonClick()
+        tabScreen.onRate(5)
         tabScreen.leaveApp()
         tabScreen.signInPromptClosed()
         assertEquals(true, tabScreen.state.shown().autoscroll.paused)
@@ -52,7 +52,7 @@ class SignInPromptTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
         val tabScreen = newTabScreen(wonderwall.tabId)
 
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         assertEquals(SignInReason.Rate, tabScreen.state.shown().signInFor)
         assertEquals(5, tabScreen.state.shown().myRating)
         assertEquals(3, tabScreen.state.shown().tab?.votes)
@@ -74,7 +74,7 @@ class SignInPromptTest {
     @Test
     fun aRatingSurvivesTheProcessThatAskedToSignIn() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
-        newTabScreen(wonderwall.tabId).rate(5)
+        newTabScreen(wonderwall.tabId).onRate(5)
         val prompt = newSignInPrompt()
         prompt.sendEmailLink("player@example.com")
         assertEquals("player@example.com", prompt.state.shown().emailLinkSentTo)
@@ -93,7 +93,7 @@ class SignInPromptTest {
     fun aRatingWaitingForAnEmailedLinkIsntShownAsGiven() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3)
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         val prompt = newSignInPrompt()
         prompt.sendEmailLink("player@example.com")
         settle()
@@ -107,7 +107,7 @@ class SignInPromptTest {
     fun closingThePopupDropsTheRating() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3)
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.rate(1)
+        tabScreen.onRate(1)
         newSignInPrompt().dismiss()
         tabScreen.signInPromptClosed()
         assertNull(tabScreen.state.shown().myRating)
@@ -121,7 +121,7 @@ class SignInPromptTest {
     @Test
     fun aRatingIsForgottenIfTheLinkIsntOpenedInTime() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3)
-        newTabScreen(wonderwall.tabId).rate(5)
+        newTabScreen(wonderwall.tabId).onRate(5)
         val prompt = newSignInPrompt()
         prompt.sendEmailLink("player@example.com")
         settle()
@@ -137,7 +137,7 @@ class SignInPromptTest {
     fun aRatingThatCantBeSentAfterSigningInIsReported() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3)
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         settle()
 
         backend.failure = FakeTabsBackend.Failure.Offline
@@ -200,7 +200,7 @@ class SignInPromptTest {
     fun aFailedSignInSaysSoAndKeepsTheRating() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3)
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.rate(4)
+        tabScreen.onRate(4)
         val prompt = newSignInPrompt()
         // the device has no passkey for Tabs Lite
         prompt.signInWithPasskey()
@@ -224,7 +224,7 @@ class FossSignInPromptTest {
     @Test
     fun nothingAsksToSignIn() = app.scenario {
         val tabScreen = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         assertNull(tabScreen.state.shown().signInFor)
         assertNull(tabScreen.state.shown().myRating)
     }

@@ -33,11 +33,18 @@ class SimplifyChordsSheetTest {
     /** The levels picked, in order */
     private val picked = mutableListOf<Int>()
 
+    /** Adds the levels picked to [picked] */
+    private val actions = object : SimplifyChordsActions {
+        override fun onSimplifyLevelChange(level: Int) {
+            picked += level
+        }
+    }
+
     /** Shows the sheet with every chord as written */
     private fun open(fontScale: Float = 1f, notation: ChordNotation = ChordNotation.English) = compose.setContent {
         AppTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                SimplifyChordsContent(SimplifyChordsUiState(notation = notation), SimplifyChordsActions(onLevelChange = { picked += it }))
+                SimplifyChordsContent(SimplifyChordsUiState(notation = notation), actions)
             }
         }
     }

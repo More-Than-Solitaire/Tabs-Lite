@@ -27,7 +27,7 @@ class FavoritesTest {
         assertEquals(emptyList<String>(), newHome().state.shown().favorites.songs.map { it.tab.songName })
 
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.tapFavorite()
+        tabScreen.onFavoriteButtonClick()
 
         assertEquals(true, tabScreen.state.shown().isFavorite)
         assertEquals(listOf("Wonderwall"), newHome().state.shown().favorites.songs.map { it.tab.songName })
@@ -37,7 +37,7 @@ class FavoritesTest {
     fun unfavoritingATabKeepsTheOtherFavoritesInOrder() = app.scenario {
         val songs = listOf("Creep", "Hallelujah", "Wonderwall", "Yesterday").map { backend.addTab(songName = it, artistName = "Artist") }
         for (song in songs) {
-            newTabScreen(song.tabId).tapFavorite()
+            newTabScreen(song.tabId).onFavoriteButtonClick()
             settle()
         }
         // reversed, so the order differs from the order they were added in
@@ -51,9 +51,9 @@ class FavoritesTest {
         assertEquals(listOf("Yesterday", "Wonderwall", "Hallelujah", "Creep"), newHome().state.shown().favorites.songs.map { it.tab.songName })
 
         // the first and a middle one
-        newTabScreen(songs[3].tabId).tapFavorite()
+        newTabScreen(songs[3].tabId).onFavoriteButtonClick()
         settle()
-        newTabScreen(songs[1].tabId).tapFavorite()
+        newTabScreen(songs[1].tabId).onFavoriteButtonClick()
         settle()
 
         assertEquals(listOf("Wonderwall", "Creep"), newHome().state.shown().favorites.songs.map { it.tab.songName })
@@ -63,11 +63,11 @@ class FavoritesTest {
     fun aFavoriteRemembersItsTransposition() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         newTabScreen(wonderwall.tabId).apply {
-            tapFavorite()
+            onFavoriteButtonClick()
             settle()
-            transposeUp()
+            onTransposeUpClick()
             settle()
-            transposeUp()
+            onTransposeUpClick()
         }
         settle()
 
@@ -84,12 +84,12 @@ class FavoritesTest {
     fun quickTransposeTapsOnAFavoriteAllCount() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         newTabScreen(wonderwall.tabId).apply {
-            tapFavorite()
+            onFavoriteButtonClick()
             settle()
             // no time for the first to be saved before the next
-            transposeUp()
-            transposeUp()
-            transposeUp()
+            onTransposeUpClick()
+            onTransposeUpClick()
+            onTransposeUpClick()
             assertEquals(3, state.shown().transpose)
         }
         settle()
@@ -101,13 +101,13 @@ class FavoritesTest {
     fun unfavoritingATransposedTabKeepsItsKey() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.tapFavorite()
+        tabScreen.onFavoriteButtonClick()
         settle()
-        tabScreen.transposeUp()
-        tabScreen.transposeUp()
+        tabScreen.onTransposeUpClick()
+        tabScreen.onTransposeUpClick()
         settle()
 
-        tabScreen.tapFavorite()
+        tabScreen.onFavoriteButtonClick()
         settle()
 
         assertEquals(false, tabScreen.state.shown().isFavorite)
@@ -119,15 +119,15 @@ class FavoritesTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val tabScreen = newTabScreen(wonderwall.tabId)
 
-        tabScreen.tapFavorite()
-        tabScreen.tapFavorite()
+        tabScreen.onFavoriteButtonClick()
+        tabScreen.onFavoriteButtonClick()
         settle()
 
         assertEquals(true, tabScreen.state.shown().isFavorite)
         assertEquals(listOf("Wonderwall"), newHome().state.shown().favorites.songs.map { it.tab.songName })
 
         // and once that's saved, a tap removes it again
-        tabScreen.tapFavorite()
+        tabScreen.onFavoriteButtonClick()
         settle()
         assertEquals(false, tabScreen.state.shown().isFavorite)
         assertEquals(emptyList<String>(), newHome().state.shown().favorites.songs.map { it.tab.songName })
@@ -136,7 +136,7 @@ class FavoritesTest {
     @Test
     fun aFavoriteIsRemovedFromTheList() = app.scenario {
         for (name in listOf("Creep", "Wonderwall")) {
-            newTabScreen(backend.addTab(songName = name, artistName = "Artist").tabId).tapFavorite()
+            newTabScreen(backend.addTab(songName = name, artistName = "Artist").tabId).onFavoriteButtonClick()
             settle()
         }
         val home = newHome()

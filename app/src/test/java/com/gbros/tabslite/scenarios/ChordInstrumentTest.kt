@@ -60,7 +60,7 @@ class ChordInstrumentTest {
         val tab = newTabScreen(backend.addTab(songName = "Foggy Mountain Breakdown", content = G_SONG).tabId)
         assertEquals(guitar, tab.state.shown().chords.tuning)
 
-        tab.chooseInstrument(Instrument.Banjo)
+        tab.onInstrumentSelected(Instrument.Banjo)
         settle()
 
         val chords = tab.state.shown().chords
@@ -77,7 +77,7 @@ class ChordInstrumentTest {
         backend.addChord("C", listOf(0, 2, 3, -1), bass)
         val tab = newTabScreen(backend.addTab(songName = "Stand By Me", content = "{ch:C}Some lyrics").tabId)
 
-        tab.chooseInstrument(Instrument.Bass)
+        tab.onInstrumentSelected(Instrument.Bass)
         settle()
 
         val chords = tab.state.shown().chords
@@ -97,7 +97,7 @@ class ChordInstrumentTest {
         backend.addChord("G", listOf(3, 0, 0, 0, 2, 3, -1), sevenString)
         signInWithPro("user-1")
         newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId)
-            .chooseInstrument(Instrument.SevenStringGuitar)
+            .onInstrumentSelected(Instrument.SevenStringGuitar)
         settle()
 
         val otherTab = newTabScreen(backend.addTab(songName = "Scarborough Fair", content = G_SONG).tabId)
@@ -118,7 +118,7 @@ class ChordInstrumentTest {
 
         // only the guitar shapes were downloaded, so offline there are no 7-string ones to show
         backend.failure = FakeTabsBackend.Failure.Offline
-        tab.chooseInstrument(Instrument.SevenStringGuitar)
+        tab.onInstrumentSelected(Instrument.SevenStringGuitar)
         settle()
         assertEquals(sevenString, tab.state.shown().chords.tuning)
         assertEquals(emptyList<Any>(), tab.state.shown().chords.pinnedVariations)
@@ -131,7 +131,7 @@ class ChordInstrumentTest {
         signIn("user-1")
         val tab = newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId)
 
-        tab.chooseInstrument(Instrument.SevenStringGuitar)
+        tab.onInstrumentSelected(Instrument.SevenStringGuitar)
         settle()
         assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
         assertEquals(listOf("E A D G B E"), tab.state.shown().chords.pinnedVariations.map { it.tuning })
@@ -145,12 +145,12 @@ class ChordInstrumentTest {
 
         // the chord sheet sends someone without Pro to the account screen instead, but a choice
         // saved while they had Pro falls back to the free ones
-        tab.chooseTuning(dadgad)
+        tab.onTuningSelected(dadgad)
         settle()
         assertEquals(guitar, tab.state.shown().chords.tuning)
         assertEquals(listOf("E A D G B E"), tab.state.shown().chords.pinnedVariations.map { it.tuning })
 
-        tab.chooseInstrument(Instrument.TenorBanjo)
+        tab.onInstrumentSelected(Instrument.TenorBanjo)
         settle()
         assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
     }
@@ -159,7 +159,7 @@ class ChordInstrumentTest {
     fun proTuningsShowTheirShapesAndApplyToEveryTab() = app.scenario {
         addGChords()
         signInWithPro("user-1")
-        newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId).chooseTuning(dadgad)
+        newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId).onTuningSelected(dadgad)
         settle()
 
         val otherTab = newTabScreen(backend.addTab(songName = "Scarborough Fair", content = G_SONG).tabId)
@@ -167,10 +167,10 @@ class ChordInstrumentTest {
         assertEquals(listOf("D A D G A D"), otherTab.state.shown().chords.pinnedVariations.map { it.tuning })
 
         // switching instrument and back keeps the guitar's tuning
-        otherTab.chooseInstrument(Instrument.TenorBanjo)
+        otherTab.onInstrumentSelected(Instrument.TenorBanjo)
         settle()
         assertEquals(tenorBanjo, otherTab.state.shown().chords.tuning)
-        otherTab.chooseInstrument(Instrument.Guitar)
+        otherTab.onInstrumentSelected(Instrument.Guitar)
         settle()
         assertEquals(dadgad, otherTab.state.shown().chords.tuning)
 

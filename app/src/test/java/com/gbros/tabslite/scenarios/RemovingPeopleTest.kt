@@ -206,7 +206,7 @@ class RemovingPeopleTest {
         val (playlist, _) = bobJoinsAlicesPlaylist(privateTab)
         // submitted for review, it keeps its readers for when the review is cancelled
         signInWithPro("alice")
-        newTabScreen(privateTab.tabId).also { it.state.shown() }.submitForReview()
+        newTabScreen(privateTab.tabId).also { it.state.shown() }.onSubmitForReview()
         settle()
         assertEquals(Tab.STATUS_PENDING, backend.tab(privateTab.tabId)!!.status)
         assertTrue("bob" in backend.tab(privateTab.tabId)!!.readers)

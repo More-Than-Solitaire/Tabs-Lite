@@ -23,7 +23,7 @@ class VolumeKeysTest {
         val tab = newTabScreen(tabId)
         assertEquals(false, tab.state.shown().volumeKeysActive)
 
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         tab.pressVolumeKey(up = true)
         tab.pressVolumeKey(up = true)
@@ -31,7 +31,7 @@ class VolumeKeysTest {
         settle()
         assertEquals(0.52f, tab.state.shown().autoscroll.sliderPosition)
 
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertEquals(false, tab.state.shown().volumeKeysActive)
         // saved with the tab, like the slider's
@@ -42,8 +42,8 @@ class VolumeKeysTest {
     fun theKeyboardChangesTheSpeedAnyTimeWithoutTheVolumeKeysTip() = app.scenario {
         val tabId = backend.addTab(songName = "Wonderwall").tabId
         val tab = newTabScreen(tabId)
-        tab.pressSpeedShortcut(faster = true)
-        tab.pressSpeedShortcut(faster = true)
+        tab.onKeyboardSpeedStep(faster = true)
+        tab.onKeyboardSpeedStep(faster = true)
         settle()
         assertEquals(0.54f, tab.state.shown().autoscroll.sliderPosition)
         assertNull(tab.state.shown().userMessage)
@@ -57,7 +57,7 @@ class VolumeKeysTest {
         val normal = tab.state.shown().fontSizeSp
         tab.zoom(1.5f)
         settle()
-        tab.resetZoom()
+        tab.onZoomReset()
         settle()
         assertEquals(normal, tab.state.shown().fontSizeSp)
         assertEquals(normal, newTabScreen(tabId).state.shown().fontSizeSp)
@@ -68,15 +68,15 @@ class VolumeKeysTest {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall").tabId)
         val advanced = newAdvancedSettings()
         assertEquals(true, advanced.state.shown().volumeKeysSetSpeed)
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertNull(tab.state.shown().userMessage)
 
         tab.pressVolumeKey(up = true)
         settle()
         assertEquals(Message.VolumeKeysTip, tab.state.shown().userMessage?.message)
-        tab.tapMessageAction(UserMessage.Action.TurnOffVolumeKeys)
-        tab.dismissMessage()
+        tab.onUserMessageAction(UserMessage.Action.TurnOffVolumeKeys)
+        tab.onUserMessageShown()
         settle()
         assertEquals(false, tab.state.shown().volumeKeysActive)
         assertEquals(false, advanced.state.shown().volumeKeysSetSpeed)
@@ -88,7 +88,7 @@ class VolumeKeysTest {
         settle()
         assertNull(tab.state.shown().userMessage)
         val other = newTabScreen(backend.addTab(songName = "Creep").tabId)
-        other.tapAutoscroll()
+        other.onAutoscrollButtonClick()
         settle()
         other.pressVolumeKey(up = true)
         settle()

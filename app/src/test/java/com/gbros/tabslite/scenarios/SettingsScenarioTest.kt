@@ -51,7 +51,7 @@ class SettingsScenarioTest {
         newHome().sortFavorites(SortBy.ArtistName)
         newAdvancedSettings().chooseTheme(ThemeSelection.ForceDark)
         newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-            .chooseInstrument(Instrument.Ukulele)
+            .onInstrumentSelected(Instrument.Ukulele)
         settle()
 
         assertEquals(ThemeSelection.ForceDark, newAdvancedSettings().state.shown().appTheme)
@@ -129,16 +129,16 @@ class SettingsScenarioTest {
         assertEquals(ImmersiveMode.WhileAutoscrolling, advanced.state.shown().immersiveMode)
         assertEquals(false, tab.state.shown().hidesSystemBars)
 
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertEquals(true, tab.state.shown().hidesSystemBars)
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertEquals(false, tab.state.shown().hidesSystemBars)
 
         // turning it off is free too
         advanced.setImmersiveMode(ImmersiveMode.Off)
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertEquals(false, tab.state.shown().autoscroll.paused)
         assertEquals(false, tab.state.shown().hidesSystemBars)
@@ -199,7 +199,7 @@ class SettingsScenarioTest {
     @Test
     fun autoscrollPausesWhenTheUserLeavesTheApp() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertEquals(false, tab.state.shown().autoscroll.paused)
 
@@ -208,7 +208,7 @@ class SettingsScenarioTest {
         assertEquals(true, tab.state.shown().autoscroll.paused)
 
         // coming back leaves it paused until the user starts it again
-        tab.tapAutoscroll()
+        tab.onAutoscrollButtonClick()
         settle()
         assertEquals(false, tab.state.shown().autoscroll.paused)
     }
@@ -224,7 +224,7 @@ class SettingsScenarioTest {
         settle()
         assertEquals(Message.PageTurnerProNeeded, tab.state.shown().userMessage?.message)
         assertEquals(true, tab.state.shown().autoscroll.paused)
-        tab.dismissMessage()
+        tab.onUserMessageShown()
 
         // the modes that need Pro can't be chosen, but it can be turned off and on again
         advanced.setPageTurnerMode(PageTurnerMode.LineDown)
@@ -232,8 +232,8 @@ class SettingsScenarioTest {
         assertEquals(PageTurnerMode.Autoscroll, advanced.state.shown().pageTurnerMode)
         tab.pressPageTurnerWithoutPro()
         settle()
-        tab.tapMessageAction(UserMessage.Action.TurnOffPageTurner)
-        tab.dismissMessage()
+        tab.onUserMessageAction(UserMessage.Action.TurnOffPageTurner)
+        tab.onUserMessageShown()
         settle()
         assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
         assertEquals(false, tab.state.shown().pageTurnerNeedsPro)
@@ -262,7 +262,7 @@ class SettingsScenarioTest {
     fun theWidthOfThePinnedChordsAppliesToEveryTab() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(null, tab.state.shown().chords.pinnedColumns)
-        tab.makePinnedChordsWide(columns = 3)
+        tab.onPinnedChordColumnsChange(columns = 3)
         settle()
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
@@ -273,7 +273,7 @@ class SettingsScenarioTest {
     fun songsAreInOneColumnUntilChosenThenInAsManyInEveryTab() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(SongColumns.One, tab.state.shown().songColumns)
-        tab.chooseColumns(SongColumns.Auto)
+        tab.onSongColumnsChange(SongColumns.Auto)
         settle()
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
@@ -287,7 +287,7 @@ class SettingsScenarioTest {
         settle()
         assertEquals(false, tab.state.shown().compactSpacing)
         assertEquals(1f, tab.state.shown().autoscroll.heightRatio)
-        tab.chooseCompactSpacing(true)
+        tab.onCompactSpacingChange(true)
         settle()
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead", content = content).tabId)
@@ -300,7 +300,7 @@ class SettingsScenarioTest {
     fun theHeightOfThePortraitPinnedChordsAppliesToEveryTabButNotTheirWidth() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(null, tab.state.shown().chords.pinnedRows)
-        tab.makePinnedChordsTall(rows = 2)
+        tab.onPinnedChordRowsChange(rows = 2)
         settle()
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
@@ -311,12 +311,12 @@ class SettingsScenarioTest {
     @Test
     fun portraitAndLandscapeRememberPinnedChordsApart() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-        tab.pinChords(pinned = false, landscape = true)
+        tab.onChordsPinnedToggled(pinChords = false, landscape = true)
         settle()
         assertEquals(false, tab.state.shown().chords.isPinned(landscape = true))
         assertEquals(false, tab.state.shown().chords.isPinned(landscape = false))
 
-        tab.pinChords(pinned = true, landscape = false)
+        tab.onChordsPinnedToggled(pinChords = true, landscape = false)
         settle()
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
         assertEquals(true, otherTab.state.shown().chords.isPinned(landscape = false))

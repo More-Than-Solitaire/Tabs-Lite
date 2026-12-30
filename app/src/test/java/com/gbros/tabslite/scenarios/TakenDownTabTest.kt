@@ -34,7 +34,7 @@ class TakenDownTabTest {
         val tabScreen = newTabScreen(tab.tabId)
         backend.replaceContent(tab.tabId, "")
 
-        tabScreen.reload()
+        tabScreen.onReload()
 
         assertEquals("[ch]Em7[/ch] Today is gonna be the day", tabScreen.state.shown().tab?.content)
     }

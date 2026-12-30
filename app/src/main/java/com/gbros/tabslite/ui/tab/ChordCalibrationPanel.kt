@@ -29,16 +29,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** What the calibration panel's buttons do */
-data class ChordCalibrationActions(
-    /** The player moved on to the next chord */
-    val onNext: () -> Unit = {},
-    /** The player has played enough and wants the calibration worked out */
-    val onDone: () -> Unit = {},
-    /** The player stopped calibrating without changing anything */
-    val onCancel: () -> Unit = {},
-)
-
 /**
  * The panel at the bottom of the tab while calibrating chord following, in place of the autoscroll button:
  * how to calibrate, how far along it is, and the Next chord button; Back cancels. Place it as an overlay filling the screen.
@@ -51,7 +41,7 @@ fun ChordCalibrationPanel(
     notation: ChordNotation = ChordNotation.English,
 ) {
     // Back stops calibrating rather than leaving the tab, which would lose what was played
-    BackHandler(enabled = !state.fitting, onBack = actions.onCancel)
+    BackHandler(enabled = !state.fitting, onBack = actions::onCalibrationCancel)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -113,12 +103,12 @@ fun ChordCalibrationPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = actions.onNext, enabled = state.nextChord != null, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Button(onClick = actions::onCalibrationNext, enabled = state.nextChord != null, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Text(stringResource(R.string.chord_follow_calibration_next), style = MaterialTheme.typography.titleMedium)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.generic_action_cancel)) }
-                    TextButton(onClick = actions.onDone, enabled = state.canFinish) {
+                    TextButton(onClick = actions::onCalibrationCancel) { Text(stringResource(R.string.generic_action_cancel)) }
+                    TextButton(onClick = actions::onCalibrationDone, enabled = state.canFinish) {
                         Text(stringResource(R.string.chord_follow_calibration_done))
                     }
                 }
@@ -132,7 +122,7 @@ fun ChordCalibrationPanel(
 @Composable
 private fun ChordCalibrationPanelPreview() {
     AppTheme {
-        ChordCalibrationPanel(ChordCalibrationUiState(chord = "G", nextChord = "Cadd9"), ChordCalibrationActions())
+        ChordCalibrationPanel(ChordCalibrationUiState(chord = "G", nextChord = "Cadd9"), NoTabActions)
     }
 }
 
@@ -141,7 +131,7 @@ private fun ChordCalibrationPanelPreview() {
 @Composable
 private fun ChordCalibrationPanelReadyPreview() {
     AppTheme {
-        ChordCalibrationPanel(ChordCalibrationUiState(chord = "Em7", nextChord = "D", chordChanges = 7, canFinish = true), ChordCalibrationActions())
+        ChordCalibrationPanel(ChordCalibrationUiState(chord = "Em7", nextChord = "D", chordChanges = 7, canFinish = true), NoTabActions)
     }
 }
 
@@ -150,6 +140,6 @@ private fun ChordCalibrationPanelReadyPreview() {
 @Composable
 private fun ChordCalibrationPanelFittingPreview() {
     AppTheme {
-        ChordCalibrationPanel(ChordCalibrationUiState(chordChanges = 7, canFinish = true, fitting = true), ChordCalibrationActions())
+        ChordCalibrationPanel(ChordCalibrationUiState(chordChanges = 7, canFinish = true, fitting = true), NoTabActions)
     }
 }

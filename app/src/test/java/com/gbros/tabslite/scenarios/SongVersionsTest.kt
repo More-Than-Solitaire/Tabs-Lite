@@ -159,7 +159,7 @@ class SongVersionsTest {
         val screen = newTabScreen(first.tabId)
         assertEquals(listOf(NewTabKind.Chords), screen.state.shown().versionGroups.map { it.kind })
 
-        screen.openVersions()
+        screen.onVersionsOpened()
         assertEquals(listOf(NewTabKind.Chords, NewTabKind.BassTabs), screen.state.shown().versionGroups.map { it.kind })
     }
 
@@ -180,7 +180,7 @@ class SongVersionsTest {
         assertEquals(2, tabScreen.state.shown().listedVersions().size)
 
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 3)
-        tabScreen.reload()
+        tabScreen.onReload()
 
         assertEquals(listOf(1, 2, 3), tabScreen.state.shown().listedVersions().map { it.version }.sorted())
     }
@@ -192,13 +192,13 @@ class SongVersionsTest {
         val content = tabScreen.state.shown().content
         assertEquals(null, tabScreen.state.shown().userMessage)
 
-        tabScreen.reload()
+        tabScreen.onReload()
         assertEquals(Message.TabReloaded, tabScreen.state.shown().userMessage?.message)
         assertEquals(false, tabScreen.state.shown().isReloading)
 
         // offline the tab stays, with a message rather than nothing happening
         disconnect()
-        tabScreen.reload()
+        tabScreen.onReload()
         assertEquals(Message.TabLoadNoInternet, tabScreen.state.shown().userMessage?.message)
         assertEquals(true, tabScreen.state.shown().userMessage?.isError)
         assertEquals(content, tabScreen.state.shown().content)
@@ -234,7 +234,7 @@ class SongVersionsTest {
     fun aPendingTabSavedInAPlaylistIsListedWithItsSong() = app.scenario {
         val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
         val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending")
-        newTabScreen(pending.tabId).tapFavorite()
+        newTabScreen(pending.tabId).onFavoriteButtonClick()
 
         assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().listedVersions().map { it.version }.sorted())
         assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
@@ -274,7 +274,7 @@ class SongVersionsTest {
         val own = backend.addPrivateTab(songName = "Wonderwall", artistName = "Oasis", author = "alice")
         signIn("alice")
         newTabScreen(own.tabId).state.shown()  // stores it
-        newTabScreen(favorite.tabId).also { it.state.shown() }.tapFavorite()
+        newTabScreen(favorite.tabId).also { it.state.shown() }.onFavoriteButtonClick()
         newHome().createPlaylist("Gig")
         newTabScreen(inPlaylist.tabId).also { it.state.shown() }.addToPlaylist(newHome().state.shown().playlists.single())
         settle()

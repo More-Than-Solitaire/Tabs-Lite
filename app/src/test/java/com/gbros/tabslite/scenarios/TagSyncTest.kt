@@ -19,7 +19,7 @@ class TagSyncTest {
 
     /** Puts [change] on the tab [tabId] here */
     private fun TestApp.change(tabId: String, change: Change) {
-        newTabScreen(tabId).changeTags(change)
+        newTabScreen(tabId).onTagsChanged(change)
         settle()
     }
 

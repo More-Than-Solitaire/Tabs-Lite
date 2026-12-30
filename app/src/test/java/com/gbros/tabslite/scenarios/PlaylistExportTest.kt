@@ -28,7 +28,7 @@ class PlaylistExportTest {
         for ((song, artist) in songs) {
             val tab = newTabScreen(backend.addTab(song, artist, content = "{ch:G}Some lyrics").tabId)
             tab.state.shown()
-            repeat(transpose) { tab.transposeUp() }
+            repeat(transpose) { tab.onTransposeUpClick() }
             tab.state.shown()
             tab.addToPlaylist(playlist)
             settle()

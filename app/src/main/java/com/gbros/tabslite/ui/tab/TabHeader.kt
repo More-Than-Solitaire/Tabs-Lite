@@ -102,6 +102,8 @@ internal fun TabHeader(
     actions: TabActions,
     chordActions: TabChordActions,
     ownTabActions: OwnTabActions,
+    /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
+    onSharePrivateTab: () -> Unit,
     onReportProblem: () -> Unit,
     /** Replaces the Back button */
     navigationIcon: (@Composable () -> Unit)?,
@@ -115,7 +117,7 @@ internal fun TabHeader(
         Spacer(Modifier.height(TV_TOP_BAR_HEIGHT))
     } else {
         Box(modifier = Modifier.focusGroup()) {
-            TabTopAppBar(state, title.toString(), chordsPinned, landscape, sheets, navigation, actions, chordActions, onReportProblem, navigationIcon)
+            TabTopAppBar(state, title.toString(), chordsPinned, landscape, sheets, navigation, actions, chordActions, onSharePrivateTab, onReportProblem, navigationIcon)
         }
     }
 
@@ -154,7 +156,7 @@ internal fun TabHeader(
         onNavigateToTabById = navigation.toVersion,
         drafts = state.drafts,
         onNavigateToDraft = navigation.toDraft,
-        onVersionsOpened = actions.onVersionsOpened,
+        onVersionsOpened = actions::onVersionsOpened,
         showVersions = !isTv,
         chips = {
             if (tab != null) {
@@ -173,11 +175,11 @@ internal fun TabHeader(
             if (state.showsChords) {
                 TabTransposeControls(
                     currentTransposition = state.transpose,
-                    onTransposeResetClick = chordActions.onTransposeReset,
-                    onTransposeUpClick = chordActions.onTransposeUp,
-                    onTransposeDownClick = chordActions.onTransposeDown,
+                    onTransposeResetClick = chordActions::onTransposeResetClick,
+                    onTransposeUpClick = chordActions::onTransposeUpClick,
+                    onTransposeDownClick = chordActions::onTransposeDownClick,
                 )
-                SimplifyChordsButton(state = state.chords.simplify, onClick = { sheets.openSimplify(chordActions.simplify) })
+                SimplifyChordsButton(state = state.chords.simplify, onClick = { sheets.openSimplify(chordActions) })
             }
         },
     )
@@ -195,10 +197,10 @@ internal fun TabHeader(
                 actions.onSaveNote(text)
             },
             onCancel = { sheets.noteDraft = null },
-            onRetry = actions.onRetryNote,
+            onRetry = actions::onRetryNote,
             onEditorMoved = onNoteEditorMoved,
         )
-        state.leftoverNote?.let { LeftoverNote(it, onDelete = actions.onDeleteLeftoverNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
+        state.leftoverNote?.let { LeftoverNote(it, onDelete = actions::onDeleteLeftoverNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
     }
 }
 
@@ -257,7 +259,7 @@ internal fun keyPicker(state: TabUiState, chordActions: TabChordActions, canChoo
         noEasierKey = state.hasNoEasierKey,
         showCapo = state.chords.tuning != null,
         notation = state.chords.chordNotation,
-        onKeyChosen = chordActions.onKeyChosen,
+        onKeyChosen = chordActions::onKeyChosen,
     )
 }
 
@@ -281,14 +283,14 @@ private fun TabReviewStatus(state: TabUiState, tab: Tab, navigation: TabNavigati
         ReviewResponseCard(
             card = card,
             isBusy = state.isChangingStatus,
-            onShown = ownTabActions.onReviewCardShown,
+            onShown = ownTabActions::onReviewCardShown,
             onResubmit = {
                 if (card.outcome == ReviewOutcome.FixDeclined) navigation.toSuggestFix(tab.songId, tab.tabId)
                 else navigation.toEditOwn(tab.songId, tab.tabId)
             },
-            onKeepPrivate = ownTabActions.onCancelReview,
-            onDiscardFix = ownTabActions.onDiscardDeclinedFix,
-            onDismiss = ownTabActions.onDismissReviewCard,
+            onKeepPrivate = ownTabActions::onCancelReview,
+            onDiscardFix = ownTabActions::onDiscardDeclinedFix,
+            onDismiss = ownTabActions::onDismissReviewCard,
             modifier = Modifier.padding(vertical = 8.dp),
             showsOwnFix = state.ownFix == OwnFixStatus.Declined,
         )
@@ -303,11 +305,11 @@ private fun TabReviewStatus(state: TabUiState, tab: Tab, navigation: TabNavigati
         isOwnTab = state.isOwnTab,
         sharedWithCount = if (tab.isPrivate) (tab.readers.size - 1).coerceAtLeast(0) else 0,
         isChangingStatus = state.isChangingStatus,
-        onSubmitForReview = ownTabActions.onSubmitForReview,
-        onCancelReview = ownTabActions.onCancelReview,
-        onPublish = ownTabActions.onPublish.takeIf { state.isAdmin },
+        onSubmitForReview = ownTabActions::onSubmitForReview,
+        onCancelReview = ownTabActions::onCancelReview,
+        onPublish = (ownTabActions::onPublish).takeIf { state.isAdmin },
         isSeenAsAdmin = state.isSeenAsAdmin,
-        onDelete = ownTabActions.onDelete,
+        onDelete = ownTabActions::onDeleteTab,
         modifier = Modifier.padding(bottom = 4.dp),
     )
 }

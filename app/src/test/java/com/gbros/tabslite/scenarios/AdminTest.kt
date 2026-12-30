@@ -92,7 +92,7 @@ class AdminTest {
 
         val screen = newTabScreen(mine.tabId)
         assertTrue(screen.state.shown().isAdmin)
-        screen.publish()
+        screen.onPublish()
         assertEquals(Tab.STATUS_APPROVED, screen.state.shown().tab?.status)
         assertEquals(Tab.STATUS_APPROVED, backend.tab(mine.tabId)?.status)
     }
@@ -124,13 +124,13 @@ class AdminTest {
         assertEquals(listOf(submitted.createdTabId), newHome().state.shown().favorites.songs.map { it.tab.tabId })
 
         val tab = newTabScreen(submitted.createdTabId!!)
-        tab.publish()
+        tab.onPublish()
         assertEquals(Message.TabNotPublished, tab.state.shown().userMessage?.message)
         assertEquals(Tab.STATUS_PENDING, tab.state.shown().tab?.status)
 
         // once it's granted again, trying again works
         backend.admins += "mod"
-        tab.publish()
+        tab.onPublish()
         assertEquals(Tab.STATUS_APPROVED, tab.state.shown().tab?.status)
     }
 

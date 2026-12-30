@@ -47,7 +47,7 @@ class MissingChordTest {
 
         // opening it again, or another tab with it, asks for nothing and reports nothing
         val requests = backend.chordRequests.size
-        tab.closeChord()
+        tab.onChordDetailsDismiss()
         settle()
         tab.tapChord("Amaj7sus2")
         settle()
@@ -114,7 +114,7 @@ class MissingChordTest {
         assertEquals(LoadingState.Error(Message.ChordLoadFailed, "C#7"), tab.state.shown().chordDetails?.loadingState)
         assertEquals(emptyList<String?>(), reports.chords)
 
-        tab.closeChord()
+        tab.onChordDetailsDismiss()
         settle()
         backend.failure = null
         tab.tapChord("C#7")

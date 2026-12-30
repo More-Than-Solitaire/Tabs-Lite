@@ -61,7 +61,7 @@ class LateWriteTest {
         screen.state.shown()
 
         backend.failure = FakeTabsBackend.Failure.Late
-        screen.submitForReview()
+        screen.onSubmitForReview()
         val waiting = screen.state.shown()
         assertEquals(Message.SharingQueued, waiting.userMessage?.message)
         assertFalse(waiting.userMessage!!.isError)
@@ -81,7 +81,7 @@ class LateWriteTest {
         screen.state.shown()
 
         backend.failure = FakeTabsBackend.Failure.Late
-        screen.submitForReview()
+        screen.onSubmitForReview()
         settleFor(1_000)
         close(screen)
         backend.failure = null
@@ -98,7 +98,7 @@ class LateWriteTest {
         screen.state.shown()
 
         backend.failure = FakeTabsBackend.Failure.Late
-        screen.deleteTab()
+        screen.onDeleteTab()
         assertEquals(Message.SharingQueued, screen.state.shown().userMessage?.message)
         assertFalse(screen.state.shown().isTabDeleted)
         assertEquals(listOf("Wonderwall"), favorites())

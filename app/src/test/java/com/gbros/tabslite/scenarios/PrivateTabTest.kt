@@ -116,11 +116,11 @@ class PrivateTabTest {
         writing.submitTab()
         val tabScreen = newTabScreen(writing.state.shown().createdTabId!!)
 
-        tabScreen.submitForReview()
+        tabScreen.onSubmitForReview()
         assertEquals(Tab.STATUS_PENDING, tabScreen.state.shown().tab?.status)
         assertFalse(tabScreen.state.shown().isChangingStatus)
 
-        tabScreen.cancelReview()
+        tabScreen.onCancelReview()
         assertEquals(Tab.STATUS_PRIVATE, tabScreen.state.shown().tab?.status)
         assertEquals(listOf("alice"), tabScreen.state.shown().tab?.readers)
     }
@@ -135,7 +135,7 @@ class PrivateTabTest {
         tabScreen.state.shown()
 
         blockNetwork()
-        tabScreen.submitForReview()
+        tabScreen.onSubmitForReview()
 
         assertEquals(Message.TabStatusChangeFailed, tabScreen.state.shown().userMessage?.message)
         assertEquals(Tab.STATUS_PRIVATE, tabScreen.state.shown().tab?.status)
@@ -152,7 +152,7 @@ class PrivateTabTest {
         val tabScreen = newTabScreen(tabId)
         assertFalse(tabScreen.state.shown().isTabDeleted)
 
-        tabScreen.deleteTab()
+        tabScreen.onDeleteTab()
 
         assertTrue(tabScreen.state.shown().isTabDeleted)
         assertNull(backend.tab(tabId))  // gone from the server, not just from here
@@ -194,7 +194,7 @@ class PrivateTabTest {
         tabScreen.state.shown()
 
         blockNetwork()
-        tabScreen.deleteTab()
+        tabScreen.onDeleteTab()
 
         assertEquals(Message.TabDeleteFailed, tabScreen.state.shown().userMessage?.message)
         assertFalse(tabScreen.state.shown().isTabDeleted)
@@ -212,7 +212,7 @@ class PrivateTabTest {
         val tabScreen = newTabScreen(tabId)
         tabScreen.state.shown()
 
-        tabScreen.deleteTab()
+        tabScreen.onDeleteTab()
 
         assertFalse(tabScreen.state.shown().isTabDeleted)
         assertEquals(Tab.STATUS_PENDING, backend.tab(tabId)?.status)
