@@ -46,10 +46,12 @@ struct SongFilterRow: View {
     /// A button typed search syntax, for the usage metrics
     let onTextButtonUsed: (SearchTextButton) -> Void
     let focused: FocusState<Bool>.Binding
+    /// Gets the groups that aren't there yet, or nil if they all are
+    var onMoreFilters: (() -> Void)?
     @State private var managingTags = false
 
     var body: some View {
-        FilterRow(onTextButton: type) {
+        FilterRow(onTextButton: type, onMoreFilters: onMoreFilters) {
             ForEach(filter.groups, id: \.self) { group in
                 let options = filter.options[group] ?? []
                 FilterMenu(title: group.label, isActive: options.contains(where: \.picked)) {

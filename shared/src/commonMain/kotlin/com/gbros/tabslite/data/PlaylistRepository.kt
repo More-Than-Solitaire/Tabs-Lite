@@ -600,6 +600,30 @@ class PlaylistRepository(
         return (tabIds - readable - joined).toSet()
     }
 
+    /** The stored tabs of a shared playlist by ID, without private ones the signed in user can't read; the rest may be missing or lack content */
+    suspend fun storedTabsOf(playlist: SharedPlaylist.Snapshot): Map<String, Tab> {
+        val uid = account.signedInUid.value
+        return playlist.entries.map { it.tabId }.distinct().chunked(500)
+            .flatMap { chunk -> dataAccess.getTabs(chunk) }
+            .filter { !it.isPrivate || uid in it.readers }
+            .associateBy { it.tabId }
+    }
+
+    /**
+     * Downloads and stores the tabs with [tabIds]; ones the user can't read are skipped.
+     * @throws TabsBackend.NoInternetException if the server can't be reached, with what was downloaded until then stored
+     */
+    suspend fun downloadTabs(tabIds: Collection<String>) = tabIds.distinct().chunked(TabsBackend.MAX_TABS_PER_FETCH).forEach { chunk ->
+        val fetched = try {
+            backend.fetchTabs(chunk)
+        } catch (ex: NotFoundException) {
+            emptyList()
+        }
+        // the content already here may be the last copy
+        val stored = fetched.filter { it.content.isBlank() }.map { it.tabId }.let { dataAccess.getTabs(it) }.associateBy { it.tabId }
+        database.upsertTabs(fetched.map { tab -> stored[tab.tabId]?.let { tab.copy(content = it.content) } ?: tab })
+    }
+
     /** Saves a shared playlist as a new playlist of the user's own and returns its ID */
     suspend fun saveCopy(shared: SharedPlaylist.Snapshot): Int =
         dataAccess.insertPlaylistWithTabs(newPlaylist(shared.title, shared.description), shared.entries.map { it.tabId to it.transpose })

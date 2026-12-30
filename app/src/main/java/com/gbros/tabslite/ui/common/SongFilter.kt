@@ -230,9 +230,11 @@ fun SongFilterSummary(filter: SongFilterUiState, countText: String, onToggle: (F
     }
 }
 
-/** The row to filter a list of songs with, to put above the keyboard; a TV has no field for the text buttons to type in. [place] is what metrics call the list. */
+/** The row to filter a list of songs with, to put above the keyboard; a TV has no field for the text buttons to type in. [place] is what metrics call the list, and [onMoreFilters] gets the groups that aren't there yet, or is null if they all are. */
 @Composable
-fun SongFilterRow(filter: SongFilterUiState, find: FindFieldState, place: String, onToggle: (FilterValue) -> Unit, modifier: Modifier = Modifier) {
+fun SongFilterRow(
+    filter: SongFilterUiState, find: FindFieldState, place: String, onToggle: (FilterValue) -> Unit, modifier: Modifier = Modifier, onMoreFilters: (() -> Unit)? = null,
+) {
     var managingTags by rememberSaveable { mutableStateOf(false) }
     if (managingTags) ManageTagsDialog(onDismiss = { managingTags = false })
     val manageTags = FilterRowAction(stringResource(R.string.action_manage_tags), onClick = { managingTags = true })
@@ -255,5 +257,5 @@ fun SongFilterRow(filter: SongFilterUiState, find: FindFieldState, place: String
         UsageMetrics.searchTextButtonUsed(place, button.metricName)
         find.onValueChange(find.value.withTyped(button))
     }
-    FilterRow(groups, onTextButton = if (LocalIsTv.current) null else type, modifier = modifier)
+    FilterRow(groups, onTextButton = if (LocalIsTv.current) null else type, modifier = modifier, moreGroups = onMoreFilters?.let { FilterRowAction(stringResource(R.string.action_more_filters), it) })
 }

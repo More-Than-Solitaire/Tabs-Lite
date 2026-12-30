@@ -170,7 +170,10 @@ class PlaylistViewModel(
     private val sortBy = MutableStateFlow(SortBy.PlaylistOrder)
 
     /** The playlist's songs, sorted, and filtered while the filter is open */
-    private val songList = SongListArrangement(playlistId, page = "playlist", playlists, tags, playHistory, chosenSort = sortBy, sortOptions = SortBy::forPlaylist, ioDispatcher, clock)
+    private val songList = SongListArrangement(
+        playlists.observePlaylistTabs(playlistId), playlistId, page = "playlist", playlists, tags, playHistory,
+        chosenSort = sortBy, sortOptions = SortBy::forPlaylist, ioDispatcher, clock,
+    )
 
     /** The playlist and sharing, before the selection, message and email are added */
     private val playlistState = combine(

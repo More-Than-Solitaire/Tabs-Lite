@@ -515,7 +515,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the playlist shared as [shareId], as from its link
      */
     fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
-        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists, account = account))
+        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists, tags = container.tags, playHistory = playHistory, account = account, ioDispatcher = dispatcher, clock = clock))
         return TestSharedPlaylistScreen(viewModel).also(::open)
     }
 

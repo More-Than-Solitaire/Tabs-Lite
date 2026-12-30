@@ -114,7 +114,7 @@ class IosViewModels(
     fun manageTags(): ManageTagsViewModel = ManageTagsViewModel(app.tags)
 
     /** The ViewModel of the playlist shared with the share ID [shareId] */
-    fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
+    fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.tags, app.playHistory, app.account)
 
     /**
      * The create screen's ViewModel. [tabId] is the tab a new version starts from, [importFile] a document

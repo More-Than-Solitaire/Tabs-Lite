@@ -36,6 +36,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.SeekPrecision.self, SharedStubs.SeekPrecision.self)
         assertSameCases(Shared.SearchTextButton.self, SharedStubs.SearchTextButton.self)
         assertSameCases(Shared.SongGenre.self, SharedStubs.SongGenre.self)
+        assertSameCases(Shared.SongDetails.self, SharedStubs.SongDetails.self)
         assertSameCases(Shared.SortBy.self, SharedStubs.SortBy.self)
         assertSameCases(Shared.NewTabKind.self, SharedStubs.NewTabKind.self)
         assertSameCases(Shared.SubmitProblem.self, SharedStubs.SubmitProblem.self)

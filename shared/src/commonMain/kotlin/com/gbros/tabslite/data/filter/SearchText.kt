@@ -51,6 +51,9 @@ data class SearchText(
     /** Whether there's nothing to match or leave out */
     val isEmpty: Boolean get() = clauses.isEmpty()
 
+    /** Whether some of it must match lyrics, which only a downloaded tab has */
+    val searchesLyrics: Boolean get() = clauses.any { it.scope == SearchScope.Lyrics }
+
     /** The words to match, folded, without syntax or left out words */
     val plainText: String get() = clauses.filterNot { it.exclude }.joinToString(" ") { it.text }
 

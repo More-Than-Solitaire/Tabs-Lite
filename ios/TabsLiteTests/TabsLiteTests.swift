@@ -1160,6 +1160,27 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(locked, ["sample-wade-water"])
     }
 
+    func testASharedPlaylistIsSortedAndFiltered() {
+        let shared = FakeSharedPlaylistViewModel(store: FakeStore(), shareId: "band-list")
+        let own = shared.state.list.songs.map(\.tab.tabId)
+        XCTAssertEqual(own, SampleData.sharedPlaylist.entries.map(\.tabId))
+        shared.sort(sortBy: .name)
+        XCTAssertEqual(shared.state.list.songs.last?.tab.songName, "Scarborough Fair")
+        XCTAssertTrue(shared.state.hasMoreFilters)
+
+        shared.openFilter()
+        shared.setFilterText(text: "susanna")
+        XCTAssertEqual(shared.state.list.songs.map(\.tab.tabId), ["sample-susanna"])
+        XCTAssertNil(shared.state.list.filter?.options[.kind])
+        shared.setFilterText(text: "")
+        shared.downloadDetails()
+        XCTAssertFalse(shared.state.hasMoreFilters)
+        XCTAssertNotNil(shared.state.list.filter?.options[.kind])
+        shared.closeFilter()
+        shared.sort(sortBy: .playlistOrder)
+        XCTAssertEqual(shared.state.list.songs.map(\.tab.tabId), own)
+    }
+
     func testTheAuthorSeesAndRemovesPeople() {
         let store = FakeStore()
         let sharing = FakeTabSharingViewModel(store: store, tabId: SampleData.myPrivateTabId)

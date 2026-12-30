@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -88,10 +89,11 @@ class FilterRowValue(
 
 /**
  * One scrolling row to filter songs with, to put above the keyboard: [groups], of which a tap swaps the row for the group's values,
- * and buttons that type search syntax into the field ([onTextButton], or null to leave them out)
+ * a button after them that gets more groups ([moreGroups], or null for none), and buttons that type search syntax into the field
+ * ([onTextButton], or null to leave them out)
  */
 @Composable
-fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) -> Unit)?, modifier: Modifier = Modifier) {
+fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) -> Unit)?, modifier: Modifier = Modifier, moreGroups: FilterRowAction? = null) {
     var openLabel by rememberSaveable { mutableStateOf<String?>(null) }
     // the group open last, whose button gets the focus back
     var lastLabel by remember { mutableStateOf<String?>(null) }
@@ -107,6 +109,16 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
     LaunchedEffect(openLabel) {
         if (movesFocus) focus.requestFocus()
         movesFocus = false
+    }
+    // the button for more groups goes away once they're there, and then the first of them gets its focus
+    var labelsBeforeMore by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(moreGroups == null) {
+        val before = labelsBeforeMore
+        labelsBeforeMore = null
+        if (moreGroups != null || before == null) return@LaunchedEffect
+        lastLabel = (groups.firstOrNull { it.label !in before } ?: groups.firstOrNull() ?: return@LaunchedEffect).label
+        withFrameNanos { }  // for the group to have the focus requester
+        if (openLabel == null) focus.requestFocus()
     }
     val open = groups.firstOrNull { it.label == openLabel }
     BackHandler(enabled = open != null) { show(null) }
@@ -149,8 +161,17 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
                                 trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                             )
                         }
+                        if (moreGroups != null) {
+                            AssistChip(
+                                onClick = {
+                                    if (hasFocus) labelsBeforeMore = groups.mapTo(HashSet()) { it.label }
+                                    moreGroups.onClick()
+                                },
+                                label = { Text(moreGroups.label) },
+                            )
+                        }
                         if (onTextButton != null) {
-                            if (groups.isNotEmpty()) VerticalDivider(modifier = Modifier.height(24.dp))
+                            if (groups.isNotEmpty() || moreGroups != null) VerticalDivider(modifier = Modifier.height(24.dp))
                             for (button in SearchTextButton.entries) AssistChip(onClick = { onTextButton(button) }, label = { Text(button.label()) })
                         }
                     }

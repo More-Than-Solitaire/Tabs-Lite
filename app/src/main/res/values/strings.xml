@@ -1089,6 +1089,7 @@
     <string name="shared_playlist_read_only" translation_description="Explains that a shared playlist can be viewed but not edited, and can be copied to the user's own playlists">This playlist is read-only. Save a copy to add it to your playlists.</string>
     <string name="shared_playlist_action_save_copy" translation_description="Button that copies a shared playlist into the user's own playlists">Save a copy</string>
     <string name="shared_playlist_empty" translation_description="Shown for a shared playlist with no songs in it">This playlist is empty.</string>
+    <string name="shared_playlist_details_failed" translation_description="Shown in a shared playlist when its songs couldn't be downloaded, which is needed to sort or filter them the way the user chose; a Try again button is next to it">Couldn\'t download these songs to sort and filter them. Check your internet connection and try again.</string>
     <string name="shared_playlist_unnamed_tab" translation_description="Shown in a shared playlist for a song whose name isn't known yet">Song name unavailable</string>
     <string name="message_access_remove_failed" translation_description="Error shown when the user couldn't remove someone from a private tab or playlist they shared, or couldn't leave one shared with them">Couldn\'t change who has access. Check your internet connection and try again.</string>
     <string name="message_invite_expired" translation_description="Shown when the user opens an invite link to a private tab or playlist more than 7 days after it was made">This invite has expired. Invites last 7 days, so ask whoever sent it for a new link.</string>
@@ -1222,6 +1223,7 @@
         <item quantity="one">%1$d of %2$d favorite</item>
         <item quantity="other">%1$d of %2$d favorites</item>
     </plurals>
+    <string name="action_more_filters" translation_description="Button after the filters of a shared playlist's songs, such as Tags. It downloads the songs, and then filters that need them, such as Difficulty and Capo, take its place">More filters</string>
     <string name="playlist_find_hint" translation_description="Hint in the field that finds songs in the playlist that's open">Find in this playlist</string>
     <string name="playlist_filter_no_results" translation_description="Shown in place of the list when no song in the open playlist matches what the user typed and picked">No songs match</string>
     <plurals name="playlist_filter_count" translation_description="Above the filtered songs of a playlist: how many match. %1$d is how many match and %2$d how many songs the playlist has, which the plural is for">

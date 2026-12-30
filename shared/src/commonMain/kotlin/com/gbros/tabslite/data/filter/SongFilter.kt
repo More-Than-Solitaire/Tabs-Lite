@@ -11,13 +11,15 @@ enum class FilterGroup(
     val metricName: String,
     /** Whether a song must have every picked value */
     val needsAll: Boolean = false,
+    /** Whether its values come from the tab itself, so they're only known once it's downloaded */
+    val isTabDetail: Boolean = false,
 ) {
     Tags("tags", needsAll = true),
     Playlists("playlists", needsAll = true),
-    Kind("kind"),
-    Difficulty("difficulty"),
-    Capo("capo"),
-    Tuning("tuning"),
+    Kind("kind", isTabDetail = true),
+    Difficulty("difficulty", isTabDetail = true),
+    Capo("capo", isTabDetail = true),
+    Tuning("tuning", isTabDetail = true),
 }
 
 /** One value of a [FilterGroup] that songs can be filtered by */

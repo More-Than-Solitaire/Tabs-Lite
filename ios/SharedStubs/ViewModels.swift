@@ -307,9 +307,10 @@ extension TabViewModeling {
     public func onChordClick(chord: String) { onChordClick(chord: chord, original: nil) }
 }
 
-/// `ui.playlist.PlaylistViewModel`
-public protocol PlaylistViewModeling: AnyObject, Observable {
-    var state: PlaylistUiState { get }
+/// Sorting and filtering the songs of the playlist that's open, the user's own or a shared one, on both ViewModels
+public protocol PlaylistSongsViewModeling: AnyObject, Observable {
+    /// The playlist's songs as they're shown
+    var songList: SongListUiState { get }
     /// Show the songs in another order while this screen is open, leaving the playlist's own order as it is
     func sort(sortBy: SortBy)
     /// The screen came to the front, which may sort the songs by later plays
@@ -324,6 +325,11 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func clearFilter()
     /// The user typed search syntax in the filter with a button, for the usage metrics
     func onFilterTextButtonUsed(button: SearchTextButton)
+}
+
+/// `ui.playlist.PlaylistViewModel`
+public protocol PlaylistViewModeling: PlaylistSongsViewModeling {
+    var state: PlaylistUiState { get }
     func share(onShared: @escaping (_ link: String) -> Void)
     func stopSharing()
     func dismissShareError()
@@ -389,9 +395,11 @@ public protocol TabSharingViewModeling: AnyObject, Observable {
 }
 
 /// `ui.playlist.SharedPlaylistViewModel`
-public protocol SharedPlaylistViewModeling: AnyObject, Observable {
+public protocol SharedPlaylistViewModeling: PlaylistSongsViewModeling {
     var state: SharedPlaylistUiState { get }
     func retry()
+    /// Download the songs' tabs, for the filters that need them or after it failed
+    func downloadDetails()
     func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void)
 }
 
@@ -628,4 +636,12 @@ public protocol ViewModelFactory: AnyObject {
 
 extension ViewModelFactory {
     public func tab(tabId: String) -> any TabViewModeling { tab(tabId: tabId, openedWithInvite: false) }
+}
+
+extension PlaylistViewModeling {
+    public var songList: SongListUiState { state.list }
+}
+
+extension SharedPlaylistViewModeling {
+    public var songList: SongListUiState { state.list }
 }

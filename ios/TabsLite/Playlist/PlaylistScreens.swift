@@ -306,16 +306,18 @@ struct PlaylistScreen: View {
 
 /// The field and row a playlist's songs are filtered with, while the filter is open
 private struct PlaylistFilter: ViewModifier {
-    let viewModel: any PlaylistViewModeling
+    let viewModel: any PlaylistSongsViewModeling
     /// What's typed in the field
     @Binding var findText: String
     /// Whether the field has the keyboard
     let finding: FocusState<Bool>.Binding
     /// Whether songs are being picked, which Esc then ends first
-    let isEditing: Bool
+    var isEditing = false
+    /// Gets the filters that aren't there yet, or nil if they all are
+    var onMoreFilters: (() -> Void)?
     @Environment(\.scenePhase) private var scenePhase
 
-    private var filter: SongFilterUiState? { viewModel.state.list.filter }
+    private var filter: SongFilterUiState? { viewModel.songList.filter }
 
     func body(content: Content) -> some View {
         content
@@ -327,7 +329,7 @@ private struct PlaylistFilter: ViewModifier {
                 if let filter {
                     SongFilterRow(
                         filter: filter, text: $findText, onToggle: viewModel.toggleFilter,
-                        onTextButtonUsed: viewModel.onFilterTextButtonUsed, focused: finding
+                        onTextButtonUsed: viewModel.onFilterTextButtonUsed, focused: finding, onMoreFilters: onMoreFilters
                     )
                 }
             }
@@ -437,8 +439,14 @@ struct SharedPlaylistScreen: View {
     @Environment(Router.self) private var router
     /// The join sheet, open at first when the playlist was opened from an invite link
     @State private var showingJoin = true
+    /// What's typed in the field that finds songs
+    @State private var findText = ""
+    /// Whether that field has the keyboard
+    @FocusState private var finding: Bool
 
     private var state: SharedPlaylistUiState { viewModel.state }
+    /// What the songs are filtered by, or nil if they aren't
+    private var filter: SongFilterUiState? { state.list.filter }
 
     var body: some View {
         Group {
@@ -473,44 +481,26 @@ struct SharedPlaylistScreen: View {
                 }
             case .loaded(let playlist, let lockedTabIds, let isJoiningTabs):
                 List {
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(playlist.title).font(.title2.bold())
-                            if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
-                            // only Pro subscribers can share playlists; an edition without Pro doesn't mention it
-                            if state.showSharedByPro {
-                                Text(L.s("shared_playlist_shared_by_pro")).font(.subheadline)
-                            }
-                            Text(L.s(playlist.isMember ? "shared_playlist_member_description" : "shared_playlist_read_only"))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            if isJoiningTabs {
-                                // the owner's private tabs in it are being joined
-                                ProgressView().frame(maxWidth: .infinity)
-                            }
-                        }
-                    }
-                    Section {
-                        if playlist.entries.isEmpty {
-                            Text(L.s("shared_playlist_empty")).foregroundStyle(.secondary)
-                        }
-                        ForEach(Array(playlist.entries.enumerated()), id: \.offset) { _, entry in
-                            if lockedTabIds.contains(entry.tabId) {
-                                LockedEntryRow(entry: entry)
-                            } else {
-                                NavigationLink(value: Route.tab(tabId: entry.tabId)) {
-                                    EntryRow(entry: entry)
-                                }
-                                .highlightedWhenOpen(.tab(tabId: entry.tabId))
-                            }
-                        }
-                    }
+                    if filter == nil { about(playlist, isJoiningTabs: isJoiningTabs) }
+                    songs(playlist, lockedTabIds: lockedTabIds)
                 }
+                .modifier(PlaylistFilter(
+                    viewModel: viewModel, findText: $findText, finding: $finding,
+                    onMoreFilters: state.hasMoreFilters ? { viewModel.downloadDetails() } : nil
+                ))
             }
         }
         .navigationTitle(L.s("shared_playlist_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if case .loaded(let playlist, _, _) = state.status, !playlist.entries.isEmpty {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    FilterButton(isOpen: filter != nil) {
+                        if filter == nil { viewModel.openFilter() } else { viewModel.closeFilter() }
+                    }
+                    SortMenu(options: state.list.sortOptions, selected: state.list.sortBy, label: \.label) { viewModel.sort(sortBy: $0) }
+                }
+            }
             // saving a copy of a playlist shared with the user (and its private tabs) isn't offered yet
             if case .loaded(let playlist, _, _) = state.status, !playlist.isMember {
                 ToolbarItem(placement: .confirmationAction) {
@@ -525,29 +515,97 @@ struct SharedPlaylistScreen: View {
         }
         .joinWithInvite(join, isPresented: $showingJoin) { viewModel.retry() }
     }
+
+    /// What the playlist says about itself, which makes room for its songs while they're filtered
+    private func about(_ playlist: SharedPlaylist.Snapshot, isJoiningTabs: Bool) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(playlist.title).font(.title2.bold())
+                if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
+                // only Pro subscribers can share playlists; an edition without Pro doesn't mention it
+                if state.showSharedByPro {
+                    Text(L.s("shared_playlist_shared_by_pro")).font(.subheadline)
+                }
+                Text(L.s(playlist.isMember ? "shared_playlist_member_description" : "shared_playlist_read_only"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if isJoiningTabs {
+                    // the owner's private tabs in it are being joined
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    /// The songs, under how they're filtered and whether they're being downloaded for that
+    private func songs(_ playlist: SharedPlaylist.Snapshot, lockedTabIds: Set<String>) -> some View {
+        Section {
+            if let filter, filter.isFiltering {
+                SongFilterSummary(
+                    filter: filter,
+                    countText: L.s("ios_favorites_filter_count", String(filter.shownCount), String(filter.totalCount)),
+                    onToggle: viewModel.toggleFilter
+                ) {
+                    findText = ""
+                    viewModel.clearFilter()
+                }
+            }
+            if state.songDetails == .downloading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if state.songDetails == .failed {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L.s("shared_playlist_details_failed"))
+                    Button(L.s("generic_action_try_again")) { viewModel.downloadDetails() }.buttonStyle(.borderless)
+                }
+            }
+            if playlist.entries.isEmpty {
+                Text(L.s("shared_playlist_empty")).foregroundStyle(.secondary)
+            } else if filter != nil && state.list.songs.isEmpty && state.songDetails != .downloading {
+                Text(L.s("playlist_filter_no_results")).foregroundStyle(.secondary)
+            }
+            // by entry, as a tab can be in the playlist twice
+            ForEach(state.list.songs) { song in
+                if lockedTabIds.contains(song.tab.tabId) {
+                    LockedEntryRow(tab: song.tab)
+                } else {
+                    NavigationLink(value: Route.tab(tabId: song.tab.tabId)) {
+                        EntryRow(
+                            tab: song.tab,
+                            detail: state.list.lastPlayed.map { L.lastPlayed($0[song.tab.tabId], addedAt: song.entry.dateAdded) }
+                                ?? state.list.timesPlayed.map { L.timesPlayed($0[song.tab.tabId] ?? 0) }
+                        )
+                    }
+                    .highlightedWhenOpen(.tab(tabId: song.tab.tabId))
+                }
+            }
+        }
+    }
 }
 
 /// A song in a shared playlist
 private struct EntryRow: View {
-    let entry: SharedPlaylist.Entry
+    let tab: SharedStubs.Tab
+    /// What it says about its plays while the songs are sorted by them, or nil
+    let detail: String?
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(entry.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : entry.songName).font(.headline)
-            if !entry.artistName.isEmpty { Text(entry.artistName).font(.subheadline).foregroundStyle(.secondary) }
+            Text(tab.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : tab.songName).font(.headline)
+            if !tab.artistName.isEmpty { Text(tab.artistName).font(.subheadline).foregroundStyle(.secondary) }
+            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
         }
     }
 }
 
 /// A private tab in a playlist shared with the user that its owner hasn't shared with them, so it can't open
 private struct LockedEntryRow: View {
-    let entry: SharedPlaylist.Entry
+    let tab: SharedStubs.Tab
 
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
-                Text(entry.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : entry.songName).font(.headline)
-                if !entry.artistName.isEmpty { Text(entry.artistName).font(.subheadline) }
+                Text(tab.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : tab.songName).font(.headline)
+                if !tab.artistName.isEmpty { Text(tab.artistName).font(.subheadline) }
                 Text(L.s("shared_playlist_locked_tab")).font(.caption)
             }
             Spacer()

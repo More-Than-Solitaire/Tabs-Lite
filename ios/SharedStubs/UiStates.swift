@@ -770,6 +770,16 @@ public struct PlaylistExportState: Hashable, Sendable {
     public init() {}
 }
 
+/// `ui.playlist.SongDetails`: where downloading the tabs of a shared playlist stands, which some sorts and filters need
+public enum SongDetails: CaseIterable, Hashable, Sendable {
+    /// Nothing the user did needs them yet
+    case notDownloaded
+    case downloading
+    case downloaded
+    /// The download failed, for example while offline
+    case failed
+}
+
 /// `ui.playlist.SharedPlaylistUiState`
 public struct SharedPlaylistUiState: Hashable, Sendable {
     public enum Status: Hashable, Sendable {
@@ -786,10 +796,21 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
     public var isSaving = false
     /// Kotlin's: whether the playlist says a Pro user shared it; an edition without Pro doesn't mention it
     public var showSharedByPro = true
-    public init(status: Status = .loading, isSaving: Bool = false, showSharedByPro: Bool = true) {
+    /// The songs, sorted, and filtered while the filter is open; an entry's ID is its place in the playlist, from 1
+    public var list = SongListUiState(sortBy: .playlistOrder)
+    /// Whether the songs' tabs are downloaded. Until they are, the filter has no groups that need them.
+    public var songDetails = SongDetails.notDownloaded
+    /// Kotlin's: whether to offer the filters that need the songs' tabs downloaded
+    public var hasMoreFilters: Bool { songDetails != .downloaded }
+    public init(
+        status: Status = .loading, isSaving: Bool = false, showSharedByPro: Bool = true,
+        list: SongListUiState = SongListUiState(sortBy: .playlistOrder), songDetails: SongDetails = .notDownloaded
+    ) {
         self.status = status
         self.isSaving = isSaving
         self.showSharedByPro = showSharedByPro
+        self.list = list
+        self.songDetails = songDetails
     }
 }
 
