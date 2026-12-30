@@ -1,10 +1,10 @@
 import { askToConfirm } from './components/ConfirmDialog';
 import { NewResponseIcon } from './components/ReviewResponses';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { fullTypeOf } from '../model/versions';
 import { useAccount } from '../account/account';
-import { countMetric, reportError } from '../sentry';
-import { fetchTabs, type Tab } from '../data/tabs';
+import { countMetric } from '../sentry';
+import type { Tab } from '../data/tabs';
 import { matchesSong } from '../model/savedSearch';
 import { filterSongs, NO_FILTER, type SongFilter } from '../model/songFilter';
 import { isPrivate } from '../model/sharing';
@@ -27,6 +27,7 @@ import { SongTags } from './components/TagChips';
 import { TextPlaceholder } from './components/Placeholders';
 import { showSnackbar } from './components/Snackbar';
 import { useAppLayout, usePhone } from './components/usePhone';
+import { useTabsById, type KnownTabs } from './components/useTabsById';
 import { useTitle } from './components/useTitle';
 import { playlistTabUrl } from './routes';
 import { inThisPlace, songCount } from './text';
@@ -42,10 +43,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const tagsByTab = useTagsByTab();
   const playlist = getPlaylist(library, playlistId);
   const isFavorites = playlistId === FAVORITES_ID;
-  const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('tabs', null);
-  const [error, setError] = useState(false);
-  /** Whether tabs that aren't saved on this device are still being downloaded */
-  const [loading, setLoading] = useState(true);
   /** The dialog that's open: the phone's menu, the playlist's name and description, or asking before deleting it */
   const [dialog, setDialog] = useState<'menu' | 'edit' | null>(null);
   const closeDialog = () => setDialog(null);
@@ -76,7 +73,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const { isPlus } = useAccount();
 
   const ids = useMemo(() => playlist?.entries.map((e) => e.tabId) ?? [], [playlist]);
-  const idKey = ids.join(',');
+  const { tabs, loading, failed } = useTabsById(ids, 'playlist.load', useEntryState<KnownTabs>('tabs', null));
   const listRef = useRef<HTMLOListElement>(null);
   const reorder = useDragReorder(listRef, ids.length, (from, to) =>
     updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => moveEntry(p, from, to))),
@@ -118,22 +115,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   useRowSwipe(listRef, swipes, (index) => removeRow.current(index));
 
   useTitle(isFavorites ? 'Favorites' : playlist?.title || 'Playlist');
-
-  useEffect(() => {
-    let cancelled = false;
-    const show = (result: Map<string, Tab>) => void (!cancelled && setTabs(result));
-    setError(false);
-    setLoading(true);
-    fetchTabs(ids, show)
-      .then(show, (e) => {
-        reportError(e, 'playlist.load');
-        if (!cancelled) setError(true);
-      })
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [idKey]);
 
   if (!playlist) {
     return (
@@ -227,7 +208,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       </div>
       <LibraryBanner />
       {playlist.description && <p class="description">{playlist.description}</p>}
-      {error && <p class="status error">Couldn't load some tab details. Check your connection.</p>}
+      {failed && <p class="status error">Couldn't load some tab details. Check your connection.</p>}
       {rows.length === 0 && (
         <p class="status">
           {isFavorites ? `No favorites yet. Tap ${phone ? 'the heart' : '☆'} on a tab to add it here.` : 'This playlist is empty. To add a song, open its tab and add it to the playlist there.'}
