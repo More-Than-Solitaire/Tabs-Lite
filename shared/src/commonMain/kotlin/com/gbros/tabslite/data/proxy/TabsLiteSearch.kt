@@ -68,4 +68,7 @@ internal class TabsLiteSearch(
 
     /** As [TabsBackend.fetchTopTabs] */
     suspend fun fetchTopTabs(page: Int): SearchRequestType = withContext(ioDispatcher) { api.top(TabType.DEFAULT_SEARCH_TYPES, page) }
+
+    /** As [TabsBackend.fetchNewlyAddedTabs] */
+    suspend fun fetchNewlyAddedTabs(page: Int): SearchRequestType = withContext(ioDispatcher) { api.newlyAdded(TabType.DEFAULT_SEARCH_TYPES, page) }
 }

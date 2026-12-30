@@ -45,7 +45,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         let songs = store.playlistTabs(playlistId)
         state.list = SongListUiState(
             songs: FakeStore.sortSongs(songs, by: sortBy), sortBy: sortBy,
-            sortOptions: [.playlistOrder] + SortBy.forPopular
+            sortOptions: [.playlistOrder] + SortBy.forFavorites(keepsPlayHistory: false)
         )
         if let filter { state.list = store.filtered(state.list, of: playlistId, by: filter) }
         state.canExport = !songs.isEmpty

@@ -73,6 +73,12 @@ interface TabsBackend {
     /** Page [page] (1-based) of the popular songs, most popular first; [SearchRequestType.getSongs] has the most voted version of each, without content */
     suspend fun fetchTopTabs(page: Int): SearchRequestType
 
+    /**
+     * Page [page] (1-based) of the songs with tabs submitted to Tabs Lite, latest first; [SearchRequestType.getSongs] has the newest of those
+     * of each, without content. Throws [NotFoundException] if the server doesn't have this list yet.
+     */
+    suspend fun fetchNewlyAddedTabs(page: Int): SearchRequestType
+
     /** Approved tabs with content only */
     suspend fun fetchTabsBySongId(songId: String): List<Tab>
 

@@ -11689,6 +11689,18 @@
         }
       }
     },
+    "sort_by_newly_added": {
+      "comment": "Used to pick what order to show songs on the Popular page in - the songs that were last added to Tabs Lite by its users first",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newly Added"
+          }
+        }
+      }
+    },
     "sort_by_not_played_recently": {
       "comment": "Used to pick what order to show the user's favorite songs in - the ones they last played longest ago first",
       "extractionState": "manual",
