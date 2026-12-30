@@ -1,4 +1,4 @@
-import type { Section } from '../model/sections';
+import { asSection, sectionOf, type Section } from '../model/sections';
 import type { IconName } from './components/Icon';
 import { REVIEW_PATH } from './routes';
 
@@ -40,15 +40,14 @@ export const headerLinks = (isPlus: boolean, isAdmin: boolean): NavLink[] => [
 /** The links in a phone's navigation bar. */
 export const phoneLinks = (isPlus: boolean): SectionLink[] => (isPlus ? [SEARCH, ...LIBRARY] : LIBRARY);
 
-/** The pages `App` wraps in `ProOnly`: search, a song, an artist, and browsing songs and artists */
-const PRO_PATHS = /^\/(search|songs?|artists?)(\/|$)/;
-
 /** Whether the page at `path` belongs to the link to `href`, which is then marked as the current one. */
 export function isCurrentLink(href: string, path: string): boolean {
-  if (href === SEARCH.href) return path === '/' || PRO_PATHS.test(path);
-  if (href === '/playlists') return path.startsWith('/playlist');
-  return path.startsWith(href);
+  const section = asSection(href);
+  return section ? sectionOf(path) === section : path.startsWith(href);
 }
+
+/** Where Back goes from the page at `path` when nothing was open before it: its section's first page, or the home page if it has no section. */
+export const upFrom = (path: string): Section => sectionOf(path) ?? '/';
 
 /** Whether `path` is a page the phone's navigation opens (or the home page), so it has the avatar rather than Back. */
 export const isMainPage = (path: string): boolean => /^\/((favorites|playlists|tuner)\/?)?$/.test(path);

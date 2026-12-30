@@ -8,6 +8,7 @@ it('knows which section a page belongs to', () => {
   expect(sectionOf('/')).toBe('/');
   expect(sectionOf('/search')).toBe('/');
   expect(sectionOf('/playlist/abc')).toBe('/playlists');
+  expect(sectionOf('/saved-search/abc')).toBe('/playlists');
   expect(sectionOf('/tab/1')).toBeNull();
   expect(sectionOf('/settings')).toBeNull();
 });
@@ -59,6 +60,12 @@ describe('where the app was left', () => {
     expect(parseLeftAt(json, 2000)).toEqual({ at: 1000, section: '/playlists', urls: pages.map((p) => p.url), scroll: 420 });
     expect(parseLeftAt(json, 1001 + REOPEN_FOR_MS)).toBeNull();
     expect(parseLeftAt(json, 500)).toBeNull();
+  });
+
+  it('can be a saved search', () => {
+    const urls = ['/playlists', '/saved-search/abc?q=love'];
+    const json = JSON.stringify(leftAt('/playlists', urls.map((url) => page(url, url)), 0, 1000));
+    expect(parseLeftAt(json, 2000)).toMatchObject({ urls });
   });
 
   it('stops before the editor, signing in and invites', () => {

@@ -71,7 +71,7 @@ final class SharedApp {
 }
 
 /// Which ViewModels the app uses: the shared Kotlin ones, or in debug builds the fakes over sample data (`SharedStubs`,
-/// and `SampleEditor`) for SwiftUI previews, UI tests (`-fakes`) and unit tests
+/// and `SampleViewModelFactory`) for SwiftUI previews, UI tests (`-fakes`) and unit tests
 enum ViewModelSource {
     /// `-fakes` on the command line, or running unit tests (whose host app shouldn't touch the network)
     static var useFakes: Bool {
@@ -85,7 +85,7 @@ enum ViewModelSource {
     static func makeFactory() -> any ViewModelFactory {
         #if DEBUG
         if useFakes {
-            return FakeViewModelFactory(services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()), makeEditor: SampleEditor.shared.open)
+            return SampleViewModelFactory.shared
         }
         #endif
         return SharedViewModelFactory(app: .shared)

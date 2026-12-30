@@ -3,7 +3,6 @@ import { useEntryState } from '../router';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { fetchTopSongs } from '../data/search';
-import { fetchTabs, type Tab } from '../data/tabs';
 import { FAVORITES_ID, insertEntries, removeEntries, updatePlaylist, type Playlist } from '../model/playlists';
 import { isPrivate } from '../model/sharing';
 import { updateLibrary, useLibrary } from '../store/library';
@@ -13,6 +12,7 @@ import { HomePlaceholder, Loading, SongResultsPlaceholder } from './components/P
 import { OpenLink } from './components/OpenLink';
 import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
+import { useTabsById, type KnownTabs } from './components/useTabsById';
 import type { SearchSong } from '../model/songSearch';
 import { useTagsByTab } from '../store/tags';
 import { SavedTabRow } from './components/SongList';
@@ -259,23 +259,8 @@ function useRecentFavorites() {
     () => [...library.favorites.entries].sort((a, b) => b.dateAdded - a.dateAdded).slice(0, RECENT_FAVORITES),
     [library.favorites],
   );
-  const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('recentFavorites', null);
-  /** Whether tabs that aren't saved on this device are still being downloaded */
-  const [loading, setLoading] = useState(true);
-  const idKey = recent.map((e) => e.tabId).join(',');
-
-  useEffect(() => {
-    let cancelled = false;
-    const show = (result: Map<string, Tab>) => void (!cancelled && setTabs(result));
-    setLoading(true);
-    fetchTabs(recent.map((e) => e.tabId), show)
-      .then(show, (e) => reportError(e, 'home.recent'))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [idKey]);
-
+  const kept = useEntryState<KnownTabs>('recentFavorites', null);
+  const { tabs, loading } = useTabsById(recent.map((e) => e.tabId), 'home.recent', kept);
   return { recent, tabs, loading };
 }
 

@@ -1,20 +1,19 @@
-// The tab editor of `-fakes`, previews and unit tests: the real Kotlin ViewModel over fake servers and a database in
-// memory (`SampleApp` in `:testing`). Only the debug `Shared` framework has those.
+// The ViewModels of `-fakes`, previews and unit tests. More and more of them are the real Kotlin ones, over fake servers and
+// a database in memory (`SampleApp` in `:testing`), which only the debug `Shared` framework has.
 #if DEBUG
 import Foundation
 import Observation
 import Shared
 import SharedStubs
 
-/// Opens the Kotlin tab editor on what's in a `FakeStore`, and puts the tabs and drafts it saves there, for the screens
-/// whose ViewModels are still faked in Swift
-final class SampleEditor {
-    static let shared = SampleEditor(store: .shared)
+/// Makes the Kotlin ViewModels of the tab editor and the drafts on what's in a `FakeStore`, and puts the tabs and drafts they
+/// save there, for the other screens, whose ViewModels are still faked in Swift
+final class SampleViewModelFactory: FakeViewModelFactory {
+    static let shared = SampleViewModelFactory(store: .shared)
 
-    private let store: FakeStore
     /// Whether signing in and out is passed on to Kotlin yet
     private var followsSignIn = false
-    /// Kotlin's app, made when the editor first opens
+    /// Kotlin's app, made when the first of its screens opens
     private lazy var app = CreateSampleAppKt.createSampleApp(
         onTabSaved: { [store] tab in store.tabs[tab.tabId] = SharedStubs.Tab(tab) },
         onDraftsChanged: { [store] drafts in
@@ -23,10 +22,28 @@ final class SampleEditor {
         }
     )
 
-    init(store: FakeStore) { self.store = store }
+    init(store: FakeStore) {
+        super.init(store: store, services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()))
+    }
 
-    /// The editor's ViewModel, as `IosViewModels.createTab` makes it
-    func open(songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, draft: String? = nil) -> any CreateTabViewModeling {
+    /// Without `importFile`, which nothing opens on the fakes
+    override func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
+        editor(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery, draft: draft)
+    }
+
+    override func drafts() -> any DraftsViewModeling {
+        updateApp()
+        return DraftsAdapter(app.viewModels.drafts())
+    }
+
+    /// The tab editor's ViewModel, as `IosViewModels.createTab` makes it
+    func editor(songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, draft: String? = nil) -> any CreateTabViewModeling {
+        updateApp()
+        return CreateTabAdapter(app.viewModels.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: nil, editOwn: editOwn, songQuery: songQuery, draft: draft))
+    }
+
+    /// Gives Kotlin what's in the store, before each of its ViewModels is made
+    private func updateApp() {
         app.update(
             tabs: store.tabs.values.map(\.kotlin),
             drafts: store.drafts.map(\.kotlin),
@@ -39,7 +56,6 @@ final class SampleEditor {
             followsSignIn = true
             followSignIn()
         }
-        return CreateTabAdapter(app.viewModels.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: nil, editOwn: editOwn, songQuery: songQuery, draft: draft))
     }
 
     /// Tells Kotlin who is signed in, now and whenever it changes: an open editor asks to sign in
