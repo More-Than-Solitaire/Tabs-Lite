@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -28,7 +27,7 @@ class AppleTabScreenTest {
     /** The tabs and chord shapes online */
     private val backend = FakeTabsBackend()
 
-    /** The app, without accounts, as on Apple TV */
+    /** The app, without accounts, as on Apple TV. Its database is never closed: queries still being cancelled when a test ends would crash the run. */
     private val app = AppContainer(
         edition = Edition.FOSS,
         platform = AppPlatform.APPLE_TV,
@@ -52,9 +51,6 @@ class AppleTabScreenTest {
         newAudioOutput = { FakeSpeaker() },
         compactDatabase = {},
     )
-
-    @AfterTest
-    fun close() = app.database.close()
 
     @Test
     fun aTabShowsItsChordsDiagrams() = runOnMainThread {
