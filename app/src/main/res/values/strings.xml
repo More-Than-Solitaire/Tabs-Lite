@@ -207,6 +207,7 @@
     <string name="sort_by_artist_name" translation_description="Used to pick what order to show songs in - artist name, a to z">Artist Name</string>
     <string name="sort_by_not_played_recently" translation_description="Used to pick what order to show the user's favorite songs in - the ones they last played longest ago first">Not Played Recently</string>
     <string name="sort_by_most_played" translation_description="Used to pick what order to show the user's favorite songs in - the ones they played the most times first">Most Played</string>
+    <string name="sort_by_playlist_order" translation_description="Used to pick what order to show a playlist's songs in - the order the user put them in, which is the default">Playlist Order</string>
     <string name="sort_by_title" translation_description="Used to pick what order to show songs and playlists in - song title, a to z">Title</string>
 
     <string name="message_chord_load_failed" translation_description="Error message shown when chord could not be loaded. %s represents the name of the chord that couldn\'t be loaded">Couldn\'t load chord \'%s\'. Please check your internet connection.</string>
@@ -1208,12 +1209,18 @@
     <string name="shortcut_group_editor" translation_description="Heading in the keyboard shortcuts list above the shortcuts that work while writing a tab">Tab editor</string>
 
     <!-- Finding and filtering songs in Favorites, and the row of buttons above the keyboard -->
-    <string name="action_filter" translation_description="Button beside the Sort by button above Favorites, which opens a field to find songs in Favorites and ways to filter it">Filter</string>
+    <string name="action_filter" translation_description="Button beside the Sort by button above Favorites, Playlists or a playlist, which opens a field to find songs in it and ways to filter it">Filter</string>
     <string name="favorites_find_hint" translation_description="Hint in the field that finds songs in the user's Favorites">Find in Favorites</string>
     <string name="favorites_filter_no_results" translation_description="Shown in place of the list when no song in Favorites matches what the user typed and picked">No favorites match</string>
     <plurals name="favorites_filter_count" translation_description="Above the filtered Favorites: how many songs match. %1$d is how many match and %2$d how many favorites there are, which the plural is for">
         <item quantity="one">%1$d of %2$d favorite</item>
         <item quantity="other">%1$d of %2$d favorites</item>
+    </plurals>
+    <string name="playlist_find_hint" translation_description="Hint in the field that finds songs in the playlist that's open">Find in this playlist</string>
+    <string name="playlist_filter_no_results" translation_description="Shown in place of the list when no song in the open playlist matches what the user typed and picked">No songs match</string>
+    <plurals name="playlist_filter_count" translation_description="Above the filtered songs of a playlist: how many match. %1$d is how many match and %2$d how many songs the playlist has, which the plural is for">
+        <item quantity="one">%1$d of %2$d song</item>
+        <item quantity="other">%1$d of %2$d songs</item>
     </plurals>
     <plurals name="favorites_filter_more_in_playlist" translation_description="Shown when Favorites is filtered by a playlist that has songs that aren't favorites, before a button that opens the playlist. %1$d is how many, %2$s the playlist's title">
         <item quantity="one">%1$d more song in %2$s isn\'t a favorite</item>

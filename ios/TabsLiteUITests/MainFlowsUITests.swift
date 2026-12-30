@@ -604,6 +604,28 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
     }
 
+    /// Only the playlist's songs that match what's typed stay, until Cancel shows them all again
+    func testFindingASongInAPlaylist() {
+        launch("-tab", "playlists")
+        let row = campfireRow()
+        XCTAssertTrue(row.waitForExistence(timeout: Self.wait))
+        row.tap()
+        let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait))
+        app.navigationBars.buttons["Filter"].firstMatch.tap()
+        let field = app.textFields["Find in this playlist"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.typeText("grace")
+        XCTAssertTrue(text(containing: "Amazing Grace").waitForExistence(timeout: Self.wait))
+        keepScreenshot("playlist-filter")
+
+        field.typeText("x")
+        XCTAssertTrue(app.staticTexts["No songs match"].firstMatch.waitForExistence(timeout: Self.wait))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "Cancel didn't bring the title back")
+        XCTAssertTrue(text(containing: "Amazing Grace").exists)
+    }
+
     /// Only the playlists that match what's typed stay, until Cancel shows them all again
     func testFindingAPlaylist() {
         launch("-tab", "playlists")

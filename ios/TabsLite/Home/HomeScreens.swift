@@ -40,7 +40,11 @@ struct SongListScreen: View {
                     .accessibilityLabel(L.s("app_action_import_playlists"))
             }
             if let filter, filter.isFiltering {
-                FavoritesFilterSummary(filter: filter, onToggle: viewModel.toggleFavoritesFilter) {
+                SongFilterSummary(
+                    filter: filter,
+                    countText: L.s("ios_favorites_filter_count", String(filter.shownCount), String(filter.totalCount)),
+                    onToggle: viewModel.toggleFavoritesFilter
+                ) {
                     findText = ""
                     viewModel.clearFavoritesFilter()
                 }
@@ -100,7 +104,12 @@ struct SongListScreen: View {
         }
         // above the keyboard while it's open, and otherwise above the tab bar
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let filter { FavoritesFilterRow(filter: filter, text: $findText, viewModel: viewModel, focused: $finding) }
+            if let filter {
+                SongFilterRow(
+                    filter: filter, text: $findText, onToggle: viewModel.toggleFavoritesFilter,
+                    onTextButtonUsed: viewModel.onFavoritesTextButtonUsed, focused: $finding
+                )
+            }
         }
         .onChange(of: filter != nil) { _, open in
             findText = ""
@@ -263,18 +272,6 @@ private extension View {
     @ViewBuilder
     func refreshable(_ action: (@Sendable () async -> Void)?) -> some View {
         if let action { refreshable(action: action) } else { self }
-    }
-}
-
-/// The toolbar's button that opens and closes the filter of Favorites or Playlists, filled in while it's open
-private struct FilterButton: View {
-    let isOpen: Bool
-    let onToggle: () -> Void
-
-    var body: some View {
-        Button(action: onToggle) {
-            Label(L.s("action_filter"), systemImage: isOpen ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-        }
     }
 }
 

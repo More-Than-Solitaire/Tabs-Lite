@@ -412,6 +412,16 @@ final class PlaylistAdapter: ViewModelAdapter<Shared.PlaylistViewModel, Shared.P
     }
     func cancelExport() { kotlin.cancelExport() }
     func onExportClosed() { kotlin.onExportClosed() }
+    func sort(sortBy: SharedStubs.SortBy) { kotlin.sort(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
+    func onShown() { kotlin.onShown() }
+    func openFilter() { kotlin.openFilter() }
+    func closeFilter() { kotlin.closeFilter() }
+    func setFilterText(text: String) { kotlin.setFilterText(text: text) }
+    func toggleFilter(value: SharedStubs.FilterValue) { kotlin.toggleFilter(value: value.kotlin) }
+    func clearFilter() { kotlin.clearFilter() }
+    func onFilterTextButtonUsed(button: SharedStubs.SearchTextButton) {
+        UsageMetrics.shared.searchTextButtonUsed(place: "playlist", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
+    }
     func moveEntry(entryId: Int, targetEntryId: Int, after: Bool) { kotlin.moveEntry(entryId: Int32(entryId), targetEntryId: Int32(targetEntryId), after: after) }
     func entryRemoved(entry: SharedStubs.PlaylistEntry) { kotlin.entryRemoved(entry: entry.kotlin) }
     func playlistDeleted() { kotlin.playlistDeleted() }

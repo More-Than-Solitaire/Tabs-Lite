@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.playsLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,7 +41,6 @@ import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SongListItem
 import com.gbros.tabslite.ui.common.SongSelection
-import com.gbros.tabslite.ui.common.longAgo
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.flow.first
 
@@ -125,7 +124,7 @@ fun SongListView(
                             selected = song.entry.entryId in selectedEntryIds,
                             hasNewResponse = song.tab.tabId in newResponseTabIds,
                             tags = tagsOfTabs[song.tab.tabId].orEmpty(),
-                            detail = lastPlayed?.let { lastPlayedLabel(it[song.tab.tabId], song.entry.dateAdded) } ?: timesPlayed?.let { timesPlayedLabel(it[song.tab.tabId] ?: 0) },
+                            detail = playsLabel(song, lastPlayed, timesPlayed),
                         )
                     }
                     if (footer != null) item(key = "footer") { footer() }
@@ -150,19 +149,6 @@ private fun NearEndEffect(listState: LazyListState, songs: List<PlaylistTab>, on
         currentOnNearEnd()
     }
 }
-
-/** When a song was last played, or that there's no record of it and when it was added; both times in ms since the epoch */
-@Composable
-private fun lastPlayedLabel(playedAt: Long?, addedAt: Long): String = when {
-    playedAt != null -> stringResource(R.string.song_last_played, longAgo(playedAt))
-    addedAt > 0 -> stringResource(R.string.song_no_plays_added, longAgo(addedAt))
-    else -> stringResource(R.string.song_no_plays)  // a favorite from before the app stored when it was added
-}
-
-/** How many times a song was played, as far as the play history goes back, or that there's no record of it */
-@Composable
-private fun timesPlayedLabel(count: Int): String =
-    if (count > 0) pluralStringResource(R.plurals.song_times_played, count, count) else stringResource(R.string.song_no_plays)
 
 /** Preview of [SongListView] */
 @Composable @Preview
