@@ -41,7 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
@@ -167,7 +167,7 @@ fun NavGraphBuilder.createTabContentScreen(
     onNavigateToVersionOfFix: (NewVersionOf) -> Unit,
     onNavigateToDrafts: () -> Unit,
 ) {
-    composable<CreateTabContentRoute> { navBackStackEntry ->
+    opaqueScreen<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val context = LocalContext.current
         val app = context.appContainer

@@ -1,7 +1,5 @@
 package com.gbros.tabslite.ui.search
 
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SavedSearch
 import androidx.compose.material3.AlertDialog
@@ -36,6 +37,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,12 +53,15 @@ import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.ui.common.ClearPlayHistoryDialog
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.common.readableWidth
+import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.tryOpenUri
 
 /** What the search results screen tells its [SearchViewModel] about saved searches and the play history */
 class SavedSearchActions(
@@ -68,10 +75,10 @@ class SavedSearchActions(
     val onDelete: () -> Unit = {},
     /** The user closed the dialog that says what saved searches are */
     val onExplained: () -> Unit = {},
-    /** Forgets every tab that was opened and played */
-    val onClearHistory: () -> Unit = {},
     /** Remembers which tabs are opened and played, or stops */
     val onKeepHistoryChange: (keep: Boolean) -> Unit = {},
+    /** Sends feedback from the feedback form; the email is null if the user left it out */
+    val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 )
 
 /** What "Recently played" is called until the user renames it, and [name] otherwise */
@@ -128,7 +135,9 @@ internal fun SavedSearchHeader(state: SearchUiState, saved: SavedSearchUiState, 
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var explaining by rememberSaveable { mutableStateOf(false) }
-    var clearing by rememberSaveable { mutableStateOf(false) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
 
     Column(modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -142,16 +151,16 @@ internal fun SavedSearchHeader(state: SearchUiState, saved: SavedSearchUiState, 
             Box {
                 IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.playlist_menu_more)) }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    MenuItem(R.string.action_rename, onClose = { showMenu = false }) { renaming = true }
-                    MenuItem(R.string.generic_action_delete, onClose = { showMenu = false }) { deleting = true }
-                    if (state.recent != null) {
-                        MenuItem(R.string.play_history_title, onClose = { showMenu = false }, checked = state.keepPlayHistory) {
-                            actions.onKeepHistoryChange(!state.keepPlayHistory)
-                            if (state.keepPlayHistory) clearing = true
+                    MenuItem(R.string.action_rename, Icons.Default.Edit, onClose = { showMenu = false }) { renaming = true }
+                    MenuItem(R.string.generic_action_delete, Icons.Default.Delete, onClose = { showMenu = false }) { deleting = true }
+                    MenuItem(R.string.saved_searches_about, Icons.Default.Info, onClose = { showMenu = false }) { explaining = true }
+                    MenuItem(R.string.menu_action_send_feedback, Icons.Default.Feedback, onClose = { showMenu = false }) {
+                        if (state.sendsFeedbackByEmail) {
+                            uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback", about = "Screen: Saved search"))
+                        } else {
+                            showFeedbackSheet = true
                         }
-                        MenuItem(R.string.play_history_clear, onClose = { showMenu = false }) { clearing = true }
                     }
-                    MenuItem(R.string.saved_searches_about, onClose = { showMenu = false }) { explaining = true }
                 }
             }
         }
@@ -185,24 +194,32 @@ internal fun SavedSearchHeader(state: SearchUiState, saved: SavedSearchUiState, 
             onDismiss = { deleting = false },
         )
     }
-    if (clearing) ClearPlayHistoryDialog(onClear = { clearing = false; actions.onClearHistory() }, onDismiss = { clearing = false })
     if (state.explainSavedSearches || explaining) {
         SavedSearchesDialog(onDismiss = {
             explaining = false
             actions.onExplained()
         })
     }
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                actions.onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false },
+        )
+    }
 }
 
-/** An item of the saved search's menu, which closes it; one that's turned on and off has a check mark while [checked] */
+/** An item of the saved search's menu, which closes it */
 @Composable
-private fun MenuItem(label: Int, onClose: () -> Unit, checked: Boolean? = null, onClick: () -> Unit) {
+private fun MenuItem(label: Int, icon: ImageVector, onClose: () -> Unit, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(stringResource(label)) },
-        trailingIcon = if (checked == true) {
-            { Icon(Icons.Default.Check, contentDescription = null) }
-        } else null,
-        modifier = if (checked == null) Modifier else Modifier.semantics { toggleableState = ToggleableState(checked) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
         onClick = { onClose(); onClick() },
     )
 }

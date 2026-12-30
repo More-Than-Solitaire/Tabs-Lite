@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
@@ -80,7 +80,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
     /** Shows a tab beside the playlist on a wide window */
     tabPane: TabPane? = null,
 ) {
-    composable<SharedPlaylistRoute>(
+    opaqueScreen<SharedPlaylistRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = SharedPlaylist.INVITE_LINK_PATTERN }),
     ) { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SharedPlaylistRoute>()

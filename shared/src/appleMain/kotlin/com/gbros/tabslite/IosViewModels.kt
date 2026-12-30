@@ -72,7 +72,7 @@ class IosViewModels(
 
     /** A search screen's ViewModel */
     private fun searchViewModel(definition: SearchDefinition, artistId: String? = null, savedSearchId: Int? = null) = SearchViewModel(
-        definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, savedSearchId = savedSearchId,
+        definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, app.feedback, savedSearchId = savedSearchId,
     )
 
 

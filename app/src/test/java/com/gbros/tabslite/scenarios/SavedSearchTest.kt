@@ -237,15 +237,18 @@ class SavedSearchTest {
     }
 
     @Test
-    fun theHistoryIsTurnedOffAndClearedFromASavedSearch() = app.scenario {
+    fun theHistoryIsTurnedBackOnFromASavedSearch() = app.scenario {
         openFor(addSong("Wonderwall"), minutes = 1)
         val search = openSaved()
-        search.keepHistory(false)
+        newAdvancedSettings().setKeepPlayHistory(false)
         openFor(addSong("Supersonic"), minutes = 1)
         assertEquals(listOf("Wonderwall"), found(search))
         assertFalse(search.state.shown().keepPlayHistory)
-        search.clearHistory()
-        assertEquals(emptyList<String>(), found(search))
+
+        search.turnHistoryOn()
+        openFor(addSong("Live Forever"), minutes = 1)
+        assertEquals(listOf("Live Forever", "Wonderwall"), found(search))
+        assertTrue(search.state.shown().keepPlayHistory)
     }
 
     @Test
