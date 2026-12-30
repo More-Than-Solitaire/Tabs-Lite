@@ -249,12 +249,15 @@ final class Router {
 
     /// `navigateToDraft`: go on with a draft where the user left off
     func openDraft(_ draft: DraftSummary) {
-        switch draft.kind {
-        case .newTab where draft.startedFrom == nil: push(.createTab(importUri: nil, draft: draft.editor))
-        case .newTab: push(.createTabContent(songId: draft.startedFrom, tabId: nil, editTabId: nil, importUri: nil, draft: draft.editor))
-        case .newVersion: push(.createTabContent(songId: draft.songId, tabId: draft.startedFrom, editTabId: nil, importUri: nil, draft: draft.editor))
-        case .fix, .ownTab:
-            push(.createTabContent(songId: draft.songId, tabId: nil, editTabId: draft.startedFrom, importUri: nil, editOwn: draft.kind == .ownTab, draft: draft.editor))
+        let subject = draft.opensFor
+        // a new tab whose song is still to be picked
+        if subject.songId == nil && subject.editTabId == nil && subject.startingTabId == nil {
+            push(.createTab(importUri: nil, draft: draft.editor))
+        } else {
+            push(.createTabContent(
+                songId: subject.songId, tabId: subject.startingTabId, editTabId: subject.editTabId, importUri: nil,
+                editOwn: subject.editOwn, draft: draft.editor
+            ))
         }
     }
 

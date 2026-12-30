@@ -65,13 +65,4 @@ private extension SharedStubs.Tab {
         )
     }
 }
-
-private extension SharedStubs.DraftSummary {
-    var kotlin: Shared.DraftSummary {
-        Shared.DraftSummary(
-            editor: editor, songId: songId, songName: songName, artistName: artistName, firstLine: firstLine,
-            editedAt: editedAt.map { KotlinLong(longLong: Int64($0.timeIntervalSince1970 * 1000)) }
-        )
-    }
-}
 #endif
