@@ -832,6 +832,41 @@ class CastToTvTest {
     }
 
     @Test
+    fun smartScrollCarriesOnWhenTheLinkComesBack() = app.scenario {
+        val tab = castWithSmartScroll()
+        val tabId = tab.state.shown().tab?.tabId
+        tab.remotePlayPause(true)
+        settle()
+        assertTrue(tab.state.shown().wantsMicrophone)
+
+        castTransport.linkDrops()
+        settle()
+        assertTrue(tab.state.shown().wantsMicrophone)
+
+        castTransport.linkReturns()
+        tvSaysBeforeSettling(CastTvMessage.State(tabId = tabId, autoscroll = false))
+        assertTrue(tab.state.shown().wantsMicrophone)
+        assertTrue(tab.state.shown().castAutoscrollRunning)
+    }
+
+    @Test
+    fun timedAutoscrollStartedOnThePhoneWhileTheLinkIsDownStopsWhenItComesBack() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+        castTransport.linkDrops()
+        settle()
+        tab.tapAutoscroll()
+        assertFalse(tab.state.shown().autoscroll.paused)
+
+        castTransport.linkReturns()
+        tvSaysBeforeSettling(CastTvMessage.State(tabId = tabId, autoscroll = false))
+        // the TV isn't scrolling, and the phone follows it again
+        assertTrue(tab.state.shown().autoscroll.paused)
+    }
+
+    @Test
     fun withSmartScrollTheAutoscrollButtonListensOnThePhoneToo() = app.scenario {
         val tab = castWithSmartScroll()
 

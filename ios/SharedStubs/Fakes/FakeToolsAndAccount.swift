@@ -145,28 +145,6 @@ public final class FakeReviewResponsesViewModel: ReviewResponsesViewModeling {
     public var state: ReviewResponsesUiState { ReviewResponsesUiState(responses: store.reviewResponses) }
 }
 
-/// `ui.drafts.DraftsViewModel` on the fake store
-@Observable
-public final class FakeDraftsViewModel: DraftsViewModeling {
-    private let store: FakeStore
-    private var userMessage: UserMessage?
-    private var deleted: (index: Int, draft: DraftSummary)?
-    public init(store: FakeStore = .shared) { self.store = store }
-
-    public var state: DraftsUiState { DraftsUiState(drafts: store.drafts, userMessage: userMessage) }
-    public func delete(editor: String) {
-        guard let index = store.drafts.firstIndex(where: { $0.editor == editor }) else { return }
-        deleted = (index, store.drafts.remove(at: index))
-        userMessage = UserMessage(.messageDraftDeleted, action: .undoDelete)
-    }
-    public func onUserMessageShown() { userMessage = nil }
-    public func onUserMessageAction(action: UserMessage.Action) {
-        guard action == .undoDelete, let deleted else { return }
-        store.drafts.insert(deleted.draft, at: min(deleted.index, store.drafts.count))
-        self.deleted = nil
-    }
-}
-
 /// `ui.settings.AdvancedSettingsViewModel` on the fake store
 @Observable
 public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
@@ -358,20 +336,15 @@ public final class FakeTabPdfRenderer: TabPdfRenderer {
 
 // MARK: - Factory
 
-/// Builds fake ViewModels over one `FakeStore`
-public final class FakeViewModelFactory: ViewModelFactory {
+/// Builds fake ViewModels over one `FakeStore`. The iPhone app's `SampleViewModelFactory` overrides those that aren't faked in
+/// Swift, whose screens the Apple TV app doesn't have.
+open class FakeViewModelFactory: ViewModelFactory {
     public let store: FakeStore
     public let services: PlatformServices
-    /// Opens the tab editor, which isn't faked in Swift; nil where there's none
-    private let makeEditor: MakeEditor?
 
-    /// Makes the tab editor's ViewModel, as `createTab` does without a file to import
-    public typealias MakeEditor = (_ songId: String?, _ tabId: String?, _ editTabId: String?, _ editOwn: Bool, _ songQuery: String?, _ draft: String?) -> any CreateTabViewModeling
-
-    public init(store: FakeStore = .shared, services: PlatformServices = FakeViewModelFactory.fakeServices(), makeEditor: MakeEditor? = nil) {
+    public init(store: FakeStore = .shared, services: PlatformServices = FakeViewModelFactory.fakeServices()) {
         self.store = store
         self.services = services
-        self.makeEditor = makeEditor
     }
 
     public static func fakeServices(pdf: TabPdfRenderer = FakeTabPdfRenderer()) -> PlatformServices {
@@ -388,15 +361,14 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
     public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId, loadDelay: .milliseconds(300)) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
-    public func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
-        guard let makeEditor else { preconditionFailure("The Apple TV app, which has no tab editor, is the only one that makes these without one") }
-        return makeEditor(songId, tabId, editTabId, editOwn, songQuery, draft)
+    open func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
+        preconditionFailure("The tab editor isn't faked in Swift")
     }
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }
     public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
     public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
-    public func drafts() -> any DraftsViewModeling { FakeDraftsViewModel(store: store) }
+    open func drafts() -> any DraftsViewModeling { preconditionFailure("The drafts aren't faked in Swift") }
     public func manageTags() -> any ManageTagsViewModeling { FakeManageTagsViewModel(store: store) }
     public func signInPrompt() -> any SignInPromptViewModeling { FakeSignInPromptViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }

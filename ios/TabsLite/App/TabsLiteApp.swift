@@ -9,6 +9,15 @@ struct TabsLiteApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        if ViewModelSource.useFakes { Self.setUpFakes() }
+        #endif
+        KeyWindow.startTracking()
+    }
+
+    #if DEBUG
+    /// Fills the fakes' store with what the launch arguments ask for
+    private static func setUpFakes() {
         // the fakes start with a free account; screenshots of the Pro states launch with `-pro`
         if LaunchArguments.current.pro { FakeStore.shared.isPlus = true }
         if LaunchArguments.current.admin {
@@ -37,8 +46,8 @@ struct TabsLiteApp: App {
         // the edition without Pro, on the fakes too
         FakeStore.shared.proAvailable = false
         #endif
-        KeyWindow.startTracking()
     }
+    #endif
 
     var body: some Scene {
         // a window's value is the link it was opened with ("Open in New Window"), nil for the others

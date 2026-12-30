@@ -141,7 +141,7 @@ open class AppContainer(
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
     /** Tabs, search, song versions, chord shapes and creating songs and tabs */
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, clock, scope = appScope, chordFollowUploads = ChordFollowUploads(backend, appScope, remoteSettings, network, recordingStore), isAdmin = { account.awaitIsAdmin() }) }
+    val tabs: TabRepository by lazy { TabRepository(database, backend, clock, scope = appScope, chordFollowUploads = ChordFollowUploads(backend, appScope, remoteSettings, network, recordingStore), isAdmin = { account.awaitIsAdmin() }) }
 
     /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {

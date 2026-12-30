@@ -68,6 +68,8 @@ class PlaylistRepository(
 ) {
     /** [database]'s DAO */
     private val dataAccess = database.dataAccess()
+    /** Downloads tabs, whether or not they're stored */
+    private val downloader = TabDownloader(database, backend)
     /** Shares playlists with a link and with people */
     private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, backend.sharing, scope, clock)
     /** Syncs playlists with the signed in account */
@@ -80,7 +82,7 @@ class PlaylistRepository(
     fun start(sync: Boolean = true) {
         startAccountWork(sync)
         scope.launch { refreshTopTabs() }
-        downloader.start()
+        missingTabs.start()
     }
 
     /** Safe to call more than once */
@@ -121,16 +123,16 @@ class PlaylistRepository(
     }
 
     /** Downloads the playlists' tabs that haven't been downloaded */
-    private val downloader = MissingTabDownloader(database, backend, scope)
+    private val missingTabs = MissingTabDownloader(dataAccess, backend, downloader, scope)
 
     /** Records how the device's connection changed; when it comes back, failed tab downloads are tried again */
-    fun onNetworkStateChanged(state: NetworkState) = downloader.onNetworkStateChanged(state)
+    fun onNetworkStateChanged(state: NetworkState) = missingTabs.onNetworkStateChanged(state)
 
     /** Returns once the app can use the network again after it couldn't; never on iOS, which doesn't report the connection */
-    suspend fun awaitReconnected() = downloader.awaitReconnected()
+    suspend fun awaitReconnected() = missingTabs.awaitReconnected()
 
     /** Tries again to download the playlist tabs whose download failed */
-    fun retryMissingTabDownloads() = downloader.retry()
+    fun retryMissingTabDownloads() = missingTabs.retry()
 
     /**
      * In the app's scope rather than the screen's, so it's saved even if the screen closes right away
@@ -405,7 +407,7 @@ class PlaylistRepository(
     suspend fun importBackup(
         playlists: List<SelfContainedPlaylist>, tags: List<TagBackup> = emptyList(), searches: List<SavedSearchBackup> = emptyList(), onProgressChange: (progress: Float) -> Unit,
     ): ImportResult {
-        downloader.start() // in case the background work hasn't started
+        missingTabs.start() // in case the background work hasn't started
 
         // at least 1 so a backup of only empty playlists doesn't divide by zero
         val totalEntries = playlists.sumOf { it.entries.size }.coerceAtLeast(1).toFloat()
@@ -426,7 +428,7 @@ class PlaylistRepository(
             }
         }
 
-        val waitingForInternet = downloader.await(importedTabIds) { progress ->
+        val waitingForInternet = missingTabs.await(importedTabIds) { progress ->
             onProgressChange(ADDING_ENTRIES_PROGRESS + progress * (1 - ADDING_ENTRIES_PROGRESS))
         }
         if (waitingForInternet) AppLog.i(TAG, "Playlist import completed without internet access.")
@@ -531,17 +533,11 @@ class PlaylistRepository(
         val sharedThrough = dataAccess.getOwnEditableTabs(uid).filter { syncId in it.sharedVia }
         val tabIds = (inPlaylist + sharedThrough).map { it.tabId }.distinct()
         // what the server has now, since people join the tabs from their own devices
-        val readByMember = tabIds.chunked(TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
-            try {
-                backend.fetchTabs(chunk)
-            } catch (ex: NotFoundException) {
-                emptyList()
-            }
-        }.filter { it.isEditableBy(uid) && it.status != Tab.STATUS_REJECTED && memberUid in it.readers }
+        val readByMember = downloader.fetch(tabIds).filter { it.isEditableBy(uid) && it.status != Tab.STATUS_REJECTED && memberUid in it.readers }
         for (tab in readByMember) {
             if (SharingRules.cameThroughPlaylist(backend.sharing.fetchTabAccess(tab.tabId, memberUid), syncId)) {
                 withWriteTimeout { backend.sharing.removeTabReader(tab.tabId, memberUid) }
-                dataAccess.upsert(tab.copy(readers = tab.readers - memberUid))
+                downloader.store(tab.copy(readers = tab.readers - memberUid))
             }
         }
     }
@@ -566,15 +562,7 @@ class PlaylistRepository(
             .flatMap { chunk -> dataAccess.getTabs(chunk) }
             .filter { it.content.isNotBlank() && (!it.isPrivate || uid in it.readers) }
             .mapTo(mutableSetOf()) { it.tabId }
-        (tabIds - readable).chunked(TabsBackend.MAX_TABS_PER_FETCH).forEach { chunk ->
-            val fetched = try {
-                backend.fetchTabs(chunk)
-            } catch (ex: NotFoundException) {
-                emptyList()
-            }
-            database.upsertTabs(fetched)
-            fetched.filter { it.content.isNotBlank() }.mapTo(readable) { it.tabId }
-        }
+        downloader.fetchAndStore(tabIds - readable).filter { it.content.isNotBlank() }.mapTo(readable) { it.tabId }
 
         // private tabs have Firestore IDs; tabs from ultimate-guitar.com that didn't load were taken down
         val toJoin = SharingRules.tabsToJoin(tabIds, readable).filter { !it.startsWith(Tab.UG_ID_PREFIX) }
@@ -586,7 +574,7 @@ class PlaylistRepository(
         for (tabId in toJoin) {
             try {
                 withWriteTimeout { backend.sharing.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Playlist(shareId))) }
-                dataAccess.upsert(backend.fetchTab(tabId))
+                downloader.store(backend.fetchTab(tabId))
                 joined += tabId
             } catch (ex: AccessDeniedException) {
                 // not the owner's, or not shared through this playlist (yet)
@@ -596,7 +584,7 @@ class PlaylistRepository(
             }
         }
         // the joined tabs that are in the user's playlists may have been marked unavailable
-        downloader.retryUnavailable(joined)
+        missingTabs.retryUnavailable(joined)
         return (tabIds - readable - joined).toSet()
     }
 
@@ -613,15 +601,8 @@ class PlaylistRepository(
      * Downloads and stores the tabs with [tabIds]; ones the user can't read are skipped.
      * @throws TabsBackend.NoInternetException if the server can't be reached, with what was downloaded until then stored
      */
-    suspend fun downloadTabs(tabIds: Collection<String>) = tabIds.distinct().chunked(TabsBackend.MAX_TABS_PER_FETCH).forEach { chunk ->
-        val fetched = try {
-            backend.fetchTabs(chunk)
-        } catch (ex: NotFoundException) {
-            emptyList()
-        }
-        // the content already here may be the last copy
-        val stored = fetched.filter { it.content.isBlank() }.map { it.tabId }.let { dataAccess.getTabs(it) }.associateBy { it.tabId }
-        database.upsertTabs(fetched.map { tab -> stored[tab.tabId]?.let { tab.copy(content = it.content) } ?: tab })
+    suspend fun downloadTabs(tabIds: Collection<String>) {
+        downloader.fetchAndStore(tabIds)
     }
 
     /** Saves a shared playlist as a new playlist of the user's own and returns its ID */
