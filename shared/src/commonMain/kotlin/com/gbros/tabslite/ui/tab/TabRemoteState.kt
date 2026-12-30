@@ -26,6 +26,9 @@ fun TabUiState.toCastState(progress: Float, position: Float? = null): CastTvMess
  */
 fun LoadingState.phoneMayHaveTab(): Boolean = this is LoadingState.Error && message != Message.TabUnavailableForLegalReasons
 
+/** Whether the TV says it shows the tab [tabId]; never for null, a tab that hasn't loaded. It may since have lost its link to this phone. */
+internal fun CastTvMessage.State.shows(tabId: String?): Boolean = tabId != null && this.tabId == tabId
+
 /** Whether transposing by [a] and by [b] half steps gives the same key, as 11 and -1 do */
 internal fun sameKey(a: Int, b: Int): Boolean = (a - b).mod(12) == 0
 
