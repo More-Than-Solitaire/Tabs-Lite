@@ -43,8 +43,7 @@ import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.waitUntil
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
-import com.gbros.tabslite.data.sync.RemoteSavedSearchStore
-import com.gbros.tabslite.data.sync.RemoteTagStore
+import com.gbros.tabslite.data.sync.RemoteItemStore
 import com.gbros.tabslite.data.sync.SavedSearchSyncer
 import com.gbros.tabslite.data.sync.TagSyncer
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
@@ -95,9 +94,9 @@ open class AppContainer(
     purchases: (CoroutineScope) -> ProPurchases,
     remotePlaylists: RemotePlaylistStore,
     /** The account's tags; null without accounts, where tags stay on the device */
-    remoteTags: RemoteTagStore?,
+    remoteTags: RemoteItemStore?,
     /** The account's saved searches; null without accounts, and on devices that don't list them */
-    remoteSavedSearches: RemoteSavedSearchStore?,
+    remoteSavedSearches: RemoteItemStore?,
     /** Reads and writes the files the user picks */
     val documents: DocumentFiles,
     /** Writes a tab as a PDF, for export */

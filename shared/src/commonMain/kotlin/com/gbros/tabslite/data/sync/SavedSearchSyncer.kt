@@ -15,7 +15,7 @@ class SavedSearchSyncer(
     private val dataAccess: DataAccess,
     account: AccountRepository,
     /** The account's saved search documents */
-    private val store: RemoteSavedSearchStore,
+    private val store: RemoteItemStore,
     scope: CoroutineScope,
 ) : DocumentSyncer<String>("saved search", account, scope) {
     override suspend fun prepareLocal(uid: String) {

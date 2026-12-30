@@ -2,33 +2,21 @@ package com.gbros.tabslite.data.sync
 
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.data.search.SavedSearch
-import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
-/** The account's saved searches on the server. Only [SavedSearchSyncer] reaches them, so each platform can supply its own. */
-interface RemoteSavedSearchStore {
-    /** The live saved searches of [uid], not tombstones, as [RemotePlaylistStore.observeOwned] does for playlists */
-    fun observe(uid: String): Flow<RemotePlaylistStore.Snapshot>
-
-    /** The fields of [uid]'s saved search [id], which may be a tombstone, asking the server; null if there's no such document */
-    suspend fun read(uid: String, id: String): Map<String, Any?>?
-
-    /** As [RemotePlaylistStore.mergeIfUnchanged], for [uid]'s saved search [id] */
-    suspend fun mergeIfUnchanged(uid: String, id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean
-}
 
 /**
  * How a saved search is stored in its `savedSearches/{uid}/items/{syncId}` document. To sync, it's a playlist without songs, whose
  * title is its name and whose description is all it looks for. The website has the same logic in `web/src/model/remoteSavedSearches.ts`,
  * so keep them in step.
  */
-object RemoteSavedSearches {
-    /** Most live saved searches read from an account; one with this many stops syncing. More than a device can have, as several may add some while offline. */
-    const val MAX_SYNCED = 1000
+object RemoteSavedSearches : RemoteItems {
+    override val label = "saved search"
 
-    /** The collection of [uid]'s saved searches */
-    fun collection(uid: String): String = "savedSearches/$uid/items"
+    // more than a device can have, as several may add some while offline
+    override val maxSynced = 1000
+
+    override fun collection(uid: String): String = "savedSearches/$uid/items"
 
     /** The field holding the name; empty for "Recently played" until it's renamed */
     private const val NAME_FIELD = "name"
