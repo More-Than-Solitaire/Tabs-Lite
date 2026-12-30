@@ -2,9 +2,11 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.home.PlaylistsItem
 import com.gbros.tabslite.utilities.UserFeedback
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,6 +108,19 @@ class FeedbackTest {
 
         assertEquals(Message.FeedbackSent, playlist.state.shown().userMessage?.message)
         assertEquals("Let me reorder faster", sentFeedback.single().message)
+    }
+
+    @Test
+    fun feedbackFromASavedSearchsMenuIsSentAndThanked() = app.scenario {
+        signInWithPro("pro-user")
+        val search = newSavedSearch(newHome().state.shown().playlistItems.filterIsInstance<PlaylistsItem.OfSearch>().first().details.id)
+        assertEquals("pro-user@example.com", search.state.shown().accountEmail)
+        assertTrue(search.state.shown().isPlus)
+
+        search.sendFeedback("Let me sort these")
+
+        assertEquals(Message.FeedbackSent, search.state.shown().userMessage?.message)
+        assertEquals("Let me sort these", sentFeedback.single().message)
     }
 
     @Test

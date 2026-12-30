@@ -947,7 +947,7 @@ fun TabScreen(
                             autoscrollActions.onSpeedChangeFinished()
                         },
                         mode = state.autoscroll.mode,
-                        canFollowChords = state.autoscroll.canFollowChords,
+                        offersFollowChords = state.autoscroll.offersFollowChords,
                         followStatus = state.autoscroll.followStatus,
                         onModeChange = {
                             autoscrollControls.reveal()

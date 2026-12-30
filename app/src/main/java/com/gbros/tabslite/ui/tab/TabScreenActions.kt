@@ -29,7 +29,7 @@ data class TabNavigation(
     val asPlaylistEntry: (entryId: Int, place: TabPlace) -> Unit = { _, _ -> },
     /** The artist's songs */
     val toArtist: (artistId: String, artistName: String) -> Unit = { _, _ -> },
-    /** Signing in, to rate the tab or write a note */
+    /** Signing in, to rate the tab, write a note or use Smart Scroll */
     val toSignIn: () -> Unit = {},
     /** The account screen, to get Pro */
     val toAccount: () -> Unit = {},

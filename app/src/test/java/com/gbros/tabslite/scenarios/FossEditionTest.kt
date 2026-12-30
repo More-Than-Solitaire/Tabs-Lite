@@ -58,6 +58,16 @@ class FossEditionTest {
     }
 
     @Test
+    fun smartScrollIsNotOfferedWithoutAccountsToSignInTo() = app.scenario {
+        val tab = backend.addTab("Creep", "Radiohead", content = "[tab]{ch:G} {ch:B} {ch:C} {ch:Cm}\nline[/tab]")
+
+        val state = newTabScreen(tab.tabId).state.shown()
+
+        assertEquals(4, state.chordSequence.events.size)
+        assertFalse(state.autoscroll.offersFollowChords)
+    }
+
+    @Test
     fun proInstrumentsAndTuningsAreLeftOutOfTheChordSheet() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
 

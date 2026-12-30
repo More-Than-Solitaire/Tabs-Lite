@@ -42,7 +42,7 @@ class AutoscrollButtonTest {
         compose.setContent {
             AppTheme {
                 AutoscrollFloatingActionButton(
-                    sliderValue = 0.5f, paused = false, onValueChange = {}, onValueChangeFinished = {}, onButtonClick = {}, canFollowChords = true,
+                    sliderValue = 0.5f, paused = false, onValueChange = {}, onValueChangeFinished = {}, onButtonClick = {}, offersFollowChords = true,
                 )
             }
         }
@@ -61,7 +61,7 @@ class AutoscrollButtonTest {
                 Box(Modifier.fillMaxSize().testTag("tab").revealsAutoscrollControls(controls))
                 AutoscrollFloatingActionButton(
                     sliderValue = 0.5f, paused = paused(), onValueChange = {}, onValueChangeFinished = {}, onButtonClick = {},
-                    canFollowChords = true, revealed = controls.revealed,
+                    offersFollowChords = true, revealed = controls.revealed,
                 )
             }
         }

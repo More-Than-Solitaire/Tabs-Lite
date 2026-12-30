@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.EmailForm
@@ -103,7 +103,7 @@ fun NavController.navigateToSignIn() {
 
 /** Registers the account screen; [onSignedIn] closes one opened with [navigateToSignIn] */
 fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> Unit, onNavigateToSponsor: () -> Unit) {
-    composable<AccountRoute> { navBackStackEntry ->
+    opaqueScreen<AccountRoute> { navBackStackEntry ->
         val closeOnSignIn = navBackStackEntry.toRoute<AccountRoute>().closeOnSignIn
         val context = LocalContext.current
         val app = context.appContainer

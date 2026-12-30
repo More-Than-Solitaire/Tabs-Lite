@@ -121,8 +121,9 @@ public protocol SearchViewModeling: AnyObject, Observable {
     func onSavedSearchesExplained()
     /// Forgets that the song in the results was opened or played
     func removeFromHistory(tab: Tab)
-    func clearPlayHistory()
     func setKeepPlayHistory(keep: Bool)
+    /// Sends the user's feedback; does nothing if `message` is blank
+    func sendFeedback(message: String, email: String?)
     func onUserMessageShown()
 }
 

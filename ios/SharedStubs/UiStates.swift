@@ -310,6 +310,10 @@ public struct AutoscrollUiState: Hashable, Sendable {
     public var sliderPosition: Double = 0.5
     public var mode: AutoscrollMode = .timed
     public var canFollowChords = false
+    /// Whether all that keeps chord following from being picked is being signed out; picking it asks the user to sign in
+    public var followChordsNeedsSignIn = false
+    /// Whether to show the choice between timed autoscroll and chord following
+    public var offersFollowChords: Bool { canFollowChords || followChordsNeedsSignIn }
     public var followStatus: ChordFollowStatus? = nil
     public var buttonOpacity: Double = 1
     /// Kotlin's: the delay in milliseconds between 1px autoscrolls for `sliderPosition` (the speed curve,

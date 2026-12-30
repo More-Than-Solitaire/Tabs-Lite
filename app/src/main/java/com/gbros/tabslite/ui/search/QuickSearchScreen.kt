@@ -17,7 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.SearchShortcut
@@ -41,7 +41,7 @@ fun NavGraphBuilder.quickSearchScreen(
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
-    composable<QuickSearchRoute> {
+    opaqueScreen<QuickSearchRoute> {
         val app = LocalContext.current.appContainer
         val searchBar = viewModel { QuickSearchViewModel(app.tabs, app.tags, app.localSearch, app.settings) }.tabSearchBarViewModel
         var query by remember { mutableStateOf(searchBar.query) }

@@ -188,6 +188,8 @@ data class AutoscrollUiState(
     val mode: AutoscrollMode = AutoscrollMode.Timed,
     /** Whether chord following (a beta for signed-in users) can be picked: signed in, the screen can listen and the tab has enough chords */
     val canFollowChords: Boolean = false,
+    /** Whether all that keeps chord following from being picked is being signed out, so it's offered and picking it asks the user to sign in */
+    val followChordsNeedsSignIn: Boolean = false,
 
     /** Null when not following */
     val followStatus: ChordFollowStatus? = null,
@@ -201,6 +203,9 @@ data class AutoscrollUiState(
     /** [TabViewMode.heightRatio] of the tab as shown */
     val heightRatio: Float = 1f,
 ) {
+    /** Whether to show the choice between timed autoscroll and chord following */
+    val offersFollowChords: Boolean get() = canFollowChords || followChordsNeedsSignIn
+
     /** The delay between scrolls of 1 reference pixel ([AUTOSCROLL_REFERENCE_PX_PER_DP] per dp) for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
     /** [delayMs] for the tab as shown: longer the shorter that is, so the song takes about as long in every view mode and spacing */
@@ -1258,15 +1263,21 @@ class TabViewModel(
         isFollowing = ::followsChords,
     )
 
-    /** Whether chord following can be offered: signed in, the screen can listen, the tab has [MIN_CHORDS_TO_FOLLOW] chords or more and isn't shown as a chord map, which shows repeated chords once */
-    // a beta for signed-in users, since only they can send the session reports (chordFollowSessions) it's being improved from
-    private val canFollowChords: Flow<Boolean> = combine(
+    /** Whether the tab could be followed here, by someone signed in: the screen can listen, the tab has [MIN_CHORDS_TO_FOLLOW] chords or more and isn't shown as a chord map, which shows repeated chords once */
+    private val hasChordsToFollow: Flow<Boolean> = combine(
         chordSequence,
-        account.signedInUid,
         shownContent.map { it?.viewMode == TabViewMode.ChordMap }.distinctUntilChanged(),
-    ) { sequence, uid, isChordMap ->
-        !isChordMap && audioInput != null && uid != null && sequence.events.size >= MIN_CHORDS_TO_FOLLOW
-    }.distinctUntilChanged()
+    ) { sequence, isChordMap -> !isChordMap && audioInput != null && sequence.events.size >= MIN_CHORDS_TO_FOLLOW }
+
+    /** Whether chord following can be picked */
+    // a beta for signed-in users, since only they can send the session reports (chordFollowSessions) it's being improved from
+    private val canFollowChords: Flow<Boolean> = combine(hasChordsToFollow, account.signedInUid) { hasChords, uid -> hasChords && uid != null }
+        .distinctUntilChanged()
+
+    /** As [AutoscrollUiState.followChordsNeedsSignIn]; false in an edition without accounts to sign in to */
+    private val followChordsNeedsSignIn: StateFlow<Boolean> = combine(hasChordsToFollow, account.signedInUid) { hasChords, uid ->
+        hasChords && uid == null && account.accountsAvailable
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** The autoscroll mode in effect: chord following only when it's chosen, possible and the microphone hasn't failed */
     private val autoscrollMode: StateFlow<AutoscrollMode> = combine(
@@ -1277,11 +1288,11 @@ class TabViewModel(
         if (mode == AutoscrollMode.FollowChords && canFollow && !unavailable) AutoscrollMode.FollowChords else AutoscrollMode.Timed
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoscrollMode.Timed)
 
-    /** The chords to follow, whether there are enough of them to, the autoscroll mode in effect, and how following goes */
-    private data class FollowPart(val sequence: ChordSequence, val canFollow: Boolean, val mode: AutoscrollMode, val session: ChordFollowSession.State)
+    /** The chords to follow, whether they can be, whether only for lack of an account they can't, the autoscroll mode in effect, and how following goes */
+    private data class FollowPart(val sequence: ChordSequence, val canFollow: Boolean, val needsSignIn: Boolean, val mode: AutoscrollMode, val session: ChordFollowSession.State)
 
-    /** The chords to follow, whether they can be, the autoscroll mode in effect, and how following goes */
-    private val followPart: Flow<FollowPart> = combine(chordSequence, canFollowChords, autoscrollMode, chordFollow.state, ::FollowPart)
+    /** What the screen shows about following the tab's chords */
+    private val followPart: Flow<FollowPart> = combine(chordSequence, canFollowChords, followChordsNeedsSignIn, autoscrollMode, chordFollow.state, ::FollowPart)
 
     /** What the screen shows, but for casting */
     private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
@@ -1330,6 +1341,7 @@ class TabViewModel(
                 heightRatio = tabPart.state.autoscroll.heightRatio,
                 mode = follow.mode,
                 canFollowChords = follow.canFollow,
+                followChordsNeedsSignIn = follow.needsSignIn,
                 followStatus = follow.session.shownFollowState?.status,
                 buttonOpacity = settings.autoscrollButtonOpacity(user.isPlus),
                 volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
@@ -1775,7 +1787,7 @@ class TabViewModel(
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
             UserMessage.Action.TurnOffVolumeKeys -> viewModelScope.launch { settings.setVolumeKeysSetSpeed(false) }
             UserMessage.Action.TurnOffPageTurner -> viewModelScope.launch { settings.setPageTurnerMode(PageTurnerMode.Off) }
-            // the screen opens the account screen itself, and nothing on this screen posts the other
+            // the screen opens the account and sign-in screens itself, and nothing on this screen posts the other
             UserMessage.Action.GetPro, UserMessage.Action.UndoDelete -> Unit
         }
     }
@@ -1946,14 +1958,22 @@ class TabViewModel(
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
-    /** Saved for every tab */
+    /** Saved for every tab; picking chord following while [followChordsNeedsSignIn] asks to sign in first, and it turns on once they have */
     fun onAutoscrollModeChange(mode: AutoscrollMode) {
+        if (askToSignInToFollow(mode)) return
         if (mode == AutoscrollMode.FollowChords) {
             // picking it again is the way to retry after the microphone was refused
             chordFollow.retryMicrophone()
         }
         viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
+    }
+
+    /** Asks the user to sign in for [mode] if it's chord following and an account is all that's missing; returns whether it did */
+    private fun askToSignInToFollow(mode: AutoscrollMode): Boolean {
+        if (mode != AutoscrollMode.FollowChords || !followChordsNeedsSignIn.value) return false
+        askToSignIn(AccountAction.UseSmartScroll)
+        return true
     }
 
     /** Called with the answer when the microphone permission was asked for to follow chords */
@@ -2851,6 +2871,8 @@ class TabViewModel(
 
     /** Picks timed autoscroll on the TV or Smart Scroll on this phone from the remote, carrying on in the new one if it was running */
     fun onCastAutoscrollModeChange(mode: AutoscrollMode) {
+        // before anything stops the TV's own autoscroll
+        if (askToSignInToFollow(mode)) return
         val tv = castTvShowingThisTab()
         val wasFollowing = autoscrollMode.value == AutoscrollMode.FollowChords
         val running = tv != null && castAutoscrollRunning(tv)

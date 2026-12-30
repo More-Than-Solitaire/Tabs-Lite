@@ -96,7 +96,7 @@ struct SavedSearchModifier: ViewModifier {
     @State private var isRenaming = false
     @State private var isDeleting = false
     @State private var isExplaining = false
-    @State private var isClearing = false
+    @State private var isSendingFeedback = false
 
     private var state: SearchUiState { viewModel.state }
 
@@ -110,7 +110,10 @@ struct SavedSearchModifier: ViewModifier {
             .alert(L.s("search_save_title"), isPresented: $isNaming) { nameField(confirm: L.s("generic_action_save")) { viewModel.save(name: $0) } }
             .alert(L.s("saved_search_rename_title"), isPresented: $isRenaming) { nameField(confirm: L.s("action_rename")) { viewModel.renameSaved(name: $0) } }
             .onChange(of: isNaming) { _, naming in if naming { name = suggestedName } }
-            .modifier(SavedSearchDialogs(viewModel: viewModel, isDeleting: $isDeleting, isExplaining: $isExplaining, isClearing: $isClearing))
+            .modifier(SavedSearchDialogs(viewModel: viewModel, isDeleting: $isDeleting, isExplaining: $isExplaining))
+            .sheet(isPresented: $isSendingFeedback) {
+                FeedbackSheet(title: L.s("feedback_title")) { viewModel.sendFeedback(message: $0, email: $1) }
+            }
             .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
             .onChange(of: state.isDeleted, initial: true) { _, deleted in if deleted { router.pop() } }
     }
@@ -121,15 +124,8 @@ struct SavedSearchModifier: ViewModifier {
                 name = L.savedSearchName(saved.name)
                 isRenaming = true
             }
-            if state.recent != nil {
-                Toggle(L.s("play_history_title"), isOn: Binding(get: { state.keepPlayHistory }, set: { keep in
-                    viewModel.setKeepPlayHistory(keep: keep)
-                    // turning it off asks whether to forget what's remembered too
-                    if !keep { isClearing = true }
-                }))
-                Button(L.s("play_history_clear"), systemImage: "clock.arrow.circlepath") { isClearing = true }
-            }
             Button(L.s("saved_searches_about"), systemImage: "questionmark.circle") { isExplaining = true }
+            Button(L.s("menu_action_send_feedback"), systemImage: "envelope") { isSendingFeedback = true }
             Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { isDeleting = true }
         } label: {
             Label(L.s("playlist_menu_more"), systemImage: "ellipsis.circle")
@@ -152,12 +148,11 @@ struct SavedSearchModifier: ViewModifier {
     }
 }
 
-/// The questions before deleting a saved search or the play history, and what saved searches are
+/// The question before deleting a saved search, and what saved searches are
 private struct SavedSearchDialogs: ViewModifier {
     let viewModel: any SearchViewModeling
     @Binding var isDeleting: Bool
     @Binding var isExplaining: Bool
-    @Binding var isClearing: Bool
 
     func body(content: Content) -> some View {
         content
@@ -166,12 +161,6 @@ private struct SavedSearchDialogs: ViewModifier {
                 Button(L.s("generic_action_cancel"), role: .cancel) {}
             } message: {
                 Text(L.s("saved_search_delete_confirm_message"))
-            }
-            .alert(L.s("play_history_clear_confirm_title"), isPresented: $isClearing) {
-                Button(L.s("generic_action_clear"), role: .destructive) { viewModel.clearPlayHistory() }
-                Button(L.s("play_history_keep"), role: .cancel) {}
-            } message: {
-                Text(L.s("play_history_clear_confirm_message"))
             }
             .alert(L.s("saved_searches_title"), isPresented: Binding(
                 get: { isExplaining || viewModel.state.explainSavedSearches },

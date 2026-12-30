@@ -622,6 +622,14 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(store.savedSearches.count, 1)
     }
 
+    func testFeedbackFromASavedSearchIsThanked() {
+        let search = FakeSearchViewModel(store: FakeStore(), savedSearchId: 1)
+
+        search.sendFeedback(message: "Let me sort these", email: nil)
+
+        XCTAssertEqual(search.state.userMessage?.message, .messageFeedbackSent)
+    }
+
     func testASavedSearchIsDescribedByWhatItLooksFor() {
         let definition = SearchDefinition(query: " oasis ", kinds: [.chords], recent: .played)
         let details = SavedSearchDetails(id: 1, name: "Mine", definition: definition, tagNames: ["Easy"])
@@ -1013,6 +1021,25 @@ final class ProGatingTests: XCTestCase {
             settings.setImmersiveMode(mode: .off)
             XCTAssertEqual(tab.state.immersiveMode, .off)
         }
+    }
+
+    func testSmartScrollSignedOutAsksToSignInFirst() {
+        let store = FakeStore()
+        store.signedInEmail = nil
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
+        tab.onAutoscrollModeChange(mode: .followChords)
+        XCTAssertEqual(tab.state.signInPrompt, "smart_scroll_sign_in_prompt")
+        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+        let prompt = FakeSignInPromptViewModel(store: store)
+        prompt.onDismiss()
+        tab.onSignInPromptClosed()
+        XCTAssertNil(tab.state.signInPrompt)
+        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+
+        tab.onAutoscrollModeChange(mode: .followChords)
+        prompt.signInWithGoogle()
+        XCTAssertEqual(tab.state.autoscroll.mode, .followChords)
     }
 
     func testPageTurnerPressWithoutProSaysItNeedsPro() {

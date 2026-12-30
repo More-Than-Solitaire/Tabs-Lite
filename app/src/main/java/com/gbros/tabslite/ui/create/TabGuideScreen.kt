@@ -62,7 +62,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.ListMaxWidth
@@ -83,7 +83,7 @@ fun NavController.navigateToTabGuide() {
 
 /** Registers the guide's destination */
 fun NavGraphBuilder.tabGuideScreen(onNavigateBack: () -> Unit) {
-    composable<TabGuideRoute> { TabGuideScreen(onNavigateBack = onNavigateBack) }
+    opaqueScreen<TabGuideRoute> { TabGuideScreen(onNavigateBack = onNavigateBack) }
 }
 
 /** How many pages the guide has */

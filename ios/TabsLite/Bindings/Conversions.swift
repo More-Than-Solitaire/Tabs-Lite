@@ -704,6 +704,7 @@ extension SharedStubs.TabUiState {
         autoscroll.sliderPosition = Double(state.autoscroll.sliderPosition)
         autoscroll.mode = state.autoscroll.mode.sameCase(in: SharedStubs.AutoscrollMode.self)
         autoscroll.canFollowChords = state.autoscroll.canFollowChords
+        autoscroll.followChordsNeedsSignIn = state.autoscroll.followChordsNeedsSignIn
         autoscroll.followStatus = state.autoscroll.followStatus.map { $0.sameCase(in: SharedStubs.ChordFollowStatus.self) }
         autoscroll.buttonOpacity = Double(state.autoscroll.buttonOpacity)
         autoscroll.delayMs = state.autoscroll.delayMs.map { Double($0.floatValue) }

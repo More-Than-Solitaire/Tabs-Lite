@@ -7,7 +7,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -157,29 +156,34 @@ internal fun TabHeader(
         onNavigateToDraft = navigation.toDraft,
         onVersionsOpened = actions.onVersionsOpened,
         showVersions = !isTv,
-    ) {
-        if (state.showsChords) {
-            TabTransposeControls(
-                currentTransposition = state.transpose,
-                onTransposeResetClick = chordActions.onTransposeReset,
-                onTransposeUpClick = chordActions.onTransposeUp,
-                onTransposeDownClick = chordActions.onTransposeDown,
-            )
-            SimplifyChordsButton(state = state.chords.simplify, onClick = { sheets.openSimplify(chordActions.simplify) })
-        }
-    }
+        chips = {
+            if (tab != null) {
+                TagAndNoteChips(
+                    tags = state.tagChecklist.onAll,
+                    onTagsClick = { sheets.tags = true },
+                    noteChip = when {
+                        state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
+                        state.myNote == null -> NoteChip(stringResource(R.string.tab_add_note)) { sheets.openNote(null) }
+                        else -> null
+                    },
+                )
+            }
+        },
+        controls = {
+            if (state.showsChords) {
+                TabTransposeControls(
+                    currentTransposition = state.transpose,
+                    onTransposeResetClick = chordActions.onTransposeReset,
+                    onTransposeUpClick = chordActions.onTransposeUp,
+                    onTransposeDownClick = chordActions.onTransposeDown,
+                )
+                SimplifyChordsButton(state = state.chords.simplify, onClick = { sheets.openSimplify(chordActions.simplify) })
+            }
+        },
+    )
 
-    // notes and tags need a keyboard, so the TV leaves them to the phone
+    // notes and tags need a keyboard, so the TV leaves them (and the chips above) to the phone
     if (tab != null && !isTv) {
-        TabTagsAndNote(
-            tags = state.tagChecklist.onAll,
-            onTagsClick = { sheets.tags = true },
-            noteChip = when {
-                state.noteState != NoteState.Loaded || sheets.noteDraft != null -> null
-                state.myNote == null -> NoteChip(stringResource(R.string.tab_add_note)) { sheets.openNote(null) }
-                else -> null
-            },
-        )
         TabNoteArea(
             note = state.myNote,
             noteState = state.noteState,
@@ -201,34 +205,24 @@ internal fun TabHeader(
 /** The chip to write a note, which screen readers call [description] */
 private class NoteChip(val description: String, val onClick: () -> Unit)
 
-/** The room above and below the chips; little, since it pushes the music down, and Compose widens where they take touches */
-private val CHIPS_PADDING = 2.dp
-
-/** The user's [tags] on the tab, each of which opens them to change, then a chip to add one with [noteChip] (null if there's none) always beside it */
+/** The user's [tags] on the tab, each of which opens them to change, then a chip to add one with [noteChip] (null if there's none) always beside it; for the caller to lay out */
 @Composable
-private fun TabTagsAndNote(tags: List<SongTag>, onTagsClick: () -> Unit, noteChip: NoteChip?) {
+private fun TagAndNoteChips(tags: List<SongTag>, onTagsClick: () -> Unit, noteChip: NoteChip?) {
     val editTags = stringResource(R.string.action_edit_tags)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = CHIPS_PADDING),
-    ) {
-        for (tag in tags) {
-            TagLabel(
-                name = tag.name,
-                color = tag.color,
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = editTags, role = Role.Button, onClick = onTagsClick),
-            )
-        }
-        // one item of the row, so the note chip never wraps to a line of its own
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            AddChip(Icons.Default.Add, stringResource(R.string.action_add_tag_chip), stringResource(R.string.action_add_tag), onTagsClick)
-            if (noteChip != null) {
-                AddChip(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.tab_add_note_chip), noteChip.description, noteChip.onClick)
-            }
+    for (tag in tags) {
+        TagLabel(
+            name = tag.name,
+            color = tag.color,
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClickLabel = editTags, role = Role.Button, onClick = onTagsClick),
+        )
+    }
+    // one item, so the note chip never wraps to a line of its own
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        AddChip(Icons.Default.Add, stringResource(R.string.action_add_tag_chip), stringResource(R.string.action_add_tag), onTagsClick)
+        if (noteChip != null) {
+            AddChip(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.tab_add_note_chip), noteChip.description, noteChip.onClick)
         }
     }
 }

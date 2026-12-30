@@ -494,8 +494,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 playHistory = playHistory,
                 settings = settings,
                 account = account,
+                feedback = feedback,
                 artistName = artistName,
                 savedSearchId = savedSearchId,
+                ioDispatcher = dispatcher,
             )
         )
         return TestSearchScreen(viewModel).also(::open)

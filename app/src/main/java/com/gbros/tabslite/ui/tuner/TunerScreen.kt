@@ -82,7 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
@@ -154,7 +154,7 @@ fun NavGraphBuilder.tunerScreen(
     onNavigateToAccount: () -> Unit,
     onNavigateToTuningPicker: (TunerInstrument) -> Unit,
 ) {
-    composable<TunerRoute> {
+    opaqueScreen<TunerRoute> {
         val context = LocalContext.current
         val app = context.appContainer
         val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput(), app.feedback) }

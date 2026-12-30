@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.audio.ChordFollowRecording
 import com.gbros.tabslite.audio.ChordFollowTab
+import com.gbros.tabslite.ui.tab.SignInReason
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestTabScreen
@@ -293,6 +294,53 @@ class ChordFollowingTest {
         // the choice was kept, so it's back on signing in again
         signIn("player")
         assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
+    }
+
+    @Test
+    fun smartScrollPickedSignedOutTurnsOnOnceSignedIn() = app.scenario {
+        signIn(null)
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        assertEquals(true, tab.state.shown().autoscroll.offersFollowChords)
+        tab.tapAutoscroll()
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+
+        val asking = tab.state.shown()
+        assertEquals(SignInReason.SmartScroll, asking.signInFor)
+        assertEquals(AutoscrollMode.Timed, asking.autoscroll.mode)
+        assertEquals("still scrolling", false, asking.autoscroll.paused)
+        assertEquals(false, asking.wantsMicrophone)
+        assertEquals(0, microphone.openCount)
+
+        newSignInPrompt().signInWithGoogle()
+        settle()
+        tab.signInPromptClosed()
+        assertEquals(null, tab.state.shown().signInFor)
+        assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
+    }
+
+    @Test
+    fun smartScrollPickedSignedOutStaysOffIfThePopupIsClosed() = app.scenario {
+        signIn(null)
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        newSignInPrompt().dismiss()
+        tab.signInPromptClosed()
+        settle()
+        assertEquals(null, tab.state.shown().signInFor)
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+
+        // nor later, when they sign in for something else
+        signIn("player")
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        assertEquals(0, microphone.openCount)
+    }
+
+    @Test
+    fun signedOutPlayersArentOfferedToFollowATabWithoutChords() = app.scenario {
+        signIn(null)
+        val tab = newTabScreen(backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", content = "[tab]G|-----------|\nD|-7-7-10-7-5-3-2-|[/tab]").tabId)
+        assertEquals(false, tab.state.shown().autoscroll.offersFollowChords)
     }
 
     @Test

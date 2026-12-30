@@ -33,6 +33,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.LoadingState
@@ -233,6 +235,55 @@ class TabScreenLayoutTest {
         assertTrue("the version is at the right edge: $version", version.right > 330.dp)
     }
 
+    /** The state with [count] tags on the tab */
+    private fun tagged(count: Int) = loaded.copy(tagChecklist = TagChecklistUiState(List(count) { SongTag(it, "Campfire $it", dateCreated = 0) }, withAll = List(count) { it }.toSet()))
+
+    /** The middle of a control, down the screen */
+    private val DpRect.middle get() = (top + bottom) / 2
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aVersionMenuWithoutRoomBesideTheControlsSharesTheChipsRow() {
+        state = tagged(0)
+        open(fontScale = 1.3f)
+        fun version() = compose.onNode(hasText("Version 2") and hasClickAction()).getUnclippedBoundsInRoot()
+        fun tag(i: Int) = compose.onNode(hasText("Campfire $i") and hasClickAction()).getUnclippedBoundsInRoot()
+        val down = compose.onNodeWithContentDescription("Transpose down").getUnclippedBoundsInRoot()
+        val addTag = chip("Add tag").getUnclippedBoundsInRoot()
+        assertTrue("$down above ${version()}", down.bottom <= version().top)
+        assertEquals(version().middle.value, addTag.middle.value, 1f)
+        assertTrue("the version is at the right edge: ${version()}", version().right > 300.dp && addTag.right < version().left)
+
+        // the tags that don't fit beside it have all of the next row
+        state = tagged(6)
+        compose.waitForIdle()
+        assertEquals(version().middle.value, tag(0).middle.value, 1f)
+        val nextRow = (1..5).map(::tag).filter { it.top >= version().bottom }.groupBy { it.top }.values.first()
+        assertTrue("$nextRow under ${version()}", nextRow.maxOf { it.right } > version().left)
+    }
+
+    @Test
+    fun aVersionMenuBesideTheControlsLeavesTheChipsTheirRow() {
+        state = tagged(1)
+        open()
+        val version = compose.onNode(hasText("Version 2") and hasClickAction()).getUnclippedBoundsInRoot()
+        assertTrue(compose.onNode(hasText("Campfire 0") and hasClickAction()).getUnclippedBoundsInRoot().top >= version.bottom)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aNoteTakesOneLineAtTheTabsMargins() {
+        state = signedIn("Capo 2")
+        open()
+        val note = compose.onNode(hasText("Capo 2") and hasClickAction()).assert(hasContentDescription("Your note"))
+        val bounds = note.getUnclippedBoundsInRoot()
+        assertEquals(chip("Add tag").getUnclippedBoundsInRoot().left.value, bounds.left.value, 1f)
+        assertEquals(compose.onNode(hasText("Version 2") and hasClickAction()).getUnclippedBoundsInRoot().right.value, bounds.right.value, 1f)
+        assertTrue("$bounds, ${compose.onNodeWithText("Capo 2", useUnmergedTree = true).getUnclippedBoundsInRoot()}", bounds.bottom - bounds.top < 48.dp)
+        assertEquals("Edit note", note.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+    }
+
     @Test
     fun theHeaderLeavesMostOfTheScreenToTheMusic() {
         open()
@@ -412,6 +463,24 @@ class TabScreenLayoutTest {
         compose.onNodeWithText("Delete").performClick()
         assertEquals(listOf("Capo 2 with Sam", ""), savedNotes)
         chip("Add note").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theNoteBoxsButtonsLeaveLittleRoomAboveTheMusicAndAreBigEnoughToTap() {
+        state = signedIn("Capo 2")
+        open()
+        compose.onNodeWithText("Capo 2").performClick()
+        val box = noteBox().getUnclippedBoundsInRoot()
+        for (action in listOf("Delete", "Cancel", "Save")) {
+            val button = compose.onNode(hasText(action) and hasClickAction())
+            val bounds = button.getUnclippedBoundsInRoot()
+            assertTrue("$action: $bounds under $box", bounds.top >= box.bottom && bounds.bottom - box.bottom <= 36.dp)
+            val touch = button.fetchSemanticsNode().touchBoundsInRoot
+            assertTrue("$action: $touch", with(compose.density) { touch.width.toDp() >= 48.dp && touch.height.toDp() >= 48.dp })
+        }
+        val text = compose.onNodeWithText("Save", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$text, music from ${musicTop()}", musicTop() - text.bottom < 32.dp)
     }
 
     @Test

@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.appContainer
@@ -78,7 +78,7 @@ fun NavController.navigateToSponsor() {
 
 /** Registers the screen for sponsoring Pro for everyone */
 fun NavGraphBuilder.sponsorScreen(onNavigateBack: () -> Unit) {
-    composable<SponsorRoute> {
+    opaqueScreen<SponsorRoute> {
         val context = LocalContext.current
         val app = context.appContainer
         val viewModel = viewModel { SponsorViewModel(app.account, app.sponsorships) }

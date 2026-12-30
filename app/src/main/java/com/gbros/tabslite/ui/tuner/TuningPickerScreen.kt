@@ -62,7 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
@@ -96,7 +96,7 @@ fun NavGraphBuilder.tuningPickerScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
-    composable<TuningPickerRoute> { navBackStackEntry ->
+    opaqueScreen<TuningPickerRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<TuningPickerRoute>()
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { TuningPickerViewModel(app.settings, app.account, TunerInstrument.fromName(route.instrument)) }
