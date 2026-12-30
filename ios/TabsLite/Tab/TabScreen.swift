@@ -59,7 +59,11 @@ struct TabScreen: View {
                 sheets: $sheets
             ))
             .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { action in
-                if action == .getPro { router.push(.account) } else { viewModel.onUserMessageAction(action: action) }
+                switch action {
+                case .getPro: router.push(.account)
+                case .signIn: router.push(.signIn)
+                default: viewModel.onUserMessageAction(action: action)
+                }
             }
             .modifier(TabKeyHandling(viewModel: viewModel, autoscroll: autoscroll))
             .deletesOwnTab(isPresented: $confirmingDelete, isDeleted: state.isTabDeleted, onDelete: { viewModel.onDeleteTab() }, onDeleted: onDeleted)

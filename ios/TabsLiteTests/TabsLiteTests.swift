@@ -990,6 +990,17 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
+    func testSmartScrollSignedOutAsksToSignInAndStaysTimed() {
+        let store = FakeStore()
+        store.signedInEmail = nil
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
+        tab.onAutoscrollModeChange(mode: .followChords)
+        XCTAssertEqual(tab.state.userMessage?.message, .messageSmartScrollNeedsAccount)
+        XCTAssertEqual(tab.state.userMessage?.action, .signIn)
+        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+    }
+
     func testPageTurnerPressWithoutProSaysItNeedsPro() {
         for pro in [false, true] {
             let store = store(pro: pro)

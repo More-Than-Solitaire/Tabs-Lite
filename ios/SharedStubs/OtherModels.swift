@@ -373,6 +373,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabUnavailableForLegalReasons = "message_tab_unavailable_for_legal_reasons"
     case messageTuningDeleted = "message_tuning_deleted"
     case messagePageTurnerProNeeded = "message_page_turner_pro_needed"
+    case messageSmartScrollNeedsAccount = "message_smart_scroll_needs_account"
     case messageVolumeKeysTip = "message_volume_keys_tip"
     case messageAlreadySignedIn = "message_already_signed_in"
     case messageGoogleSignInFailed = "message_google_sign_in_failed"

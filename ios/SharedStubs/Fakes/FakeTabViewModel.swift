@@ -51,6 +51,7 @@ public final class FakeTabViewModel: TabViewModeling {
         self.pdf = pdf
         self.fontSize = store.settings.fontSizeSp
         autoscroll.canFollowChords = store.isSignedIn
+        autoscroll.followChordsNeedsSignIn = !store.isSignedIn
         refreshContent()
         switch store.chordCalibration {
         case .offered:
@@ -374,7 +375,14 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onCastTranspose(halfSteps: Int) { if halfSteps > 0 { onTransposeUpClick() } else { onTransposeDownClick() } }
     public func onCastSimplify(enabled: Bool) { castSimplified = enabled }
     public func onCastZoom(bigger: Bool) {}
-    public func onAutoscrollModeChange(mode: AutoscrollMode) { store.settings.autoscrollMode = mode; autoscroll.paused = true }
+    public func onAutoscrollModeChange(mode: AutoscrollMode) {
+        if mode == .followChords && autoscroll.followChordsNeedsSignIn {
+            userMessage = UserMessage(.messageSmartScrollNeedsAccount, action: .signIn)
+            return
+        }
+        store.settings.autoscrollMode = mode
+        autoscroll.paused = true
+    }
     public func startListening() {}
     public func stopListening() {}
 
@@ -408,8 +416,8 @@ public final class FakeTabViewModel: TabViewModeling {
             transpose = before.transpose
             refreshContent()
         case .turnOffPageTurner: store.settings.pageTurnerMode = .off
-        // the screen opens the account screen itself, and nothing on this screen posts the others
-        case .getPro, .undoDelete, .turnOffVolumeKeys: break
+        // the screen opens the account and sign-in screens itself, and nothing on this screen posts the others
+        case .getPro, .signIn, .undoDelete, .turnOffVolumeKeys: break
         }
     }
 

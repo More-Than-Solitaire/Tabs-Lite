@@ -15,10 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -178,33 +182,36 @@ private fun NoteEditor(
     // a phone on its side only has room for a few lines above the keyboard
     val short = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW_HEIGHT
 
-    Column(modifier = Modifier.onGloballyPositioned { onMoved(it) }.then(modifier).fillMaxWidth()) {
-        OutlinedTextField(
-            value = draft.copy(text = draft.text.withPlainLineBreaks()),
-            onValueChange = { onDraftChange(if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH))) },
-            label = { Text(stringResource(R.string.tab_note_title)) },
-            placeholder = { Text(stringResource(R.string.tab_note_hint)) },
-            minLines = 2,
-            maxLines = if (short) 2 else 8,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester)
-        )
-        Row(modifier = Modifier.align(Alignment.End)) {
-            if (hasNote) {
-                TextButton(onClick = { onSave("") }) {
-                    Text(stringResource(R.string.generic_action_delete))
+    OutlinedTextField(
+        value = draft.copy(text = draft.text.withPlainLineBreaks()),
+        onValueChange = { onDraftChange(if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH))) },
+        label = { Text(stringResource(R.string.tab_note_title)) },
+        placeholder = { Text(stringResource(R.string.tab_note_hint)) },
+        // beside the text, since a row of their own would push the music further down
+        trailingIcon = {
+            Row {
+                if (hasNote) {
+                    IconButton(onClick = { onSave("") }) {
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.generic_action_delete))
+                    }
+                }
+                IconButton(onClick = onCancel) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.generic_action_cancel))
+                }
+                IconButton(onClick = { onSave(draft.text) }) {
+                    Icon(Icons.Default.Check, contentDescription = stringResource(R.string.generic_action_save), tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            TextButton(onClick = onCancel) {
-                Text(stringResource(R.string.generic_action_cancel))
-            }
-            TextButton(onClick = { onSave(draft.text) }) {
-                Text(stringResource(R.string.generic_action_save))
-            }
-        }
-    }
+        },
+        minLines = 2,
+        maxLines = if (short) 2 else 8,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier
+            .onGloballyPositioned { onMoved(it) }
+            .then(modifier)
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+    )
 }
 
 /** Windows less tall than this get the small note box */

@@ -868,6 +868,22 @@ class CastToTvTest {
     }
 
     @Test
+    fun pickingSmartScrollSignedOutLeavesTheTvsAutoscrollRunning() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = chordTab).tabId
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = true))
+        castTransport.sent.clear()
+
+        tab.remoteAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+
+        assertEquals(Message.SmartScrollNeedsAccount, tab.state.shown().userMessage?.message)
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+    }
+
+    @Test
     fun theTvsOwnAutoscrollStopsSmartScrollOnThePhone() = app.scenario {
         val tab = castWithSmartScroll()
         tab.remotePlayPause(true)

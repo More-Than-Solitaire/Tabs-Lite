@@ -8359,6 +8359,18 @@
         }
       }
     },
+    "message_smart_scroll_needs_account": {
+      "comment": "Message shown when someone who isn't signed in picks Smart Scroll (autoscroll that follows the chords being played) on a tab. Smart Scroll is the feature's name, as in Advanced settings. Its button is Sign in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Scroll needs a free account"
+          }
+        }
+      }
+    },
     "message_song_not_found": {
       "comment": "Under search results, before the button for writing a tab for the song that was searched for",
       "extractionState": "manual",

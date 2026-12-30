@@ -849,7 +849,7 @@ class CreateTabViewModel(
             UserMessage.Action.UndoDelete -> documentEditor.undoDeleteOrImport()
             // the tab screen's
             UserMessage.Action.CalibrateChordFollowing, UserMessage.Action.UndoReloadReset, UserMessage.Action.TurnOffVolumeKeys,
-            UserMessage.Action.GetPro, UserMessage.Action.TurnOffPageTurner -> Unit
+            UserMessage.Action.GetPro, UserMessage.Action.SignIn, UserMessage.Action.TurnOffPageTurner -> Unit
         }
     }
 

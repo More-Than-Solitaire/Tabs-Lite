@@ -110,6 +110,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabJoinToOpen -> R.string.message_tab_join_to_open
     Message.TuningDeleted -> R.string.message_tuning_deleted
     Message.PageTurnerProNeeded -> R.string.message_page_turner_pro_needed
+    Message.SmartScrollNeedsAccount -> R.string.message_smart_scroll_needs_account
     Message.VolumeKeysTip -> R.string.message_volume_keys_tip
     Message.AccountDeleteFailed -> R.string.message_account_delete_failed
     Message.EmailInvalid -> R.string.message_email_invalid

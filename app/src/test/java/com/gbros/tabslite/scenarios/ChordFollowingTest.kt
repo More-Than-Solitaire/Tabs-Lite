@@ -296,6 +296,38 @@ class ChordFollowingTest {
     }
 
     @Test
+    fun signedOutPlayersAreToldSmartScrollNeedsAnAccount() = app.scenario {
+        signIn(null)
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        assertEquals(true, tab.state.shown().autoscroll.offersFollowChords)
+        tab.tapAutoscroll()
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+
+        val shown = tab.state.shown()
+        assertEquals(Message.SmartScrollNeedsAccount, shown.userMessage?.message)
+        assertEquals(UserMessage.Action.SignIn, shown.userMessage?.action)
+        assertEquals(AutoscrollMode.Timed, shown.autoscroll.mode)
+        assertEquals("still scrolling", false, shown.autoscroll.paused)
+        assertEquals(false, shown.wantsMicrophone)
+        assertEquals(0, microphone.openCount)
+
+        // signing in doesn't turn it on by itself, so the microphone isn't asked for unexpectedly
+        signIn("player")
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
+    }
+
+    @Test
+    fun signedOutPlayersArentOfferedToFollowATabWithoutChords() = app.scenario {
+        signIn(null)
+        val tab = newTabScreen(backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", content = "[tab]G|-----------|\nD|-7-7-10-7-5-3-2-|[/tab]").tabId)
+        assertEquals(false, tab.state.shown().autoscroll.offersFollowChords)
+    }
+
+    @Test
     fun finishingACalibrationUploadsWhatItFound() = app.scenario {
         val tab = followChordsIn(longChordTab)
         tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)

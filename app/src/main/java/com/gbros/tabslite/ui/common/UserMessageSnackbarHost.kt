@@ -126,6 +126,7 @@ private fun UserMessage.Action.labelRes(): Int = when (this) {
     UserMessage.Action.UndoReloadReset, UserMessage.Action.UndoDelete -> R.string.generic_action_undo
     UserMessage.Action.TurnOffVolumeKeys, UserMessage.Action.TurnOffPageTurner -> R.string.volume_keys_turn_off
     UserMessage.Action.GetPro -> R.string.plus_action_get
+    UserMessage.Action.SignIn -> R.string.action_sign_in
 }
 
 /** A snackbar with a second button before [data]'s own, both under the text, since they don't fit beside it on a phone */

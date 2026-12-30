@@ -578,6 +578,8 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
         case turnOffVolumeKeys
         /// Opens the account screen, to get Pro; the screen does it, not the ViewModel
         case getPro
+        /// Opens the sign-in screen; the screen does it, not the ViewModel
+        case signIn
         /// Has page turner presses do nothing
         case turnOffPageTurner
     }
