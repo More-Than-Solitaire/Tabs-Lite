@@ -110,11 +110,18 @@ private final class CastListener: NSObject, Shared.TvCastListener {
     }
 }
 
-/// The screens' ViewModels: the shared Kotlin ones, or with `-fakes` on the command line the fakes over sample data
+/// The screens' ViewModels: the shared Kotlin ones, or in debug builds with `-fakes` on the command line the fakes over sample data
 /// (`SharedStubs`), for UI tests and screenshots
 @MainActor
 enum TVScreens {
-    static let useFakes = ProcessInfo.processInfo.arguments.contains("-fakes")
+    static var useFakes: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-fakes")
+        #else
+        false
+        #endif
+    }
+    /// Made, and the sample data with it, only when a screen of the fakes is
     private static let fakes: FakeViewModelFactory = {
         let arguments = ProcessInfo.processInfo.arguments
         // `-free` shows the edition without Pro
