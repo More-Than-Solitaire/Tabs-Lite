@@ -5,12 +5,13 @@ import { PRIVATE, REJECTED, type Tab } from '../../model/tab';
 import { linkify } from '../../model/tabContent';
 import { tabMenuItemPicked, type TabMenuItem } from '../../usage';
 import { songUrl } from '../routes';
-import type { PlaylistPlace, TabActionsState } from '../TabPage';
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import type { PlaylistPlace } from './PlaylistNavigation';
 import type { FadingBars } from './useFadingBars';
+import type { TabActionsState } from './useTabActions';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */
 export interface TabFacts {
