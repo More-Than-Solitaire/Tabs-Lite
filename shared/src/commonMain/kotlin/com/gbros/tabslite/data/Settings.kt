@@ -209,19 +209,27 @@ data class Settings(
             )
         }
 
-        /** The known tunings in a JSON map of instrument name to notes; unknown instruments and tunings are left out */
-        private fun parseChordTunings(json: String?): Map<Instrument, String> {
-            if (json.isNullOrBlank()) return emptyMap()
+        /**
+         * What [convert] makes of the value [format] reads from [json], or [default] if it's missing or unreadable, which is logged as [what].
+         * [format] is strict unless given, so a value with fields a newer version added counts as unreadable.
+         */
+        private inline fun <reified Stored, T> parseJson(json: String?, what: String, default: T, format: Json = Json, convert: (Stored) -> T): T {
+            if (json.isNullOrBlank()) return default
             return try {
-                Json.decodeFromString<Map<String, String>>(json).mapNotNull { (name, notes) ->
-                    val instrument = Instrument.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
-                    if (ChordTuning.forInstrument(instrument).none { it.notes == notes }) return@mapNotNull null
-                    instrument to notes
-                }.toMap()
+                convert(format.decodeFromString<Stored>(json))
             } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't read chord tunings: ${ex.message}", ex)
-                emptyMap()
+                AppLog.w(TAG, "Couldn't read $what: ${ex.message}", ex)
+                default
             }
+        }
+
+        /** The known tunings in a JSON map of instrument name to notes; unknown instruments and tunings are left out */
+        private fun parseChordTunings(json: String?): Map<Instrument, String> = parseJson(json, "chord tunings", default = emptyMap()) { stored: Map<String, String> ->
+            stored.mapNotNull { (name, notes) ->
+                val instrument = Instrument.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                if (ChordTuning.forInstrument(instrument).none { it.notes == notes }) return@mapNotNull null
+                instrument to notes
+            }.toMap()
         }
 
         /** The constant named by this, or [default] if there's none */
@@ -242,62 +250,27 @@ data class Settings(
         }
 
         /** The custom tunings in [json]; empty if it's missing or unreadable */
-        private fun parseCustomTunings(json: String?): List<Tuning> {
-            if (json.isNullOrBlank()) return emptyList()
-            return try {
-                Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't read custom tunings: ${ex.message}", ex)
-                emptyList()
-            }
-        }
+        private fun parseCustomTunings(json: String?): List<Tuning> =
+            parseJson(json, "custom tunings", default = emptyList()) { stored: List<StoredCustomTuning> -> stored.mapNotNull { it.toTuning() } }
 
         /** The tuning IDs in [json]; empty if it's missing or unreadable */
-        private fun parseFavoriteTunings(json: String?): List<String> {
-            if (json.isNullOrBlank()) return emptyList()
-            return try {
-                Json.decodeFromString<List<String>>(json).distinct()
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't read favorite tunings: ${ex.message}", ex)
-                emptyList()
-            }
-        }
+        private fun parseFavoriteTunings(json: String?): List<String> =
+            parseJson(json, "favorite tunings", default = emptyList()) { ids: List<String> -> ids.distinct() }
 
         /** The Apple TVs in [json]; empty if it's missing or unreadable */
-        private fun parseSavedAppleTvs(json: String?): List<SavedTv> {
-            if (json.isNullOrBlank()) return emptyList()
-            return try {
-                lenientJson.decodeFromString<List<SavedTv>>(json)
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't read the saved Apple TVs: ${ex.message}", ex)
-                emptyList()
-            }
-        }
+        private fun parseSavedAppleTvs(json: String?): List<SavedTv> =
+            parseJson(json, "the saved Apple TVs", default = emptyList(), lenientJson) { tvs: List<SavedTv> -> tvs }
 
         /** The calibration in [json], or the default if it's missing or unreadable */
-        internal fun parseChordFollowCalibration(json: String?): ChordFollowCalibration {
-            if (json.isNullOrBlank()) return ChordFollowCalibration.DEFAULT
-            return try {
-                lenientJson.decodeFromString<ChordFollowCalibration>(json)
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't read the chord following calibration: ${ex.message}", ex)
-                ChordFollowCalibration.DEFAULT
-            }
-        }
+        internal fun parseChordFollowCalibration(json: String?): ChordFollowCalibration =
+            parseJson(json, "the chord following calibration", ChordFollowCalibration.DEFAULT, lenientJson) { calibration: ChordFollowCalibration -> calibration }
 
         /** Skips fields a newer version added, so going back a version keeps the rest of the calibration */
         private val lenientJson = Json { ignoreUnknownKeys = true }
 
         /** The customization in [json], or no changes if it's missing or unreadable */
-        internal fun parseChordCustomization(json: String?): ChordCustomization {
-            if (json.isNullOrBlank()) return ChordCustomization()
-            return try {
-                Json.decodeFromString<ChordCustomization>(json)
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't read chord customization: ${ex.message}", ex)
-                ChordCustomization()
-            }
-        }
+        internal fun parseChordCustomization(json: String?): ChordCustomization =
+            parseJson(json, "chord customization", ChordCustomization()) { customization: ChordCustomization -> customization }
     }
 }
 
