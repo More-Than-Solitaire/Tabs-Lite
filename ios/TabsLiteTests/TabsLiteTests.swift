@@ -988,37 +988,14 @@ final class ProGatingTests: XCTestCase {
         XCTAssertFalse(other.state.isTabDeleted)
     }
 
-    func testAdminModeIsOnlyForAdminsAndOffAtFirst() {
-        for admin in [false, true] {
-            let store = store(pro: false)
-            store.hasAdminRole = admin
-            let settings = FakeAdvancedSettingsViewModel(store: store)
-            XCTAssertEqual(settings.state.showAdminMode, admin)
-            XCTAssertFalse(settings.state.adminMode)
-            settings.setAdminMode(on: true)
-            XCTAssertEqual(settings.state.adminMode, admin)
-        }
-    }
-
-    func testPlayHistoryCanBeTurnedOffAndCleared() {
-        let settings = FakeAdvancedSettingsViewModel(store: store(pro: false))
-        XCTAssertTrue(settings.state.keepPlayHistory)
-        settings.setKeepPlayHistory(on: false)
-        XCTAssertFalse(settings.state.keepPlayHistory)
-        XCTAssertTrue(settings.state.hasPlayHistory)
-        settings.clearPlayHistory()
-        XCTAssertFalse(settings.state.hasPlayHistory)
-    }
-
     func testImmersiveModeIsFreeWhileAutoscrollingAndNeedsProForAlways() {
         for pro in [false, true] {
             let store = store(pro: pro)
-            let settings = FakeAdvancedSettingsViewModel(store: store)
             let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
             XCTAssertEqual(tab.state.immersiveMode, .whileAutoscrolling)
-            settings.setImmersiveMode(mode: .always)
+            store.settings.immersiveMode = .always
             XCTAssertEqual(tab.state.immersiveMode, pro ? .always : .whileAutoscrolling)
-            settings.setImmersiveMode(mode: .off)
+            store.settings.immersiveMode = .off
             XCTAssertEqual(tab.state.immersiveMode, .off)
         }
     }
@@ -1048,9 +1025,7 @@ final class ProGatingTests: XCTestCase {
     func testPageTurnerPressWithoutProSaysItNeedsPro() {
         for pro in [false, true] {
             let store = store(pro: pro)
-            let settings = FakeAdvancedSettingsViewModel(store: store)
-            settings.setPageTurnerMode(mode: .pageDown)
-            XCTAssertEqual(settings.state.pageTurnerMode, pro ? .pageDown : .autoscroll)
+            if pro { store.settings.pageTurnerMode = .pageDown }
             let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
             XCTAssertEqual(tab.state.pageTurnerMode, pro ? .pageDown : .off)
             XCTAssertEqual(tab.state.pageTurnerNeedsPro, !pro)
@@ -1060,7 +1035,7 @@ final class ProGatingTests: XCTestCase {
                 XCTAssertEqual(tab.state.userMessage?.secondaryAction, .turnOffPageTurner)
             }
             tab.onUserMessageAction(action: .turnOffPageTurner)
-            XCTAssertEqual(settings.state.pageTurnerMode, .off)
+            XCTAssertEqual(store.settings.pageTurnerMode, .off)
             XCTAssertFalse(tab.state.pageTurnerNeedsPro)
         }
     }
@@ -1248,7 +1223,6 @@ final class EditionTests: XCTestCase {
         XCTAssertFalse(tab.chords.tuningOptions.contains { $0.isPlus })
         XCTAssertFalse(tab.chords.simplify.showCustomize)
         XCTAssertFalse(FakeTunerViewModel(store: store).state.showA4)
-        XCTAssertFalse(FakeAdvancedSettingsViewModel(store: store).state.showProSettings)
 
         let picker = FakeTuningPickerViewModel(store: store).state
         XCTAssertFalse(picker.showCustomTunings)

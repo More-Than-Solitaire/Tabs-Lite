@@ -7,14 +7,23 @@ import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.IosViewModels
 import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.history.Play
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabDraft
@@ -27,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -37,14 +47,22 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * The real app over the fakes and a database in memory, for the iOS app's `-fakes`, previews and tests, which fill it with [update] and
- * [updateTags]. The callbacks run on the main thread: [onTabSaved] before the ViewModel that saved a tab knows it did, [onDraftsChanged] with
- * every draft, and [onTagsChanged] with every tag, by name, and the IDs of the tabs with each, by the tag's ID (left out if it has none).
+ * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with the
+ * `update` functions. The callbacks run on the main thread.
  */
 class SampleApp(
-    private val onTabSaved: (Tab) -> Unit,
-    onDraftsChanged: (List<DraftSummary>) -> Unit,
-    onTagsChanged: (List<SongTag>, Map<Int, Set<String>>) -> Unit,
+    /** The edition the screens are for */
+    private val edition: Edition = Edition.FULL,
+    /** Gets each tab that's saved, before the ViewModel that saved it knows it was */
+    private val onTabSaved: (Tab) -> Unit = {},
+    /** Gets every draft */
+    onDraftsChanged: (List<DraftSummary>) -> Unit = {},
+    /** Gets every tag, by name, and the IDs of the tabs with each, by the tag's ID (left out if it has none) */
+    onTagsChanged: (List<SongTag>, Map<Int, Set<String>>) -> Unit = { _, _ -> },
+    /** Gets the settings when one that [updateSettings] sets changed */
+    onSettingsChanged: (Settings) -> Unit = {},
+    /** The play history is empty now */
+    onPlayHistoryCleared: () -> Unit = {},
 ) {
     /** The tabs online */
     private val backend = FakeTabsBackend()
@@ -73,21 +91,21 @@ class SampleApp(
     init {
         MainScope().launch { container.tabs.drafts.collect { onDraftsChanged(it) } }
         MainScope().launch { combine(container.tags.tags, container.tags.tabsByTag, ::Pair).collect { (tags, tabsByTag) -> onTagsChanged(tags, tabsByTag) } }
+        MainScope().launch { container.settings.settings.distinctUntilChangedBy { it.toPreferences() }.collect { onSettingsChanged(it) } }
+        MainScope().launch { container.playHistory.hasHistory.collect { if (!it) onPlayHistoryCleared() } }
     }
 
     /**
-     * Makes [tabs] the ones online and on the device, [drafts] the unfinished ones (one it doesn't have yet is made up from its summary), and
-     * [signedInUid] the account, or null for none. Returns once that's stored, so a ViewModel made next sees it. With [tabsChangedSinceDrafts]
-     * the fixes made up are to an older version of their tab, and with [songLoadFails] the next load of a song's details fails.
+     * Makes [tabs] the ones online and on the device, and [drafts] the unfinished ones (one it doesn't have yet is made up from its summary).
+     * Returns once that's stored, so a ViewModel made next sees it. With [tabsChangedSinceDrafts] the fixes made up are to an older version of
+     * their tab, and with [songLoadFails] the next load of a song's details fails.
      */
-    fun update(tabs: List<Tab>, drafts: List<DraftSummary>, signedInUid: String?, fontStyle: FontStyle, tabsChangedSinceDrafts: Boolean = false, songLoadFails: Boolean = false) {
+    fun update(tabs: List<Tab>, drafts: List<DraftSummary>, tabsChangedSinceDrafts: Boolean = false, songLoadFails: Boolean = false) {
         this.songLoadFails = songLoadFails
         backend.replaceTabs(tabs)
-        signIn(signedInUid)
         val dataAccess = database.dataAccess()
         runBlocking {
             dataAccess.upsertAll(tabs)
-            container.settings.setFontStyle(fontStyle)
             val stored = container.tabs.drafts.first().map { it.editor }
             (stored - drafts.map { it.editor }.toSet()).forEach { dataAccess.deleteTabDraft(it) }
             drafts.filter { it.editor !in stored }.forEach { dataAccess.saveTabDraft(it.toDraft(tabsChangedSinceDrafts)) }
@@ -111,8 +129,66 @@ class SampleApp(
         }
     }
 
-    /** Signs in to the account [uid], or out if it's null */
-    fun signIn(uid: String?) {
+    /** Saves these settings, all at once so that no mix of old and new ones is told of. Returns once they're stored. */
+    fun updateSettings(
+        fontStyle: FontStyle,
+        appTheme: ThemeSelection,
+        autoscrollMode: AutoscrollMode,
+        autoscrollButtonOpacity: Float,
+        immersiveMode: ImmersiveMode,
+        pageTurnerMode: PageTurnerMode,
+        chordNotation: ChordNotation,
+        adminMode: Boolean,
+        keepPlayHistory: Boolean,
+    ) {
+        val settings = Settings(
+            fontStyle = fontStyle, appTheme = appTheme, autoscrollMode = autoscrollMode, autoscrollButtonOpacity = autoscrollButtonOpacity,
+            immersiveMode = immersiveMode, pageTurnerMode = pageTurnerMode, chordNotation = chordNotation, adminMode = adminMode, keepPlayHistory = keepPlayHistory,
+        )
+        runBlocking { database.dataAccess().upsertPreferences(settings.toPreferences()) }
+    }
+
+    /** The settings [updateSettings] sets, as [com.gbros.tabslite.data.SettingsRepository] stores them */
+    private fun Settings.toPreferences(): List<Preference> = listOf(
+        Preference(Preference.FONT_STYLE, fontStyle.name),
+        Preference(Preference.APP_THEME, appTheme.name),
+        Preference(Preference.AUTOSCROLL_MODE, autoscrollMode.name),
+        Preference(Preference.AUTOSCROLL_BUTTON_OPACITY, autoscrollButtonOpacity.toString()),
+        Preference(Preference.IMMERSIVE_MODE, immersiveMode.name),
+        Preference(Preference.PAGE_TURNER_MODE, pageTurnerMode.name),
+        Preference(Preference.CHORD_NOTATION, chordNotation.name),
+        Preference(Preference.ADMIN_MODE, adminMode.toString()),
+        Preference(Preference.KEEP_PLAY_HISTORY, keepPlayHistory.toString()),
+    )
+
+    /** Makes the tabs of [plays] the ones in the play history; one that's there already keeps its times. Returns once that's stored. */
+    fun updatePlayHistory(plays: List<Play>) {
+        val dataAccess = database.dataAccess()
+        runBlocking {
+            val stored = dataAccess.observeOpenedTabs().first().map { it.tabId }
+            // added before the others go, so a history that's only replaced is never told of as cleared
+            plays.filter { it.tabId !in stored }.forEach { dataAccess.insert(it) }
+            dataAccess.removeFromPlayHistory(stored - plays.map { it.tabId }.toSet())
+        }
+    }
+
+    /** Makes [responses], latest first, everything moderators answered. Returns once that's stored. */
+    fun updateReviewResponses(responses: List<ReviewResponse>) {
+        val dated = responses.mapIndexed { index, response -> response.copy(reviewedAt = (responses.size - index).toLong()) }
+        if (!backend.replaceReviewResponses(dated)) return
+        runBlocking { database.dataAccess().replaceReviewResponses(dated) }
+        // a fetch that started before could store the old ones again
+        container.reviews.refreshNow()
+    }
+
+    /** Signs in to the account [uid], or out if it's null, and gives the account Pro and makes it an admin, or no longer */
+    fun updateAccount(uid: String?, hasPro: Boolean = false, isAdmin: Boolean = false) {
+        if (uid != null) {
+            if (hasPro && !accounts.hasPro(uid)) accounts.grantPro(uid)
+            if (!hasPro) accounts.endPro(uid)
+            accounts.makeAdmin(uid, isAdmin)
+            if (isAdmin) backend.admins += uid else backend.admins -= uid
+        }
         if (backend.signedInUid == uid && accounts.currentUser.value?.uid == uid) return
         backend.signedInUid = uid
         remotePlaylists.signedInUid = uid
@@ -182,9 +258,9 @@ class SampleApp(
         }
     }
 
-    /** The app's container. In the edition without Pro, since nothing it's used for so far needs that. */
+    /** The app's container */
     private inner class SampleContainer : AppContainer(
-        edition = Edition.FREE,
+        edition = edition,
         platform = AppPlatform.IOS,
         database = database,
         backend = SavingBackend(),

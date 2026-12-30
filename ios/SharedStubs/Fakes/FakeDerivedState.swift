@@ -103,10 +103,3 @@ extension TuningPickerUiState {
         listedCustomTunings = showCustomTunings ? Dictionary(grouping: customTunings, by: \.instrument) : [:]
     }
 }
-
-extension AdvancedSettingsUiState {
-    mutating func fillDerivedValues() {
-        showProSettings = proAvailable
-        if !signedIn { autoscrollMode = .timed }
-    }
-}

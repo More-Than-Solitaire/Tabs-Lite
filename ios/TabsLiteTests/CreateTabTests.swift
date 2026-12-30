@@ -165,6 +165,49 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("deleted the tag") { store.tags.isEmpty && store.taggedTabs.isEmpty }
     }
 
+    func testAdvancedSettingsAreSavedInTheStore() async throws {
+        store.isPlus = true
+        store.settings.appTheme = .forceDark
+        store.settings.autoscrollButtonOpacity = 0.35
+        let settings = factory.advancedSettings()
+        try await waitUntil("showed the store's settings") { settings.state.isPlus && settings.state.appTheme == .forceDark && settings.state.hasPlayHistory }
+        settings.setPageTurnerMode(mode: .pageDown)
+        settings.setKeepPlayHistory(on: false)
+        try await waitUntil("saved the settings") { store.settings.pageTurnerMode == .pageDown && !store.settings.keepPlayHistory }
+        XCTAssertEqual(store.settings.appTheme, .forceDark)
+        XCTAssertEqual(store.settings.autoscrollButtonOpacity, 0.35)
+        XCTAssertFalse(store.visits.isEmpty)
+        settings.clearPlayHistory()
+        try await waitUntil("cleared the history") { store.visits.isEmpty && !settings.state.hasPlayHistory }
+    }
+
+    func testSmartScrollTurnsOnOnceSignedIn() async throws {
+        store.signedInEmail = nil
+        let settings = factory.advancedSettings()
+        settings.setAutoscrollMode(mode: .followChords)
+        try await waitUntil("asked to sign in") { settings.state.asksToSignIn }
+        XCTAssertEqual(store.settings.autoscrollMode, .timed)
+        factory.signInPrompt().signInWithGoogle()
+        try await waitUntil("turned on Smart Scroll") { settings.state.autoscrollMode == .followChords && store.settings.autoscrollMode == .followChords }
+    }
+
+    func testTheEditionWithoutProHasNoProSettings() async throws {
+        store.proAvailable = false
+        store.isPlus = true
+        let settings = factory.advancedSettings()
+        try await waitUntil("signed in") { settings.state.signedIn }
+        XCTAssertFalse(settings.state.showProSettings)
+        XCTAssertFalse(settings.state.isPlus)
+    }
+
+    func testAnAnswerTakenOutElsewhereLeavesTheOpenList() async throws {
+        store.answerSubmissions()
+        let list = factory.reviewResponses()
+        try await waitUntil("listed the answers") { list.state.responses == store.reviewResponses }
+        store.reviewResponses.removeFirst()
+        try await waitUntil("took the answer out") { list.state.responses.map(\.outcome) == [.fixApproved] }
+    }
+
     func testSigningOutReachesAnOpenEditor() async throws {
         let new = factory.editor(songId: nil)
         try await waitUntil("signed in") { new.state.isSignedIn }

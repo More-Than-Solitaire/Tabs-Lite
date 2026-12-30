@@ -291,6 +291,16 @@ class FakeTabsBackend :
         )
     }
 
+    /** Makes [answers] the moderators' only ones, to the accounts they name. Returns whether that changed any. */
+    @Synchronized
+    fun replaceReviewResponses(answers: List<ReviewResponse>): Boolean {
+        val replacing = answers.associateBy { it.accountUid to it.tabId }
+        if (responses == replacing) return false
+        responses.clear()
+        responses += replacing
+        return true
+    }
+
     /** The moderators' answer to [uid] about the tab with [tabId] as it is online, or null */
     @Synchronized
     fun responseTo(uid: String, tabId: String): ReviewResponse? = responses[uid to tabId]
