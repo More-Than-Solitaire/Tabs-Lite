@@ -764,7 +764,7 @@ extension SharedStubs.PlaylistUiState {
         self.init()
         title = state.title
         description = state.description_
-        songs = state.songs.map(SharedStubs.PlaylistTab.init)
+        list = SharedStubs.SongListUiState(state.list)
         newResponseTabIds = state.newResponseTabIds
         tagsOfTabs = state.tagsOfTabs.mapValues { $0.map(SharedStubs.SongTag.init) }
         isPlus = state.isPlus
@@ -782,6 +782,7 @@ extension SharedStubs.PlaylistUiState {
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         canShare = state.canShare
+        canExport = state.canExport
         songExport = SharedStubs.PlaylistExportState(state.songExport)
     }
 }

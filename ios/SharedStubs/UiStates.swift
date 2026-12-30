@@ -704,7 +704,12 @@ public struct TabUiState: Hashable, Sendable {
 public struct PlaylistUiState: Hashable, Sendable {
     public var title = ""
     public var description = ""
-    public var songs: [PlaylistTab] = []
+    /// The playlist's songs as they're shown: in the playlist's own order until the user sorts or filters them
+    public var list = SongListUiState(sortBy: .playlistOrder)
+    /// The songs that are shown
+    public var songs: [PlaylistTab] { list.songs }
+    /// Kotlin's: whether songs can be moved, which only makes sense while all of them are shown in the playlist's own order
+    public var canReorder: Bool { list.sortBy == .playlistOrder && list.filter?.isFiltering != true }
     /// The tabs moderators answered about that the user hasn't seen the answer to, which the list marks
     public var newResponseTabIds: Set<String> = []
     /// The names of each tagged song's tags, by tab ID
@@ -733,8 +738,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var canShare = true
     /// Where exporting a playlist stands; there's one export at a time, so it may be of another playlist
     public var songExport = PlaylistExportState()
-    /// Kotlin's: whether the playlist has songs to export
-    public var canExport: Bool { !songs.isEmpty }
+    /// Kotlin's: whether the playlist has songs to export, shown or not
+    public var canExport = false
     public init() {}
 }
 

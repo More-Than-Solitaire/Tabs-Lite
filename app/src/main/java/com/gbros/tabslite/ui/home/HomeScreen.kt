@@ -1,5 +1,15 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.compose.ui.res.pluralStringResource
+import com.gbros.tabslite.ui.common.FilterHeader
+import com.gbros.tabslite.ui.common.FindFieldState
+import com.gbros.tabslite.ui.common.SongFilterActions
+import com.gbros.tabslite.ui.common.SongFilterRow
+import com.gbros.tabslite.ui.common.SongFilterSummary
+import com.gbros.tabslite.ui.common.SongListHeader
+import com.gbros.tabslite.ui.common.SortByDropdown
+import com.gbros.tabslite.ui.common.label
+import com.gbros.tabslite.ui.common.rememberFindFieldState
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
@@ -394,8 +404,8 @@ fun HomeScreen(
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> 
         when (page) {
             HomePage.Favorites -> Column {
-                FavoritesHeader(state.favorites, find, actions.onSortFavorites, actions.favoritesFilter)
-                state.favorites.filter?.takeIf { LocalIsTv.current }?.let { FavoritesFilterRow(it, find, onToggle = actions.favoritesFilter.onToggle) }
+                SongListHeader(state.favorites, find, stringResource(R.string.favorites_find_hint), actions.onSortFavorites, actions.favoritesFilter)
+                state.favorites.filter?.takeIf { LocalIsTv.current }?.let { SongFilterRow(it, find, place = "favorites", onToggle = actions.favoritesFilter.onToggle) }
             }
             HomePage.Popular -> SortByDropdown(state.popular.sortBy, state.popular.sortOptions, { it.label() }, actions.onSortPopular)
             HomePage.Playlists -> FilterHeader(
@@ -445,7 +455,7 @@ fun HomeScreen(
                 )
             }
         }
-        if (filterRow != null) FavoritesFilterRow(filterRow, find, onToggle = actions.favoritesFilter.onToggle)
+        if (filterRow != null) SongFilterRow(filterRow, find, place = "favorites", onToggle = actions.favoritesFilter.onToggle)
     }
 
     // drawn last so it's on top of the content
@@ -562,8 +572,9 @@ private fun HomePageContent(
             emptyListText = stringResource(if (state.favorites.isEmpty) R.string.empty_favorites else R.string.favorites_filter_no_results),
             header = state.favorites.filter?.takeIf { it.isFiltering }?.let { filter ->
                 {
-                    FavoritesFilterSummary(
+                    SongFilterSummary(
                         filter = filter,
+                        countText = pluralStringResource(R.plurals.favorites_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
                         onToggle = actions.favoritesFilter.onToggle,
                         onClear = find.onClear,
                     )
