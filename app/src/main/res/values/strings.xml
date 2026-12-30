@@ -528,7 +528,7 @@
     <string name="tab_view_mode_chord_map_unavailable" translation_description="Under the Chord map view mode, which can\'t be picked for a tab without chords">This tab has no chords</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
     <string name="tab_sign_in_to_add_note" translation_description="Read by screen readers for the small Note button above a tab, when signed out. It opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
-    <string name="tab_note_title" translation_description="Label of the box where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
+    <string name="tab_note_title" translation_description="Label of the box where the user writes a private note on a tab, and what screen readers call the icon beside that note on the tab screen">Your note</string>
     <string name="tab_note_loading" translation_description="Shown greyed out on the tab screen while the user's private note on the tab is loading (iOS)">Loading your note…</string>
     <string name="tab_note_load_failed" translation_description="Shown above the tab, in place of the user's private note, when it couldn't be loaded (for example with no internet); a Try again button is next to it">Couldn\'t load your note</string>
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>

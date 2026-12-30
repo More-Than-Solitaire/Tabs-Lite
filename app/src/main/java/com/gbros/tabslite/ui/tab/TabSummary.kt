@@ -37,6 +37,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -70,9 +73,8 @@ private val VERSION_MENU_MIN_WIDTH = 280.dp
 
 /**
  * The tab's details on one line ([TabDetails]), with the [controls] and, at the right edge, the picker of the song's versions
- * below, or beside it where it's wide. Whatever doesn't fit on a row goes on the next.
+ * below, or beside it where it's wide, and then the [chips] ([HeaderControls]).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TabSummary(
     difficulty: String,
@@ -100,6 +102,8 @@ fun TabSummary(
     showVersions: Boolean = true,
     /** Shown before the version picker (transposing and simplifying the chords) */
     controls: @Composable () -> Unit = {},
+    /** The user's tags on the tab, and the chips to add a tag and a note; each is an item of its own */
+    chips: @Composable () -> Unit = {},
 ) {
     val details = @Composable { modifier: Modifier -> TabDetails(difficulty, tuning, capo, key, keyPicker, modifier) }
     if (!showVersions) return details(Modifier)
@@ -109,23 +113,107 @@ fun TabSummary(
     }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= ONE_ROW_WIDTH * LocalDensity.current.fontScale) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CONTROLS_SPACING)) {
-                Box(Modifier.weight(1f)) { details(Modifier) }
-                controls()
-                versions()
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CONTROLS_SPACING)) {
+                    Box(Modifier.weight(1f)) { details(Modifier) }
+                    controls()
+                    versions()
+                }
+                HeaderControls(controls = {}, versions = {}, chips = chips)
             }
         } else {
             Column {
                 details(Modifier)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(CONTROLS_SPACING),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    controls()
-                    // takes the rest of its row, so it's at the right edge on whichever row it lands
-                    Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.weight(1f)) { versions() }
+                HeaderControls(controls, versions, chips)
+            }
+        }
+    }
+}
+
+/** The room above and below the chips; little, since it pushes the music down, and Compose widens where they take touches */
+private val CHIPS_PADDING = 2.dp
+
+/** Items on one row of [HeaderControls], which has [maxWidth] for them, [gap] apart */
+private class HeaderRow(private val maxWidth: Int, private val gap: Int) {
+    /** The items, from the start of the row */
+    val items = mutableListOf<Placeable>()
+
+    /** How wide the items are together */
+    var width = 0
+        private set
+
+    /** The height of the tallest item, or 0 without any */
+    val height: Int get() = items.maxOfOrNull { it.height } ?: 0
+
+    /** Whether there's room for an item [itemWidth] wide */
+    fun fits(itemWidth: Int): Boolean = (if (items.isEmpty()) 0 else width + gap) + itemWidth <= maxWidth
+
+    /** Puts [item] at the end */
+    fun add(item: Placeable) {
+        width += item.width + if (items.isEmpty()) 0 else gap
+        items += item
+    }
+}
+
+/**
+ * The [controls], the picker of [versions] at the end of their row, and the [chips] on the rows below. A picker that doesn't
+ * fit beside the controls shares the chips' first row, rather than taking one of its own.
+ */
+@Composable
+private fun HeaderControls(controls: @Composable () -> Unit, versions: @Composable () -> Unit, chips: @Composable () -> Unit) {
+    Layout(contents = listOf(controls, versions, chips), modifier = Modifier.fillMaxWidth()) { (controlItems, versionItems, chipItems), constraints ->
+        val fullWidth = constraints.maxWidth
+        val gap = CONTROLS_SPACING.roundToPx()
+        val chipsPadding = CHIPS_PADDING.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val version = versionItems.firstOrNull()?.measure(loose)
+
+        /** The rows of [items], going on from [first] */
+        fun rows(items: List<Measurable>, first: HeaderRow): List<HeaderRow> {
+            val rows = mutableListOf(first)
+            for (item in items) {
+                val placeable = item.measure(loose)
+                if (!rows.last().fits(placeable.width)) rows += HeaderRow(fullWidth, gap)
+                rows.last().add(placeable)
+            }
+            return rows
+        }
+
+        val controlRows = rows(controlItems, HeaderRow(fullWidth, gap)).filter { it.items.isNotEmpty() }
+        val versionBesideControls = version != null && controlRows.lastOrNull()?.fits(version.width) == true
+        val versionWithChips = version?.takeUnless { versionBesideControls }
+        val chipRows = rows(chipItems, HeaderRow(fullWidth - (versionWithChips?.let { it.width + gap } ?: 0), gap))
+            .filterIndexed { i, row -> row.items.isNotEmpty() || (i == 0 && versionWithChips != null) }
+
+        /** Each row with its top and height, and the version picker if it's at the row's end */
+        class PlacedRow(val row: HeaderRow, val version: Placeable?, val top: Int, val height: Int)
+
+        var y = 0
+        val placed = mutableListOf<PlacedRow>()
+        for ((i, row) in controlRows.withIndex()) {
+            val atEnd = version?.takeIf { versionBesideControls && i == controlRows.lastIndex }
+            val height = maxOf(row.height, atEnd?.height ?: 0)
+            placed += PlacedRow(row, atEnd, y, height)
+            y += height
+        }
+        if (chipRows.isNotEmpty()) y += chipsPadding
+        for ((i, row) in chipRows.withIndex()) {
+            if (i > 0) y += gap
+            val atEnd = versionWithChips?.takeIf { i == 0 }
+            val height = maxOf(row.height, atEnd?.height ?: 0)
+            placed += PlacedRow(row, atEnd, y, height)
+            y += height
+        }
+        if (chipRows.isNotEmpty()) y += chipsPadding
+
+        layout(fullWidth, y) {
+            for (line in placed) {
+                var x = 0
+                for (item in line.row.items) {
+                    item.placeRelative(x, line.top + (line.height - item.height) / 2)
+                    x += item.width + gap
                 }
+                line.version?.let { it.placeRelative(fullWidth - it.width, line.top + (line.height - it.height) / 2) }
             }
         }
     }
@@ -178,7 +266,7 @@ private fun VersionPicker(
                 expanded = true
                 onOpened()
             },
-            contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 6.dp),
         ) {
             Text(stringResource(R.string.tab_version_number, version), maxLines = 1)
             Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.tab_tv_versions))
