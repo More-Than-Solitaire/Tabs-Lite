@@ -64,7 +64,7 @@ final class TVSharedApp {
             accountFunctions: BridgedAccountFunctions(functions: functions),
             purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
-            remoteTags: BridgedRemoteTagStore(firestore: firestore),
+            remoteTags: BridgedRemoteItemStore(firestore: firestore, items: RemoteTags.shared),
             feedback: SentryFeedbackSender(),
             errorReporter: sentry ? SentryErrorReporter() : nil,
             metrics: sentry ? SentryMetricsSink() : nil
