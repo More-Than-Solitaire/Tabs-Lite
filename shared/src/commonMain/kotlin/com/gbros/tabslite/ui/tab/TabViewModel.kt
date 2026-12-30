@@ -90,7 +90,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
@@ -112,7 +111,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.DurationUnit
@@ -120,11 +118,6 @@ import kotlin.time.TimeSource
 
 /** The autoscroll speed reloading a tab goes back to: the slider's position (0 to 1) before any speed is saved */
 private val DEFAULT_AUTOSCROLL_SLIDER_POSITION = Settings().autoscrollSpeed
-
-/** How long to wait before each new try to load the user's note or rating while the server can't be reached, about a minute in all */
-private val OWN_VALUE_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
-/** How many of those tries are made before saying it couldn't be loaded, as it often loads a moment after the app opens */
-private const val QUIET_RETRIES = 2
 
 /** Tabs with fewer chords than this aren't worth following along with */
 private const val MIN_CHORDS_TO_FOLLOW = 4
@@ -593,7 +586,7 @@ class TabViewModel(
     /** Does what the user tapped once they've signed in for it */
     private val accountActions: AccountActions,
     /** The notes written without an account */
-    private val notes: NoteRepository,
+    notes: NoteRepository,
     /** Remembers that the tab was opened and played */
     playHistory: PlayHistoryRepository,
     /** Null if the screen can't listen */
@@ -621,7 +614,7 @@ class TabViewModel(
      */
     private val savedState: SavedStateHandle = SavedStateHandle(),
     /** Whether the screen can show the store's review sheet ([TabUiState.askForReview]) */
-    private val canAskForReview: Boolean = false,
+    canAskForReview: Boolean = false,
 ) : ViewModel() {
 
     /** This screen's own state, kept here rather than stored */
@@ -653,18 +646,6 @@ class TabViewModel(
         val instrumentChosenHere: Instrument? = null,
         /** [TabUiState.signInFor] */
         val signInFor: SignInReason? = null,
-        /** This device's note on this tab, or null; only known once [isDeviceNoteLoaded] */
-        val deviceNote: String? = null,
-        /** Whether [deviceNote] has been read */
-        val isDeviceNoteLoaded: Boolean = false,
-        /** The rating the user gave signed out, until they've signed in and it's saved; null for none */
-        val ratingToSend: Int? = null,
-        /** How many stars the signed-in user rated this tab with, if they have */
-        val myRating: Int? = null,
-        /** The signed-in user's note on this tab, or null; only known once [noteState] is Loaded */
-        val myNote: String? = null,
-        /** Whether [myNote] has loaded: unknown until the note's loader starts, which says Loaded if there's nobody to load it for */
-        val noteState: NoteState = NoteState.Loading,
         /** A message to show the user once, cleared once shown */
         val userMessage: UserMessage? = null,
         /** Whether to show the store's review sheet, until the screen has */
@@ -1287,8 +1268,31 @@ class TabViewModel(
     /** What the screen shows about following the tab's chords */
     private val followPart: Flow<FollowPart> = combine(chordSequence, canFollowChords, followChordsNeedsSignIn, autoscrollMode, chordFollow.state, ::FollowPart)
 
+    /** The user's rating of the tab and their note on it */
+    private val ratingAndNotes = RatingAndNotes(
+        scope = viewModelScope,
+        ioDispatcher = ioDispatcher,
+        tabs = tabs,
+        notes = notes,
+        settings = settings,
+        account = account,
+        accountActions = accountActions,
+        currentTab = { source.value?.tab },
+        currentTabId = source.map { it?.tab?.tabId },
+        awaitReconnected = playlists::awaitReconnected,
+        canAskForReview = canAskForReview,
+        askForReview = { screen.update { it.copy(askForReview = true) } },
+        askToSignInToRate = ::askToSignIn,
+        askToSyncNote = { showSignInPrompt(SignInReason.SyncNote) },
+        showMessage = { message -> screen.update { it.copy(userMessage = message) } },
+        secondsOpen = ::secondsOpen,
+        openedFrom = ::openedSource,
+    )
+
     /** What the screen shows, but for casting */
-    private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
+    private val baseState: StateFlow<TabUiState> = combine(
+        tabPart, chordsPart, userPart, followPart, combine(screen, ratingAndNotes.state, ::Pair),
+    ) { tabPart, chordsPart, user, follow, (screen, own) ->
         val signedIn = user.signedInUid != null
         val settings = user.settings
         val tab = tabPart.state.tab
@@ -1304,14 +1308,12 @@ class TabViewModel(
             isReloading = screen.reloading,
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
-            // not while it only waits for a link that was emailed, as it isn't saved
-            myRating = screen.ratingToSend?.takeIf { signedIn || screen.signInFor != null } ?: screen.myRating,
+            myRating = own.shownRating(signedIn, isAskingToSignIn = screen.signInFor != null),
             signInFor = screen.signInFor,
             canRate = signedIn && tab.isRated,
-            myNote = if (signedIn) screen.myNote else screen.deviceNote,
-            noteState = if (signedIn) screen.noteState else if (screen.isDeviceNoteLoaded) NoteState.Loaded else NoteState.Loading,
-            // while the account's note loads, this one is on its way there
-            leftoverNote = screen.deviceNote?.takeIf { signedIn && screen.noteState != NoteState.Loading },
+            myNote = own.shownNote(signedIn),
+            noteState = own.shownNoteState(signedIn),
+            leftoverNote = own.leftoverNote(signedIn),
             accountEmail = user.email,
             accountsAvailable = account.accountsAvailable,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
@@ -1640,13 +1642,13 @@ class TabViewModel(
     @Volatile private var autoscrollRestored = false
     /** Whether autoscroll was started on this screen, for usage metrics */
     @Volatile private var autoscrollUsed = false
-    /** Whether the user rated the tab on this screen, for usage metrics */
-    @Volatile private var rated = false
     /** Whether the tab was transposed on this screen, for usage metrics */
     @Volatile private var userTransposed = false
 
     /** Where the tab was opened from and what was known about it then, once the first load has started */
     @Volatile private var openContext: UsageMetrics.TabOpenContext? = null
+    /** Where the tab was opened from, or null before [openContext] is known */
+    private fun openedSource(): UsageMetrics.TabSource? = openContext?.source
     /** Whether the tab's opening has been recorded in the usage metrics */
     @Volatile private var openReported = false
     /** The loaded tab's type, for usage metrics */
@@ -2040,112 +2042,8 @@ class TabViewModel(
         UsageMetrics.favoriteToggled(added = add)
     }
 
-    /** Something of the signed-in user's about the tab (their rating or note), kept loaded for the tab and user shown */
-    private inner class OwnValue<T>(
-        /** What it is, for the logs */
-        private val name: String,
-        /** Loads it for a tab ID */
-        private val fetch: suspend (tabId: String) -> T?,
-        /** Shows a value and its loading state */
-        private val show: (value: T?, state: NoteState) -> Unit,
-    ) {
-        /** The load in progress, or null */
-        private var load: Job? = null
-
-        /** The tab and user it's loaded for, or null if there's no tab or nobody is signed in */
-        private var loadedFor: Pair<String, String>? = null
-
-        /** A load in progress would overwrite what the user just set. */
-        fun cancelLoad() {
-            load?.cancel()
-        }
-
-        /** Loads it, and again whenever the tab or the user changes */
-        fun keepLoaded() {
-            viewModelScope.launch {
-                combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
-                    .distinctUntilChanged()
-                    .collect { (id, uid) ->
-                        loadedFor = if (id != null && uid != null) id to uid else null
-                        start()
-                    }
-            }
-        }
-
-        /** Loads it again after it failed */
-        fun retry() = start()
-
-        /** Loads it for [loadedFor], or shows it as loaded with no value if there's nothing to load */
-        private fun start() {
-            load?.cancel()
-            val (id, _) = loadedFor ?: return show(null, NoteState.Loaded)
-            show(null, NoteState.Loading)
-            load = viewModelScope.launch(ioDispatcher) { fetchAndShow(id) }
-        }
-
-        /** Loads it for [tabId] and shows it, or shows that loading failed; while the server can't be reached, tries again by itself */
-        private suspend fun fetchAndShow(tabId: String) {
-            var attempt = 0
-            while (true) {
-                try {
-                    return show(fetch(tabId), NoteState.Loaded)
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    if (attempt == 0) AppLog.w(this@TabViewModel.TAG, "Couldn't load the user's $name for tab $tabId", ex)
-                    val retries = ErrorReports.isExpected(ex)
-                    if (!retries || attempt >= QUIET_RETRIES) show(null, NoteState.Failed)
-                    if (!retries) return
-                }
-                attempt = if (awaitRetry(attempt)) 0 else attempt + 1
-            }
-        }
-
-        /**
-         * Waits until it's worth trying again after failed try number [attempt] (from 0), and returns whether that's because the
-         * connection came back. Firestore fails at once for a while after the app or connection wakes up, so time alone can be enough.
-         */
-        private suspend fun awaitRetry(attempt: Int): Boolean {
-            val delayMs = OWN_VALUE_RETRY_DELAYS_MS.getOrNull(attempt)
-            if (delayMs != null) return withTimeoutOrNull(delayMs) { playlists.awaitReconnected() } != null
-            playlists.awaitReconnected()
-            return true
-        }
-    }
-
-    /** The user's rating of the tab; one that didn't load shows as none: rating again replaces it, which is what the user meant */
-    private val myRating = OwnValue("rating", tabs::myRating) { rating, _ -> screen.update { it.copy(myRating = rating) } }
-
     /** Rates this tab [stars] (1-5); shows the new rating right away, and puts the old one back if saving it fails. Signed out, it asks to sign in first. */
-    fun onRate(stars: Int) {
-        val tab = source.value?.tab
-        if (tab == null || !account.accountsAvailable || stars !in 1..5) {
-            AppLog.w(TAG, "Rating ignored: tab loaded ${tab != null}, stars $stars")
-            return
-        }
-        if (account.signedInUid.value == null) return askToSignIn(AccountAction.RateTab(tab.tabId, stars))
-        // a rating that's still loading would overwrite this one
-        myRating.cancelLoad()
-        val previous = screen.value.myRating
-        screen.update { it.copy(myRating = stars) }
-        val secondsViewed = secondsOpen()
-        viewModelScope.launch(ioDispatcher) {
-            var outcome = UsageMetrics.Outcome.ERROR
-            try {
-                val result = tabs.rateTab(tab.tabId, stars, canAskForReview)
-                screen.update { it.copy(myRating = result.stars, askForReview = it.askForReview || result.askForReview) }
-                rated = true
-                outcome = UsageMetrics.Outcome.SUCCESS
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
-                if (ErrorReports.isExpected(ex)) outcome = UsageMetrics.Outcome.OFFLINE
-                screen.update { it.copy(myRating = previous, userMessage = UserMessage(Message.RatingFailed, isError = true)) }
-            }
-            UsageMetrics.tabRated(stars, previous, tab.votes, secondsViewed, openContext?.source, outcome)
-        }
-    }
+    fun onRate(stars: Int) = ratingAndNotes.onRate(stars)
 
     /** Whether autoscroll was paused by the popup asking to sign in, so it carries on when that closes */
     private var autoscrollsAfterSignIn = false
@@ -2173,89 +2071,20 @@ class TabViewModel(
         screen.update { it.copy(signInFor = null, autoscroll = it.autoscroll.copy(paused = it.autoscroll.paused && !resumes)) }
     }
 
-    /** Shows the rating the user gave signed out while it waits for them to sign in, and how saving it went */
-    private fun followRatingToSend() {
-        viewModelScope.launch {
-            combine(accountActions.pending, source.map { it?.tab?.tabId }.distinctUntilChanged()) { action, id ->
-                (action as? AccountAction.RateTab)?.takeIf { it.tabId == id }?.stars
-            }.collect { stars -> screen.update { it.copy(ratingToSend = stars) } }
-        }
-        viewModelScope.launch {
-            accountActions.ratings.collect { rated ->
-                val tab = source.value?.tab?.takeIf { it.tabId == rated.action.tabId } ?: return@collect
-                val result = rated.result
-                if (result != null) {
-                    // one still loading may be from before it was saved
-                    myRating.cancelLoad()
-                    screen.update { it.copy(myRating = result.stars) }
-                    this@TabViewModel.rated = true
-                } else {
-                    screen.update { it.copy(userMessage = UserMessage(Message.RatingFailed, isError = true)) }
-                }
-                val outcome = if (result != null) UsageMetrics.Outcome.SUCCESS else UsageMetrics.Outcome.ERROR
-                UsageMetrics.tabRated(rated.action.stars, null, tab.votes, secondsOpen(), openContext?.source, outcome)
-            }
-        }
-    }
-
     /** Whether the user's suggested fix still waits for review; the tab shows it from the database ([ownFix]), so also when this fails */
-    private val suggestedFix = OwnValue("suggested fix", reviews::refreshSuggestedFix) { _, _ -> }
-
-    /** The signed-in user's note on the tab */
-    private val myNote = OwnValue("note", ::loadMyNote) { note, state -> screen.update { it.copy(myNote = note, noteState = state) } }
-
-    /** The signed-in user's note on the tab [tabId], with this device's in it if there was one */
-    private suspend fun loadMyNote(tabId: String): String? {
-        moveDeviceNote(tabId)
-        return tabs.myNote(tabId)
-    }
-
-    /** Adds this device's note on the tab [tabId] to the account's; if that fails it stays, and [TabUiState.leftoverNote] shows it */
-    private suspend fun moveDeviceNote(tabId: String) {
-        try {
-            notes.moveToAccount(tabId)
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            AppLog.w(TAG, "Couldn't add this device's note on tab $tabId to the account", ex)
-        }
-    }
-
-    /** Keeps this device's note on the tab up to date, and loads the account's again once this one has been added to it */
-    private fun followDeviceNote() {
-        viewModelScope.launch {
-            source.map { it?.tab?.tabId }.distinctUntilChanged().flatMapLatest { id -> if (id == null) flowOf(null) else notes.observe(id).map { id to it } }.collect { found ->
-                val before = screen.value
-                screen.update { it.copy(deviceNote = found?.second, isDeviceNoteLoaded = found != null) }
-                val wasMoved = before.deviceNote != null && found != null && found.second == null
-                // even while it loads, as it may have been read just before this one was added
-                if (wasMoved && account.signedInUid.value != null) myNote.retry()
-            }
-        }
-    }
+    private val suggestedFix = OwnValue(
+        scope = viewModelScope,
+        ioDispatcher = ioDispatcher,
+        currentTabId = source.map { it?.tab?.tabId },
+        signedInUid = account.signedInUid,
+        awaitReconnected = playlists::awaitReconnected,
+        name = "suggested fix",
+        fetch = reviews::refreshSuggestedFix,
+        show = { _, _ -> },
+    )
 
     /** Deletes the note that's only on this device ([TabUiState.leftoverNote]) */
-    fun onDeleteLeftoverNote() {
-        val tabId = source.value?.tab?.tabId ?: return
-        viewModelScope.launch { notes.save(tabId, "") }
-    }
-
-    /** Saves the note on this device only; unless the user chose that before, asks whether to sign in to sync it */
-    private fun saveNoteOnDevice(tabId: String, text: String) {
-        viewModelScope.launch {
-            try {
-                notes.save(tabId, text)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't save the note on tab $tabId on this device", ex, "note.save_on_device")
-                screen.update { it.copy(userMessage = UserMessage(Message.NoteFailed, isError = true)) }
-                return@launch
-            }
-            if (text.isBlank() || !account.accountsAvailable || settings.current().savesNotesOnDevice) return@launch
-            showSignInPrompt(SignInReason.SyncNote)
-        }
-    }
+    fun onDeleteLeftoverNote() = ratingAndNotes.onDeleteLeftoverNote()
 
     /** The user chose to keep the notes they write signed out on this device, so saving one doesn't ask again */
     fun onSaveNotesOnDevice() {
@@ -2264,39 +2093,10 @@ class TabViewModel(
     }
 
     /** Loads the user's note again, after it failed to load */
-    fun onRetryNote() {
-        if (screen.value.noteState == NoteState.Failed) myNote.retry()
-    }
+    fun onRetryNote() = ratingAndNotes.onRetryNote()
 
-    /**
-     * A blank note deletes it. Ignored until the note has loaded, since saving would replace a note
-     * the user can't see yet.
-     */
-    fun onSaveNote(text: String) {
-        val tabId = source.value?.tab?.tabId
-        val noteState = screen.value.noteState
-        if (tabId != null && account.signedInUid.value == null) return saveNoteOnDevice(tabId, text)
-        if (tabId == null || noteState != NoteState.Loaded) {
-            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, note $noteState")
-            return
-        }
-        val previous = screen.value.myNote
-        val note = TabRepository.normalizeNote(text)
-        if (note == previous) return
-        screen.update { it.copy(myNote = note) }
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                tabs.saveNote(tabId, text)
-                // there may be room for this device's note now
-                if (screen.value.deviceNote != null) moveDeviceNote(tabId)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't save the note on tab $tabId", ex)
-                screen.update { it.copy(myNote = previous, userMessage = UserMessage(Message.NoteFailed, isError = true)) }
-            }
-        }
-    }
+    /** Saves the user's note on the tab, or deletes it if [text] is blank; ignored until the note has loaded */
+    fun onSaveNote(text: String) = ratingAndNotes.onSaveNote(text)
 
     /** Adds the tab to the playlists [add] it isn't in yet, and removes every copy of it from [remove] */
     fun onPlaylistsChanged(add: List<Playlist>, remove: List<Playlist>) {
@@ -2650,10 +2450,7 @@ class TabViewModel(
             }
         }
 
-        myRating.keepLoaded()
-        if (account.accountsAvailable) followRatingToSend()
-        myNote.keepLoaded()
-        followDeviceNote()
+        ratingAndNotes.start()
         suggestedFix.keepLoaded()
     }
 
@@ -2778,7 +2575,7 @@ class TabViewModel(
             opened = openContext.takeIf { screen.value.loadingState is LoadingState.Success },
             activity = UsageMetrics.TabActivity(
                 canRate = state.value.canRate,
-                rated = rated,
+                rated = ratingAndNotes.rated,
                 transposed = userTransposed,
             ),
             seconds = secondsOpen(),
