@@ -202,7 +202,7 @@ class SavedSearchTest {
     fun aSearchWhoseTagIsDeletedSaysSoAndNeverListsEverySong() = app.scenario {
         val tab = newTabScreen(addSong("Wonderwall"))
         settle()
-        tab.changeTags(Change(create = listOf(NewTag("Campfire"))))
+        tab.onTagsChanged(Change(create = listOf(NewTag("Campfire"))))
         settle()
         val tags = newManageTags().also { settle() }
         val search = newSearch("", setOf(tags.idOf("Campfire")))
@@ -223,7 +223,7 @@ class SavedSearchTest {
     fun aMergedTagIsStillSearchedFor() = app.scenario {
         val tab = newTabScreen(addSong("Wonderwall"))
         settle()
-        tab.changeTags(Change(create = listOf(NewTag("Easy"), NewTag("Simple"))))
+        tab.onTagsChanged(Change(create = listOf(NewTag("Easy"), NewTag("Simple"))))
         settle()
         val tags = newManageTags().also { settle() }
         newSearch("", setOf(tags.idOf("Simple"))).also { settle() }.save("Simple ones")
@@ -279,7 +279,7 @@ class SavedSearchTest {
     fun aBackupHasTheSavedSearchesWithTheirTagsByName() = app.scenario {
         val tab = newTabScreen(addSong("Wonderwall"))
         settle()
-        tab.changeTags(Change(create = listOf(NewTag("Campfire"))))
+        tab.onTagsChanged(Change(create = listOf(NewTag("Campfire"))))
         settle()
         newSearch("oasis", setOf(newManageTags().also { settle() }.idOf("Campfire")), Recent.Opened).also { settle() }.save("Mix")
         settle()

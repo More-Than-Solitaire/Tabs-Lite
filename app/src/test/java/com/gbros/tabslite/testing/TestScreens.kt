@@ -7,7 +7,6 @@ import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.ui.tags.ManageTagsUiState
 import com.gbros.tabslite.ui.search.SearchTagsUiState
 import com.gbros.tabslite.data.tag.TagRepository
-import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsUiState
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
@@ -20,14 +19,10 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
-import com.gbros.tabslite.data.chord.ChordQuality
-import com.gbros.tabslite.data.chord.ChordTuning
-import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tab.editor.CopiedText
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -71,6 +66,11 @@ import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
+import com.gbros.tabslite.ui.tab.OwnTabActions
+import com.gbros.tabslite.ui.tab.TabActions
+import com.gbros.tabslite.ui.tab.TabAutoscrollActions
+import com.gbros.tabslite.ui.tab.TabChordActions
+import com.gbros.tabslite.ui.tab.TabRemoteActions
 import com.gbros.tabslite.ui.tab.TabUiState
 import com.gbros.tabslite.ui.home.HomeUiState
 import com.gbros.tabslite.ui.home.HomeViewModel
@@ -916,148 +916,34 @@ class TestTabScreen internal constructor(
     internal val viewModel: TabViewModel,
     /** The device's files, for exporting the tab */
     private val documents: FakeDocuments,
-) : OpenScreen() {
+) : OpenScreen(),
+    TabActions by viewModel,
+    TabChordActions by viewModel,
+    TabAutoscrollActions by viewModel,
+    OwnTabActions by viewModel,
+    TabRemoteActions by viewModel {
 
     /** What the screen shows */
     val state: StateFlow<TabUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
-    /** Make [change] to this tab's tags and tap Done */
-    fun changeTags(change: TagRepository.Change) = viewModel.onTagsChanged(change)
-
-    /**
-     * Tap the heart, adding this tab to Favorites (or removing it if it's already there)
-     */
-    fun tapFavorite() = viewModel.onFavoriteButtonClick()
-
-    /**
-     * Tap one of the "Your rating" stars
-     */
-    fun rate(stars: Int) = viewModel.onRate(stars)
-
     /** The popup asking to sign in closes, as it does once the user has or swiped it away */
     fun signInPromptClosed() = viewModel.onSignInPromptClosed()
-
-    /** The card with the moderators' answer appears, as it does as soon as the state has one */
-    fun seeReviewCard() = viewModel.onReviewCardShown()
-
-    /** Tap Close on the card about an approval */
-    fun closeReviewCard() = viewModel.onDismissReviewCard()
-
-    /** Tap Keep private on the card about a declined tab */
-    fun keepPrivate() = viewModel.onCancelReview()
-
-    /** Tap Discard fix on the card about a declined fix, and confirm it */
-    fun discardFix() = viewModel.onDiscardDeclinedFix()
 
     /** Show the store's review sheet the state asked for, as the screen does */
     fun showReviewSheet() = viewModel.onReviewAsked()
 
-    /**
-     * Write [text] in the note dialog and tap Save (an empty note deletes it)
-     */
-    fun saveNote(text: String) = viewModel.onSaveNote(text)
-
     /** Tap Save only on this device in the popup that asks to sign in for the note */
     fun saveNotesOnDevice() = viewModel.onSaveNotesOnDevice()
-
-    /** Tap Delete under the note that's still only on this device */
-    fun deleteLeftoverNote() = viewModel.onDeleteLeftoverNote()
-
-    /**
-     * Tap Try again where the note that didn't load would be
-     */
-    fun retryNote() = viewModel.onRetryNote()
 
     /**
      * Tap Send feedback in the three-dot menu, write [message] and tap Send
      */
     fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
-    /**
-     * Tap Reload in the three-dot menu, loading the tab from the internet again
-     */
-    fun reload() = viewModel.onReload()
-
-    /**
-     * Open the version menu
-     */
-    fun openVersions() = viewModel.onVersionsOpened()
-
-    /**
-     * Pick which instrument chord diagrams are shown for
-     */
-    fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
-
-    /** Turn fitting songs on the page on or off */
-    fun fitSongs(fit: Boolean) = viewModel.onFitSongOnPageChange(fit)
-
-    /** The screen worked out that the song fits on the page at [fontSizeSp] (null for none) */
-    fun songFitsAt(fontSizeSp: Float?) = viewModel.onFitTextSize(fontSizeSp)
-
-    /** Pick how many columns songs are shown in */
-    fun chooseColumns(columns: SongColumns) = viewModel.onSongColumnsChange(columns)
-
-    /** Pick compact spacing, or the usual spacing */
-    fun chooseCompactSpacing(compact: Boolean) = viewModel.onCompactSpacingChange(compact)
-
-    /** Make the pinned chords [columns] chords wide in landscape */
-    fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
-
-    /** Make the pinned chords [rows] rows tall in portrait */
-    fun makePinnedChordsTall(rows: Int) = viewModel.onPinnedChordRowsChange(rows)
-
-    /**
-     * Tap the pin button, with the screen in [landscape] or portrait
-     */
-    fun pinChords(pinned: Boolean, landscape: Boolean) = viewModel.onChordsPinnedToggled(pinned, landscape)
-
-    /**
-     * Stop showing the tab on the TV (the Stop button of the remote)
-     */
-    fun stopCasting() = viewModel.onCastStop()
-
-    /** Transpose the tab on the TV by [halfSteps] with the remote */
-    fun remoteTranspose(halfSteps: Int) = viewModel.onCastTranspose(halfSteps)
-
-    /** Pick how far the TV simplifies chords with the remote's menu; the last level shows them as written */
-    fun remoteSimplifyLevel(level: Int) = viewModel.onCastSimplifyLevel(level)
-
-    /** Start or stop the TV's autoscroll with the remote */
-    fun remotePlayPause(running: Boolean) = viewModel.onCastAutoscroll(running)
-
-    /** Pick timed autoscroll on the TV or Smart Scroll on the phone with the remote's chip */
-    fun remoteAutoscrollMode(mode: AutoscrollMode) = viewModel.onCastAutoscrollModeChange(mode)
-
-    /** Scroll the tab on the TV a page down ([forward]) or up with the remote */
-    fun remotePage(forward: Boolean) = viewModel.onCastScrollPage(forward)
-
     /** Scroll the phone's tab by hand to the content [position], [percent] (0..1) of the way through, which the TV follows */
     fun remoteScrolledTo(position: Float, percent: Float) = viewModel.onCastScrolledTo(position, percent)
-
-    /**
-     * Pick which tuning chord diagrams are shown in (this also picks its instrument)
-     */
-    fun chooseTuning(tuning: ChordTuning) = viewModel.onTuningSelected(tuning)
-
-    /**
-     * Transpose the tab up a half step
-     */
-    fun transposeUp() = viewModel.onTransposeUpClick()
-
-    /** Pick a key in the menu of easier keys, by its half steps from how the tab is written */
-    fun chooseKey(transpose: Int) = viewModel.onKeyChosen(transpose)
-
-    /**
-     * Tap the button that transposes down a half step
-     */
-    fun transposeDown() = viewModel.onTransposeDownClick()
-
-    /**
-     * Tap the button that transposes back to the original key
-     */
-    fun resetTranspose() = viewModel.onTransposeResetClick()
 
     /**
      * Check or uncheck "Use flats" in the three-dot menu
@@ -1071,40 +957,6 @@ class TestTabScreen internal constructor(
     fun tapChord(chord: String) =
         viewModel.onChordClick(chord, state.value.content.flatMap { it.content.chords }.firstOrNull { it.chord == chord }?.original)
 
-    /** Switch the open chord's shapes to the chord the tab has, or back to the simplified one */
-    fun showOriginalChord(showOriginal: Boolean) = viewModel.onChordDetailsOriginalChange(showOriginal)
-
-    /** Close the chord's shapes */
-    fun closeChord() = viewModel.onChordDetailsDismiss()
-
-    /**
-     * Tap Simplify, which opens the simplify chords sheet
-     */
-    fun openSimplify() = viewModel.onSimplifyOpened()
-
-    /** Pick [mode] in the view mode sheet */
-    fun pickViewMode(mode: TabViewMode) = viewModel.onViewModeChange(mode)
-
-    /**
-     * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)
-     */
-    fun setSimplifyLevel(level: Int) = viewModel.onSimplifyLevelChange(level)
-
-    /**
-     * Flip the Customize switch in the simplify chords sheet
-     */
-    fun setCustomizeSimplify(customize: Boolean) = viewModel.onSimplifyCustomizeToggled(customize)
-
-    /**
-     * Tap a chord kind's chip in the simplify chords sheet's Customize section
-     */
-    fun keepChordQuality(quality: ChordQuality, keep: Boolean) = viewModel.onSimplifyQualityToggled(quality, keep)
-
-    /**
-     * Press the autoscroll play/pause button
-     */
-    fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
-
     /** Press a Bluetooth pedal without Pro */
     fun pressPageTurnerWithoutPro() {
         check(state.value.pageTurnerNeedsPro) { "The press would do nothing, or turn the page" }
@@ -1117,12 +969,6 @@ class TestTabScreen internal constructor(
         viewModel.onVolumeKeyStep(faster = up)
         viewModel.onVolumeKeyReleased()
     }
-
-    /** Press the keyboard shortcut for faster or slower autoscroll */
-    fun pressSpeedShortcut(faster: Boolean) = viewModel.onKeyboardSpeedStep(faster)
-
-    /** Press the keyboard shortcut for the normal text size */
-    fun resetZoom() = viewModel.onZoomReset()
 
     /** Pinch to zoom the tab's text by [factor], then let go */
     fun zoom(factor: Float) {
@@ -1146,19 +992,8 @@ class TestTabScreen internal constructor(
      */
     fun comeToFront() = viewModel.onScreenShown()
 
-    /** Tap Try again on the remote */
-    fun retryCast() = viewModel.onCastRetry()
-
-    /** Set the TV's autoscroll speed with the remote, from 0 (slowest) to 1 (fastest) */
-    fun remoteSpeed(speed: Float) = viewModel.onCastAutoscrollSpeed(speed)
-
     /** On a TV: what a phone asked for */
     fun phoneSends(command: CastCommand) = viewModel.onRemoteCommand(command)
-
-    /**
-     * Pick timed autoscroll or chord following with the toggle by the autoscroll button
-     */
-    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.onAutoscrollModeChange(mode)
 
     /**
      * Answer the request for the microphone
@@ -1176,40 +1011,10 @@ class TestTabScreen internal constructor(
     fun stopListening() = viewModel.stopListening()
 
     /**
-     * Tell chord following which chord the player is at, as the screen does after scrolling by hand
-     */
-    fun setFollowPosition(eventIndex: Int) = viewModel.onFollowPositionSet(eventIndex)
-
-    /**
      * Tap the chord at [eventIndex] while following chords, or the line near it if not [exact], as the tab does
      */
     fun tapFollowedChord(eventIndex: Int, exact: Boolean = true) =
         viewModel.onFollowPositionTapped(eventIndex, if (exact) SeekPrecision.Exact else SeekPrecision.Near)
-
-    /**
-     * Dismiss the message the screen is showing, as the snackbar does once it's gone
-     */
-    fun dismissMessage() = viewModel.onUserMessageShown()
-
-    /**
-     * Tap the button on the message shown, as for the Calibrate button when chord following isn't working well
-     */
-    fun tapMessageAction(action: UserMessage.Action) = viewModel.onUserMessageAction(action)
-
-    /**
-     * While calibrating chord following, tap Next chord
-     */
-    fun nextChordWhileCalibrating() = viewModel.onCalibrationNext()
-
-    /**
-     * While calibrating chord following, tap Done
-     */
-    fun finishCalibrating() = viewModel.onCalibrationDone()
-
-    /**
-     * While calibrating chord following, tap Cancel
-     */
-    fun cancelCalibrating() = viewModel.onCalibrationCancel()
 
     /**
      * Export the tab in [format] to a new file named [file], as from the menu's Export, and return its name
@@ -1234,22 +1039,6 @@ class TestTabScreen internal constructor(
 
     /** Switch to the playlist entry [TabUiState.openPlaylistEntry], as the screen does once a tab was added to a playlist */
     fun openedAsPlaylistEntry() = viewModel.onPlaylistEntryOpened()
-
-    /**
-     * Tap Submit for review on the user's own private tab, and confirm
-     */
-    fun submitForReview() = viewModel.onSubmitForReview()
-
-    /** Tap Publish on an admin's own tab, and confirm */
-    fun publish() = viewModel.onPublish()
-
-    /** Delete the user's own private tab, here and on the server */
-    fun deleteTab() = viewModel.onDeleteTab()
-
-    /**
-     * Tap Cancel review on the user's own tab that's waiting for review
-     */
-    fun cancelReview() = viewModel.onCancelReview()
 }
 
 /**

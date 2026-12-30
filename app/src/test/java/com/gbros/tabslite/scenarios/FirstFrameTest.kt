@@ -22,7 +22,7 @@ class FirstFrameTest {
     @Test
     fun homeNeverSaysThereAreNoFavoritesWhileTheyLoad() = app.scenario {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
-        newTabScreen(tab.tabId).tapFavorite()
+        newTabScreen(tab.tabId).onFavoriteButtonClick()
         settle()
 
         val home = newHome()

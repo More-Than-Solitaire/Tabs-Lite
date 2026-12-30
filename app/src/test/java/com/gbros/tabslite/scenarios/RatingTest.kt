@@ -24,7 +24,7 @@ class RatingTest {
         val tabScreen = newTabScreen(wonderwall.tabId)
         assertEquals(false, tabScreen.state.shown().canRate)
 
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         newSignInPrompt().dismiss()
         tabScreen.signInPromptClosed()
         assertNull(tabScreen.state.shown().myRating)
@@ -40,7 +40,7 @@ class RatingTest {
         assertEquals(true, tabScreen.state.shown().canRate)
         assertNull(tabScreen.state.shown().myRating)
 
-        tabScreen.rate(2)
+        tabScreen.onRate(2)
 
         assertEquals(2, tabScreen.state.shown().myRating)
         assertEquals(4, tabScreen.state.shown().tab?.votes)
@@ -52,10 +52,10 @@ class RatingTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
         signIn("free-user")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.rate(2)
+        tabScreen.onRate(2)
         settle()
 
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
 
         assertEquals(5, tabScreen.state.shown().myRating)
         assertEquals(4, tabScreen.state.shown().tab?.votes)
@@ -69,25 +69,25 @@ class RatingTest {
         signIn("free-user")
         val tabScreen = newTabScreen(wonderwall.tabId)
 
-        tabScreen.rate(4)
+        tabScreen.onRate(4)
         settle()
         assertEquals(false, tabScreen.state.shown().askForReview)
 
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         settle()
         assertEquals(true, tabScreen.state.shown().askForReview)
         tabScreen.showReviewSheet()
         assertEquals(false, tabScreen.state.shown().askForReview)
 
         val creepScreen = newTabScreen(creep.tabId)
-        creepScreen.rate(5)
+        creepScreen.onRate(5)
         settle()
         assertEquals(false, creepScreen.state.shown().askForReview)
 
         // another account gets its own
         signIn("someone-else")
         val theirScreen = newTabScreen(creep.tabId)
-        theirScreen.rate(5)
+        theirScreen.onRate(5)
         settle()
         assertEquals(true, theirScreen.state.shown().askForReview)
     }
@@ -96,7 +96,7 @@ class RatingTest {
     fun theUsersRatingIsShownWhenTheyOpenTheTabAgain() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         signIn("free-user")
-        newTabScreen(wonderwall.tabId).rate(4)
+        newTabScreen(wonderwall.tabId).onRate(4)
         settle()
 
         assertEquals(4, newTabScreen(wonderwall.tabId).state.shown().myRating)
@@ -113,7 +113,7 @@ class RatingTest {
         val tabScreen = newTabScreen(wonderwall.tabId)
 
         backend.failure = FakeTabsBackend.Failure.Offline
-        tabScreen.rate(1)
+        tabScreen.onRate(1)
 
         assertNull(tabScreen.state.shown().myRating)
         assertEquals(3, tabScreen.state.shown().tab?.votes)

@@ -29,7 +29,7 @@ class ReviewResponsesTest {
     private fun TestApp.alicesPendingTab(songName: String = "Wonderwall"): Tab {
         signIn("alice")
         val tab = backend.addTab(songName, status = Tab.STATUS_PENDING, author = "alice")
-        newTabScreen(tab.tabId).tapFavorite()
+        newTabScreen(tab.tabId).onFavoriteButtonClick()
         settle()
         return tab
     }
@@ -74,7 +74,7 @@ class ReviewResponsesTest {
 
         val screen = newTabScreen(tab.tabId)
         assertEquals(ReviewCardUiState(ReviewOutcome.TabDeclined, "Please remove the credit."), screen.state.shown().reviewCard)
-        screen.seeReviewCard()
+        screen.onReviewCardShown()
 
         // seen, so nothing points to it any more, but the tab still says why
         assertEquals(emptyList<Any>(), home.state.shown().newResponses)
@@ -100,8 +100,8 @@ class ReviewResponsesTest {
         nextDay()
 
         val screen = newTabScreen(tab.tabId)
-        screen.seeReviewCard()
-        screen.keepPrivate()
+        screen.onReviewCardShown()
+        screen.onCancelReview()
         settle()
 
         assertEquals(Tab.STATUS_PRIVATE, backend.tab(tab.tabId)?.status)
@@ -118,14 +118,14 @@ class ReviewResponsesTest {
         assertEquals(1, newHome().state.shown().newResponses.size)
 
         val screen = newTabScreen(tab.tabId)
-        screen.seeReviewCard()
+        screen.onReviewCardShown()
 
         assertEquals(ReviewCardUiState(ReviewOutcome.TabApproved), screen.state.shown().reviewCard)
         assertEquals(emptyList<Any>(), newHome().state.shown().newResponses)
         assertNull(backend.responseTo("alice", tab.tabId))
         assertNull(newTabScreen(tab.tabId).state.shown().reviewCard)
 
-        screen.closeReviewCard()
+        screen.onDismissReviewCard()
         assertNull(screen.state.shown().reviewCard)
     }
 
@@ -139,7 +139,7 @@ class ReviewResponsesTest {
         assertEquals(listOf(tab.tabId), newHome().state.shown().newResponses.map { it.tabId })
         val screen = newTabScreen(tab.tabId)
         assertEquals(ReviewCardUiState(ReviewOutcome.FixDeclined, "Please say why."), screen.state.shown().reviewCard)
-        screen.seeReviewCard()
+        screen.onReviewCardShown()
 
         val editor = newSuggestFix(tab.songId, tab.tabId)
         assertEquals("[Verse]\nFixed words", editor.state.shown().content)
@@ -213,7 +213,7 @@ class ReviewResponsesTest {
         backend.escalate(tab.tabId, uid = "alice")
         nextDay()
         assertTrue(screen.state.shown().isReviewSlow)
-        screen.keepPrivate()
+        screen.onCancelReview()
         settle()
         assertFalse(screen.state.shown().isReviewSlow)
     }
@@ -225,7 +225,7 @@ class ReviewResponsesTest {
         nextDay()
 
         val screen = newTabScreen(tab.tabId)
-        screen.discardFix()
+        screen.onDiscardDeclinedFix()
 
         assertNull(screen.state.shown().reviewCard)
         assertNull(backend.responseTo("alice", tab.tabId))
@@ -243,8 +243,8 @@ class ReviewResponsesTest {
         assertEquals(2, newHome().state.shown().newResponses.size)
         assertEquals(listOf("Yesterday", "Wonderwall"), newReviewResponses().responses.map { it.songName })
 
-        newTabScreen(first.tabId).seeReviewCard()
-        newTabScreen(second.tabId).seeReviewCard()
+        newTabScreen(first.tabId).onReviewCardShown()
+        newTabScreen(second.tabId).onReviewCardShown()
 
         // the declined one is still there to act on
         assertEquals(listOf(true), newReviewResponses().responses.map { it.isRead })

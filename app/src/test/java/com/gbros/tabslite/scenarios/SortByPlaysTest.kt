@@ -23,7 +23,7 @@ class SortByPlaysTest {
     private fun TestApp.addFavorite(name: String): String {
         val tabId = backend.addTab(songName = name, artistName = "Oasis").tabId
         val tab = newTabScreen(tabId)
-        tab.tapFavorite()
+        tab.onFavoriteButtonClick()
         settle()
         close(tab)
         return tabId

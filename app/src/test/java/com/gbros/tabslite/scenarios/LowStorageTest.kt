@@ -32,7 +32,7 @@ class LowStorageTest {
         assertEquals("Wonderwall", offline.state.shown().tab?.songName)  // what search shows is kept
 
         reconnect()
-        offline.reload()
+        offline.onReload()
         assertEquals("[ch]Em7[/ch] Today is gonna be the day", offline.state.shown().tab?.content)
     }
 
@@ -40,7 +40,7 @@ class LowStorageTest {
     fun aFavoriteIsKept() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
         val screen = newTabScreen(tab.tabId)
-        screen.tapFavorite()
+        screen.onFavoriteButtonClick()
         settle()
         close(screen)
 

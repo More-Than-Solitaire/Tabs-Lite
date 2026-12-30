@@ -83,9 +83,14 @@ class TabColumnsTest {
     private fun chord(line: Int) = listOf("A", "B", "C", "D", "E", "F", "G")[line / 7] + listOf("", "m", "7", "m7", "sus4", "dim", "6")[line % 7]
 
     /** Shows the screen */
-    private fun open(actions: TabActions = TabActions()) {
+    private fun open(actions: TabActions = NoTabActions) {
+        val chordActions = object : TabChordActions {
+            override fun onChordClick(chord: String, original: String?) {
+                tapped += chord
+            }
+        }
         compose.setContent {
-            AppTheme { TabScreen(state = state, actions = actions, scrollState = scrollState, chordActions = TabChordActions(onChordClick = { chord, _ -> tapped += chord })) }
+            AppTheme { TabScreen(state = state, actions = actions, scrollState = scrollState, chordActions = chordActions) }
         }
         compose.waitForIdle()
     }
@@ -258,13 +263,16 @@ class TabColumnsTest {
     }
 
     /** Actions that show the size the song fits at, as the ViewModel does, and add it to [sizes] */
-    private fun fitActions(sizes: MutableList<Float?>) = TabActions(
-        onFitSongOnPageChange = { state = state.copy(fitSongOnPage = it) },
-        onFitTextSize = { size ->
-            sizes += size
-            state = state.copy(fontSizeSp = size ?: state.fontSizeSp, songTooLongToFit = size == null)
-        },
-    )
+    private fun fitActions(sizes: MutableList<Float?>) = object : TabActions {
+        override fun onFitSongOnPageChange(fit: Boolean) {
+            state = state.copy(fitSongOnPage = fit)
+        }
+
+        override fun onFitTextSize(fontSizeSp: Float?) {
+            sizes += fontSizeSp
+            state = state.copy(fontSizeSp = fontSizeSp ?: state.fontSizeSp, songTooLongToFit = fontSizeSp == null)
+        }
+    }
 
     /** Whether all of a song of [lines] lines is on the screen, in two columns */
     private fun assertAllShown(lines: Int) {

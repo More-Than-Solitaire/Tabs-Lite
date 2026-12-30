@@ -32,8 +32,8 @@ class TagsTest {
         val tab = backend.addTab(songName = name, artistName = "$name Band")
         val screen = newTabScreen(tab.tabId)
         settle()
-        if (favorite) screen.tapFavorite()
-        if (tags.isNotEmpty()) screen.changeTags(Change(create = tags.map { NewTag(it) }))
+        if (favorite) screen.onFavoriteButtonClick()
+        if (tags.isNotEmpty()) screen.onTagsChanged(Change(create = tags.map { NewTag(it) }))
         settle()
         return tab.tabId
     }
@@ -63,7 +63,7 @@ class TagsTest {
         val creep = addSong("Creep", true, "CAMPFIRE")
         assertEquals(listOf("Campfire"), tagsOf(creep))
 
-        newTabScreen(wonderwall).changeTags(Change(remove = setOf(tagId("Campfire"))))
+        newTabScreen(wonderwall).onTagsChanged(Change(remove = setOf(tagId("Campfire"))))
         settle()
         assertEquals(listOf("easy"), tagsOf(wonderwall))
         assertEquals(mapOf(wonderwall to listOf("easy"), creep to listOf("Campfire")), newHome().also { settle() }.state.shown().tagsOfTabs.mapValues { (_, tags) -> tags.map { it.name } })
@@ -126,7 +126,7 @@ class TagsTest {
     @Test
     fun aTagStaysOnASongThatIsNoLongerAFavorite() = app.scenario {
         val wonderwall = addSong("Wonderwall", true, "Campfire")
-        newTabScreen(wonderwall).also { settle() }.tapFavorite()
+        newTabScreen(wonderwall).also { settle() }.onFavoriteButtonClick()
         settle()
         assertEquals(emptyList<String>(), favoritesIn(newHome()).sorted())
         assertEquals(listOf("Wonderwall"), foundIn(newSearch("", setOf(tagId("Campfire")))))
@@ -156,7 +156,7 @@ class TagsTest {
     @Test
     fun aTagHasTheColorItWasGiven() = app.scenario {
         val wonderwall = addSong("Wonderwall", true)
-        newTabScreen(wonderwall).changeTags(Change(create = listOf(NewTag("Campfire", "#123abc"), NewTag("Easy"), NewTag("Sad", "blue"))))
+        newTabScreen(wonderwall).onTagsChanged(Change(create = listOf(NewTag("Campfire", "#123abc"), NewTag("Easy"), NewTag("Sad", "blue"))))
         settle()
         val manage = newManageTags()
         settle()
@@ -242,7 +242,7 @@ class FossTagsTest {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newTabScreen(tab.tabId)
         settle()
-        screen.changeTags(Change(create = listOf(NewTag("Campfire"))))
+        screen.onTagsChanged(Change(create = listOf(NewTag("Campfire"))))
         settle()
         assertEquals(listOf("Campfire"), screen.state.shown().tagChecklist.onAll.map { it.name })
     }

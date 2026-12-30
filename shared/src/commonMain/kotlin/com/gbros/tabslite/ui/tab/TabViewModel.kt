@@ -615,7 +615,7 @@ class TabViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     /** Whether the screen can show the store's review sheet ([TabUiState.askForReview]) */
     canAskForReview: Boolean = false,
-) : ViewModel() {
+) : ViewModel(), TabActions, TabChordActions, TabAutoscrollActions, OwnTabActions, TabRemoteActions {
 
     /** This screen's own state, kept here rather than stored */
     private data class ScreenState(
@@ -1378,19 +1378,19 @@ class TabViewModel(
     }
 
     /** The user can see [TabUiState.reviewCard], so it's no longer a new answer */
-    fun onReviewCardShown() {
+    override fun onReviewCardShown() {
         val response = storedResponse.value ?: return
         if (response.isApproved) screen.update { it.copy(seenApproval = response) }
         reviews.onSeen(response)
     }
 
     /** Closes the card about an approval */
-    fun onDismissReviewCard() {
+    override fun onDismissReviewCard() {
         screen.update { it.copy(seenApproval = null) }
     }
 
     /** Throws away the user's declined fix to this tab */
-    fun onDiscardDeclinedFix() {
+    override fun onDiscardDeclinedFix() {
         storedResponse.value?.takeIf { it.isFix && !it.isApproved }?.let { reviews.discardFix(it.tabId) }
     }
 
@@ -1601,7 +1601,7 @@ class TabViewModel(
     }
 
     /** Fetches the song's versions of other kinds when the version menu opens, as opening a tab only makes sure of its own kind */
-    fun onVersionsOpened() {
+    override fun onVersionsOpened() {
         val songId = source.value?.tab?.songId ?: return
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -1698,7 +1698,7 @@ class TabViewModel(
     }
 
     /** Writes the tab as it's shown (transposed, chords simplified) to [exportFile] in [format], and says how it went */
-    fun onExport(format: TabFileFormat, exportFile: String) {
+    override fun onExport(format: TabFileFormat, exportFile: String) {
         val tab = source.value?.tab
         val songName = tab?.songName.orEmpty()
         val artistName = tab?.artistName.orEmpty()
@@ -1746,11 +1746,11 @@ class TabViewModel(
     }
 
     /** Sends the problem the user reported with this tab; while casting, it also says how casting stands */
-    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+    override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
         viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "tab_id" to (source.value?.tab?.tabId ?: tabId), *castRemote.feedbackTags()) { screen.update { state -> state.copy(userMessage = it) } }
 
     /** Called once the UI has shown the user message, so it isn't shown again */
-    fun onUserMessageShown() {
+    override fun onUserMessageShown() {
         screen.update { it.copy(userMessage = null) }
     }
 
@@ -1765,7 +1765,7 @@ class TabViewModel(
     }
 
     /** The user tapped the button of a message that had [UserMessage.action] */
-    fun onUserMessageAction(action: UserMessage.Action) {
+    override fun onUserMessageAction(action: UserMessage.Action) {
         when (action) {
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
@@ -1802,23 +1802,23 @@ class TabViewModel(
     }
 
     /** Transposes the tab to [steps] half steps from how it's written, as a [KeyChoice] says */
-    fun onKeyChosen(steps: Int) = transposeTo(steps)
+    override fun onKeyChosen(steps: Int) = transposeTo(steps)
 
     /** Transposes the tab back to its original key */
-    fun onTransposeResetClick() = transposeTo(0)
+    override fun onTransposeResetClick() = transposeTo(0)
 
     /** Transposes the tab up a half step */
-    fun onTransposeUpClick() {
+    override fun onTransposeUpClick() {
         if (castRemote.tvShowingThisTab() != null) onCastTranspose(1) else transpose(1)
     }
 
     /** Transposes the tab down a half step */
-    fun onTransposeDownClick() {
+    override fun onTransposeDownClick() {
         if (castRemote.tvShowingThisTab() != null) onCastTranspose(-1) else transpose(-1)
     }
 
     /** Downloads the tab again; ignored while a reload shown over its content is running */
-    fun onReload() {
+    override fun onReload() {
         if (screen.value.reloading) return
         suggestedFix.retry()
         load(forceReload = true, showResult = state.value.content.isNotEmpty())
@@ -1828,28 +1828,28 @@ class TabViewModel(
     fun onAccessChanged() = load(forceReload = true)
 
     /** Shows the shapes of [chord] in the chord sheet, which can switch to [original] if [chord] is simplified ([ChordSpan.original]) */
-    fun onChordClick(chord: String, original: String?) {
+    override fun onChordClick(chord: String, original: String?) {
         screen.update { it.copy(tappedChord = TappedChord(chord, original)) }
     }
 
     /** Closes the chord sheet */
-    fun onChordDetailsDismiss() {
+    override fun onChordDetailsDismiss() {
         screen.update { it.copy(tappedChord = null) }
     }
 
     /** Switches the chord sheet to the chord the tab has ([showOriginal]) or back to the simpler one shown in its place */
-    fun onChordDetailsOriginalChange(showOriginal: Boolean) {
+    override fun onChordDetailsOriginalChange(showOriginal: Boolean) {
         screen.update { it.copy(tappedChord = it.tappedChord?.copy(showOriginal = showOriginal)) }
     }
 
     /** Sets the autoscroll speed slider to [newValue], from 0 to 1, without saving it yet */
-    fun onAutoscrollSliderValueChange(newValue: Float) {
+    override fun onAutoscrollSliderValueChange(newValue: Float) {
         userAdjustedAutoscroll = true
         screen.update { it.copy(autoscroll = it.autoscroll.copy(sliderPosition = newValue)) }
     }
 
     /** The position is saved here rather than in [onAutoscrollSliderValueChange] to prevent too many database calls. */
-    fun onAutoscrollSliderValueChangeFinished() {
+    override fun onAutoscrollSliderValueChangeFinished() {
         val sliderPosition = screen.value.autoscroll.sliderPosition
         viewModelScope.launch(ioDispatcher) {
             settings.setAutoscrollSpeed(sliderPosition)
@@ -1859,13 +1859,13 @@ class TabViewModel(
     }
 
     /** A volume key changed the speed a step, here or on the TV that shows this tab; [onVolumeKeyReleased] saves it */
-    fun onVolumeKeyStep(faster: Boolean) {
+    override fun onVolumeKeyStep(faster: Boolean) {
         stepAutoscrollSpeed(faster)
         showVolumeKeysTip()
     }
 
     /** A keyboard shortcut or the TV app's speed buttons changed the speed a step, here or on the TV that shows this tab; it's saved too */
-    fun onKeyboardSpeedStep(faster: Boolean) {
+    override fun onKeyboardSpeedStep(faster: Boolean) {
         stepAutoscrollSpeed(faster)
         onVolumeKeyReleased()
     }
@@ -1880,7 +1880,7 @@ class TabViewModel(
     }
 
     /** The volume key that changed the speed was let go; the TV saves its own speed */
-    fun onVolumeKeyReleased() {
+    override fun onVolumeKeyReleased() {
         if (castRemote.tvShowingThisTab() == null) onAutoscrollSliderValueChangeFinished()
     }
 
@@ -1899,13 +1899,13 @@ class TabViewModel(
     }
 
     /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro]: says it's a Pro feature, unless a message is already showing */
-    fun onPageTurnerNeedsPro() {
+    override fun onPageTurnerNeedsPro() {
         val message = UserMessage(Message.PageTurnerProNeeded, action = UserMessage.Action.GetPro, secondaryAction = UserMessage.Action.TurnOffPageTurner)
         screen.update { if (it.userMessage == null) it.copy(userMessage = message) else it }
     }
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */
-    fun onAutoscrollButtonClick() {
+    override fun onAutoscrollButtonClick() {
         val tv = castRemote.tvShowingThisTab()
         if (tv != null) {
             castRemote.onAutoscroll(!castRemote.isAutoscrollRunning(tv))
@@ -1926,7 +1926,7 @@ class TabViewModel(
     }
 
     /** Starts autoscroll where another screen of this tab left off, so it isn't counted as started again */
-    fun onContinueAutoscroll() {
+    override fun onContinueAutoscroll() {
         playRecorder?.onPlaying()
         autoscrollUsed = true
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = false)) }
@@ -1941,7 +1941,7 @@ class TabViewModel(
     }
 
     /** Saved for every tab; picking chord following while [followChordsNeedsSignIn] asks to sign in first, and it turns on once they have */
-    fun onAutoscrollModeChange(mode: AutoscrollMode) {
+    override fun onAutoscrollModeChange(mode: AutoscrollMode) {
         changeAutoscrollMode(mode)
     }
 
@@ -1986,34 +1986,34 @@ class TabViewModel(
     private fun followsChords(): Boolean = autoscrollMode.value == AutoscrollMode.FollowChords && !screen.value.autoscroll.paused
 
     /** Tells chord following the last chord on screen ([lastVisibleEventIndex], null if unknown), which it won't move past */
-    fun onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) = chordFollow.setLastVisible(lastVisibleEventIndex)
+    override fun onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) = chordFollow.setLastVisible(lastVisibleEventIndex)
 
     /** Tells chord following the player is at about the chord at [eventIndex] in the sequence, after they scrolled by hand */
-    fun onFollowPositionSet(eventIndex: Int) = chordFollow.setPosition(eventIndex, SeekPrecision.Scrolled)
+    override fun onFollowPositionSet(eventIndex: Int) = chordFollow.setPosition(eventIndex, SeekPrecision.Scrolled)
 
     /**
      * Tells chord following the player is at the chord at [eventIndex], which they tapped ([SeekPrecision.Exact]) or
      * tapped the line near ([SeekPrecision.Near]); the first chord tapped shows that a long press opens its chart.
      */
-    fun onFollowPositionTapped(eventIndex: Int, precision: SeekPrecision) = chordFollow.onPositionTapped(eventIndex, precision)
+    override fun onFollowPositionTapped(eventIndex: Int, precision: SeekPrecision) = chordFollow.onPositionTapped(eventIndex, precision)
 
     /** Starts calibrating chord following from the chord the player is on */
     fun startCalibration() = chordFollow.startCalibration()
 
     /** The player moved on to the next chord while calibrating */
-    fun onCalibrationNext() = chordFollow.onCalibrationNext()
+    override fun onCalibrationNext() = chordFollow.onCalibrationNext()
 
     /** Stops calibrating without changing anything, going back to following if it was */
-    fun onCalibrationCancel() = chordFollow.onCalibrationCancel()
+    override fun onCalibrationCancel() = chordFollow.onCalibrationCancel()
 
     /**
      * The player has played enough: works out a calibration from what was heard, uses it if it follows what they
      * played better than the one in use, uploads what it found, and goes back to following.
      */
-    fun onCalibrationDone() = chordFollow.onCalibrationDone()
+    override fun onCalibrationDone() = chordFollow.onCalibrationDone()
 
     /** Adds the tab to Favorites or removes it; ignored while the last change is being saved */
-    fun onFavoriteButtonClick() {
+    override fun onFavoriteButtonClick() {
         val tab = source.value?.tab ?: return
         val transpose = currentTranspose()
         val before = screen.getAndUpdate {
@@ -2043,7 +2043,7 @@ class TabViewModel(
     }
 
     /** Rates this tab [stars] (1-5); shows the new rating right away, and puts the old one back if saving it fails. Signed out, it asks to sign in first. */
-    fun onRate(stars: Int) = ratingAndNotes.onRate(stars)
+    override fun onRate(stars: Int) = ratingAndNotes.onRate(stars)
 
     /** Whether autoscroll was paused by the popup asking to sign in, so it carries on when that closes */
     private var autoscrollsAfterSignIn = false
@@ -2084,7 +2084,7 @@ class TabViewModel(
     )
 
     /** Deletes the note that's only on this device ([TabUiState.leftoverNote]) */
-    fun onDeleteLeftoverNote() = ratingAndNotes.onDeleteLeftoverNote()
+    override fun onDeleteLeftoverNote() = ratingAndNotes.onDeleteLeftoverNote()
 
     /** The user chose to keep the notes they write signed out on this device, so saving one doesn't ask again */
     fun onSaveNotesOnDevice() {
@@ -2093,13 +2093,13 @@ class TabViewModel(
     }
 
     /** Loads the user's note again, after it failed to load */
-    fun onRetryNote() = ratingAndNotes.onRetryNote()
+    override fun onRetryNote() = ratingAndNotes.onRetryNote()
 
     /** Saves the user's note on the tab, or deletes it if [text] is blank; ignored until the note has loaded */
-    fun onSaveNote(text: String) = ratingAndNotes.onSaveNote(text)
+    override fun onSaveNote(text: String) = ratingAndNotes.onSaveNote(text)
 
     /** Adds the tab to the playlists [add] it isn't in yet, and removes every copy of it from [remove] */
-    fun onPlaylistsChanged(add: List<Playlist>, remove: List<Playlist>) {
+    override fun onPlaylistsChanged(add: List<Playlist>, remove: List<Playlist>) {
         val tab = source.value?.tab ?: return
         if (add.isEmpty() && remove.isEmpty()) return
         val transpose = currentTranspose()
@@ -2130,16 +2130,16 @@ class TabViewModel(
     }
 
     /** Adds tags to the tab and removes others from it */
-    fun onTagsChanged(change: TagRepository.Change) {
+    override fun onTagsChanged(change: TagRepository.Change) {
         val tabId = resolvedTabId ?: return
         songTags.changeTagsAndSay(setOf(tabId), change, from = "tab") { message -> screen.update { it.copy(userMessage = message) } }
     }
 
     /** Submits the user's own private or declined tab for review */
-    fun onSubmitForReview() = changeOwnTab("set to pending") { tabs.setOwnTabStatus(it, OwnTabStatus.Pending) }
+    override fun onSubmitForReview() = changeOwnTab("set to pending") { tabs.setOwnTabStatus(it, OwnTabStatus.Pending) }
 
     /** Takes the user's own tab back to private while it's waiting for review, or after it was declined */
-    fun onCancelReview() = changeOwnTab("set to private") { tab ->
+    override fun onCancelReview() = changeOwnTab("set to private") { tab ->
         // a private tab can't be in a playlist shared with a link, where anyone could see it
         if (playlists.isInLinkSharedPlaylist(tab.tabId)) {
             screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
@@ -2149,12 +2149,12 @@ class TabViewModel(
     }
 
     /** Publishes the admin's own private or pending tab without review; if that fails, it waits for one */
-    fun onPublish() = changeOwnTab("publish") { tab ->
+    override fun onPublish() = changeOwnTab("publish") { tab ->
         if (!tabs.publishOwnTab(tab)) screen.update { it.copy(userMessage = UserMessage(Message.TabNotPublished, isError = true)) }
     }
 
     /** Deletes the user's own private tab; [TabUiState.isTabDeleted] is set once it's gone, so the screen closes */
-    fun onDeleteTab() = changeOwnTab("delete", what = "tab.delete", failed = Message.TabDeleteFailed, isAllowed = { it.isPrivate }) { tab ->
+    override fun onDeleteTab() = changeOwnTab("delete", what = "tab.delete", failed = Message.TabDeleteFailed, isAllowed = { it.isPrivate }) { tab ->
         // also when the server only answers later, while the screen is still open
         tabs.deleteOwnTab(tab) { screen.update { it.copy(deleted = true) } }
     }
@@ -2199,12 +2199,12 @@ class TabViewModel(
     }
 
     /** Creates a playlist from the tab's checklist, which then shows in it */
-    fun onCreatePlaylist(title: String, description: String) {
+    override fun onCreatePlaylist(title: String, description: String) {
         viewModelScope.launch { playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) }
     }
 
     /** The user pinched to zoom by [zoomFactor], from the size the tab is shown at. Songs are no longer fitted on the page, here or in other tabs. */
-    fun onZoom(zoomFactor: Float) = zoomTo { shown -> shown * zoomFactor }
+    override fun onZoom(zoomFactor: Float) = zoomTo { shown -> shown * zoomFactor }
 
     /** Makes the text the size [size] returns for the one shown, both in sp, and stops fitting songs on the page */
     private fun zoomTo(size: (shown: Float) -> Float) {
@@ -2215,7 +2215,7 @@ class TabViewModel(
     }
 
     /** The zoom level is saved here rather than in [onZoom] to prevent too many database calls. */
-    fun onZoomFinished() {
+    override fun onZoomFinished() {
         val fontSize = screen.value.fontSizeSp
         viewModelScope.launch(ioDispatcher) {
             resolveTabId()?.let { id -> tabs.saveFontSize(id, fontSize) }
@@ -2224,7 +2224,7 @@ class TabViewModel(
     }
 
     /** Fits this and other songs on the page, or shows each at the text size saved for it */
-    fun onFitSongOnPageChange(fit: Boolean) {
+    override fun onFitSongOnPageChange(fit: Boolean) {
         fitsSongs = fit
         if (!fit) stopShowingFitted()
         viewModelScope.launch { settings.setFitSongOnPage(fit) }
@@ -2234,27 +2234,27 @@ class TabViewModel(
     private fun stopShowingFitted() = screen.update { it.copy(fittedFontSizeSp = null, tooLongToFit = false) }
 
     /** Shows the text [fontSizeSp] big, at which the whole song fits on the page, or as it was saved if null: it doesn't fit at any size */
-    fun onFitTextSize(fontSizeSp: Float?) {
+    override fun onFitTextSize(fontSizeSp: Float?) {
         // the user can zoom while the screen is still working it out
         if (!fitsSongs) return
         screen.update { it.copy(fittedFontSizeSp = fontSizeSp, tooLongToFit = fontSizeSp == null) }
     }
 
     /** Puts the text back to its default size, and saves that */
-    fun onZoomReset() {
+    override fun onZoomReset() {
         zoomTo { defaultFontSize }
         onZoomFinished()
     }
 
     /** Shows chords for [instrument], here and (as the new setting) in other tabs */
-    fun onInstrumentSelected(instrument: Instrument) {
+    override fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
         viewModelScope.launch { settings.setInstrument(instrument) }
         if (instrument.isPlus) account.onProFeatureUsed()
     }
 
     /** Shows chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs */
-    fun onTuningSelected(tuning: ChordTuning) {
+    override fun onTuningSelected(tuning: ChordTuning) {
         screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
         if (tuning.isPlus) account.onProFeatureUsed()
         viewModelScope.launch {
@@ -2264,7 +2264,7 @@ class TabViewModel(
     }
 
     /** [from] is recorded to see which place people use */
-    fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
+    override fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
         UsageMetrics.tabUseFlatsToggled(useFlats, from.metricName)
         // transposing by 0 writes the chord with the right accidental
         screen.update { it.copy(tappedChord = it.tappedChord?.respelled(useFlats)) }
@@ -2273,49 +2273,49 @@ class TabViewModel(
     }
 
     /** Shows chord and note names in [notation], in this tab and in other tabs */
-    fun onChordNotationChange(notation: ChordNotation) {
+    override fun onChordNotationChange(notation: ChordNotation) {
         viewModelScope.launch { settings.setChordNotation(notation) }
     }
 
     /** Shows tabs in [style], in this tab and in other tabs */
-    fun onFontStyleChange(style: FontStyle) {
+    override fun onFontStyleChange(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
     }
 
     /** Shows tabs in [columns], in this tab and in other tabs */
-    fun onSongColumnsChange(columns: SongColumns) {
+    override fun onSongColumnsChange(columns: SongColumns) {
         viewModelScope.launch { settings.setSongColumns(columns) }
     }
 
     /** Shows this and other tabs with less space between their lines and sections, or with the usual space */
-    fun onCompactSpacingChange(compact: Boolean) {
+    override fun onCompactSpacingChange(compact: Boolean) {
         viewModelScope.launch { settings.setCompactSpacing(compact) }
     }
 
     /** Shows this and other tabs in [mode] */
-    fun onViewModeChange(mode: TabViewMode) {
+    override fun onViewModeChange(mode: TabViewMode) {
         viewModelScope.launch { settings.setTabViewMode(mode) }
     }
 
     /** Pins or unpins the chords in [landscape] or portrait, in this tab and in other tabs */
-    fun onChordsPinnedToggled(pinChords: Boolean, landscape: Boolean) {
+    override fun onChordsPinnedToggled(pinChords: Boolean, landscape: Boolean) {
         viewModelScope.launch {
             if (landscape) settings.setPinChordsInLandscape(pinChords) else settings.setPinChords(pinChords)
         }
     }
 
     /** Makes the pinned chords [columns] chords wide in landscape, in this tab and in other tabs */
-    fun onPinnedChordColumnsChange(columns: Int) {
+    override fun onPinnedChordColumnsChange(columns: Int) {
         viewModelScope.launch { settings.setPinnedChordColumns(columns) }
     }
 
     /** Makes the pinned chords [rows] rows tall in portrait, in this tab and in other tabs */
-    fun onPinnedChordRowsChange(rows: Int) {
+    override fun onPinnedChordRowsChange(rows: Int) {
         viewModelScope.launch { settings.setPinnedChordRows(rows) }
     }
 
     /** Any custom changes are cleared, so the Customize section shows the level's chords. */
-    fun onSimplifyLevelChange(level: Int) {
+    override fun onSimplifyLevelChange(level: Int) {
         viewModelScope.launch {
             settings.setChordSimplify(level, ChordCustomization())
             screen.update { it.copy(phoneSimplify = null) }
@@ -2342,7 +2342,7 @@ class TabViewModel(
      * The chords stay as they are until the slider is moved; only a Customize switch whose changes amount to one of
      * the slider's levels is turned off. It doesn't check Pro, which may not have loaded yet, so customized chords are never reset.
      */
-    fun onSimplifyOpened() {
+    override fun onSimplifyOpened() {
         viewModelScope.launch {
             val current = settings.current()
             if (!current.chordSimplifyCustom) return@launch
@@ -2354,7 +2354,7 @@ class TabViewModel(
     }
 
     /** Anyone can open the user's changes to see what they'd do; they only apply with Tabs Lite Pro. */
-    fun onSimplifyCustomizeToggled(customize: Boolean) {
+    override fun onSimplifyCustomizeToggled(customize: Boolean) {
         viewModelScope.launch {
             takeOverPhoneSimplify()
             settings.setChordSimplifyCustom(customize)
@@ -2363,13 +2363,13 @@ class TabViewModel(
     }
 
     /** Keeps chords of [quality] or not, on top of what the slider level keeps (Tabs Lite Pro) */
-    fun onSimplifyQualityToggled(quality: ChordQuality, keep: Boolean) = customize { it.withQuality(quality, keep) }
+    override fun onSimplifyQualityToggled(quality: ChordQuality, keep: Boolean) = customize { it.withQuality(quality, keep) }
 
     /** Keeps slash chords' bass notes or not, whatever the slider level does (Tabs Lite Pro) */
-    fun onSimplifyKeepBassToggled(keep: Boolean) = customize { it.copy(keepBass = keep) }
+    override fun onSimplifyKeepBassToggled(keep: Boolean) = customize { it.copy(keepBass = keep) }
 
     /** Keeps a chord that's the same as the one before it, rather than removing it (Tabs Lite Pro) */
-    fun onSimplifyKeepRepeatsToggled(keep: Boolean) = customize { it.copy(keepRepeats = keep) }
+    override fun onSimplifyKeepRepeatsToggled(keep: Boolean) = customize { it.copy(keepRepeats = keep) }
 
     /** Changes what the slider's level keeps, moving the slider to the level the changes amount to; Pro only */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
@@ -2465,37 +2465,37 @@ class TabViewModel(
     }
 
     /** The user asked to try again to show the tab on the TV */
-    fun onCastRetry() = castRemote.onRetry()
+    override fun onCastRetry() = castRemote.onRetry()
 
     /** Ends the cast session from the phone */
-    fun onCastStop() = castRemote.onStop()
+    override fun onCastStop() = castRemote.onStop()
 
     /** Transposes the tab on the TV by [halfSteps], and here too if it's this one */
-    fun onCastTranspose(halfSteps: Int) = castRemote.onTranspose(halfSteps)
+    override fun onCastTranspose(halfSteps: Int) = castRemote.onTranspose(halfSteps)
 
     /** Turns simplifying chords on the TV on or off, as far as this phone simplifies them */
-    fun onCastSimplify(enabled: Boolean) = castRemote.onSimplify(enabled)
+    override fun onCastSimplify(enabled: Boolean) = castRemote.onSimplify(enabled)
 
     /** Simplifies the TV's chords to [level] as it is, without the phone's changes; [ChordProfile.ORIGINAL_LEVEL] shows them as written */
-    fun onCastSimplifyLevel(level: Int) = castRemote.onSimplifyLevel(level)
+    override fun onCastSimplifyLevel(level: Int) = castRemote.onSimplifyLevel(level)
 
     /** Starts or pauses autoscroll on the TV, or Smart Scroll on this phone, which the TV follows */
-    fun onCastAutoscroll(running: Boolean) = castRemote.onAutoscroll(running)
+    override fun onCastAutoscroll(running: Boolean) = castRemote.onAutoscroll(running)
 
     /** Picks timed autoscroll on the TV or Smart Scroll on this phone from the remote, carrying on in the new one if it was running */
-    fun onCastAutoscrollModeChange(mode: AutoscrollMode) = castRemote.onAutoscrollModeChange(mode)
+    override fun onCastAutoscrollModeChange(mode: AutoscrollMode) = castRemote.onAutoscrollModeChange(mode)
 
     /** Sets the TV's autoscroll speed; [speed] is from 0 (slowest) to 1 (fastest) */
-    fun onCastAutoscrollSpeed(speed: Float) = castRemote.onAutoscrollSpeed(speed)
+    override fun onCastAutoscrollSpeed(speed: Float) = castRemote.onAutoscrollSpeed(speed)
 
     /** Scrolls the tab on the TV a page down, or up */
-    fun onCastScrollPage(forward: Boolean) = castRemote.onScrollPage(forward)
+    override fun onCastScrollPage(forward: Boolean) = castRemote.onScrollPage(forward)
 
     /** The user scrolled the phone's tab to the content [position] ([contentPosition]), [percent] (0..1) of the way through, so the TV goes there too */
     fun onCastScrolledTo(position: Float, percent: Float) = castRemote.onScrolledTo(position, percent)
 
     /** Makes the tab's text on the TV bigger or smaller */
-    fun onCastZoom(bigger: Boolean) = castRemote.onZoom(bigger)
+    override fun onCastZoom(bigger: Boolean) = castRemote.onZoom(bigger)
 
     /** Shows the tab as the phone asked when it opened it: transposed, simplified, with flats or sharps, for its instrument and tuning */
     fun onRemoteOpen(open: CastCommand.OpenTab) {

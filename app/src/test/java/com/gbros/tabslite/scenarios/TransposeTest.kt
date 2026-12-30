@@ -25,7 +25,7 @@ class TransposeTest {
         settle()
 
         // tapped faster than the tab is worked out again
-        repeat(3) { screen.transposeUp() }
+        repeat(3) { screen.onTransposeUpClick() }
 
         val shown = screen.state.shown()
         assertEquals(3, shown.transpose)
@@ -36,11 +36,11 @@ class TransposeTest {
     fun pianoChordsFollowTheTransposition() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         val screen = newTabScreen(tab.tabId)
-        screen.chooseInstrument(Instrument.Piano)
+        screen.onInstrumentSelected(Instrument.Piano)
         settle()
 
-        screen.transposeUp()
-        screen.transposeUp()
+        screen.onTransposeUpClick()
+        screen.onTransposeUpClick()
 
         assertEquals(listOf("B", "Em", "A"), screen.state.shown().chords.pinnedPianoChords.map { it.chordId })
     }
@@ -53,14 +53,14 @@ class TransposeTest {
         val easiest = screen.state.shown().keyChoices[1]
         assertEquals(listOf("G", "D", "Em", "C"), easiest.chords)
 
-        screen.chooseKey(easiest.transpose)
+        screen.onKeyChosen(easiest.transpose)
 
         val shown = screen.state.shown()
         assertEquals(-3, shown.transpose)
         assertEquals(listOf("G", "D", "Em", "C"), shown.chordSequence.events.map { it.name })
         assertEquals(3, shown.keys?.current?.capo)
 
-        screen.resetTranspose()
+        screen.onTransposeResetClick()
         assertEquals(false, screen.state.shown().keys?.isTransposed)
     }
 
@@ -68,7 +68,7 @@ class TransposeTest {
     fun easierKeysAreOnlyForAGuitarsShapes() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = "[tab]{ch:A#}Today is {ch:F}gonna {ch:Gm}be the day[/tab]")
         val screen = newTabScreen(tab.tabId)
-        screen.chooseInstrument(Instrument.Ukulele)
+        screen.onInstrumentSelected(Instrument.Ukulele)
         settle()
 
         assertEquals(emptyList<Any>(), screen.state.shown().keyChoices)

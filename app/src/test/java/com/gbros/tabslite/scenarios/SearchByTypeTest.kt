@@ -144,7 +144,7 @@ class SearchByTypeTest {
         assertEquals(Instrument.Guitar, newTabScreen(oldShape.tabId).state.shown().chords.instrument)
 
         // the instrument the user picks applies to every tab, whatever it's written for
-        newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId).chooseInstrument(Instrument.Banjo)
+        newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId).onInstrumentSelected(Instrument.Banjo)
         settle()
         assertEquals(Instrument.Banjo, newTabScreen(ukulele.tabId).state.shown().chords.instrument)
     }

@@ -70,7 +70,7 @@ internal fun ChordModalBottomSheet(
     onSimplifyClick: () -> Unit,
     docked: Boolean = false,
 ) {
-    val onDismiss = actions.onDetailsDismiss
+    val onDismiss = actions::onChordDetailsDismiss
     val content = @Composable { diagramHeight: Dp, headerEnd: (@Composable () -> Unit)? ->
         ChordDetailsContent(details, chords, actions, onNavigateToAccount, onSimplifyClick, diagramHeight, headerEnd)
     }
@@ -172,7 +172,7 @@ private fun ChordDetailsContent(
             simplify = chords.simplify,
             onSimplifyClick = onSimplifyClick,
             notation = notation,
-            onNotationChange = actions.onNotationChange,
+            onNotationChange = actions::onChordNotationChange,
         )
     }
     Column {
@@ -188,8 +188,8 @@ private fun ChordDetailsContent(
                 instrument = instrument,
                 tuning = chords.tuning,
                 isPlus = chords.isPlus,
-                onInstrumentSelected = actions.onInstrumentSelected,
-                onTuningSelected = actions.onTuningSelected,
+                onInstrumentSelected = actions::onInstrumentSelected,
+                onTuningSelected = actions::onTuningSelected,
                 onNavigateToAccount = onNavigateToAccount,
                 instruments = chords.instrumentOptions,
                 tunings = chords.tuningOptions,
@@ -201,7 +201,7 @@ private fun ChordDetailsContent(
                 settingsButton()
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
                     if (simplified != null) {
-                        SimplifiedChordSwitch(simplified, notation, actions.onDetailsOriginalChange, compact = true)
+                        SimplifiedChordSwitch(simplified, notation, actions::onChordDetailsOriginalChange, compact = true)
                     } else {
                         Text(
                             text = shownSimplerChord ?: shownTitle,
@@ -216,7 +216,7 @@ private fun ChordDetailsContent(
                 headerEnd()
             }
         } else if (simplified != null) {
-            SimplifiedChordSwitch(simplified, notation, actions.onDetailsOriginalChange, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
+            SimplifiedChordSwitch(simplified, notation, actions::onChordDetailsOriginalChange, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
         }
         val pagerModifier = Modifier.padding(bottom = if (headerEnd == null) 8.dp else 0.dp)
         if (instrument == Instrument.Piano && details.pianoVoicings.isNotEmpty()) {
@@ -318,7 +318,7 @@ private fun ChordModalBottomSheetPreview() {
         ChordModalBottomSheet(
             details = ChordDetailsUiState("Am", variations = List(3) { SampleAm }, loadingState = LoadingState.Success),
             chords = TabChordsUiState(),
-            actions = TabChordActions(),
+            actions = NoTabActions,
             onNavigateToAccount = {},
             onSimplifyClick = {},
         )

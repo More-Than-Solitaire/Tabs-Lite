@@ -286,7 +286,7 @@ class SearchTest {
         songs.forEach { newTabScreen(it.tabId).state.shown() }
         // a less popular version of the most popular song, which the user likes better
         val favoriteVersion = backend.addTab(songName = "Love Song 8", version = 2, votes = 0)
-        newTabScreen(favoriteVersion.tabId).apply { state.shown(); tapFavorite(); state.shown() }
+        newTabScreen(favoriteVersion.tabId).apply { state.shown(); onFavoriteButtonClick(); state.shown() }
         val searchBar = newSearch("Creep").searchBar
 
         searchBar.type("love")

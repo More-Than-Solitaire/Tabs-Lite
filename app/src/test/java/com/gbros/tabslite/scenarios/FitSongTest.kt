@@ -24,18 +24,18 @@ class FitSongTest {
         first.zoom(1.5f)
         settle()
 
-        first.fitSongs(true)
+        first.onFitSongOnPageChange(true)
         settle()
-        first.songFitsAt(9f)
+        first.onFitTextSize(9f)
         assertEquals(9f, first.state.shown().fontSizeSp)
 
         val other = newTabScreen(backend.addTab(songName = "Creep").tabId)
         settle()
         assertTrue(other.state.shown().fitSongOnPage)
-        other.songFitsAt(11f)
+        other.onFitTextSize(11f)
         assertEquals(11f, other.state.shown().fontSizeSp)
 
-        other.fitSongs(false)
+        other.onFitSongOnPageChange(false)
         settle()
         assertEquals(normal, other.state.shown().fontSizeSp)
         assertFalse(first.state.shown().fitSongOnPage)
@@ -51,15 +51,15 @@ class FitSongTest {
         val savedZoom = zoomed.state.shown().fontSizeSp
         val tab = backend.addTab(songName = "Creep").tabId
         val screen = newTabScreen(tab)
-        screen.fitSongs(true)
+        screen.onFitSongOnPageChange(true)
         settle()
-        zoomed.songFitsAt(8f)
-        screen.songFitsAt(10f)
+        zoomed.onFitTextSize(8f)
+        screen.onFitTextSize(10f)
 
         screen.zoom(1.2f)
         assertEquals(12f, screen.state.shown().fontSizeSp, 0.01f)
         // one still being worked out when the user zoomed comes too late
-        screen.songFitsAt(10f)
+        screen.onFitTextSize(10f)
         settle()
 
         assertFalse(screen.state.shown().fitSongOnPage)
@@ -73,11 +73,11 @@ class FitSongTest {
     fun resettingTheZoomStopsFitting() = app.scenario {
         val screen = newTabScreen(backend.addTab(songName = "Creep").tabId)
         val normal = screen.state.shown().fontSizeSp
-        screen.fitSongs(true)
+        screen.onFitSongOnPageChange(true)
         settle()
-        screen.songFitsAt(10f)
+        screen.onFitTextSize(10f)
 
-        screen.resetZoom()
+        screen.onZoomReset()
         settle()
 
         assertFalse(screen.state.shown().fitSongOnPage)
@@ -90,15 +90,15 @@ class FitSongTest {
         screen.zoom(1.5f)
         settle()
         val saved = screen.state.shown().fontSizeSp
-        screen.fitSongs(true)
+        screen.onFitSongOnPageChange(true)
         settle()
 
-        screen.songFitsAt(null)
+        screen.onFitTextSize(null)
         assertTrue(screen.state.shown().songTooLongToFit)
         assertEquals(saved, screen.state.shown().fontSizeSp)
 
         // it can fit once there's more room, such as after turning the phone
-        screen.songFitsAt(TabSettings.FONT_SIZES_SP.start)
+        screen.onFitTextSize(TabSettings.FONT_SIZES_SP.start)
         assertFalse(screen.state.shown().songTooLongToFit)
         assertEquals(TabSettings.FONT_SIZES_SP.start, screen.state.shown().fontSizeSp)
     }

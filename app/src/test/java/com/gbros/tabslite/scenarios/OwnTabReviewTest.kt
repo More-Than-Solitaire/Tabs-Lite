@@ -154,7 +154,7 @@ class OwnTabReviewTest {
     @Test
     fun aTabWithNoAuthorOpenedLaterIsntClaimed() = app.scenario {
         val tab = backend.addTab("Wonderwall", status = Tab.STATUS_PENDING, author = Tab.NO_AUTHOR)
-        newTabScreen(tab.tabId).tapFavorite()
+        newTabScreen(tab.tabId).onFavoriteButtonClick()
 
         signIn("alice")
 

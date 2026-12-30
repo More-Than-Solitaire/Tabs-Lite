@@ -55,7 +55,7 @@ class ChordNotationTest {
         val screen = newTabScreen(tab.tabId)
         assertEquals(listOf("Bm", "G/B"), screen.state.shown().chordSequence.events.map { it.name })
 
-        screen.transposeUp()
+        screen.onTransposeUpClick()
         assertEquals(listOf("Cm", "G#/C"), screen.state.shown().chordSequence.events.map { it.name })
     }
 }

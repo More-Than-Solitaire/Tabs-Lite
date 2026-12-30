@@ -29,7 +29,7 @@ class UsageMetricsTest {
         assertEquals(false, first.attributes["in_library"])
 
         // found again in search once it's saved in Favorites
-        newTabScreen(wonderwall.tabId).tapFavorite()
+        newTabScreen(wonderwall.tabId).onFavoriteButtonClick()
         settle()
         newTabScreen(wonderwall.tabId, from = TabSource.SEARCH).state.shown()
 
@@ -44,7 +44,7 @@ class UsageMetricsTest {
     @Test
     fun aTabOpenedFromFavoritesIsRecordedAsFromFavorites() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        newTabScreen(wonderwall.tabId).tapFavorite()
+        newTabScreen(wonderwall.tabId).onFavoriteButtonClick()
         settle()
         val entryId = newHome().state.shown().favorites.songs.single().entry.entryId
         metrics.clear()
@@ -61,9 +61,9 @@ class UsageMetricsTest {
         val tabScreen = newTabScreen(wonderwall.tabId, from = TabSource.POPULAR)
         tabScreen.state.shown()
 
-        tabScreen.rate(4)
+        tabScreen.onRate(4)
         settle()
-        tabScreen.rate(5)
+        tabScreen.onRate(5)
         settle()
 
         val ratings = metrics.named("tab.rating.stars")
@@ -90,7 +90,7 @@ class UsageMetricsTest {
         val gig = newHome().state.shown().playlists.single { it.title == "Gig" }
         newTabScreen(wonderwall.tabId).addToPlaylist(gig)
         newTabScreen(yesterday.tabId).addToPlaylist(gig)
-        newTabScreen(wonderwall.tabId).tapFavorite()
+        newTabScreen(wonderwall.tabId).onFavoriteButtonClick()
         settle()
         metrics.clear()
 

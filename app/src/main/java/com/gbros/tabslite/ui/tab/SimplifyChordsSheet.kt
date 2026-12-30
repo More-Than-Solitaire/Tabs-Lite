@@ -60,24 +60,6 @@ import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
-/** What the user can do in the simplify chords sheet */
-data class SimplifyChordsActions(
-    /** The sheet was opened from the Simplify button or the chord settings menu */
-    val onOpened: () -> Unit = {},
-    /** The slider was let go on a different level */
-    val onLevelChange: (level: Int) -> Unit = {},
-    /** The Customize switch was flipped */
-    val onCustomizeToggled: (customize: Boolean) -> Unit = {},
-    /** A kind of chord other than major was tapped, to keep it or not */
-    val onQualityToggled: (quality: ChordQuality, keep: Boolean) -> Unit = { _, _ -> },
-    /** The keep bass notes checkbox was toggled */
-    val onKeepBassToggled: (keep: Boolean) -> Unit = {},
-    /** The keep repeated chords checkbox was toggled */
-    val onKeepRepeatsToggled: (keep: Boolean) -> Unit = {},
-    /** The user asked to get Tabs Lite Pro to customize */
-    val onNavigateToAccount: () -> Unit = {},
-)
-
 /** The name of simplify [level]. */
 @StringRes
 internal fun simplifyLevelName(level: Int): Int = when (level) {
@@ -130,21 +112,21 @@ internal fun simplifyShortLabel(level: Int): Int = when (level) {
 /** A sheet to pick how far chords are simplified, from majors only to every chord as written, and (with Pro) which kinds of chord to keep */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onDismiss: () -> Unit) {
+fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onNavigateToAccount: () -> Unit, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         KeepSystemBarsHidden()
-        SimplifyChordsContent(state, actions)
+        SimplifyChordsContent(state, actions, onNavigateToAccount)
     }
 }
 
 /** The simplify sheet's content: the level slider and, if [SimplifyChordsUiState.showCustomize], the Customize section. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions) {
+internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onNavigateToAccount: () -> Unit = {}) {
     var showProNeeded by rememberSaveable { mutableStateOf(false) }
     if (showProNeeded) {
-        ProNeededPrompt(text = R.string.simplify_plus_needed, onGetPro = actions.onNavigateToAccount, onDismiss = { showProNeeded = false })
+        ProNeededPrompt(text = R.string.simplify_plus_needed, onGetPro = onNavigateToAccount, onDismiss = { showProNeeded = false })
     }
     // the slider moves as it's dragged, and the level is saved when it's let go
     var sliderLevel by remember { mutableIntStateOf(state.level) }
@@ -169,7 +151,7 @@ internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simpli
         Slider(
             value = sliderLevel.toFloat(),
             onValueChange = { sliderLevel = it.roundToInt() },
-            onValueChangeFinished = { if (sliderLevel != state.level) actions.onLevelChange(sliderLevel) },
+            onValueChangeFinished = { if (sliderLevel != state.level) actions.onSimplifyLevelChange(sliderLevel) },
             valueRange = 0f..ChordProfile.ORIGINAL_LEVEL.toFloat(),
             steps = ChordProfile.ORIGINAL_LEVEL - 1,
             // the level by name, rather than as a percentage
@@ -183,7 +165,7 @@ internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simpli
             notation = state.notation,
             onLevelClick = {
                 sliderLevel = it
-                if (it != state.level) actions.onLevelChange(it)
+                if (it != state.level) actions.onSimplifyLevelChange(it)
             },
         )
         Spacer(Modifier.height(8.dp))
@@ -196,7 +178,7 @@ internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simpli
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleable(value = state.customize, role = Role.Switch, onValueChange = actions.onCustomizeToggled)
+                    .toggleable(value = state.customize, role = Role.Switch, onValueChange = actions::onSimplifyCustomizeToggled)
                     .heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium)
@@ -221,12 +203,12 @@ internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simpli
                         notation = state.notation,
                         kept = kept,
                         // major chords are always kept, so that chip stays on
-                        onClick = { if (quality != ChordQuality.MAJOR) ifPro { actions.onQualityToggled(quality, !kept) } },
+                        onClick = { if (quality != ChordQuality.MAJOR) ifPro { actions.onSimplifyQualityToggled(quality, !kept) } },
                     )
                 }
             }
-            CheckboxRow(R.string.simplify_keep_bass, profile.keepBass) { ifPro { actions.onKeepBassToggled(it) } }
-            CheckboxRow(R.string.simplify_keep_repeats, !profile.removeRepeats) { ifPro { actions.onKeepRepeatsToggled(it) } }
+            CheckboxRow(R.string.simplify_keep_bass, profile.keepBass) { ifPro { actions.onSimplifyKeepBassToggled(it) } }
+            CheckboxRow(R.string.simplify_keep_repeats, !profile.removeRepeats) { ifPro { actions.onSimplifyKeepRepeatsToggled(it) } }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -315,7 +297,7 @@ private fun CheckboxRow(@StringRes label: Int, checked: Boolean, onCheckedChange
 @Composable @Preview(showBackground = true)
 private fun SimplifyChordsPreview() {
     AppTheme {
-        SimplifyChordsContent(SimplifyChordsUiState(level = 1), SimplifyChordsActions())
+        SimplifyChordsContent(SimplifyChordsUiState(level = 1), NoTabActions)
     }
 }
 
@@ -325,7 +307,7 @@ private fun SimplifyChordsCustomPreview() {
     AppTheme {
         SimplifyChordsContent(
             SimplifyChordsUiState(level = 1, customize = true, customization = ChordCustomization(added = setOf(ChordQuality.DOM7, ChordQuality.DIM)), isPlus = true),
-            SimplifyChordsActions(),
+            NoTabActions,
         )
     }
 }
@@ -334,6 +316,6 @@ private fun SimplifyChordsCustomPreview() {
 @Composable @Preview(showBackground = true)
 private fun SimplifyChordsLockedPreview() {
     AppTheme {
-        SimplifyChordsContent(SimplifyChordsUiState(level = 2, customize = true), SimplifyChordsActions())
+        SimplifyChordsContent(SimplifyChordsUiState(level = 2, customize = true), NoTabActions)
     }
 }

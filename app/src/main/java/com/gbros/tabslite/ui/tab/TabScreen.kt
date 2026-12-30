@@ -402,11 +402,12 @@ private fun TabDestination(
             },
         )
     }
-    val actions = remember(viewModel, invite) {
-        viewModel.tabActions(
-            onSharePrivateTab = { showShareDialog = true },
-            onJoin = if (invite != null) { { showJoinSheet = true } } else null,
-        )
+    val remoteActions = remember(viewModel) {
+        object : TabRemoteActions by viewModel {
+            override fun onCastScrollPage(forward: Boolean) {
+                if (phoneLeads) remotePages.tryEmit(forward) else viewModel.onCastScrollPage(forward)
+            }
+        }
     }
     CompositionLocalProvider(LocalTabTakesBarRoom provides (state.immersiveMode == ImmersiveMode.Always)) {
         // opaque, as it slides away over the screen Back returns to
@@ -415,10 +416,12 @@ private fun TabDestination(
                 TabScreen(
                     state = state,
                     navigation = screenNavigation,
-                    actions = actions,
-                    chordActions = remember(viewModel, navigation) { viewModel.chordActions(navigation.toAccount) },
-                    autoscrollActions = remember(viewModel) { viewModel.autoscrollActions() },
-                    ownTabActions = remember(viewModel) { viewModel.ownTabActions() },
+                    actions = viewModel,
+                    chordActions = viewModel,
+                    autoscrollActions = viewModel,
+                    ownTabActions = viewModel,
+                    onSharePrivateTab = { showShareDialog = true },
+                    onJoin = if (invite != null) { { showJoinSheet = true } } else null,
                     scrollState = tabScrollState,
                     placeKeeper = placeKeeper,
                     navigationIcon = navigationIcon,
@@ -434,13 +437,13 @@ private fun TabDestination(
                 TabRemoteSheet(
                     state = state,
                     remote = remote,
-                    actions = remember(viewModel) {
-                        viewModel.remoteActions(onPage = { forward -> if (phoneLeads) remotePages.tryEmit(forward) else viewModel.onCastScrollPage(forward) })
-                    },
+                    actions = remoteActions,
                     expanded = remoteExpanded,
                     onExpandedChange = { remoteExpanded = it },
                     navigation = screenNavigation,
-                    tabActions = actions,
+                    tabActions = viewModel,
+                    chordActions = viewModel,
+                    onSharePrivateTab = { showShareDialog = true },
                 )
             }
         }
@@ -515,105 +518,6 @@ private fun rememberTabUriHandler(onOpenTab: (id: String, source: UsageMetrics.T
     }
 }
 
-/** What the tab screen does with the tab, by this ViewModel */
-private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -> Unit)?) = TabActions(
-    onReload = ::onReload,
-    onVersionsOpened = ::onVersionsOpened,
-    onFavorite = ::onFavoriteButtonClick,
-    onPlaylistsChanged = ::onPlaylistsChanged,
-    onTagsChanged = ::onTagsChanged,
-    onCreatePlaylist = ::onCreatePlaylist,
-    onExport = ::onExport,
-    onZoom = ::onZoom,
-    onZoomFinished = ::onZoomFinished,
-    onZoomReset = ::onZoomReset,
-    onFontStyleChange = ::onFontStyleChange,
-    onFitSongOnPageChange = ::onFitSongOnPageChange,
-    onFitTextSize = ::onFitTextSize,
-    onSongColumnsChange = ::onSongColumnsChange,
-    onCompactSpacingChange = ::onCompactSpacingChange,
-    onViewModeChange = ::onViewModeChange,
-    onRate = ::onRate,
-    onSaveNote = ::onSaveNote,
-    onDeleteLeftoverNote = ::onDeleteLeftoverNote,
-    onRetryNote = ::onRetryNote,
-    onSharePrivateTab = onSharePrivateTab,
-    onJoin = onJoin,
-    onSendFeedback = ::sendFeedback,
-    onUserMessageShown = ::onUserMessageShown,
-    onUserMessageAction = ::onUserMessageAction,
-    onPageTurnerNeedsPro = ::onPageTurnerNeedsPro,
-)
-
-/** What the tab screen does with the tab's chords, by this ViewModel; [onNavigateToAccount] is for getting Pro */
-private fun TabViewModel.chordActions(onNavigateToAccount: () -> Unit) = TabChordActions(
-    onTransposeUp = ::onTransposeUpClick,
-    onTransposeDown = ::onTransposeDownClick,
-    onTransposeReset = ::onTransposeResetClick,
-    onKeyChosen = ::onKeyChosen,
-    onChordClick = ::onChordClick,
-    onDetailsDismiss = ::onChordDetailsDismiss,
-    onDetailsOriginalChange = ::onChordDetailsOriginalChange,
-    onInstrumentSelected = ::onInstrumentSelected,
-    onTuningSelected = ::onTuningSelected,
-    onUseFlatsToggled = ::onUseFlatsToggled,
-    onNotationChange = ::onChordNotationChange,
-    onPinnedToggled = ::onChordsPinnedToggled,
-    onPinnedColumnsChange = ::onPinnedChordColumnsChange,
-    onPinnedRowsChange = ::onPinnedChordRowsChange,
-    simplify = SimplifyChordsActions(
-        onOpened = ::onSimplifyOpened,
-        onLevelChange = ::onSimplifyLevelChange,
-        onCustomizeToggled = ::onSimplifyCustomizeToggled,
-        onQualityToggled = ::onSimplifyQualityToggled,
-        onKeepBassToggled = ::onSimplifyKeepBassToggled,
-        onKeepRepeatsToggled = ::onSimplifyKeepRepeatsToggled,
-        onNavigateToAccount = onNavigateToAccount,
-    ),
-)
-
-/** What the tab screen does with autoscroll, by this ViewModel */
-private fun TabViewModel.autoscrollActions() = TabAutoscrollActions(
-    onButtonClick = ::onAutoscrollButtonClick,
-    onSpeedChange = ::onAutoscrollSliderValueChange,
-    onSpeedChangeFinished = ::onAutoscrollSliderValueChangeFinished,
-    onVolumeKeyStep = ::onVolumeKeyStep,
-    onVolumeKeyReleased = ::onVolumeKeyReleased,
-    onKeyboardSpeedStep = ::onKeyboardSpeedStep,
-    onModeChange = ::onAutoscrollModeChange,
-    onContinue = ::onContinueAutoscroll,
-    onFollowPositionSet = ::onFollowPositionSet,
-    onFollowPositionTapped = ::onFollowPositionTapped,
-    onFollowVisibleRangeChanged = ::onFollowVisibleRangeChanged,
-    calibration = ChordCalibrationActions(onNext = ::onCalibrationNext, onDone = ::onCalibrationDone, onCancel = ::onCalibrationCancel),
-)
-
-/** What the user can do with their own tab or fix, by this ViewModel */
-private fun TabViewModel.ownTabActions() = OwnTabActions(
-    onSubmitForReview = ::onSubmitForReview,
-    onCancelReview = ::onCancelReview,
-    onPublish = ::onPublish,
-    onDelete = ::onDeleteTab,
-    onReviewCardShown = ::onReviewCardShown,
-    onDismissReviewCard = ::onDismissReviewCard,
-    onDiscardDeclinedFix = ::onDiscardDeclinedFix,
-)
-
-/** What the cast remote does, by this ViewModel; [onPage] moves a screen forward or back */
-private fun TabViewModel.remoteActions(onPage: (forward: Boolean) -> Unit) = TabRemoteActions(
-    onStop = ::onCastStop,
-    onPlayPause = ::onCastAutoscroll,
-    onPage = onPage,
-    onTranspose = ::onCastTranspose,
-    onSimplify = ::onCastSimplify,
-    onSimplifyLevel = ::onCastSimplifyLevel,
-    onZoom = ::onCastZoom,
-    onSpeed = ::onCastAutoscrollSpeed,
-    onRetry = ::onCastRetry,
-    onUseFlats = { onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
-    onModeChange = ::onCastAutoscrollModeChange,
-)
-
 /** Where things go on the tab screen at its size, which decides how the pinned chords and a tapped chord are shown */
 internal class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float, val smallestScreenWidthDp: Float, isTv: Boolean) {
     /** Whether this is a tablet */
@@ -668,10 +572,14 @@ internal class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Floa
 fun TabScreen(
     state: TabUiState,
     navigation: TabNavigation = TabNavigation(),
-    actions: TabActions = TabActions(),
-    chordActions: TabChordActions = TabChordActions(),
-    autoscrollActions: TabAutoscrollActions = TabAutoscrollActions(),
-    ownTabActions: OwnTabActions = OwnTabActions(),
+    actions: TabActions = NoTabActions,
+    chordActions: TabChordActions = NoTabActions,
+    autoscrollActions: TabAutoscrollActions = NoTabActions,
+    ownTabActions: OwnTabActions = NoTabActions,
+    /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
+    onSharePrivateTab: () -> Unit = {},
+    /** Opens the sheet to join a private tab opened from an invite link, after the user closed it; null if it wasn't */
+    onJoin: (() -> Unit)? = null,
     /** How far the tab is scrolled, which the caller keeps when the screen is left for a while (casting) */
     scrollState: LazyListState = rememberLazyListState(),
     /** Where in the tab to start, and where the user is after that */
@@ -717,7 +625,7 @@ fun TabScreen(
         byEmail = state.reportsProblemsByEmail,
         emailSubject = "Problem with a tab",
         emailAbout = state.tab?.let { "Tab: ${TabLink.link(it.tabId)}" },
-        onSend = actions.onSendFeedback,
+        onSend = actions::sendFeedback,
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
@@ -733,12 +641,12 @@ fun TabScreen(
                     actions = chordActions,
                     onNavigateToAccount = navigation.toAccount,
                     // opens on top of the chord sheet, so closing it comes back to the chord
-                    onSimplifyClick = { sheets.openSimplify(chordActions.simplify) },
+                    onSimplifyClick = { sheets.openSimplify(chordActions) },
                     docked = docked,
                 )
             }
         }
-        RestoreTabPlace(placeKeeper, contentShown = state.content.isNotEmpty(), chordsInList = layout.chordsInHeader, autoscrollActions.onContinue)
+        RestoreTabPlace(placeKeeper, contentShown = state.content.isNotEmpty(), chordsInList = layout.chordsInHeader, autoscrollActions::onContinueAutoscroll)
         if (startAtContent) StartAtContent(scrollState, contentShown = state.content.isNotEmpty(), layout)
         val pinnedChordsStuckFraction by rememberPinnedChordsStuckFraction(scrollState, layout.stickyHeaderItemIndex)
 
@@ -763,12 +671,12 @@ fun TabScreen(
             navigation = navigation,
             actions = actions,
             chordActions = chordActions,
-            onToggleAutoscroll = autoscrollActions.onButtonClick,
+            onToggleAutoscroll = autoscrollActions::onAutoscrollButtonClick,
             onVolumeKeyStep = { faster ->
                 autoscrollControls.reveal()
                 autoscrollActions.onVolumeKeyStep(faster)
             },
-            onVolumeKeyReleased = autoscrollActions.onVolumeKeyReleased,
+            onVolumeKeyReleased = autoscrollActions::onVolumeKeyReleased,
             onAutoscrollSpeedStep = { faster ->
                 autoscrollControls.reveal()
                 autoscrollActions.onKeyboardSpeedStep(faster)
@@ -796,7 +704,7 @@ fun TabScreen(
             },
             bottom = pageBottom,
             firstBlockItemIndex = layout.firstBlockItemIndex,
-            onFitTextSize = actions.onFitTextSize,
+            onFitTextSize = actions::onFitTextSize,
         )
         // making room for the panel would put the song back in one column, with the chord that was tapped off the screen
         val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
@@ -804,7 +712,7 @@ fun TabScreen(
         val noteAboveKeyboard = rememberNoteAboveKeyboard(sheets.noteDraft)
         val writingNote = sheets.noteDraft != null && state.noteState == NoteState.Loaded
         // autoscroll would take the box away from under the user's typing
-        LaunchedEffect(writingNote) { if (writingNote && !state.autoscroll.paused) autoscrollActions.onButtonClick() }
+        LaunchedEffect(writingNote) { if (writingNote && !state.autoscroll.paused) autoscrollActions.onAutoscrollButtonClick() }
         if (columns != null && !pinching.value) SideEffect { columns.settledFontSizeSp = state.fontSizeSp }
         val listInColumns = if (columns == null) Modifier else {
             Modifier.tabColumns(
@@ -854,6 +762,7 @@ fun TabScreen(
                                 actions = actions,
                                 chordActions = chordActions,
                                 ownTabActions = ownTabActions,
+                                onSharePrivateTab = onSharePrivateTab,
                                 onReportProblem = onReportProblem,
                                 navigationIcon = navigationIcon,
                                 onNoteEditorMoved = { noteAboveKeyboard.editor = it },
@@ -871,8 +780,8 @@ fun TabScreen(
                                 notation = state.chords.chordNotation,
                                 chosenRows = state.chords.pinnedRows,
                                 maxHeight = maxPinnedChordsHeight,
-                                onRowsChange = chordActions.onPinnedRowsChange,
-                                onUnpin = { chordActions.onPinnedToggled(false, layout.landscape) },
+                                onRowsChange = chordActions::onPinnedChordRowsChange,
+                                onUnpin = { chordActions.onChordsPinnedToggled(false, layout.landscape) },
                                 onChordClick = { chordActions.onChordClick(it, null) }
                             )
                         }
@@ -889,11 +798,11 @@ fun TabScreen(
                         }
                         item {
                             InColumns(columns, index = layout.firstBlockItemIndex + state.content.size) {
-                                TabEnd(state, showRating, navigation, actions.onRate, focus.endControls, bottomClearance)
+                                TabEnd(state, showRating, navigation, actions::onRate, focus.endControls, bottomClearance)
                             }
                         }
                     } else {
-                        item { TabNotLoaded(state.loadingState, onReload = actions.onReload, onJoin = actions.onJoin) }
+                        item { TabNotLoaded(state.loadingState, onReload = actions::onReload, onJoin = onJoin) }
                     }
                 }
 
@@ -921,22 +830,22 @@ fun TabScreen(
                     // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
                     AutoscrollFloatingActionButton(
                         sliderValue = state.autoscroll.sliderPosition,
-                        onButtonClick = autoscrollActions.onButtonClick,
+                        onButtonClick = autoscrollActions::onAutoscrollButtonClick,
                         onValueChange = {
                             autoscrollControls.reveal()
-                            autoscrollActions.onSpeedChange(it)
+                            autoscrollActions.onAutoscrollSliderValueChange(it)
                         },
                         paused = state.autoscroll.paused,
                         onValueChangeFinished = {
                             autoscrollControls.reveal()
-                            autoscrollActions.onSpeedChangeFinished()
+                            autoscrollActions.onAutoscrollSliderValueChangeFinished()
                         },
                         mode = state.autoscroll.mode,
                         offersFollowChords = state.autoscroll.offersFollowChords,
                         followStatus = state.autoscroll.followStatus,
                         onModeChange = {
                             autoscrollControls.reveal()
-                            autoscrollActions.onModeChange(it)
+                            autoscrollActions.onAutoscrollModeChange(it)
                         },
                         runningOpacity = state.autoscroll.buttonOpacity,
                         revealed = autoscrollControls.revealed,
@@ -961,8 +870,8 @@ fun TabScreen(
                     chosenColumns = state.chords.pinnedColumns ?: if (isTv) TV_CHORD_COLUMNS else null,
                     maxWidth = maxChordRailWidth,
                     bottomClearance = 8.dp + bottomClearance,
-                    onColumnsChange = chordActions.onPinnedColumnsChange,
-                    onUnpin = { chordActions.onPinnedToggled(false, layout.landscape) },
+                    onColumnsChange = chordActions::onPinnedChordColumnsChange,
+                    onUnpin = { chordActions.onChordsPinnedToggled(false, layout.landscape) },
                     onChordClick = { chordActions.onChordClick(it, null) }
                 )
             }
@@ -980,10 +889,10 @@ fun TabScreen(
                 actionsFocus = focus.topActions,
                 showPin = state.showsChords,
                 chordsPinned = layout.chordsPinned,
-                onChordsPinnedToggled = { chordActions.onPinnedToggled(it, layout.landscape) },
+                onChordsPinnedToggled = { chordActions.onChordsPinnedToggled(it, layout.landscape) },
                 canFavorite = !state.isCopyFromPhone,
                 isFavorite = state.isFavorite,
-                onFavoriteClick = actions.onFavorite,
+                onFavoriteClick = actions::onFavoriteButtonClick,
                 onSettingsClick = { sheets.tvSettings = true },
                 onNavigateBack = navigation.onBack,
                 navigationIcon = navigationIcon,
@@ -1002,7 +911,7 @@ fun TabScreen(
             ),
         )
         if (!layout.chordDetailsDocked) chordSheet(false)
-        state.calibration?.let { ChordCalibrationPanel(it, autoscrollActions.calibration, notation = state.chords.chordNotation) }
+        state.calibration?.let { ChordCalibrationPanel(it, autoscrollActions, notation = state.chords.chordNotation) }
 
         // the tab stays readable while it's downloaded again
         if (state.isReloading) {
@@ -1016,7 +925,7 @@ fun TabScreen(
         // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
         UserMessageSnackbarHost(
             message = state.userMessage,
-            onMessageShown = actions.onUserMessageShown,
+            onMessageShown = actions::onUserMessageShown,
             modifier = Modifier.padding(bottom = bottomClearance),
             onAction = { action -> if (action == UserMessage.Action.GetPro) navigation.toAccount() else actions.onUserMessageAction(action) },
         )
@@ -1031,8 +940,8 @@ fun TabScreen(
             position = followedChordPosition,
             // the chord being played stays in the first column, where the next lines are always below it
             readingFraction = columns?.columnFraction ?: 1f,
-            onFollowPositionSet = autoscrollActions.onFollowPositionSet,
-            onLastVisibleChanged = autoscrollActions.onFollowVisibleRangeChanged,
+            onFollowPositionSet = autoscrollActions::onFollowPositionSet,
+            onLastVisibleChanged = autoscrollActions::onFollowVisibleRangeChanged,
             scrolls = remember(castSync?.pages) { merge(followScrolls, castSync?.pages?.toScrolls(scrollState) ?: emptyFlow()) },
         )
 

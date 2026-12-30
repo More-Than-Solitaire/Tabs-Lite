@@ -27,7 +27,7 @@ class ViewModeTest {
         val screen = newTabScreen(tab.tabId)
         assertEquals(TabViewMode.Default, screen.state.shown().viewMode)
 
-        screen.pickViewMode(TabViewMode.LyricsOnly)
+        screen.onViewModeChange(TabViewMode.LyricsOnly)
         settle()
         assertEquals(listOf("[Verse]", "Paper lanterns", "on the water"), screen.state.shown().content.map { it.content.text })
         assertEquals(TabViewMode.LyricsOnly, newTabScreen(other.tabId).state.shown().viewMode)
@@ -40,7 +40,7 @@ class ViewModeTest {
         val usualDelay = screen.state.shown().autoscroll.shownDelayMs!!
         assertTrue(screen.state.shown().showsChords)
 
-        screen.pickViewMode(TabViewMode.LyricsOnly)
+        screen.onViewModeChange(TabViewMode.LyricsOnly)
         settle()
         assertFalse(screen.state.shown().showsChords)
         assertTrue(screen.state.shown().autoscroll.shownDelayMs!! > usualDelay)
@@ -52,7 +52,7 @@ class ViewModeTest {
     fun aTabWithNothingToShowInTheViewModeIsShownWhole() = app.scenario {
         val tab = backend.addTab(songName = "Solo", content = "[Solo]\n[tab]e|--------3-0----|\nB|-1-0-1---------|[/tab]")
         val screen = newTabScreen(tab.tabId)
-        screen.pickViewMode(TabViewMode.LyricsOnly)
+        screen.onViewModeChange(TabViewMode.LyricsOnly)
         settle()
         assertEquals(TabViewMode.Default, screen.state.shown().viewMode)
         assertEquals(setOf(TabViewMode.Default), screen.state.shown().availableViewModes)
@@ -66,7 +66,7 @@ class ViewModeTest {
         val screen = newTabScreen(tab.tabId)
         assertTrue(screen.state.shown().autoscroll.canFollowChords)
 
-        screen.pickViewMode(TabViewMode.ChordMap)
+        screen.onViewModeChange(TabViewMode.ChordMap)
         settle()
         assertFalse(screen.state.shown().autoscroll.canFollowChords)
         assertTrue(screen.state.shown().showsChords)

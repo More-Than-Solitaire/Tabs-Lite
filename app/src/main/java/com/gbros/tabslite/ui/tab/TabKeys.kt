@@ -135,9 +135,9 @@ internal fun TabKeys(
                 TabShortcut.TextReset -> actions.onZoomReset()
                 TabShortcut.AutoscrollFaster -> onAutoscrollSpeedStep(true)
                 TabShortcut.AutoscrollSlower -> onAutoscrollSpeedStep(false)
-                TabShortcut.ToggleFavorite -> if (event.nativeKeyEvent.repeatCount == 0) actions.onFavorite()
-                TabShortcut.TransposeUp -> if (state.showsChords) chordActions.onTransposeUp() else return@handleShortcut false
-                TabShortcut.TransposeDown -> if (state.showsChords) chordActions.onTransposeDown() else return@handleShortcut false
+                TabShortcut.ToggleFavorite -> if (event.nativeKeyEvent.repeatCount == 0) actions.onFavoriteButtonClick()
+                TabShortcut.TransposeUp -> if (state.showsChords) chordActions.onTransposeUpClick() else return@handleShortcut false
+                TabShortcut.TransposeDown -> if (state.showsChords) chordActions.onTransposeDownClick() else return@handleShortcut false
                 // a held key repeats; toggling on every repeat would flicker autoscroll on and off
                 TabShortcut.ToggleAutoscroll -> if (event.nativeKeyEvent.repeatCount == 0) onToggleAutoscroll()
                 TabShortcut.NextInPlaylist -> if (playlist?.nextEntryId != null) navigation.toNextSong(playlist) else return@handleShortcut false

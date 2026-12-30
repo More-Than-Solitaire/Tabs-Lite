@@ -162,7 +162,7 @@ class SavedSearchSyncTest {
     @Test
     fun aSearchKeepsItsTagWhenAnotherAccountGivesTheTagANewId() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId
-        newTabScreen(tab).changeTags(Change(create = listOf(NewTag("Campfire"))))
+        newTabScreen(tab).onTagsChanged(Change(create = listOf(NewTag("Campfire"))))
         settle()
         signInWithPro("first")
         val tags = newManageTags().also { settle() }

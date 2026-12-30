@@ -25,7 +25,7 @@ class DeviceNoteTest {
         val tabScreen = newTabScreen(wonderwall.tabId)
         assertEquals(NoteState.Loaded, tabScreen.state.shown().noteState)
 
-        tabScreen.saveNote("  Capo 2 ")
+        tabScreen.onSaveNote("  Capo 2 ")
 
         assertEquals("Capo 2", tabScreen.state.shown().myNote)
         assertEquals(SignInReason.SyncNote, tabScreen.state.shown().signInFor)
@@ -35,7 +35,7 @@ class DeviceNoteTest {
         restart()
         val reopened = newTabScreen(wonderwall.tabId)
         assertEquals("Capo 2", reopened.state.shown().myNote)
-        reopened.saveNote("Capo 3")
+        reopened.onSaveNote("Capo 3")
         assertEquals(SignInReason.SyncNote, reopened.state.shown().signInFor)
     }
 
@@ -44,18 +44,18 @@ class DeviceNoteTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         assertEquals(SignInReason.SyncNote, tabScreen.state.shown().signInFor)
         tabScreen.saveNotesOnDevice()
         assertNull(tabScreen.state.shown().signInFor)
 
-        tabScreen.saveNote("Capo 3")
+        tabScreen.onSaveNote("Capo 3")
         assertNull(tabScreen.state.shown().signInFor)
         assertEquals("Capo 3", tabScreen.state.shown().myNote)
 
         restart()
         val other = newTabScreen(creep.tabId)
-        other.saveNote("Slowly")
+        other.onSaveNote("Slowly")
         assertNull(other.state.shown().signInFor)
         assertEquals("Slowly", other.state.shown().myNote)
     }
@@ -63,11 +63,11 @@ class DeviceNoteTest {
     @Test
     fun deletingANoteSignedOutAsksNothing() = app.scenario {
         val tabScreen = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
         tabScreen.signInPromptClosed()
 
-        tabScreen.saveNote("")
+        tabScreen.onSaveNote("")
 
         assertNull(tabScreen.state.shown().myNote)
         assertNull(tabScreen.state.shown().signInFor)
@@ -77,7 +77,7 @@ class DeviceNoteTest {
     fun signingInFromThePopupSavesTheNoteToTheAccount() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
 
         signIn("free-user")
@@ -99,8 +99,8 @@ class DeviceNoteTest {
     fun everyNoteIsMovedEvenOfTabsThatArentOpen() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
-        newTabScreen(wonderwall.tabId).saveNote("Capo 2")
-        newTabScreen(creep.tabId).saveNote("Slowly")
+        newTabScreen(wonderwall.tabId).onSaveNote("Capo 2")
+        newTabScreen(creep.tabId).onSaveNote("Slowly")
         settle()
 
         // as with an emailed link, which can open the app in a new process
@@ -118,8 +118,8 @@ class DeviceNoteTest {
         backend.saveNoteElsewhere("free-user", wonderwall.tabId, "Skip the second bridge")
         backend.saveNoteElsewhere("free-user", creep.tabId, "Slowly")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
-        newTabScreen(creep.tabId).saveNote("Slowly")
+        tabScreen.onSaveNote("Capo 2")
+        newTabScreen(creep.tabId).onSaveNote("Slowly")
         settle()
 
         signIn("free-user")
@@ -135,7 +135,7 @@ class DeviceNoteTest {
         val long = "x".repeat(1999)
         backend.saveNoteElsewhere("free-user", wonderwall.tabId, long)
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
         signIn("free-user")
 
@@ -143,7 +143,7 @@ class DeviceNoteTest {
         assertEquals("Capo 2", tabScreen.state.shown().leftoverNote)
 
         // once there's room, they're combined
-        tabScreen.saveNote("Shorter")
+        tabScreen.onSaveNote("Shorter")
         assertEquals("Shorter\n\nCapo 2", tabScreen.state.shown().myNote)
         assertNull(tabScreen.state.shown().leftoverNote)
         assertEquals("Shorter\n\nCapo 2", backend.noteOf("free-user", wonderwall.tabId))
@@ -155,11 +155,11 @@ class DeviceNoteTest {
         val long = "x".repeat(1999)
         backend.saveNoteElsewhere("free-user", wonderwall.tabId, long)
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
         signIn("free-user")
 
-        tabScreen.deleteLeftoverNote()
+        tabScreen.onDeleteLeftoverNote()
 
         assertNull(tabScreen.state.shown().leftoverNote)
         assertEquals(long, tabScreen.state.shown().myNote)
@@ -169,7 +169,7 @@ class DeviceNoteTest {
     fun aNoteIsAddedOnceTheConnectionIsBack() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
         disconnect()
         signIn("free-user")
@@ -187,7 +187,7 @@ class DeviceNoteTest {
     fun aRefusedNoteStaysOnTheDevice() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val tabScreen = newTabScreen(wonderwall.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         settle()
         backend.failure = FakeTabsBackend.Failure.Unexpected
         signIn("free-user")
@@ -209,7 +209,7 @@ class FossDeviceNoteTest {
     fun aNoteIsSavedWithoutAsking() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val tabScreen = newTabScreen(tab.tabId)
-        tabScreen.saveNote("Capo 2")
+        tabScreen.onSaveNote("Capo 2")
         assertNull(tabScreen.state.shown().signInFor)
         settle()
         assertEquals("Capo 2", newTabScreen(tab.tabId).state.shown().myNote)

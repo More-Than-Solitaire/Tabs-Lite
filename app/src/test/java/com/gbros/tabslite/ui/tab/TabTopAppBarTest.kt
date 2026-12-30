@@ -53,8 +53,9 @@ class TabTopAppBarTest {
             landscape = false,
             sheets = rememberTabSheets(),
             navigation = TabNavigation(),
-            actions = TabActions(),
-            chordActions = TabChordActions(),
+            actions = NoTabActions,
+            chordActions = NoTabActions,
+            onSharePrivateTab = {},
             onReportProblem = {},
             castButton = { IconButton(onClick = {}) {} },
         )

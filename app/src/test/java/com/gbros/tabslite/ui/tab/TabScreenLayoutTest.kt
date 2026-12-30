@@ -129,6 +129,51 @@ class TabScreenLayoutTest {
     /** The notes saved, empty for one deleted */
     private val savedNotes = mutableListOf<String>()
 
+    /** Counts what's done, and changes [state] as the ViewModel does */
+    private val actions = object : TabActions, TabAutoscrollActions {
+        override fun onAutoscrollButtonClick() {
+            autoscrollToggles++
+            state = state.copy(autoscroll = state.autoscroll.copy(paused = !state.autoscroll.paused))
+        }
+
+        override fun onContinueAutoscroll() {
+            continued++
+        }
+
+        override fun onFollowPositionSet(eventIndex: Int) {
+            followPositions += eventIndex
+        }
+
+        override fun onReload() {
+            reloads++
+        }
+
+        override fun onRetryNote() {
+            noteRetries++
+        }
+
+        override fun onDeleteLeftoverNote() {
+            leftoverDeletes++
+        }
+
+        override fun onSaveNote(text: String) {
+            savedNotes += text
+            state = state.copy(myNote = text.ifEmpty { null })
+        }
+
+        override fun onPageTurnerNeedsPro() {
+            pageTurnerNeedsPro++
+        }
+
+        override fun onUserMessageShown() {
+            state = state.copy(userMessage = null)
+        }
+
+        override fun onUserMessageAction(action: UserMessage.Action) {
+            messageActions += action
+        }
+    }
+
     /** Shows the screen starting at [place], with text at [fontScale] */
     private fun open(place: TabPlace = TabPlace(), fontScale: Float = 1f) {
         compose.setContent {
@@ -138,8 +183,8 @@ class TabScreenLayoutTest {
                         state = state,
                         scrollState = scrollState,
                         placeKeeper = rememberTabPlaceKeeper(scrollState, place),
-                        autoscrollActions = TabAutoscrollActions(onButtonClick = { autoscrollToggles++; state = state.copy(autoscroll = state.autoscroll.copy(paused = !state.autoscroll.paused)) }, onContinue = { continued++ }, onFollowPositionSet = { followPositions += it }),
-                        actions = TabActions(onReload = { reloads++ }, onRetryNote = { noteRetries++ }, onDeleteLeftoverNote = { leftoverDeletes++ }, onSaveNote = { savedNotes += it; state = state.copy(myNote = it.ifEmpty { null }) }, onPageTurnerNeedsPro = { pageTurnerNeedsPro++ }, onUserMessageShown = { state = state.copy(userMessage = null) }, onUserMessageAction = { messageActions += it }),
+                        autoscrollActions = actions,
+                        actions = actions,
                         navigation = TabNavigation(toAccount = { openedAccount++ }),
                     )
                 }
@@ -665,7 +710,16 @@ class TabScreenLayoutTest {
             AppTheme {
                 SimplifyChordsSheet(
                     SimplifyChordsUiState(level = 1, customize = true, isPlus = true),
-                    SimplifyChordsActions(onCustomizeToggled = { customized = it }, onKeepBassToggled = { keepBass = it }),
+                    object : SimplifyChordsActions {
+                        override fun onSimplifyCustomizeToggled(customize: Boolean) {
+                            customized = customize
+                        }
+
+                        override fun onSimplifyKeepBassToggled(keep: Boolean) {
+                            keepBass = keep
+                        }
+                    },
+                    onNavigateToAccount = {},
                     onDismiss = {},
                 )
             }
