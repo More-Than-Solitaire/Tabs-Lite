@@ -848,6 +848,9 @@ class TestTunerScreen internal constructor(
     @Suppress("MissingPermission")
     fun startListening() = viewModel.startListening()
 
+    /** Answer the microphone permission's dialog */
+    fun onPermissionResult(granted: Boolean) = viewModel.onPermissionResult(granted)
+
     /** Tap the chip of the starred [tuning] */
     fun tapFavorite(tuning: Tuning) = viewModel.selectFavorite(tuning)
 

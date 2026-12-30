@@ -6,7 +6,7 @@ mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, t
 `SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
 fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
 fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
-command line of a debug build, see `ViewModelSource`). The tab editor, the lists of drafts, tags and moderators' answers, and the advanced settings aren't faked in Swift:
+command line of a debug build, see `ViewModelSource`). The tab editor, the lists of drafts, tags and moderators' answers, the advanced settings and the tuner aren't faked in Swift:
 `-fakes` opens the Kotlin ones, over fake servers and a database in memory (section 3, "The Kotlin ViewModels of `-fakes`").
 
 In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
@@ -143,7 +143,7 @@ What keeps the mirrors honest:
 ### The Kotlin ViewModels of `-fakes`
 
 `SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes the fakes over sample data, but for the tab editor,
-the lists of drafts, tags and moderators' answers and the advanced settings it makes the Kotlin ViewModels in a `SampleApp`
+the lists of drafts, tags and moderators' answers, the advanced settings and the tuner it makes the Kotlin ViewModels in a `SampleApp`
 (`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer` and a Room database in memory. Each time one
 of them is made, it copies what the `FakeStore` has there, and the tabs, drafts, tags and settings they save are put back in the
 store, where the ViewModels still faked in Swift show them. To move another screen, override its method there, and delete its Swift fake. So sample data stays in `SampleData.swift`. Unlike the Swift fakes, it

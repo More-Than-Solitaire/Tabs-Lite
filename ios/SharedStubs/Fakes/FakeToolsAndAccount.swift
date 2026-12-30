@@ -1,141 +1,6 @@
 import Foundation
 import Observation
 
-/// The tuner, hearing a guitar's A string a little flat. While listening it drifts the reading towards in tune.
-@Observable
-public final class FakeTunerViewModel: TunerViewModeling {
-    private let store: FakeStore
-    private var reading: TunerReading?
-    private var trail: [Double?]
-    private var selectedString = 1
-    private var tunedStrings: Set<Int> = [0]
-    private var microphoneError = false
-    private var timer: Timer?
-    private var tick = 0
-
-    public init(store: FakeStore = .shared) {
-        self.store = store
-        let cents = -12.0
-        reading = TunerReading(hz: Note.frequency(midi: 45) * pow(2, cents / 1200), targetMidi: 45, cents: cents, stringIndex: 1, inTune: false)
-        trail = (0..<40).map { i -> Double? in i < 6 ? nil : -30 + Double(i) * 0.45 + sin(Double(i) / 2) * 2 }
-    }
-
-    public var state: TunerUiState {
-        var state = TunerUiState()
-        state.reading = reading
-        state.trail = trail
-        state.tuning = store.selectedTuning
-        state.mode = store.settings.tunerMode
-        state.selectedString = min(selectedString, store.selectedTuning.strings.count - 1)
-        state.tunedStrings = tunedStrings
-        state.a4Hz = a4Hz
-        state.hapticsEnabled = store.settings.tunerHaptics
-        state.useFlats = store.settings.useFlats
-        state.notation = store.settings.chordNotation
-        state.isPlus = store.hasPro
-        state.proAvailable = store.proAvailable
-        state.microphoneError = microphoneError
-        state.fillDerivedValues()
-        return state
-    }
-
-    public func startListening() {
-        guard timer == nil else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.step() }
-    }
-
-    public func stopListening() {
-        timer?.invalidate()
-        timer = nil
-    }
-
-    /// Whether it's listening, for tests
-    public var isListening: Bool { timer != nil }
-
-    private func step() {
-        tick += 1
-        let tuning = store.selectedTuning
-        let index = min(selectedString, tuning.strings.count - 1)
-        let midi = tuning.strings[index]
-        let cents = max(-40, -14 + Double(tick % 60) * 0.3) + sin(Double(tick) / 3) * 1.5
-        let inTune = abs(cents) < 3
-        reading = TunerReading(hz: Note.frequency(midi: midi, a4Hz: a4Hz) * pow(2, cents / 1200), targetMidi: midi, cents: cents, stringIndex: index, inTune: inTune)
-        trail = Array((trail + [cents]).suffix(40))
-        if inTune { tunedStrings.insert(index) }
-    }
-
-    public func setMode(newMode: TunerMode) { store.settings.tunerMode = newMode }
-    public func selectString(index: Int) { selectedString = index }
-    public func playReferenceTone(stringIndex: Int?) {}
-    /// The reference pitch, a Pro setting: 440 Hz without Pro
-    private var a4Hz: Double { store.hasPro ? store.settings.tunerA4Hz : Note.defaultA4Hz }
-    public func setA4(hz: Double) {
-        guard store.hasPro else { return }
-        store.settings.tunerA4Hz = min(max(hz, 430), 450)
-    }
-    public func setHapticsEnabled(enabled: Bool) { store.settings.tunerHaptics = enabled }
-    /// Only records the result, as `TunerViewModel.onPermissionResult` does: the screen starts listening itself
-    public func onPermissionResult(granted: Bool) {}
-}
-
-@Observable
-public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
-    private let store: FakeStore
-    private var instrument: TunerInstrument?
-    private var userMessage: UserMessage?
-    /// The custom tuning deleted last, where it was in the list, and whether it was the tuner's
-    private var deleted: (tuning: Tuning, index: Int, wasSelected: Bool)?
-
-    public init(store: FakeStore = .shared, instrument: TunerInstrument? = nil) {
-        self.store = store
-        self.instrument = instrument
-    }
-
-    public var state: TuningPickerUiState {
-        var state = TuningPickerUiState()
-        state.selected = store.selectedTuning
-        state.customTunings = store.customTunings
-        state.instrument = instrument
-        state.userMessage = userMessage
-        state.useFlats = store.settings.useFlats
-        state.notation = store.settings.chordNotation
-        state.isPlus = store.hasPro
-        state.proAvailable = store.proAvailable
-        state.fillDerivedValues()
-        return state
-    }
-
-    public func showInstrument(instrument: TunerInstrument) { self.instrument = instrument }
-    public func showInstrumentList() { instrument = nil }
-    public func selectTuning(tuning: Tuning) {
-        guard tuning.isAvailable(isPlus: store.hasPro) else { return }
-        store.settings.tuningId = tuning.id
-    }
-    public func saveCustomTuning(tuning: Tuning) {
-        guard store.hasPro else { return }
-        if let index = store.customTunings.firstIndex(where: { $0.id == tuning.id }) {
-            store.customTunings[index] = tuning
-        } else {
-            store.customTunings.append(tuning)
-        }
-        store.settings.tuningId = tuning.id
-    }
-    public func deleteCustomTuning(tuning: Tuning) {
-        guard let index = store.customTunings.firstIndex(where: { $0.id == tuning.id }) else { return }
-        deleted = (tuning, index, store.settings.tuningId == tuning.id)
-        store.customTunings.remove(at: index)
-        if store.settings.tuningId == tuning.id { store.settings.tuningId = TuningPresets.guitarStandard.id }
-        userMessage = UserMessage(.messageTuningDeleted, action: .undoDelete)
-    }
-    public func onUserMessageShown() { userMessage = nil }
-    public func onUserMessageAction(action: UserMessage.Action) {
-        guard action == .undoDelete, let deleted else { return }
-        self.deleted = nil
-        store.customTunings.insert(deleted.tuning, at: min(deleted.index, store.customTunings.count))
-        if deleted.wasSelected { store.settings.tuningId = deleted.tuning.id }
-    }
-}
-
 @Observable
 public final class FakeSignInPromptViewModel: SignInPromptViewModeling {
     private let store: FakeStore
@@ -309,8 +174,8 @@ open class FakeViewModelFactory: ViewModelFactory {
     open func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
         preconditionFailure("The tab editor isn't faked in Swift")
     }
-    public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }
-    public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
+    open func tuner() -> any TunerViewModeling { preconditionFailure("The tuner isn't faked in Swift") }
+    open func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { preconditionFailure("The tuning picker isn't faked in Swift") }
     open func advancedSettings() -> any AdvancedSettingsViewModeling { preconditionFailure("The advanced settings aren't faked in Swift") }
     open func reviewResponses() -> any ReviewResponsesViewModeling { preconditionFailure("The moderators' answers aren't faked in Swift") }
     open func drafts() -> any DraftsViewModeling { preconditionFailure("The drafts aren't faked in Swift") }

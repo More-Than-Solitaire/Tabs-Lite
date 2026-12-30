@@ -725,17 +725,6 @@ final class FakeViewModelTests: XCTestCase {
         tab.onZoom(zoomFactor: pinch.factor(magnification: 0.5))
         XCTAssertEqual(tab.state.fontSizeSp, 10.5, accuracy: 0.001)
     }
-
-    /// The tuner screen starts listening itself; the permission result only records it
-    func testTunerPermissionResultDoesNotStartListening() {
-        let tuner = FakeTunerViewModel(store: FakeStore())
-        tuner.onPermissionResult(granted: true)
-        XCTAssertFalse(tuner.isListening)
-        tuner.startListening()
-        XCTAssertTrue(tuner.isListening)
-        tuner.stopListening()
-        XCTAssertFalse(tuner.isListening)
-    }
 }
 
 final class RouterTests: XCTestCase {
@@ -1040,28 +1029,6 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
-    func testTunerReferencePitchAndProTuningsNeedPro() {
-        for pro in [false, true] {
-            let store = store(pro: pro)
-            let tuner = FakeTunerViewModel(store: store)
-            tuner.setA4(hz: 432)
-            XCTAssertEqual(tuner.state.a4Hz, pro ? 432 : Note.defaultA4Hz)
-
-            let picker = FakeTuningPickerViewModel(store: store)
-            let dadgad = TuningPresets.all.first { $0.id == "guitar_dadgad" }!
-            picker.selectTuning(tuning: dadgad)
-            XCTAssertEqual(picker.state.selected.id, pro ? "guitar_dadgad" : "guitar_standard")
-            XCTAssertEqual(picker.state.customTunings.allSatisfy { !$0.isAvailable(isPlus: false) }, true)
-        }
-    }
-
-    func testASavedProTuningFallsBackToAFreeOne() {
-        XCTAssertEqual(TuningPresets.current(savedId: "guitar_open_g", customTunings: [], isPlus: false).id, "guitar_standard")
-        XCTAssertEqual(TuningPresets.current(savedId: "ukulele_low_g", customTunings: [], isPlus: false).id, "ukulele_standard")
-        XCTAssertEqual(TuningPresets.current(savedId: "cello_standard", customTunings: [], isPlus: false).id, "guitar_standard")
-        XCTAssertEqual(TuningPresets.current(savedId: "cello_standard", customTunings: [], isPlus: true).id, "cello_standard")
-    }
-
     func testSharingAPlaylistNeedsPro() {
         for pro in [false, true] {
             let store = store(pro: pro)
@@ -1222,14 +1189,6 @@ final class EditionTests: XCTestCase {
         XCTAssertFalse(tab.chords.instrumentOptions.contains { $0.isPlus })
         XCTAssertFalse(tab.chords.tuningOptions.contains { $0.isPlus })
         XCTAssertFalse(tab.chords.simplify.showCustomize)
-        XCTAssertFalse(FakeTunerViewModel(store: store).state.showA4)
-
-        let picker = FakeTuningPickerViewModel(store: store).state
-        XCTAssertFalse(picker.showCustomTunings)
-        XCTAssertFalse(picker.shows(TunerInstrument.mandolin))
-        XCTAssertTrue(picker.presetsFor(.guitar).allSatisfy { !$0.isPlus })
-        XCTAssertFalse(picker.presetsFor(.guitar).isEmpty)
-        XCTAssertEqual(picker.customTuningsFor(.guitar), [])
     }
 
     func testSharingWithoutProOnlyOpensWhatOthersShare() {
