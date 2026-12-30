@@ -1,7 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.chord.ChordQuality
-import com.gbros.tabslite.data.AccountAction
+import com.gbros.tabslite.ui.tab.SignInReason
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
@@ -879,7 +879,7 @@ class CastToTvTest {
         tab.remoteAutoscrollMode(AutoscrollMode.FollowChords)
         settle()
 
-        assertEquals(AccountAction.UseSmartScroll, tab.state.shown().signInFor)
+        assertEquals(SignInReason.SmartScroll, tab.state.shown().signInFor)
         assertFalse(tab.state.shown().wantsMicrophone)
         assertEquals(emptyList<CastCommand>(), castTransport.commands)
     }

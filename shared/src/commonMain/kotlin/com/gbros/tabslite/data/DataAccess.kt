@@ -12,6 +12,7 @@ import androidx.room.Upsert
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.history.Play
+import com.gbros.tabslite.data.note.DeviceNote
 import com.gbros.tabslite.data.history.RecentTab
 import com.gbros.tabslite.data.history.TabPlays
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
@@ -1302,6 +1303,30 @@ interface DataAccess {
      */
     @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
     fun getRawSearchSuggestions(query: String): Flow<SearchSuggestions?>
+
+    /** This device's note on the tab [tabId] as it changes, or null if it has none */
+    @Query("SELECT text FROM device_note WHERE tab_id = :tabId")
+    fun observeDeviceNote(tabId: String): Flow<String?>
+
+    /** This device's note on the tab [tabId], or null if it has none */
+    @Query("SELECT * FROM device_note WHERE tab_id = :tabId")
+    suspend fun getDeviceNote(tabId: String): DeviceNote?
+
+    /** The tabs that have a note on this device */
+    @Query("SELECT tab_id FROM device_note")
+    suspend fun getDeviceNoteTabIds(): List<String>
+
+    /** Stores [note] in place of the one on the same tab */
+    @Upsert
+    suspend fun upsert(note: DeviceNote)
+
+    /** Deletes this device's note on the tab [tabId] */
+    @Query("DELETE FROM device_note WHERE tab_id = :tabId")
+    suspend fun deleteDeviceNote(tabId: String)
+
+    /** Deletes this device's note on the tab [tabId] if it's still [text] */
+    @Query("DELETE FROM device_note WHERE tab_id = :tabId AND text = :text")
+    suspend fun deleteDeviceNote(tabId: String, text: String)
 
     /** Stores a new time a tab was opened, and returns its ID */
     @Insert

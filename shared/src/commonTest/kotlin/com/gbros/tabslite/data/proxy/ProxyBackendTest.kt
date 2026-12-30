@@ -338,6 +338,7 @@ class ProxyBackendTest {
             { backend.fetchHiddenTabsBySongId("s1") },
             { backend.rateTab("t1", 5) },
             { backend.saveMyNote("t1", "Capo 2") },
+            { backend.mergeNote("u1", "t1") { "Capo 2" } },
             { backend.submitTabEdit(TabEditRequestType(tab_id = "t1")) },
             { backend.sharing.createTabInvite("t1", "secret", invite) },
             { backend.sharing.fetchTabInvite("t1", "secret") },

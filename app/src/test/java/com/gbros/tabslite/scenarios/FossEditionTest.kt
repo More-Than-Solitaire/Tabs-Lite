@@ -42,14 +42,13 @@ class FossEditionTest {
     }
 
     @Test
-    fun theTabScreenHasNoRatingNotesOrEditingInPlace() = app.scenario {
+    fun theTabScreenHasNoRatingOrEditingInPlace() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
 
         val state = newTabScreen(tab.tabId).state.shown()
 
         assertTrue(state.loadingState is LoadingState.Success)
         assertFalse(state.showRating)
-        assertFalse(state.showNote)
         assertFalse(state.sharesPrivateTab)
         assertFalse(state.canEditOwn)
         assertTrue(state.reportsProblemsByEmail)
@@ -171,7 +170,7 @@ class FullEditionTest {
     }
 
     @Test
-    fun theTabScreenHasRatingNotesAndEditing() = app.scenario {
+    fun theTabScreenHasRatingAndEditing() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
         signIn("alice")
 
@@ -179,7 +178,6 @@ class FullEditionTest {
 
         assertTrue(state.showRating)
         assertTrue(state.canRate)
-        assertTrue(state.showNote)
         assertFalse(state.reportsProblemsByEmail)
         assertNull(state.newVersionOnWebUrl)
         assertNull(state.suggestFixOnWebUrl)

@@ -55,6 +55,7 @@ import com.gbros.tabslite.utilities.NoDocumentFolders
 import com.gbros.tabslite.data.FolderImporter
 import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.data.history.PlayHistoryRepository
+import com.gbros.tabslite.data.note.NoteRepository
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TAG
@@ -166,6 +167,9 @@ open class AppContainer(
     /** What a signed out user asked for that needs an account, done once they've signed in */
     val accountActions: AccountActions by lazy { AccountActions(dataAccess, account, tabs, settings, appScope, clock) }
 
+    /** The notes written without an account, added to one at sign-in */
+    val notes: NoteRepository by lazy { NoteRepository(dataAccess, backend, account, appScope, playlists::awaitReconnected, canMove = !storageFull) }
+
     /** The user's own tags for songs */
     val tags: TagRepository by lazy { TagRepository(dataAccess, appScope, clock) }
 
@@ -252,6 +256,7 @@ open class AppContainer(
         account.start()
         sponsorships.start()
         if (edition.accountsAvailable) accountActions.start()
+        notes.start()
         playlists.startAccountWork(sync = !storageFull)
         savedSearches.start()
         if (!storageFull) tagSyncer?.start()

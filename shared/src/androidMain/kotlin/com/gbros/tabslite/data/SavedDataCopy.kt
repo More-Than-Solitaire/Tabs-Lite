@@ -30,6 +30,7 @@ internal object SavedDataCopy {
         "tabs" to "id IN (SELECT tab_id FROM play_history ORDER BY opened_at DESC LIMIT 200)",
         "tab_settings" to null,
         "tab_draft" to null,
+        "device_note" to null,
         "suggested_fix" to null,
         "chord_variation" to null,
     )
