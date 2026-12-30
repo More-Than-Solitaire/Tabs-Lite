@@ -12,6 +12,7 @@ import com.gbros.tabslite.utilities.RemoteSettings
 import androidx.sqlite.SQLiteException
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.AudioOutput
+import com.gbros.tabslite.data.AccountActions
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountRepository
@@ -162,6 +163,9 @@ open class AppContainer(
     /** Pro someone sponsors for everyone: who does, the notice that says so, and sponsoring it */
     val sponsorships: SponsorshipRepository by lazy { SponsorshipRepository(dataAccess, appScope, account, sponsorshipSource, accountFunctions, clock) }
 
+    /** What a signed out user asked for that needs an account, done once they've signed in */
+    val accountActions: AccountActions by lazy { AccountActions(dataAccess, account, tabs, settings, appScope, clock) }
+
     /** The user's own tags for songs */
     val tags: TagRepository by lazy { TagRepository(dataAccess, appScope, clock) }
 
@@ -247,6 +251,7 @@ open class AppContainer(
     protected fun startRepositories() {
         account.start()
         sponsorships.start()
+        if (edition.accountsAvailable) accountActions.start()
         playlists.startAccountWork(sync = !storageFull)
         savedSearches.start()
         if (!storageFull) tagSyncer?.start()

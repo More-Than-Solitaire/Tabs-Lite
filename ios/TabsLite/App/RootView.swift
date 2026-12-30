@@ -74,6 +74,8 @@ struct RootView: View {
         .onAppear {
             if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
         }
+        // last, so the settings sheet has it too
+        .environment(\.makeSignInPrompt, { factory.signInPrompt() })
     }
 
     /// Each tab's root screen, with what the TV shows under it while casting on an iOS whose tab bar has no accessory

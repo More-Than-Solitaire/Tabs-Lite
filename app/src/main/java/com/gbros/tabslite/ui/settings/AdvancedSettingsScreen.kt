@@ -69,6 +69,8 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.ProNeededPrompt
+import com.gbros.tabslite.ui.common.SignInPrompt
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -93,7 +95,7 @@ fun NavController.navigateToAdvancedSettings() {
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit, onNavigateToSignIn: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
-        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.playHistory) }
+        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.playHistory, appContainer.accountActions) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val context = LocalContext.current
@@ -108,12 +110,14 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onVolumeKeysSetSpeedChange = viewModel::setVolumeKeysSetSpeed,
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
-            onNavigateToSignIn = onNavigateToSignIn,
             onChordNotationChange = viewModel::setChordNotation,
             onAdminModeChange = viewModel::setAdminMode,
             onKeepPlayHistoryChange = viewModel::setKeepPlayHistory,
             onClearPlayHistory = viewModel::clearPlayHistory,
         )
+        if (state.asksToSignIn) {
+            SignInPrompt(text = R.string.smart_scroll_sign_in_prompt, onNavigateToSignIn = onNavigateToSignIn, onDismiss = viewModel::onSignInPromptClosed)
+        }
     }
 }
 
@@ -132,12 +136,18 @@ fun AdvancedSettingsScreen(
     onVolumeKeysSetSpeedChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
-    onNavigateToSignIn: () -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
     onAdminModeChange: (Boolean) -> Unit,
     onKeepPlayHistoryChange: (Boolean) -> Unit,
     onClearPlayHistory: () -> Unit,
 ) {
+    // the Pro setting tapped without Pro, and what picking it would have done
+    var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
+    var onUnlocked by remember { mutableStateOf<() -> Unit>({}) }
+    proNeeded?.let {
+        ProNeededPrompt(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() })
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(text = stringResource(id = R.string.advanced_settings_title)) },
@@ -156,9 +166,7 @@ fun AdvancedSettingsScreen(
             if (hasMicrophone && state.showSmartScroll) {
                 SmartScrollSetting(
                     mode = state.autoscrollMode,
-                    signedIn = state.signedIn,
                     onModeChange = onAutoscrollModeChange,
-                    onNavigateToSignIn = onNavigateToSignIn,
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -179,6 +187,10 @@ fun AdvancedSettingsScreen(
                     modes = state.immersiveModes,
                     isPro = state.isPlus,
                     onModeChange = onImmersiveModeChange,
+                    onLockedMode = { mode ->
+                        onUnlocked = { onImmersiveModeChange(mode) }
+                        proNeeded = R.string.message_immersive_pro_needed
+                    },
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -188,14 +200,20 @@ fun AdvancedSettingsScreen(
                     opacity = state.autoscrollButtonOpacity,
                     isPro = state.isPlus,
                     onOpacityChange = onAutoscrollButtonOpacityChange,
-                    onNavigateToAccount = onNavigateToAccount,
+                    onLocked = {
+                        onUnlocked = {}
+                        proNeeded = R.string.message_button_opacity_pro_needed
+                    },
                     modifier = Modifier.padding(top = 24.dp)
                 )
                 PageTurnerSetting(
                     mode = state.pageTurnerMode,
                     isPro = state.isPlus,
                     onModeChange = onPageTurnerModeChange,
-                    onNavigateToAccount = onNavigateToAccount,
+                    onLockedMode = { mode ->
+                        onUnlocked = { onPageTurnerModeChange(mode) }
+                        proNeeded = R.string.message_page_turner_pro_needed
+                    },
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -226,7 +244,7 @@ fun AdvancedSettingsScreen(
     }
 }
 
-/** A setting's choice, with a menu of its [options]; those that are [isLocked] need Pro, so they're marked and can't be picked */
+/** A setting's choice, with a menu of its [options]; those that are [isLocked] need Pro, so they're marked, and picking one calls [onLocked] instead */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> SettingDropdown(
@@ -235,6 +253,7 @@ private fun <T> SettingDropdown(
     labelResId: (T) -> Int,
     onSelected: (T) -> Unit,
     isLocked: (T) -> Boolean = { false },
+    onLocked: (T) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -257,10 +276,9 @@ private fun <T> SettingDropdown(
                 DropdownMenuItem(
                     text = { Text(stringResource(id = labelResId(option))) },
                     onClick = {
-                        onSelected(option)
                         expanded = false
+                        if (locked) onLocked(option) else onSelected(option)
                     },
-                    enabled = !locked,
                     trailingIcon = if (locked) {
                         { ProBadge(isPlus = false) }
                     } else null
@@ -295,16 +313,11 @@ private fun ThemeSelection.labelResId(): Int = when (this) {
     ThemeSelection.ForceDark -> R.string.theme_selection_dark
 }
 
-/**
- * Smart Scroll: autoscroll follows the chords being played. A beta that needs an account, so it's locked with a sign-in button
- * while [signedIn] is false.
- */
+/** Smart Scroll: autoscroll follows the chords being played. A beta that needs an account, which turning it on asks for. */
 @Composable
 private fun SmartScrollSetting(
     mode: AutoscrollMode,
-    signedIn: Boolean,
     onModeChange: (AutoscrollMode) -> Unit,
-    onNavigateToSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val smartScroll = mode == AutoscrollMode.FollowChords
@@ -316,7 +329,6 @@ private fun SmartScrollSetting(
                 .fillMaxWidth()
                 .toggleable(
                     value = smartScroll,
-                    enabled = signedIn,
                     role = Role.Switch,
                     onValueChange = { on -> onModeChange(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
                 )
@@ -334,12 +346,7 @@ private fun SmartScrollSetting(
                 )
             }
             // the whole row toggles it, so the switch itself takes no clicks
-            Switch(checked = smartScroll, onCheckedChange = null, enabled = signedIn)
-        }
-        if (!signedIn) {
-            TextButton(onClick = onNavigateToSignIn, modifier = Modifier.padding(top = 4.dp)) {
-                Text(text = stringResource(id = R.string.smart_scroll_sign_in))
-            }
+            Switch(checked = smartScroll, onCheckedChange = null)
         }
     }
 }
@@ -453,13 +460,14 @@ private fun ChordNotationSetting(
     }
 }
 
-/** When the system bars are hidden on the tab screen, out of [modes]; one that needs Pro is marked and can't be picked without it */
+/** When the system bars are hidden on the tab screen, out of [modes]; one that needs Pro is marked, and picking it without Pro calls [onLockedMode] */
 @Composable
 private fun ImmersiveModeSetting(
     mode: ImmersiveMode,
     modes: List<ImmersiveMode>,
     isPro: Boolean,
     onModeChange: (ImmersiveMode) -> Unit,
+    onLockedMode: (ImmersiveMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -476,6 +484,7 @@ private fun ImmersiveModeSetting(
             labelResId = ImmersiveMode::labelResId,
             onSelected = onModeChange,
             isLocked = { !isPro && it.needsPro },
+            onLocked = onLockedMode,
         )
     }
 }
@@ -489,14 +498,14 @@ private fun ImmersiveMode.labelResId(): Int = when (this) {
 
 /**
  * What a Bluetooth page turner or foot pedal press does on the tab screen; a Pro setting, so without Pro
- * the modes that need it are marked Pro and disabled, and a button gets Pro.
+ * the modes that need it are marked, and picking one calls [onLockedMode].
  */
 @Composable
 private fun PageTurnerSetting(
     mode: PageTurnerMode,
     isPro: Boolean,
     onModeChange: (PageTurnerMode) -> Unit,
-    onNavigateToAccount: () -> Unit,
+    onLockedMode: (PageTurnerMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -512,8 +521,8 @@ private fun PageTurnerSetting(
             onSelected = onModeChange,
             // Off stays open to everyone, since without Pro a press says it's a Pro feature
             isLocked = { !isPro && it.needsPro },
+            onLocked = onLockedMode,
         )
-        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }
 }
 
@@ -526,15 +535,15 @@ private fun PageTurnerMode.labelResId(): Int = when (this) {
 }
 
 /**
- * How opaque the autoscroll button is while autoscroll runs; a Pro setting, so without Pro the slider is
- * disabled at the default opacity, and a button gets Pro.
+ * How opaque the autoscroll button is while autoscroll runs; a Pro setting, so without Pro the slider stays at the
+ * default opacity, and touching it calls [onLocked].
  */
 @Composable
 private fun AutoscrollButtonOpacitySetting(
     opacity: Float,
     isPro: Boolean,
     onOpacityChange: (Float) -> Unit,
-    onNavigateToAccount: () -> Unit,
+    onLocked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // follow the finger while dragging, and only save once it's let go; kept until the saved value arrives, or the thumb would jump back
@@ -556,10 +565,9 @@ private fun AutoscrollButtonOpacitySetting(
         ) {
             Slider(
                 value = shownOpacity,
-                onValueChange = { draggedOpacity = (it * 100).roundToInt() / 100f },
+                onValueChange = { if (isPro) draggedOpacity = (it * 100).roundToInt() / 100f else onLocked() },
                 onValueChangeFinished = { draggedOpacity?.let(onOpacityChange) },
                 valueRange = 0f..1f,
-                enabled = isPro,
                 modifier = Modifier.weight(1f).semantics { contentDescription = name }
             )
             Text(
@@ -579,7 +587,6 @@ private fun AutoscrollButtonOpacitySetting(
                 }
             }
         }
-        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }
 }
 
@@ -605,16 +612,6 @@ private fun ProSettingHeader(title: String, description: String, isPro: Boolean)
     )
 }
 
-/** Opens the Pro account screen, under a setting that needs Pro; nothing with Pro */
-@Composable
-private fun GetProButton(isPro: Boolean, onNavigateToAccount: () -> Unit) {
-    if (!isPro) {
-        TextButton(onClick = onNavigateToAccount) {
-            Text(text = stringResource(id = R.string.plus_action_get))
-        }
-    }
-}
-
 /** Preview of [AdvancedSettingsScreen] without Pro */
 @Composable @PhoneAndTabletPreviews
 private fun AdvancedSettingsScreenPreview() {
@@ -630,7 +627,6 @@ private fun AdvancedSettingsScreenPreview() {
             onVolumeKeysSetSpeedChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
-            onNavigateToSignIn = {},
             onChordNotationChange = {},
             onAdminModeChange = {},
             onKeepPlayHistoryChange = {},
@@ -654,7 +650,6 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onVolumeKeysSetSpeedChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
-            onNavigateToSignIn = {},
             onChordNotationChange = {},
             onAdminModeChange = {},
             onKeepPlayHistoryChange = {},

@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tuner.Note
+import com.gbros.tabslite.ui.common.ProNeededPrompt
 import kotlin.math.roundToInt
 
 /** Tuner settings: reference pitch (Pro, left out if not [showA4], without Pro in this edition) and vibration */
@@ -49,6 +52,11 @@ fun TunerSettingsSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sliderValue by remember { mutableFloatStateOf(a4Hz.toFloat()) }
     LaunchedEffect(a4Hz) { sliderValue = a4Hz.toFloat() }
+
+    var showProNeeded by rememberSaveable { mutableStateOf(false) }
+    if (showProNeeded) {
+        ProNeededPrompt(text = R.string.message_reference_pitch_pro_needed, onGetPro = onNavigateToAccount, onDismiss = { showProNeeded = false })
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.navigationBarsPadding().padding(horizontal = 24.dp)) {
@@ -69,21 +77,14 @@ fun TunerSettingsSheet(
                 }
                 Slider(
                     value = sliderValue,
-                    onValueChange = { sliderValue = it.roundToInt().toFloat() },
-                    onValueChangeFinished = { onA4Change(sliderValue.toDouble()) },
+                    onValueChange = { if (isPlus) sliderValue = it.roundToInt().toFloat() else showProNeeded = true },
+                    onValueChangeFinished = { if (isPlus) onA4Change(sliderValue.toDouble()) },
                     valueRange = Note.MIN_A4_HZ.toFloat()..Note.MAX_A4_HZ.toFloat(),
                     steps = (Note.MAX_A4_HZ - Note.MIN_A4_HZ).toInt() - 1,
-                    enabled = isPlus
                 )
-                Row {
-                    if (isPlus) {
-                        TextButton(onClick = { onA4Change(Note.DEFAULT_A4_HZ) }, enabled = a4Hz != Note.DEFAULT_A4_HZ) {
-                            Text(stringResource(R.string.tuner_settings_a4_reset))
-                        }
-                    } else {
-                        TextButton(onClick = onNavigateToAccount) {
-                            Text(stringResource(R.string.plus_action_get))
-                        }
+                if (isPlus) {
+                    TextButton(onClick = { onA4Change(Note.DEFAULT_A4_HZ) }, enabled = a4Hz != Note.DEFAULT_A4_HZ) {
+                        Text(stringResource(R.string.tuner_settings_a4_reset))
                     }
                 }
 

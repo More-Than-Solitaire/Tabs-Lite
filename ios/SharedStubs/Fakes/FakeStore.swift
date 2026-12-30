@@ -91,6 +91,8 @@ public final class FakeStore {
     /// Whether Pro works: the account has it, and so does the edition (`AccountRepository.isPlus`)
     public var hasPro: Bool { isPlus && proAvailable }
     public var signedInEmail: String? = "you@example.com"
+    /// What a signed out user asked for, done once they sign in from the popup (`AccountActions`)
+    public var onSignedIn: (() -> Void)?
     public var sharedSyncIds: Set<String> = ["sync-campfire"]
     /// What moderators answered about the user's tabs and fixes; none by default (`-responses` adds some)
     public var reviewResponses: [ReviewResponse] = []

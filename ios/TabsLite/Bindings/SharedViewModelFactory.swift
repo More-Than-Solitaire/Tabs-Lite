@@ -127,6 +127,7 @@ final class SharedViewModelFactory: ViewModelFactory {
     func drafts() -> any DraftsViewModeling { DraftsAdapter(kotlin.drafts()) }
     func manageTags() -> any ManageTagsViewModeling { ManageTagsAdapter(kotlin.manageTags()) }
     func account() -> any AccountViewModeling { AccountAdapter(kotlin.account()) }
+    func signInPrompt() -> any SignInPromptViewModeling { SignInPromptAdapter(kotlin.signInPrompt()) }
     func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
         switch target {
         case .tab: JoinAdapter(kotlin.joinTab(id: id, secret: secret), target: target)

@@ -81,6 +81,9 @@ data class Preference(
          */
         const val PENDING_SIGN_IN_EMAIL: String = "PENDING_SIGN_IN_EMAIL"
 
+        /** What the user was doing when they were asked to sign in, as JSON, until they have ([AccountActions]); missing if there's nothing */
+        const val PENDING_ACCOUNT_ACTION: String = "PENDING_ACCOUNT_ACTION"
+
         /**
          * When a different account signs in, the sync state is reset so this device merges with that
          * account instead of treating playlists missing from it as deleted.
@@ -181,11 +184,12 @@ data class Preference(
 
         /**
          * Preferences that are only true of one device, so they're forgotten when a backup is restored onto another
-         * (its client ID, the address of a sign-in under way, a sponsorship bought on it, what it last reported and cleared, and its microphone's calibration).
+         * (its client ID, the address of a sign-in under way and what it was for, a sponsorship bought on it, what it last reported and cleared, and its microphone's calibration).
          */
         val DEVICE_SPECIFIC: List<String> = listOf(
             DEVICE_ID,
             PENDING_SIGN_IN_EMAIL,
+            PENDING_ACCOUNT_ACTION,
             LAST_ACTIVE_REPORT_DAY,
             LAST_TAB_CACHE_CLEAR,
             CHORD_FOLLOW_CALIBRATION,

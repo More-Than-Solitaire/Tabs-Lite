@@ -31,7 +31,7 @@
     <string name="menu_section_settings" translation_description="Name of the app settings: the button that opens the main menu in the navigation rail at the side of wide screens, and on iPhone the Settings tab and its heading">Settings</string>
     <string name="smart_scroll_title" translation_description="Switch in Advanced settings. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
     <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in Advanced settings. Smart Scroll is a beta, so it says it's still being worked on">Autoscroll follows the chords you play. It\'s still in progress, so it may lose your place.</string>
-    <string name="smart_scroll_sign_in" translation_description="Button under the Smart Scroll setting in Advanced settings, shown when signed out since Smart Scroll needs an account; opens the account screen">Sign in to use Smart Scroll</string>
+    <string name="smart_scroll_sign_in_prompt" translation_description="In the popup shown when someone signed out turns on Smart Scroll, under the heading Accounts are free and above the ways to sign in. Smart Scroll is the name of a feature">Create a free account to use Smart Scroll.</string>
     <string name="beta_badge" translation_description="Short label next to a feature that is still in progress (a beta). Keep it very short">Beta</string>
     <string name="beta_badge_description" translation_description="Screen reader label on the Beta badge next to a feature that is still in progress">Beta, still in progress</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
@@ -487,7 +487,8 @@
     <string name="tab_tv_artist_tabs" translation_description="Item in the TV's tab settings panel that opens the list of the artist's songs. %1$s is the artist's name">Other tabs by %1$s</string>
     <string name="tab_tv_versions" translation_description="Heading in the TV's tab settings panel above the song's other versions">Other versions</string>
     <string name="tab_your_rating" translation_description="Label before the stars the user taps to rate the tab they're viewing">Your rating:</string>
-    <string name="tab_sign_in_to_rate" translation_description="Button on the tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab">Sign in to rate</string>
+    <string name="sign_in_prompt_rate" translation_description="In the popup shown when someone signed out taps a star to rate a tab, under the heading Accounts are free and above the ways to sign in. The rating is saved once they've signed in">Sign in to rate this tab.</string>
+    <string name="tab_sign_in_to_rate" translation_description="Button on an Apple TV's tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab">Sign in to rate</string>
     <plurals name="tab_rate_stars" translation_description="Accessibility text for one of the five stars the user taps to rate a tab. %d is the number of stars (1-5).">
         <item quantity="one">Rate %d star</item>
         <item quantity="other">Rate %d stars</item>
@@ -642,7 +643,7 @@
     <string name="simplify_customize_description" translation_description="Explains the Customize section of the simplify chords sheet">Pick the kinds of chord to keep, starting from the slider\'s level. Other chords become the closest kind you keep.</string>
     <string name="simplify_keep_bass" translation_description="Checkbox: keep the bass notes of slash chords like D/F#. The bold part is the bass note">Keep bass notes (D<b>/F#</b>)</string>
     <string name="simplify_keep_repeats" translation_description="Checkbox: when simplifying turns two chords in a row into the same chord, keep both instead of removing the second">Keep repeated chords</string>
-    <string name="simplify_plus_needed" translation_description="Shown in the simplify chords sheet to someone without Tabs Lite Pro">Customizing needs Tabs Lite Pro. Until then, the slider\'s level is used.</string>
+    <string name="simplify_plus_needed" translation_description="Shown in a popup when someone without Tabs Lite Pro tries to customize which chords are simplified">Customizing needs Tabs Lite Pro. Until then, the slider\'s level is used.</string>
     <string name="simplify_quality_info_action" translation_description="Accessibility action on a chord kind in the simplify chords sheet (long press): opens a short explanation of that kind of chord">About this chord</string>
     <string name="chord_quality_major" translation_description="Name of the major chord kind (like C), shown when the user long-presses it in the simplify chords sheet">Major</string>
     <string name="chord_quality_major_description" translation_description="Explains the major chord kind, shown when the user long-presses it in the simplify chords sheet">The root, a major third and a fifth. The bright, settled sound most songs are built on. Simplified chords always keep it.</string>
@@ -798,7 +799,7 @@
     <string name="menu_action_import_folder" translation_description="Row in the main menu that picks a folder and imports all the tab files in it into a new playlist">Import a folder of tabs</string>
     <string name="menu_description_import_folder" translation_description="Small text under Import a folder of tabs in the main menu">Makes a playlist from your tab files</string>
     <string name="title_import_folder" translation_description="Title of the dialog about importing a folder of tab files">Import a folder</string>
-    <string name="message_import_folder_sign_in" translation_description="Shown when the user who isn't signed in wants to import a folder of tab files, above a Sign in button">Sign in first. Imported tabs are saved to your account as private tabs, so only you can see them.</string>
+    <string name="message_import_folder_sign_in" translation_description="In the popup shown when someone signed out wants to import a folder of tab files, above the ways to sign in">Sign in first. Imported tabs are saved to your account as private tabs, so only you can see them.</string>
     <string name="message_import_folder_scanning" translation_description="Shown while the app looks for tab files in the folder the user picked">Looking for tab files…</string>
     <string name="message_import_folder_unreadable" translation_description="Error shown when the folder the user picked to import couldn't be read">Couldn\'t read that folder. Try another one.</string>
     <plurals name="import_folder_found" translation_description="How many tab files the folder the user picked has, before importing them. %1$d is the number and %2$s the folder's name.">
@@ -907,6 +908,7 @@
     <string name="plus_action_subscribe_monthly" translation_description="Button to buy the monthly Tabs Lite Pro subscription, under the yearly one. %1$s is the localized monthly price, e.g. $1.00">Subscribe for %1$s / month</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>
     <string name="account_title" translation_description="Title of the screen to sign in or out, and to get Tabs Lite Pro">Account</string>
+    <string name="pro_prompt_sign_in_first" translation_description="In the popup shown when someone signed out taps something that needs Tabs Lite Pro, after a line saying so and above the ways to sign in">Sign in first. Accounts are free, and you can decide about Pro after that.</string>
     <string name="account_free_title" translation_description="Heading above the sign-in options, telling signed out users that an account costs nothing">Accounts are free</string>
     <string name="account_free_prompt" translation_description="Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need">You don\'t need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own.</string>
     <string name="account_sign_in_prompt" translation_description="Shown on an Apple TV above the code to sign in with. Accounts are free; Tabs Lite Pro is bought after signing in">Sign in with a free account to rate tabs, keep notes on them, and submit your own. You can subscribe to Tabs Lite Pro after signing in.</string>
@@ -1104,6 +1106,9 @@
     <string name="message_playlist_share_pro_needed" translation_description="Error shown when someone without Tabs Lite Pro tries to share a playlist">Sharing playlists needs Tabs Lite Pro.</string>
     <string name="message_instrument_pro_needed" translation_description="Shown when someone without Tabs Lite Pro picks an instrument for chord diagrams that needs it">This instrument needs Tabs Lite Pro.</string>
     <string name="message_tuning_pro_needed" translation_description="Shown when someone without Tabs Lite Pro picks a tuning, for chord diagrams or the tuner, that needs it">This tuning needs Tabs Lite Pro.</string>
+    <string name="message_button_opacity_pro_needed" translation_description="Shown when someone without Tabs Lite Pro tries to change the setting Autoscroll button visibility">Changing the autoscroll button\'s visibility needs Tabs Lite Pro.</string>
+    <string name="message_immersive_pro_needed" translation_description="Shown when someone without Tabs Lite Pro picks to always hide the status bar and navigation bar on the tab screen">Always hiding the system bars needs Tabs Lite Pro.</string>
+    <string name="message_reference_pitch_pro_needed" translation_description="Shown when someone without Tabs Lite Pro tries to change the tuner's reference pitch (the frequency of the note A4)">Changing the reference pitch needs Tabs Lite Pro.</string>
     <string name="message_custom_tuning_pro_needed" translation_description="Shown when someone without Tabs Lite Pro tries to create their own tuning in the tuner">Custom tunings need Tabs Lite Pro.</string>
     <string name="message_playlist_share_sign_in_needed" translation_description="Error shown when someone who isn't signed in tries to share a playlist">Sign in to share playlists.</string>
     <string name="message_playlist_unshare_failed" translation_description="Error shown when stopping sharing a playlist failed or timed out">Couldn\'t stop sharing the playlist. Check your internet connection and try again.</string>

@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.account.SignInPromptViewModel
 import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.ui.cast.CastPickerViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
@@ -95,6 +96,7 @@ class IosViewModels(
         account = app.account,
         settings = app.settings,
         reviews = app.reviews,
+        accountActions = app.accountActions,
         playHistory = app.playHistory,
         audioInput = app.newAudioInput(),
         ioDispatcher = Dispatchers.IO,
@@ -143,7 +145,7 @@ class IosViewModels(
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
     /** The advanced settings screen's ViewModel */
-    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.playHistory)
+    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.playHistory, app.accountActions)
 
     /** The ViewModel of the list of moderators' answers */
     fun reviewResponses(): ReviewResponsesViewModel = ReviewResponsesViewModel(app.reviews)
@@ -153,6 +155,9 @@ class IosViewModels(
 
     /** The account screen's ViewModel */
     fun account(): AccountViewModel = AccountViewModel(app.account, app.sponsorships, app.feedback)
+
+    /** The ViewModel of the popup that asks to sign in for what was just tapped */
+    fun signInPrompt(): SignInPromptViewModel = SignInPromptViewModel(app.account, app.accountActions, app.sponsorships)
 
     /** Joining the private tab [id] with the invite [secret] from its link */
     fun joinTab(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Tab, id, secret, app.tabs, app.playlists, app.account)
