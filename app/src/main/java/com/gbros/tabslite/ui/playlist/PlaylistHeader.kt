@@ -1,5 +1,12 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,7 +58,7 @@ private const val SAVE_EDIT_DELAY_MS = 1_000L
 
 /**
  * A playlist's editable title and description, with Back, a share button (hidden if [onSharePlaylist] is null)
- * and a menu to delete the playlist or send feedback
+ * and a menu to delete the playlist or send feedback. [songControls], for the songs below, are under it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,78 +75,103 @@ fun PlaylistHeader(
     onSharePlaylist: (() -> Unit)? = null,
     isShared: Boolean = false,
     isSharedWithPeople: Boolean = false,
+    /** Whether to show the title and its buttons; without them, this still starts below the status bar */
+    showTitle: Boolean = true,
+    /** Whether to show the description */
+    showDescription: Boolean = true,
+    /** Whether [songControls] are beside the description rather than below it, for a window with little height */
+    controlsBesideDescription: Boolean = false,
+    songControls: @Composable () -> Unit = {},
 ) {
     val titleField = rememberEditedText(title, onTitleChange)
     val descriptionField = rememberEditedText(description, onDescriptionChange)
     val focusManager = LocalFocusManager.current
 
     Column {
-        TopAppBar(
-            title = {
-                TextField(
-                    value = titleField.text,
-                    onValueChange = titleField::edit,
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.placeholder_playlist_title)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.background),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { titleField.focusChanged(it.isFocused) }
-                )
-            },
-            navigationIcon = { BackButton(onClick = onNavigateBack) },
-            actions = {
-                if (onSharePlaylist != null) {
-                    IconButton(onClick = onSharePlaylist) {
-                        if (isShared) {
-                            Icon(Icons.Default.Link, stringResource(R.string.playlist_share_dialog_title), tint = MaterialTheme.colorScheme.primary)
-                        } else if (isSharedWithPeople) {
-                            Icon(Icons.Default.Group, stringResource(R.string.playlist_shared_with_people_status), tint = MaterialTheme.colorScheme.primary)
-                        } else {
-                            Icon(Icons.Default.Share, stringResource(R.string.playlist_action_share))
+        if (showTitle) {
+            TopAppBar(
+                title = {
+                    TextField(
+                        value = titleField.text,
+                        onValueChange = titleField::edit,
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.placeholder_playlist_title)) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.background),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { titleField.focusChanged(it.isFocused) }
+                    )
+                },
+                navigationIcon = { BackButton(onClick = onNavigateBack) },
+                actions = {
+                    if (onSharePlaylist != null) {
+                        IconButton(onClick = onSharePlaylist) {
+                            if (isShared) {
+                                Icon(Icons.Default.Link, stringResource(R.string.playlist_share_dialog_title), tint = MaterialTheme.colorScheme.primary)
+                            } else if (isSharedWithPeople) {
+                                Icon(Icons.Default.Group, stringResource(R.string.playlist_shared_with_people_status), tint = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Icon(Icons.Default.Share, stringResource(R.string.playlist_action_share))
+                            }
                         }
                     }
-                }
-                var menuShowing by remember { mutableStateOf(false) }
-                IconButton(onClick = { menuShowing = true }) {
-                    Icon(Icons.Default.MoreVert, stringResource(R.string.playlist_menu_more))
-                }
-                DropdownMenu(expanded = menuShowing, onDismissRequest = { menuShowing = false }) {
-                    if (onExport != null) {
+                    var menuShowing by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menuShowing = true }) {
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.playlist_menu_more))
+                    }
+                    DropdownMenu(expanded = menuShowing, onDismissRequest = { menuShowing = false }) {
+                        if (onExport != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_export_playlist)) },
+                                leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_upload), contentDescription = null) },
+                                onClick = { menuShowing = false; onExport() },
+                            )
+                        }
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_export_playlist)) },
-                            leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_upload), contentDescription = null) },
-                            onClick = { menuShowing = false; onExport() },
+                            text = { Text(stringResource(R.string.generic_action_delete)) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                            onClick = { menuShowing = false; onDeletePlaylist() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_action_send_feedback)) },
+                            leadingIcon = { Icon(Icons.Default.Feedback, contentDescription = null) },
+                            onClick = { menuShowing = false; onSendFeedback() },
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.generic_action_delete)) },
-                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                        onClick = { menuShowing = false; onDeletePlaylist() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_action_send_feedback)) },
-                        leadingIcon = { Icon(Icons.Default.Feedback, contentDescription = null) },
-                        onClick = { menuShowing = false; onSendFeedback() },
-                    )
                 }
-            }
-        )
+            )
+        } else {
+            Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.safeDrawing))
+        }
 
-        TextField(
-            value = descriptionField.text.withPlainLineBreaks(),
-            onValueChange = descriptionField::edit,
-            // a longer description scrolls inside the field, so it leaves room for the songs
-            maxLines = 4,
-            placeholder = { Text(stringResource(R.string.placeholder_playlist_description)) },
-            colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.background),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { descriptionField.focusChanged(it.isFocused) }
-        )
+        if (controlsBesideDescription && showDescription) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) { DescriptionField(descriptionField) }
+                Box(modifier = Modifier.weight(1f)) { songControls() }
+            }
+        } else {
+            if (showDescription) DescriptionField(descriptionField)
+            songControls()
+        }
     }
+}
+
+/** The playlist's editable description */
+@Composable
+private fun DescriptionField(field: EditedText) {
+    TextField(
+        value = field.text.withPlainLineBreaks(),
+        onValueChange = field::edit,
+        // a longer description scrolls inside the field, so it leaves room for the songs
+        maxLines = 4,
+        placeholder = { Text(stringResource(R.string.placeholder_playlist_description)) },
+        colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.background),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { field.focusChanged(it.isFocused) }
+    )
 }
 
 /**
