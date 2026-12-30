@@ -54,7 +54,7 @@ fun NavController.navigateToReviewResponses() {
 fun NavGraphBuilder.reviewResponsesScreen(onNavigateToTab: (tabId: String) -> Unit, onNavigateBack: () -> Unit) {
     opaqueScreen<ReviewResponsesRoute> {
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { ReviewResponsesViewModel(app.reviews) }
+        val viewModel = viewModel { app.viewModels.reviewResponses() }
         val state by viewModel.state.collectAsStateWithLifecycle()
         ReviewResponsesScreen(state = state, onNavigateToTab = onNavigateToTab, onNavigateBack = onNavigateBack)
     }

@@ -169,7 +169,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter, recentlyPlayedName = recentlyPlayedName)
+            app.viewModels.home(recentlyPlayedName, storage)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LifecycleResumeEffect(viewModel) {

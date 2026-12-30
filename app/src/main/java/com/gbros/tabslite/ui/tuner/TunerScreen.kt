@@ -157,7 +157,7 @@ fun NavGraphBuilder.tunerScreen(
     opaqueScreen<TunerRoute> {
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput(), app.feedback) }
+        val viewModel = viewModel { app.viewModels.tuner() }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         var permission by remember { mutableStateOf(context.microphonePermission()) }

@@ -89,7 +89,7 @@ fun NavGraphBuilder.playlistScreen(
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.tags, app.playHistory, app.account, app.feedback, app.reviews, app.playlistExporter) }
+        val viewModel = viewModel { app.viewModels.playlist(playlistId) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LifecycleResumeEffect(viewModel) {
             viewModel.onShown()

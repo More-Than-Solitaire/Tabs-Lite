@@ -214,9 +214,11 @@ private fun SearchDestination(
 ) {
     val app = LocalContext.current.appContainer
     val viewModel = viewModel {
-        SearchViewModel(
-            definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, app.feedback, artistName, savedSearchId,
-        )
+        when {
+            artistId != null -> app.viewModels.artistSongs(artistId, artistName)
+            savedSearchId != null -> app.viewModels.savedSearch(savedSearchId)
+            else -> app.viewModels.search(definition)
+        }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)

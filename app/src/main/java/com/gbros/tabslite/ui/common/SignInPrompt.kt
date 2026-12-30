@@ -54,7 +54,7 @@ val LocalSignInPromptViewModel = staticCompositionLocalOf<(() -> SignInPromptVie
 private fun signInPromptViewModel(key: String): SignInPromptViewModel {
     val context = LocalContext.current
     val make = LocalSignInPromptViewModel.current
-    return viewModel(key = key) { make?.invoke() ?: context.appContainer.run { SignInPromptViewModel(account, accountActions, sponsorships) } }
+    return viewModel(key = key) { make?.invoke() ?: context.appContainer.viewModels.signInPrompt() }
 }
 
 /** Says what was just tapped needs a free account ([text]) and signs in right there, then calls [onSignedIn] */

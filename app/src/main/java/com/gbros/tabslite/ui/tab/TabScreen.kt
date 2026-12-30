@@ -319,26 +319,13 @@ private fun TabDestination(
 
     val defaultFontSizeInSp = defaultTabFontSizeSp()
     val viewModel = viewModel {
-        TabViewModel(
+        app.viewModels.tab(
             tabId = tabId,
             entryId = entryId,
             defaultFontSize = defaultFontSizeInSp,
-            tabs = app.tabs,
-            playlists = app.playlists,
-            songTags = app.tags,
-            account = app.account,
-            settings = app.settings,
-            reviews = app.reviews,
-            accountActions = app.accountActions,
-            notes = app.notes,
-            playHistory = app.playHistory,
-            audioInput = if (hasMicrophone) app.newAudioInput() else null,
-            feedback = app.feedback,
-            documents = app.documents,
-            pdfWriter = app.tabPdfWriter,
+            canListen = hasMicrophone,
             openedWithInvite = invite != null,
             openedFrom = source,
-            cast = app.cast,
             savedState = savedStateHandleIfKept(),
             // Play's review sheet is for phones and tablets
             canAskForReview = app.storeReview.available && !isTv,

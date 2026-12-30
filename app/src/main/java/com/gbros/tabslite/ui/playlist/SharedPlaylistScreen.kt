@@ -113,7 +113,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         val app = LocalContext.current.appContainer
         // without accounts nobody can join, so an invite link opens like any other link
         val invite = SharingRules.inviteToJoin(route.invite, app.edition.accountsAvailable)
-        val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists, app.tags, app.playHistory, app.account) }
+        val viewModel = viewModel { app.viewModels.sharedPlaylist(shareId) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LifecycleResumeEffect(viewModel) {
             viewModel.onShown()

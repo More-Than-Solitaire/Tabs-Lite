@@ -18,9 +18,7 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.tab.phoneMayHaveTab
 import com.gbros.tabslite.ui.tab.toCastState
 import com.gbros.tabslite.ui.cast.CastBarUiState
-import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.ui.cast.CastCodeError
-import com.gbros.tabslite.ui.cast.CastPickerViewModel
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -582,7 +580,7 @@ class CastToTvTest {
     fun theBarShowsWhatsOnTheTvAwayFromTheRemote() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
-        val bar = CastBarViewModel(cast)
+        val bar = viewModels.castBar()
         assertFalse(bar.state.shown().visible)
         val tab = newTabScreen(tabId)
         castShowing(tabId)
@@ -605,7 +603,7 @@ class CastToTvTest {
     @Test
     fun theBarSaysItsConnectingAwayFromTheRemote() = app.scenario {
         signInWithPro("pro-user")
-        val bar = CastBarViewModel(cast)
+        val bar = viewModels.castBar()
         castTransport.holdNextConnect = true
         connectToTv()
         assertEquals(CastBarUiState(visible = true, tvName = "Living room TV", connecting = true), bar.state.shown())
@@ -631,7 +629,7 @@ class CastToTvTest {
         castShowing(tabId)
         close(tab)
 
-        val bar = CastBarViewModel(cast)
+        val bar = viewModels.castBar()
         assertEquals(entryId, bar.state.shown().entryId)
         // not for a tab that isn't the one this phone asked for
         tvSays(CastTvMessage.State(tabId = "picked-on-tv"))
@@ -661,7 +659,7 @@ class CastToTvTest {
         close(tab)
 
         // the bar opens the tab itself, since the entry is gone
-        val bar = CastBarViewModel(cast)
+        val bar = viewModels.castBar()
         assertEquals(tabId, bar.state.shown().tabId)
         assertNull(bar.state.shown().entryId)
     }
@@ -966,7 +964,7 @@ class CastToTvTest {
         tvBrowsers.codes += "ABC234"
         signInWithPro("pro-user")
         val tab = newTabScreen(tabId)
-        val picker = CastPickerViewModel(cast)
+        val picker = viewModels.castPicker()
         picker.opened()
         assertTrue(picker.state.shown().connectsWithCode)
 
@@ -991,7 +989,7 @@ class CastToTvTest {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
         val tab = newTabScreen(tabId)
-        val picker = CastPickerViewModel(cast)
+        val picker = viewModels.castPicker()
         picker.opened()
         picker.onCodeChanged("ZZZ999")
         picker.connectWithCode()
@@ -1016,7 +1014,7 @@ class CastToTvTest {
     fun thePickerListsCastTvsAndConnectsToThePickedOne() = app.scenario {
         castTransport.foundDevices.value = listOf(CastDevice("tv-1", "Living room TV", CastDeviceKind.GOOGLE_CAST))
         signInWithPro("pro-user")
-        val picker = CastPickerViewModel(cast)
+        val picker = viewModels.castPicker()
         picker.opened()
         val device = picker.state.shown().devices.single()
         picker.connect(device)
@@ -1109,7 +1107,7 @@ class CastToTvTest {
         castTransport.foundDevices.value = listOf(CLOSED_APPLE_TV)
         signInWithPro("pro-user")
         val tab = newTabScreen(tabId)
-        val picker = CastPickerViewModel(cast)
+        val picker = viewModels.castPicker()
         picker.opened()
         picker.connect(picker.state.shown().devices.single())
         settle()
@@ -1129,8 +1127,8 @@ class CastToTvTest {
     fun waitingForAClosedTvAppCanBeCancelledAndTheTvForgotten() = app.scenario {
         castTransport.foundDevices.value = listOf(CLOSED_APPLE_TV)
         signInWithPro("pro-user")
-        val bar = CastBarViewModel(cast)
-        val picker = CastPickerViewModel(cast)
+        val bar = viewModels.castBar()
+        val picker = viewModels.castPicker()
         picker.opened()
         picker.connect(CLOSED_APPLE_TV)
         settle()

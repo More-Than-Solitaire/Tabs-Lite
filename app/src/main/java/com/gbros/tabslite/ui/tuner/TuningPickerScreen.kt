@@ -99,7 +99,7 @@ fun NavGraphBuilder.tuningPickerScreen(
     opaqueScreen<TuningPickerRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<TuningPickerRoute>()
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { TuningPickerViewModel(app.settings, app.account, TunerInstrument.fromName(route.instrument)) }
+        val viewModel = viewModel { app.viewModels.tuningPicker(TunerInstrument.fromName(route.instrument)) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         TuningPickerScreen(

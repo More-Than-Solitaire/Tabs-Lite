@@ -81,7 +81,7 @@ fun NavGraphBuilder.sponsorScreen(onNavigateBack: () -> Unit) {
     opaqueScreen<SponsorRoute> {
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { SponsorViewModel(app.account, app.sponsorships) }
+        val viewModel = viewModel { app.viewModels.sponsor() }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val uriHandler = LocalUriHandler.current
         SponsorScreen(
