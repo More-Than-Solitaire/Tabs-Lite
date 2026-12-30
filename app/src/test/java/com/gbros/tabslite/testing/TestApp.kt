@@ -5,7 +5,6 @@ import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
-import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
 import com.gbros.tabslite.data.ReviewResponseRepository
@@ -618,14 +617,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** Carry on from [draft], as from the list of drafts or its song's version menu */
     fun openDraft(draft: DraftSummary, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val changesTab = draft.kind == DraftKind.Fix || draft.kind == DraftKind.OwnTab
+        val subject = draft.opensFor
         val viewModel = keep(
             CreateTabViewModel(
-                if (draft.kind == DraftKind.NewTab) draft.startedFrom else draft.songId,
-                draft.startedFrom.takeIf { draft.kind == DraftKind.NewVersion },
-                draft.startedFrom.takeIf { changesTab },
+                subject.songId, subject.startingTabId, subject.editTabId,
                 tabs, playlists, settings, account, feedback, reviews, editorClipboard,
-                editOwn = draft.kind == DraftKind.OwnTab, draftToOpen = draft.editor, savedState = savedState, ioDispatcher = dispatcher,
+                editOwn = subject.editOwn, draftToOpen = draft.editor, savedState = savedState, ioDispatcher = dispatcher,
             )
         )
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
