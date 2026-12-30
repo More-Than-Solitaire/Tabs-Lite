@@ -425,8 +425,8 @@ class TabScreenLayoutTest {
         chip("Add note").performClick()
         chip("Add note").assertDoesNotExist()
         noteBox().assertIsFocused().performTextInput("Capo 2")
-        compose.onNodeWithContentDescription("Delete").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Save").performClick()
+        compose.onNodeWithText("Delete").assertDoesNotExist()
+        compose.onNodeWithText("Save").performClick()
         assertEquals(listOf("Capo 2"), savedNotes)
         noteBox().assertDoesNotExist()
         compose.onNodeWithText("Capo 2").assertIsDisplayed()
@@ -440,7 +440,7 @@ class TabScreenLayoutTest {
         chip("Add note").performClick()
         compose.onNodeWithContentDescription("Play", useUnmergedTree = true).assertDoesNotExist()
         assertEquals("already paused", 0, autoscrollToggles)
-        compose.onNodeWithContentDescription("Cancel").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithContentDescription("Play", useUnmergedTree = true).assertExists()
 
         state = signedIn().copy(autoscroll = AutoscrollUiState(paused = false, sliderPosition = 0f))
@@ -456,33 +456,35 @@ class TabScreenLayoutTest {
         open()
         compose.onNodeWithText("Capo 2").performClick()
         noteBox().performTextInput(" with Sam")
-        compose.onNodeWithContentDescription("Cancel").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         assertEquals(emptyList<String>(), savedNotes)
 
         compose.onNodeWithText("Capo 2").performClick()
         noteBox().performTextInput(" with Sam")
-        compose.onNodeWithContentDescription("Save").performClick()
+        compose.onNodeWithText("Save").performClick()
 
         compose.onNodeWithText("Capo 2 with Sam").performClick()
-        compose.onNodeWithContentDescription("Delete").performClick()
+        compose.onNodeWithText("Delete").performClick()
         assertEquals(listOf("Capo 2 with Sam", ""), savedNotes)
         chip("Add note").assertIsDisplayed()
     }
 
     @Test
-    fun theNoteBoxsButtonsAreBesideTheTextAndBigEnoughToTap() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theNoteBoxsButtonsLeaveLittleRoomAboveTheMusicAndAreBigEnoughToTap() {
         state = signedIn("Capo 2")
         open()
         compose.onNodeWithText("Capo 2").performClick()
         val box = noteBox().getUnclippedBoundsInRoot()
         for (action in listOf("Delete", "Cancel", "Save")) {
-            val button = compose.onNode(hasContentDescription(action) and hasClickAction()).getUnclippedBoundsInRoot()
-            assertTrue("$action: $button in $box", button.top >= box.top && button.bottom <= box.bottom && button.right <= box.right)
-            val touch = compose.onNode(hasContentDescription(action) and hasClickAction()).fetchSemanticsNode().touchBoundsInRoot
+            val button = compose.onNode(hasText(action) and hasClickAction())
+            val bounds = button.getUnclippedBoundsInRoot()
+            assertTrue("$action: $bounds under $box", bounds.top >= box.bottom && bounds.bottom - box.bottom <= 36.dp)
+            val touch = button.fetchSemanticsNode().touchBoundsInRoot
             assertTrue("$action: $touch", with(compose.density) { touch.width.toDp() >= 48.dp && touch.height.toDp() >= 48.dp })
         }
-        // two lines of text and the space around them, with no room for a row of buttons
-        assertTrue("$box", box.bottom - box.top < 120.dp)
+        val text = compose.onNodeWithText("Save", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$text, music from ${musicTop()}", musicTop() - text.bottom < 32.dp)
     }
 
     @Test
@@ -496,7 +498,7 @@ class TabScreenLayoutTest {
         restoration.emulateSavedInstanceStateRestore()
 
         noteBox().assertTextContains("Capo 2")
-        compose.onNodeWithContentDescription("Save").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsDisplayed()
     }
 
     @Test

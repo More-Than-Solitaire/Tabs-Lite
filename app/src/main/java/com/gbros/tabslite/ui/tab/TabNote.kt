@@ -22,13 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,6 +54,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.TabRepository
@@ -160,7 +162,8 @@ internal fun TabNoteArea(
                 onSave = onSave,
                 onCancel = onCancel,
                 onMoved = onEditorMoved,
-                modifier = padding,
+                // its buttons have room of their own below
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
     }
@@ -187,37 +190,40 @@ private fun NoteEditor(
     // a phone on its side only has room for a few lines above the keyboard
     val short = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW_HEIGHT
 
-    OutlinedTextField(
-        value = draft.copy(text = draft.text.withPlainLineBreaks()),
-        onValueChange = { onDraftChange(if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH))) },
-        label = { Text(stringResource(R.string.tab_note_title)) },
-        placeholder = { Text(stringResource(R.string.tab_note_hint)) },
-        // beside the text, since a row of their own would push the music further down
-        trailingIcon = {
-            Row {
-                if (hasNote) {
-                    IconButton(onClick = { onSave("") }) {
-                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.generic_action_delete))
-                    }
-                }
-                IconButton(onClick = onCancel) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.generic_action_cancel))
-                }
-                IconButton(onClick = { onSave(draft.text) }) {
-                    Icon(Icons.Default.Check, contentDescription = stringResource(R.string.generic_action_save), tint = MaterialTheme.colorScheme.primary)
-                }
+    Column(modifier = Modifier.onGloballyPositioned { onMoved(it) }.then(modifier).fillMaxWidth()) {
+        OutlinedTextField(
+            value = draft.copy(text = draft.text.withPlainLineBreaks()),
+            onValueChange = { onDraftChange(if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH))) },
+            label = { Text(stringResource(R.string.tab_note_title)) },
+            placeholder = { Text(stringResource(R.string.tab_note_hint)) },
+            minLines = 2,
+            maxLines = if (short) 2 else 8,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+        )
+        // laid out less tall than a button's 48dp, which would leave a gap above the music; Compose still widens where they take touches
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            Row(modifier = Modifier.align(Alignment.End)) {
+                if (hasNote) NoteEditorButton(stringResource(R.string.generic_action_delete)) { onSave("") }
+                NoteEditorButton(stringResource(R.string.generic_action_cancel), onCancel)
+                NoteEditorButton(stringResource(R.string.generic_action_save)) { onSave(draft.text) }
             }
-        },
-        minLines = 2,
-        maxLines = if (short) 2 else 8,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier
-            .onGloballyPositioned { onMoved(it) }
-            .then(modifier)
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
-    )
+        }
+    }
 }
+
+/** A button called [text] under the box a note is written in, no taller than it needs to be */
+@Composable
+private fun NoteEditorButton(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = NOTE_BUTTON_HEIGHT)) {
+        Text(text)
+    }
+}
+
+/** The height of the buttons under the box a note is written in, unless large text needs more */
+private val NOTE_BUTTON_HEIGHT = 32.dp
 
 /** Windows less tall than this get the small note box */
 private val SHORT_WINDOW_HEIGHT = 480.dp
