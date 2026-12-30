@@ -51,7 +51,18 @@ struct SongRow: View {
         if let type = tab.tabType { TabTypeLabel(type: type) }
         if showVersion { Text(L.s("tab_version_number", tab.version)).font(.caption).foregroundStyle(.secondary) }
         if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
-        if let status = tab.reviewStatus { status.font(.caption).foregroundStyle(.secondary) }
+        if let status = tab.reviewStatus { status.labelStyle(CompactLabelStyle()).font(.caption).foregroundStyle(.secondary) }
+    }
+}
+
+/// An icon right beside its title. A list's own style puts a wide gap between them that its width leaves out, so
+/// the title is broken where there's room for it, and starts the line between rows at the title.
+private struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 
