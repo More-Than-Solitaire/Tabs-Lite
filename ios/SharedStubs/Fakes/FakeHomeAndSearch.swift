@@ -72,7 +72,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         var state = HomeUiState()
         let settings = store.settings
         state.favorites = store.favorites()
-        if let favoritesFilter { state.favorites = filtered(state.favorites, by: favoritesFilter) }
+        if let favoritesFilter { state.favorites = store.filtered(state.favorites, by: favoritesFilter) }
         state.popular = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.topTabsPlaylistId), by: settings.popularSort), sortBy: settings.popularSort)
         let searches = store.savedSearchDetails
         state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort).filter { matchesPlaylistQuery([$0.title, $0.description]) }
@@ -120,45 +120,6 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func clearFavoritesFilter() { if favoritesFilter != nil { favoritesFilter = ("", []) } }
     public func onFavoritesTextButtonUsed(button: SearchTextButton) {}
 
-    /// A stand-in for Kotlin's `filterSongs`: finds the words in names and artists, needs every picked value, and only offers
-    /// tags, playlists and kinds
-    private func filtered(_ list: SongListUiState, by filter: (text: String, picked: Set<FilterValue>)) -> SongListUiState {
-        func values(_ song: PlaylistTab) -> Set<FilterValue> {
-            var values = Set(store.playlists.filter { playlist in store.playlistTabs(playlist.playlistId).contains { $0.tab.tabId == song.tab.tabId } }
-                .map { FilterValue.inPlaylist($0.playlistId) })
-            if let type = song.tab.tabType { values.insert(.ofKind(type)) }
-            for (tagId, tabIds) in store.taggedTabs where tabIds.contains(song.tab.tabId) { values.insert(.withTag(tagId)) }
-            return values
-        }
-        let words = filter.text.lowercased().split(separator: " ")
-        let shown = list.songs.filter { song in
-            let names = (song.tab.songName + " " + song.tab.artistName).lowercased()
-            return words.allSatisfy { names.contains($0) } && filter.picked.isSubset(of: values(song))
-        }
-        var state = SongFilterUiState()
-        state.text = filter.text
-        state.playlistTitles = Dictionary(uniqueKeysWithValues: store.playlists.map { ($0.playlistId, $0.title) })
-        state.tags = Dictionary(uniqueKeysWithValues: store.tags.map { ($0.tagId, $0) })
-        state.shownCount = shown.count
-        state.totalCount = list.songs.count
-        let candidates: [(FilterGroup, [FilterValue])] = [
-            (.tags, store.tags.map { .withTag($0.tagId) }), (.playlists, store.playlists.map { .inPlaylist($0.playlistId) }), (.kind, TabType.allCases.map { .ofKind($0) }),
-        ]
-        for (group, groupValues) in candidates {
-            let options = groupValues.map { value in
-                FilterOption(value: value, count: shown.filter { values($0).contains(value) }.count, picked: filter.picked.contains(value))
-            }.filter { $0.count > 0 || $0.picked }
-            if !options.isEmpty { state.options[group] = options }
-        }
-        if words.isEmpty, filter.picked.count == 1, case .inPlaylist(let playlistId)? = filter.picked.first {
-            let more = store.playlistTabs(playlistId).count - shown.count
-            if more > 0 { state.moreInPlaylist = .init(playlistId: playlistId, title: state.playlistTitles[playlistId] ?? "", count: more) }
-        }
-        var result = list
-        result.songs = shown
-        result.filter = state
-        return result
-    }
     public func sortPopular(sortBy: SortBy) { store.settings.popularSort = sortBy }
     public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }
     public func searchPlaylists(query: String) { playlistQuery = query }

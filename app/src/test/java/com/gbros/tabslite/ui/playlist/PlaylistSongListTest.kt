@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
@@ -141,5 +143,43 @@ class PlaylistSongListTest {
         assertEquals(emptyList<String>(), removed)  // asks first
         compose.onNodeWithText("Delete").performClick()
         assertEquals(listOf("Alpha"), removed)
+    }
+
+    @Test
+    fun songsThatCannotBeMovedCanStillBeRemoved() {
+        val removed = mutableListOf<String>()
+        compose.setContent {
+            AppTheme {
+                PlaylistSongList(songs = playlistOf("Alpha", "Bravo"), onNavigateToPlaylistEntry = {}, onReorder = { _, _, _ -> }, onRemove = { removed += it.tab.songName }, canReorder = false)
+            }
+        }
+        compose.onAllNodesWithContentDescription("Drag to reorder, or tap for options").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("More options")[1].performClick()
+        compose.onNodeWithText("Move up").assertDoesNotExist()
+        compose.onNodeWithText("Remove from playlist").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        assertEquals(listOf("Bravo"), removed)
+    }
+
+    @Test
+    fun aListAtTheTopStaysThereWhenItIsSortedOrGetsAHeader() {
+        val names = ('A'..'Z').map { "$it song" }.toTypedArray()
+        val songs = mutableStateOf(playlistOf(*names))
+        val header = mutableStateOf<String?>(null)
+        compose.setContent {
+            AppTheme {
+                PlaylistSongList(
+                    songs = songs.value, onNavigateToPlaylistEntry = {}, onReorder = { _, _, _ -> }, onRemove = {},
+                    header = header.value?.let { { Text(it) } },
+                )
+            }
+        }
+        songs.value = playlistOf(*names.reversedArray())
+        compose.waitForIdle()
+        compose.onNodeWithText("Z song").assertIsDisplayed()
+
+        header.value = "26 songs"
+        compose.waitForIdle()
+        compose.onNodeWithText("26 songs").assertIsDisplayed()
     }
 }

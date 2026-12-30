@@ -106,7 +106,7 @@ class IosViewModels(
     )
 
     /** The playlist screen's ViewModel for the playlist [playlistId] */
-    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.tags, app.account, app.feedback, app.reviews, app.playlistExporter)
+    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.tags, app.playHistory, app.account, app.feedback, app.reviews, app.playlistExporter)
 
     /** The ViewModel of the list to rename and delete tags in */
     fun manageTags(): ManageTagsViewModel = ManageTagsViewModel(app.tags)

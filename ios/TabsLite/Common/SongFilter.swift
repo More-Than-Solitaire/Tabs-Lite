@@ -1,7 +1,7 @@
 import SharedStubs
 import SwiftUI
 
-/// The field to find favorites or playlists in, over the list, with a button that closes the filter (`FindField` in `FavoritesFilter.kt`)
+/// The field to find songs or playlists in, over the list, with a button that closes the filter (`FindField` in `SongFilter.kt`)
 struct FindField: View {
     /// What the empty field says it finds
     let hint: String
@@ -37,12 +37,14 @@ struct FindField: View {
     }
 }
 
-/// The row to filter Favorites with, above the keyboard
-struct FavoritesFilterRow: View {
+/// The row to filter a list of songs with, above the keyboard
+struct SongFilterRow: View {
     let filter: SongFilterUiState
     /// The text of the `FindField`
     @Binding var text: String
-    let viewModel: any HomeViewModeling
+    let onToggle: (FilterValue) -> Void
+    /// A button typed search syntax, for the usage metrics
+    let onTextButtonUsed: (SearchTextButton) -> Void
     let focused: FocusState<Bool>.Binding
     @State private var managingTags = false
 
@@ -53,7 +55,7 @@ struct FavoritesFilterRow: View {
                 FilterMenu(title: group.label, isActive: options.contains(where: \.picked)) {
                     ForEach(options, id: \.value) { option in
                         let title = L.s("filter_value_with_count", option.value.label(in: filter), option.count)
-                        Toggle(isOn: Binding(get: { option.picked }, set: { _ in viewModel.toggleFavoritesFilter(value: option.value) })) {
+                        Toggle(isOn: Binding(get: { option.picked }, set: { _ in onToggle(option.value) })) {
                             if let color = option.value.tagColor(in: filter) { TagMenuLabel(title: title, color: color) } else { Text(title) }
                         }
                     }
@@ -66,7 +68,7 @@ struct FavoritesFilterRow: View {
     }
 
     private func type(_ button: SearchTextButton) {
-        viewModel.onFavoritesTextButtonUsed(button: button)
+        onTextButtonUsed(button)
         if FocusedTextField.type(button) { return }
         // the keyboard was closed: at the end of the text, where the cursor goes when the field gets the keyboard
         let end = text.utf16.count
@@ -75,9 +77,11 @@ struct FavoritesFilterRow: View {
     }
 }
 
-/// Above the filtered favorites: what they're filtered by, how many match, and Clear
-struct FavoritesFilterSummary: View {
+/// Above filtered songs: what they're filtered by, how many match, and Clear
+struct SongFilterSummary: View {
     let filter: SongFilterUiState
+    /// How many songs match
+    let countText: String
     let onToggle: (FilterValue) -> Void
     let onClear: () -> Void
 
@@ -92,7 +96,7 @@ struct FavoritesFilterSummary: View {
                         }
                         .accessibilityLabel(L.s("action_remove_filter", label))
                     }
-                    Text(L.s("ios_favorites_filter_count", String(filter.shownCount), String(filter.totalCount)))
+                    Text(countText)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -116,6 +120,18 @@ struct MoreInPlaylistRow: View {
                 .foregroundStyle(.secondary)
             Spacer()
             Button(L.s("action_open_playlist"), action: onOpen).buttonStyle(.borderless)
+        }
+    }
+}
+
+/// The toolbar's button that opens and closes the filter of a list, filled in while it's open
+struct FilterButton: View {
+    let isOpen: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            Label(L.s("action_filter"), systemImage: isOpen ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
     }
 }

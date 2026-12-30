@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.SongListUiState
 import android.text.format.DateUtils.DAY_IN_MILLIS
 import android.text.format.DateUtils.HOUR_IN_MILLIS
 import androidx.compose.ui.test.assertCountEquals
@@ -48,7 +49,7 @@ class PlaysRowTest {
     fun eachRowSaysWhenItWasPlayedOrAdded() {
         show(SongListUiState(
             listOf(favorite(1, "Wonderwall", 500), favorite(2, "Supersonic", 800), favorite(3, "Slide Away", null)),
-            SortBy.NotPlayedRecently, SortBy.entries, lastPlayed = mapOf("1" to now - 100 * DAY_IN_MILLIS),
+            SortBy.NotPlayedRecently, SortBy.forFavorites(keepsPlayHistory = true), lastPlayed = mapOf("1" to now - 100 * DAY_IN_MILLIS),
         ))
 
         compose.onNodeWithText("Last played 3 months ago").assertExists()
@@ -60,7 +61,7 @@ class PlaysRowTest {
     fun eachRowSaysHowOftenItWasPlayed() {
         show(SongListUiState(
             listOf(favorite(1, "Wonderwall", 500), favorite(2, "Supersonic", 800), favorite(3, "Slide Away", 3)),
-            SortBy.MostPlayed, SortBy.entries, timesPlayed = mapOf("1" to 12, "2" to 1, "3" to 0),
+            SortBy.MostPlayed, SortBy.forFavorites(keepsPlayHistory = true), timesPlayed = mapOf("1" to 12, "2" to 1, "3" to 0),
         ))
 
         compose.onNodeWithText("Sort by: Most Played").assertExists()

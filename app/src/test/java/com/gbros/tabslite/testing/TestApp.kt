@@ -506,7 +506,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, tags = container.tags, account = account, feedback = feedback, reviews = reviews, exporter = container.playlistExporter, ioDispatcher = dispatcher))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, tags = container.tags, playHistory = playHistory, account = account, feedback = feedback, reviews = reviews, exporter = container.playlistExporter, ioDispatcher = dispatcher, clock = clock))
         return TestPlaylistScreen(viewModel, documents).also(::open)
     }
 

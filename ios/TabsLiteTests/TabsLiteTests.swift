@@ -581,6 +581,31 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(home.state.playlistItems, all)
     }
 
+    func testSortingAndFilteringAPlaylistKeepsItsOwnOrder() throws {
+        let store = FakeStore()
+        let id = try XCTUnwrap(store.playlists.first { $0.title == "Campfire" }).playlistId
+        let playlist = FakePlaylistViewModel(store: store, playlistId: id)
+        let own = playlist.state.songs
+        XCTAssertEqual(playlist.state.list.sortBy, .playlistOrder)
+        XCTAssertTrue(playlist.state.canReorder)
+
+        playlist.sort(sortBy: .name)
+        XCTAssertEqual(playlist.state.songs, FakeStore.sortSongs(own, by: .name))
+        XCTAssertFalse(playlist.state.canReorder)
+        playlist.sort(sortBy: .playlistOrder)
+        XCTAssertEqual(playlist.state.songs, own)
+
+        playlist.openFilter()
+        XCTAssertTrue(playlist.state.canReorder)
+        XCTAssertFalse(playlist.state.list.filter?.options[.playlists]?.contains { $0.value == .inPlaylist(id) } ?? false)
+        playlist.setFilterText(text: "no such song")
+        XCTAssertEqual(playlist.state.songs, [])
+        XCTAssertTrue(playlist.state.canExport)
+        XCTAssertFalse(playlist.state.canReorder)
+        playlist.closeFilter()
+        XCTAssertEqual(playlist.state.songs, own)
+    }
+
     func testADeletedSavedSearchCanBeBroughtBack() {
         let store = FakeStore()
         let home = FakeHomeViewModel(store: store)
