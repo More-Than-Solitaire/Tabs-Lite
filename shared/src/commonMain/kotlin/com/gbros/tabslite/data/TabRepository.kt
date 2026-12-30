@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.map
 /** Everything fetched is stored in the database, and screens show it from there. */
 class TabRepository(
     /** Where tabs, drafts, search suggestions and chord shapes are stored */
-    private val dataAccess: DataAccess,
+    database: AppDatabase,
     /** Where tabs, search results, chord shapes and songs are fetched from and sent to */
     private val backend: TabsBackend,
     /** The time invites are made and checked by */
@@ -65,6 +65,11 @@ class TabRepository(
     /** Whether the user can open everyone's private and taken-down tabs now ([AccountRepository.awaitIsAdmin]) */
     private val isAdmin: suspend () -> Boolean = { false },
 ) {
+
+    /** The database's DAO */
+    private val dataAccess = database.dataAccess()
+    /** Stores the tabs fetched from [backend] */
+    private val downloader = TabDownloader(database, backend)
 
     /** Whether the tab with [tabId] is stored with its content */
     suspend fun isDownloaded(tabId: String): Boolean = dataAccess.existsWithContent(tabId)
@@ -86,7 +91,7 @@ class TabRepository(
         return try {
             // the author's own copy is worth showing without a long wait for a server that doesn't answer
             val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else fetchToOpen(tabId)
-            store(fetched)
+            downloader.store(fetched)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: NotFoundException) {
@@ -124,21 +129,7 @@ class TabRepository(
 
     /** Downloads the tabs with [tabIds] again, whatever is stored; ones the user can't read are left as they are */
     suspend fun refresh(tabIds: List<String>) {
-        for (chunk in tabIds.chunked(TabsBackend.MAX_TABS_PER_FETCH)) {
-            try {
-                backend.fetchTabs(chunk).forEach { store(it) }
-            } catch (ex: NotFoundException) {
-                AppLog.i(TAG, "None of the tabs to refresh are readable", ex)
-            }
-        }
-    }
-
-    /** Stores [fetched] and returns it as stored: with the content already here if the server's is blank, as this may be the last copy */
-    private suspend fun store(fetched: Tab): Tab {
-        val storedContent = if (fetched.content.isBlank()) dataAccess.getTabs(listOf(fetched.tabId)).firstOrNull()?.content else null
-        val tab = if (storedContent.isNullOrBlank()) fetched else fetched.copy(content = storedContent)
-        dataAccess.upsert(tab)
-        return tab
+        downloader.fetchAndStore(tabIds)
     }
 
     /**
@@ -201,7 +192,7 @@ class TabRepository(
 
     /** Including ones other users created, which search doesn't return */
     suspend fun refreshVersions(songId: String) {
-        dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
+        downloader.store(backend.fetchTabsBySongId(songId))
         songsWithVersions.update { it + songId }
     }
 
@@ -234,7 +225,7 @@ class TabRepository(
 
     /** Fetches and stores the tabs whose song is named exactly [songName] */
     suspend fun refreshExactMatches(songName: String, allowPending: Boolean) {
-        dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
+        downloader.store(backend.fetchTabsBySongName(songName, allowPending))
     }
 
     /**
@@ -715,7 +706,7 @@ class TabRepository(
 
     /** The tab from the server, stored, if the user can read it; null if they can't */
     private suspend fun fetchReadable(tabId: String): Tab? = try {
-        store(backend.fetchTab(tabId))
+        downloader.store(backend.fetchTab(tabId))
     } catch (ex: NotFoundException) {
         null
     }
@@ -733,7 +724,7 @@ class TabRepository(
 
     /** Who [tab] is shared with, as the server has it now: its readers other than its author */
     suspend fun peopleWithAccess(tab: Tab): List<SharingRules.Access> {
-        val fresh = backend.fetchTab(tab.tabId).also { dataAccess.upsert(it) }
+        val fresh = downloader.store(backend.fetchTab(tab.tabId))
         return SharingRules.peopleWithAccess(fresh.readers, backend.sharing.fetchTabAccess(tab.tabId), fresh.contributorUserId)
     }
 
