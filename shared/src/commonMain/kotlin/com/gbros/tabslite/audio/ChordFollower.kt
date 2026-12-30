@@ -111,6 +111,20 @@ class ChordFollower(
         }
     }
 
+    /**
+     * Like [templates], but of each chord's simpler forms (A for A6), as players often leave the added notes out or they fade first.
+     * Empty for a plain chord; more than one where chords with the same notes have different roots (A6 and F#m7).
+     */
+    private val simplerTemplates = Array(12) { offset ->
+        Array(distinct.size) { d ->
+            (0 until n).filter { chordOf[it] == d }.map { events[it] }.distinctBy { it.root }.mapNotNull { chord ->
+                val simpler = ChordTemplate.simplified(chord.pitchClasses, chord.root)
+                if (simpler == chord.pitchClasses) return@mapNotNull null
+                centred(ChordTemplate.of(simpler, chord.root, null, offset, calibration), DoubleArray(12))
+            }
+        }
+    }
+
     /** For each position, the section starts at least two chords before it (places to jump back to), in order */
     private val backTargets: Array<IntArray> = Array(n) { i -> sequence.sectionStarts.filter { it < i - 1 }.sorted().toIntArray() }
 
@@ -205,6 +219,8 @@ class ChordFollower(
     private var resetSinceChange = false
     /** Seconds of silence since [commit] last moved the position */
     private var silentSinceCommitSeconds = 0.0
+    /** Seconds of silence since sound was last used */
+    private var pausedSeconds = 0.0
     /** Whether an onset was heard in a frame not yet used (dropped as noise, say), so the next used frame counts as one */
     private var onsetPending = false
 
@@ -317,6 +333,7 @@ class ChordFollower(
         lastFrameUse = FrameUse.Silent
         if (frame.isSilent || frame.rms < calibration.minRms) {
             silentSinceCommitSeconds += dt
+            pausedSeconds += dt
             return state
         }
         // A strum's attack is broadband, so its frame is often dropped as noise below: look for onsets first
@@ -342,6 +359,14 @@ class ChordFollower(
             lastFrameUse = FrameUse.Used
             return withStruggling()
         }
+
+        // Players stop to work a chord out rather than pause following, and a chord's fading tail sounds like others, so what
+        // it suggested would move the position on with the first sounds after the pause (ANDROID-BD)
+        if (pausedSeconds >= PAUSE_SECONDS) {
+            seed(committed..committed, committed, keepKeys = true)
+            candidate = null
+        }
+        pausedSeconds = 0.0
 
         val onset = onsetPending
         onsetPending = false
@@ -428,7 +453,8 @@ class ChordFollower(
             var offsetBest = Double.NEGATIVE_INFINITY
             val offsetScores = scores[offset]
             for (d in distinct.indices) {
-                val score = dot(frameCentred, templates[offset][d])
+                var score = dot(frameCentred, templates[offset][d])
+                for (simpler in simplerTemplates[offset][d]) score = maxOf(score, dot(frameCentred, simpler) - SIMPLER_GAP)
                 offsetScores[d] = score
                 if (score > offsetBest) offsetBest = score
             }
@@ -785,9 +811,12 @@ class ChordFollower(
             return
         }
         val nearForward = likeliest - committed in 1..SKIP_WEIGHTS.size + 1
-        // going back is rare (a repeat), and a wrong move back loses the player's place (ANDROID-7A)
+        // a move on may have skipped chords the player hadn't played yet, so undoing one is easier (ANDROID-BE)
+        val nearBack = committed - likeliest in 1..SKIP_WEIGHTS.size
+        // going further back is rare (a repeat), and a wrong move back loses the player's place (ANDROID-7A)
         val threshold = when {
             nearForward -> COMMIT_PROBABILITY
+            nearBack -> JUMP_PROBABILITY
             likeliest < committed -> BACK_PROBABILITY
             else -> JUMP_PROBABILITY
         }
@@ -809,7 +838,11 @@ class ChordFollower(
             candidate = likeliest
             candidateSinceMs = timeMs
         }
-        val hold = if (nearForward) FORWARD_HOLD_MS else JUMP_HOLD_MS
+        val hold = when {
+            nearForward -> FORWARD_HOLD_MS
+            nearBack -> NEAR_BACK_HOLD_MS
+            else -> JUMP_HOLD_MS
+        }
         if (timeMs - candidateSinceMs >= hold) commit(likeliest, timeMs)
     }
 
@@ -919,16 +952,26 @@ class ChordFollower(
 
         /** How likely a position a few chords ahead must be to move to it */
         private const val COMMIT_PROBABILITY = 0.5
-        /** How likely any other position ahead must be to move to it */
+        /** How likely any other position ahead, or one a few chords behind, must be to move to it */
         private const val JUMP_PROBABILITY = 0.6
-        /** How likely a position behind must be to move back to it */
+        /** How likely a position further behind must be to move back to it */
         private const val BACK_PROBABILITY = 0.8
         /** How long a position a few chords ahead must stay the likeliest before moving to it */
         private const val FORWARD_HOLD_MS = 120L
+        /** How long a position a few chords behind must stay the likeliest before moving back to it */
+        private const val NEAR_BACK_HOLD_MS = 500L
         /** How long any other position must stay the likeliest before moving to it */
         private const val JUMP_HOLD_MS = 1000L
         /** While lost, how far below the best match (a correlation) a chord may be and still be moved to */
         private const val WELL_MATCHED_GAP = 0.1
+
+        /**
+         * How much worse (a correlation) a chord's simpler form counts than the chord as written, so a tab with both an A and
+         * an A6 still tells them apart
+         */
+        private const val SIMPLER_GAP = 0.02
+        /** Seconds of silence after which following carries on from the chord it was on, whatever else seemed likely before */
+        private const val PAUSE_SECONDS = 1.0
 
         /** The least audio, in seconds, heard before a key offset is chosen */
         private const val MIN_SEARCH_SECONDS = 2.5

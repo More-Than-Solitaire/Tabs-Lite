@@ -47,6 +47,10 @@ object ChordTemplate {
         }
     }
 
+    /** [pitchClasses] without the notes [isExtension] says are added to the triad (A for A6); the same set if there are none */
+    fun simplified(pitchClasses: Set<Int>, root: Int): Set<Int> =
+        pitchClasses.filterNot { it != root && isExtension(it, pitchClasses, root) }.toSet()
+
     /** From -1 to 1 (Pearson correlation, so a flat chroma from noise doesn't match anything) */
     fun match(chroma: DoubleArray, template: DoubleArray): Double {
         val meanA = chroma.average()

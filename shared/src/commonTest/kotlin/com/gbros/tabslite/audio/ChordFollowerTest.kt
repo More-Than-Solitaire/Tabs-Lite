@@ -131,6 +131,55 @@ class ChordFollowerTest {
     }
 
     @Test
+    fun carriesOnFromTheSameChordAfterAPause() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 2.0) }
+        // the F's last moments sound like the G further on, and so does the first touch of the strings after the player
+        // stops to work out the next chord; the silence between mustn't count as hearing a G throughout (ANDROID-BD)
+        follower.play("G", 0.1)
+        follower.hear(6.0) { silence }
+        follower.play("G", 0.1)
+        assertEquals(3, follower.state.eventIndex)
+        follower.hear(3.0) { silence }
+        assertEquals(4, follower.play("C", 2.0))
+        assertEquals(5, follower.play("G", 2.0))
+    }
+
+    @Test
+    fun aPauseRightAfterATapNearAChordStillFindsTheOneBesideIt() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        follower.play("C", 2.0)
+        follower.seek(3, SeekPrecision.Near)
+        follower.hear(3.0) { silence }
+        follower.play("Am", 2.0)
+        assertEquals(2, follower.state.eventIndex)
+    }
+
+    /** A line with an A6 between a D and the G and A after it, twice (the shape of the song in ANDROID-BE) */
+    private val songWithA6 = "[Verse]\n{ch:D} {ch:A} {ch:Bm} {ch:G}\n{ch:D} {ch:A6} {ch:G} {ch:A}\n{ch:D} {ch:A} {ch:Bm} {ch:G}\n{ch:D} {ch:A6} {ch:G} {ch:A}"
+
+    @Test
+    fun aSimplerFormOfAChordCountsAsTheChord() {
+        val follower = ChordFollower(sequence(songWithA6), knownKeyOffset = 0)
+        // an A where the tab has an A6: the A two chords on matches it better, but isn't next (ANDROID-BE)
+        val positions = listOf("D", "A", "Bm", "G", "D", "A", "G", "A", "D").map { follower.play(it, 2.0) }
+        assertEquals((1..8).toList(), positions.drop(1))
+        assertEquals(ChordFollowStatus.Following, follower.state.status)
+    }
+
+    @Test
+    fun goesBackToAChordItSkippedWhenThatIsPlayedNext() {
+        val follower = ChordFollower(sequence("[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F} {ch:C} {ch:Dm} {ch:F} {ch:C}"), knownKeyOffset = 0)
+        follower.play("C", 2.0)
+        // something like the Am makes it skip the G, which is what the player goes on to (ANDROID-BE)
+        follower.play("Am", 0.8)
+        assertEquals(2, follower.state.eventIndex)
+        follower.play("G", 0.9)
+        assertEquals(1, follower.state.eventIndex)
+        assertEquals(2, follower.play("Am", 2.0))
+    }
+
+    @Test
     fun findsTheCapo() {
         val follower = ChordFollower(sequence(song), capo = 2)
         val positions = songChords.map { follower.play(it, 2.0, offset = 2) }
