@@ -149,9 +149,10 @@ object PianoChord {
         // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
         fun atMa() = (at("ma") || at("MA")) && suffix.getOrNull(i + 2)?.isAsciiDigit() == true
 
-        val majorPrefixes = listOf("maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
+        val majorPrefixes = listOf("major", "Major", "maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
         when {
             atMa() || majorPrefixes.any { at(it) } -> { /* major extension, handled in the loop */ }
+            at("minor") -> { third = 3; i += 5 }
             at("min") -> { third = 3; i += 3 }
             at("mi") -> { third = 3; i += 2 }
             at("m") || at("-") -> { third = 3; i += 1 }

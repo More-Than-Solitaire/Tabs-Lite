@@ -15,7 +15,7 @@ export interface PianoVoicing {
 }
 
 /** How a chord says "major", as in the app's `PianoChord`; `ma` counts too, before a number */
-const MAJOR_MARKS = ['maj', 'Maj', 'MAJ', 'Ma', 'M', 'Δ', '^'];
+const MAJOR_MARKS = ['major', 'Major', 'maj', 'Maj', 'MAJ', 'Ma', 'M', 'Δ', '^'];
 /** The semitones above the root of a number after "add" or a slash */
 const ADDED: Record<number, number> = { 2: 2, 4: 5, 6: 9, 9: 14, 11: 17, 13: 9 };
 const MAX_NOTES_FOR_INVERSIONS = 4;
@@ -157,6 +157,9 @@ function parseIntervals(rawSuffix: string): number[] | null {
 
   if (atMa() || MAJOR_MARKS.some(at)) {
     // major extension, handled in the loop
+  } else if (at('minor')) {
+    third = 3;
+    i += 5;
   } else if (at('min')) {
     third = 3;
     i += 3;
