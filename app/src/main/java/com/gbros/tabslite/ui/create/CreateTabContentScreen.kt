@@ -47,7 +47,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.ui.common.currentWindowSize
-import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -230,7 +230,8 @@ fun CreateTabContentScreen(
     // the section of the staff whose instrument or tuning is being changed
     var tuningStaff by rememberSaveable { mutableStateOf<Int?>(null) }
     var showReview by rememberSaveable { mutableStateOf(openReview) }
-    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    // the editor is only in the editions with accounts, so this is never an email
+    val sendFeedback = rememberFeedback(defaultEmail = state.accountEmail, isPro = state.isPlus, onSend = actions::sendFeedback)
     KeepScreenOn()
     val context = LocalContext.current
     val importFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
@@ -319,7 +320,7 @@ fun CreateTabContentScreen(
                 onBack = leave,
                 onSendFeedback = {
                     keyboardController?.hide()
-                    showFeedbackSheet = true
+                    sendFeedback()
                 },
                 onTogglePreview = {
                     keyboardController?.hide()
@@ -407,19 +408,6 @@ fun CreateTabContentScreen(
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
             onMakeNewVersion = { actions.makeNewVersion() },
-        )
-    }
-
-    if (showFeedbackSheet) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title),
-            defaultEmail = state.accountEmail,
-            isPro = state.isPlus,
-            onSend = { message, email, screenshot ->
-                showFeedbackSheet = false
-                actions.sendFeedback(message, email, screenshot)
-            },
-            onDismiss = { showFeedbackSheet = false }
         )
     }
 

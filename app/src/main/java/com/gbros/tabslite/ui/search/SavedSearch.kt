@@ -38,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -54,14 +52,12 @@ import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
-import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.rememberFeedback
 import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.common.readableWidth
-import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.Screenshot
-import com.gbros.tabslite.utilities.tryOpenUri
 
 /** What the search results screen tells its [SearchViewModel] about saved searches and the play history */
 class SavedSearchActions(
@@ -135,9 +131,13 @@ internal fun SavedSearchHeader(state: SearchUiState, saved: SavedSearchUiState, 
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var explaining by rememberSaveable { mutableStateOf(false) }
-    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
+    val sendFeedback = rememberFeedback(
+        defaultEmail = state.accountEmail,
+        isPro = state.isPlus,
+        byEmail = state.sendsFeedbackByEmail,
+        emailAbout = "Screen: Saved search",
+        onSend = actions.onSendFeedback,
+    )
 
     Column(modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,13 +154,7 @@ internal fun SavedSearchHeader(state: SearchUiState, saved: SavedSearchUiState, 
                     MenuItem(R.string.action_rename, Icons.Default.Edit, onClose = { showMenu = false }) { renaming = true }
                     MenuItem(R.string.generic_action_delete, Icons.Default.Delete, onClose = { showMenu = false }) { deleting = true }
                     MenuItem(R.string.saved_searches_about, Icons.Default.Info, onClose = { showMenu = false }) { explaining = true }
-                    MenuItem(R.string.menu_action_send_feedback, Icons.Default.Feedback, onClose = { showMenu = false }) {
-                        if (state.sendsFeedbackByEmail) {
-                            uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback", about = "Screen: Saved search"))
-                        } else {
-                            showFeedbackSheet = true
-                        }
-                    }
+                    MenuItem(R.string.menu_action_send_feedback, Icons.Default.Feedback, onClose = { showMenu = false }, onClick = sendFeedback)
                 }
             }
         }
@@ -199,18 +193,6 @@ internal fun SavedSearchHeader(state: SearchUiState, saved: SavedSearchUiState, 
             explaining = false
             actions.onExplained()
         })
-    }
-    if (showFeedbackSheet) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title),
-            defaultEmail = state.accountEmail,
-            isPro = state.isPlus,
-            onSend = { message, email, screenshot ->
-                showFeedbackSheet = false
-                actions.onSendFeedback(message, email, screenshot)
-            },
-            onDismiss = { showFeedbackSheet = false },
-        )
     }
 }
 

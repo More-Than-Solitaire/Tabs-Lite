@@ -20,7 +20,6 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
-import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.utilities.openWebPage
 
 /** Which of the tab screen's sheets and dialogs are open, apart from the chord sheet, which the ViewModel opens */
@@ -31,7 +30,6 @@ internal class TabSheets(
     noteDraft: MutableState<TextFieldValue?>,
     tags: MutableState<Boolean>,
     editChoice: MutableState<Boolean>,
-    feedback: MutableState<Boolean>,
     tvSettings: MutableState<Boolean>,
     tvPlaylists: MutableState<Boolean>,
     textAndLayout: MutableState<Boolean>,
@@ -51,9 +49,6 @@ internal class TabSheets(
 
     /** Whether to suggest a fix, add a version or edit the user's own tab */
     var editChoice by editChoice
-
-    /** The form to report a problem with the tab */
-    var feedback by feedback
 
     /** The columns, fitting the text to the page, and the font */
     var textAndLayout by textAndLayout
@@ -93,12 +88,11 @@ internal fun rememberTabSheets(): TabSheets {
     val noteDraft = rememberSaveable(stateSaver = NOTE_DRAFT_SAVER) { mutableStateOf(null) }
     val tags = rememberSaveable { mutableStateOf(false) }
     val editChoice = rememberSaveable { mutableStateOf(false) }
-    val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvPlaylists = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
     val keyCalculator = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, noteDraft, tags, editChoice, feedback, tvSettings, tvPlaylists, textAndLayout, keyCalculator) }
+    return remember { TabSheets(simplify, viewMode, noteDraft, tags, editChoice, tvSettings, tvPlaylists, textAndLayout, keyCalculator) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -165,19 +159,6 @@ internal fun TabSheetsHost(
     if (sheets.editChoice && tab != null) EditChoice(sheets, state, tab, navigation)
 
     if (sheets.tags) TagsDialog(state.tagChecklist, onChange = actions.onTagsChanged, onDismiss = { sheets.tags = false })
-
-    if (sheets.feedback) {
-        FeedbackSheet(
-            title = stringResource(R.string.feedback_title_tab),
-            defaultEmail = state.accountEmail,
-            isPro = state.chords.isPlus,
-            onSend = { message, email, screenshot ->
-                sheets.feedback = false
-                actions.onSendFeedback(message, email, screenshot)
-            },
-            onDismiss = { sheets.feedback = false }
-        )
-    }
 }
 
 /** Asks how to edit [tab], then opens the editor, or the website in an edition that can't edit */
