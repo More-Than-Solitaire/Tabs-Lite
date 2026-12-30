@@ -51,8 +51,6 @@ data class UserMessage(
         TurnOffVolumeKeys,
         /** Opens the account screen, to get Pro; the screen does it, not the ViewModel */
         GetPro,
-        /** Opens the sign-in screen; the screen does it, not the ViewModel */
-        SignIn,
         /** Has page turner presses do nothing */
         TurnOffPageTurner,
     }

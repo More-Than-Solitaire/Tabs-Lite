@@ -1770,7 +1770,7 @@ class TabViewModel(
             UserMessage.Action.TurnOffVolumeKeys -> viewModelScope.launch { settings.setVolumeKeysSetSpeed(false) }
             UserMessage.Action.TurnOffPageTurner -> viewModelScope.launch { settings.setPageTurnerMode(PageTurnerMode.Off) }
             // the screen opens the account and sign-in screens itself, and nothing on this screen posts the other
-            UserMessage.Action.GetPro, UserMessage.Action.SignIn, UserMessage.Action.UndoDelete -> Unit
+            UserMessage.Action.GetPro, UserMessage.Action.UndoDelete -> Unit
         }
     }
 
@@ -1940,7 +1940,7 @@ class TabViewModel(
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
-    /** Saved for every tab; picking chord following while [followChordsNeedsSignIn] only says so */
+    /** Saved for every tab; picking chord following while [followChordsNeedsSignIn] asks to sign in first, and it turns on once they have */
     fun onAutoscrollModeChange(mode: AutoscrollMode) {
         if (askToSignInToFollow(mode)) return
         if (mode == AutoscrollMode.FollowChords) {
@@ -1951,10 +1951,10 @@ class TabViewModel(
         UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
-    /** Says that [mode] needs an account and offers to sign in, if it's chord following and that's what is missing; returns whether it did */
+    /** Asks the user to sign in for [mode] if it's chord following and an account is all that's missing; returns whether it did */
     private fun askToSignInToFollow(mode: AutoscrollMode): Boolean {
         if (mode != AutoscrollMode.FollowChords || !followChordsNeedsSignIn.value) return false
-        screen.update { it.copy(userMessage = UserMessage(Message.SmartScrollNeedsAccount, action = UserMessage.Action.SignIn)) }
+        askToSignIn(AccountAction.UseSmartScroll)
         return true
     }
 

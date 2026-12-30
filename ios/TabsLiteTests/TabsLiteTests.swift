@@ -1015,15 +1015,23 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
-    func testSmartScrollSignedOutAsksToSignInAndStaysTimed() {
+    func testSmartScrollSignedOutAsksToSignInFirst() {
         let store = FakeStore()
         store.signedInEmail = nil
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
         XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
         tab.onAutoscrollModeChange(mode: .followChords)
-        XCTAssertEqual(tab.state.userMessage?.message, .messageSmartScrollNeedsAccount)
-        XCTAssertEqual(tab.state.userMessage?.action, .signIn)
+        XCTAssertEqual(tab.state.signInPrompt, "smart_scroll_sign_in_prompt")
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+        let prompt = FakeSignInPromptViewModel(store: store)
+        prompt.onDismiss()
+        tab.onSignInPromptClosed()
+        XCTAssertNil(tab.state.signInPrompt)
+        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
+
+        tab.onAutoscrollModeChange(mode: .followChords)
+        prompt.signInWithGoogle()
+        XCTAssertEqual(tab.state.autoscroll.mode, .followChords)
     }
 
     func testPageTurnerPressWithoutProSaysItNeedsPro() {

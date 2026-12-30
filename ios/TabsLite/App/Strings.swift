@@ -65,7 +65,6 @@ enum L {
         case .undoReloadReset, .undoDelete: s("generic_action_undo")
         case .turnOffVolumeKeys, .turnOffPageTurner: s("volume_keys_turn_off")
         case .getPro: s("plus_action_get")
-        case .signIn: s("action_sign_in")
         }
     }
 

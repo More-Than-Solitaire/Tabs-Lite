@@ -405,8 +405,6 @@ private fun TabDestination(
     val phoneLeads by rememberUpdatedState(state.wantsMicrophone && remote?.scrollsWith(state.tab?.tabId) == true)
     val castConnecting = remote?.connecting == true
     LaunchedEffect(castConnecting) { if (castConnecting) remoteExpanded = true }
-    // picking Smart Scroll in the remote can ask to sign in, in a message at the bottom of the tab, which the remote covers
-    LaunchedEffect(state.userMessage) { if (state.userMessage?.action == UserMessage.Action.SignIn) remoteExpanded = false }
     LaunchedEffect(remoteExpanded, remote != null) { if (remote != null) app.cast.remoteExpanded = remoteExpanded }
     val screenNavigation = remember(navigation, lifecycleOwner) {
         navigation.copy(
@@ -1026,13 +1024,7 @@ fun TabScreen(
             message = state.userMessage,
             onMessageShown = actions.onUserMessageShown,
             modifier = Modifier.padding(bottom = bottomClearance),
-            onAction = { action ->
-                when (action) {
-                    UserMessage.Action.GetPro -> navigation.toAccount()
-                    UserMessage.Action.SignIn -> navigation.toSignIn()
-                    else -> actions.onUserMessageAction(action)
-                }
-            },
+            onAction = { action -> if (action == UserMessage.Action.GetPro) navigation.toAccount() else actions.onUserMessageAction(action) },
         )
 
         FollowChordsScroll(

@@ -630,17 +630,6 @@ class TabScreenLayoutTest {
     }
 
     @Test
-    fun theSmartScrollMessageOffersToSignIn() {
-        state = loaded.copy(userMessage = UserMessage(Message.SmartScrollNeedsAccount, action = UserMessage.Action.SignIn))
-        open()
-        compose.onNodeWithText("Smart Scroll needs a free account").assertIsDisplayed()
-        compose.onNodeWithText("Sign in").performClick()
-        compose.waitForIdle()
-        assertEquals(1, openedSignIn)
-        assertEquals(emptyList<UserMessage.Action>(), messageActions)
-    }
-
-    @Test
     fun theHeartSaysWhetherTheTabIsAFavorite() {
         open()
         compose.onNode(hasContentDescription("Favorite") and isToggleable()).assertIsOff()

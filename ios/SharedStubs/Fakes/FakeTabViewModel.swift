@@ -379,7 +379,8 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onCastZoom(bigger: Bool) {}
     public func onAutoscrollModeChange(mode: AutoscrollMode) {
         if mode == .followChords && autoscroll.followChordsNeedsSignIn {
-            userMessage = UserMessage(.messageSmartScrollNeedsAccount, action: .signIn)
+            store.onSignedIn = { [store] in store.settings.autoscrollMode = mode }
+            signInPrompt = "smart_scroll_sign_in_prompt"
             return
         }
         store.settings.autoscrollMode = mode
@@ -419,7 +420,7 @@ public final class FakeTabViewModel: TabViewModeling {
             refreshContent()
         case .turnOffPageTurner: store.settings.pageTurnerMode = .off
         // the screen opens the account and sign-in screens itself, and nothing on this screen posts the others
-        case .getPro, .signIn, .undoDelete, .turnOffVolumeKeys: break
+        case .getPro, .undoDelete, .turnOffVolumeKeys: break
         }
     }
 
