@@ -312,6 +312,8 @@ targets:
     platform: iOS
     sources:
       - path: TabsLiteTests
+      # the Apple TV app's only has UI tests, so what its router opens is tested here
+      - path: TabsLiteTV/TVRouter.swift
       # the App Store products for StoreKitTest (SKTestSession)
       - path: StoreKit/TabsLitePro.storekit
         buildPhase: resources

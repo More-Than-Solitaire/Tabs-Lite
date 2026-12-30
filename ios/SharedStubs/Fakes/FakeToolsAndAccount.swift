@@ -164,7 +164,7 @@ open class FakeViewModelFactory: ViewModelFactory {
     public func home() -> any HomeViewModeling { FakeHomeViewModel(store: store, storage: services.storage, feedback: services.feedback) }
     public func search(definition: SearchDefinition) -> any SearchViewModeling { FakeSearchViewModel(store: store, definition: definition) }
     public func savedSearch(id: Int) -> any SearchViewModeling { FakeSearchViewModel(store: store, savedSearchId: id) }
-    public func artistSongs(artistId: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, artistId: artistId) }
+    public func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, artistId: artistId, artistName: artistName) }
 
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
     public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }

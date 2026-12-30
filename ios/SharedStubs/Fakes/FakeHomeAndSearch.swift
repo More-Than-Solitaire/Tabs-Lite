@@ -235,6 +235,8 @@ public final class FakeHomeViewModel: HomeViewModeling {
 public final class FakeSearchViewModel: SearchViewModeling {
     private let store: FakeStore
     private let artistId: String?
+    /// What the search field shows for the artist whose songs are listed, or nil for a search
+    private let artistQuery: String?
     /// What's searched for; its kinds are the settings' (or for a local search, all) while they're nil
     private var definition: SearchDefinition
     /// The ID of the saved search this is, or nil if it isn't saved
@@ -244,13 +246,15 @@ public final class FakeSearchViewModel: SearchViewModeling {
     private let searchBar: FakeTabSearchBarViewModel
     public var tabSearchBarViewModel: any TabSearchBarViewModeling { searchBar }
 
-    public init(store: FakeStore = .shared, definition: SearchDefinition = SearchDefinition(), artistId: String? = nil, savedSearchId: Int? = nil) {
+    public init(store: FakeStore = .shared, definition: SearchDefinition = SearchDefinition(), artistId: String? = nil, artistName: String = "", savedSearchId: Int? = nil) {
         let shown = store.savedSearches.first { $0.id == savedSearchId }?.definition ?? definition
         self.store = store
         self.artistId = artistId
+        let artistQuery = artistId == nil || artistName.isEmpty ? nil : "artist:\"\(artistName)\""
+        self.artistQuery = artistQuery
         self.definition = shown
         self.savedId = savedSearchId
-        self.searchBar = FakeTabSearchBarViewModel(store: store, definition: shown)
+        self.searchBar = FakeTabSearchBarViewModel(store: store, definition: artistQuery.map { SearchDefinition(query: $0) } ?? shown)
         // a stand-in for a failed search, to show the error state
         if shown.query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
     }
@@ -321,6 +325,10 @@ public final class FakeSearchViewModel: SearchViewModeling {
         self.definition = changed
         searchBar.show(changed)
     }
+
+    public func isThisArtist(definition: SearchDefinition) -> Bool { !definition.isLocal && definition.query == artistQuery }
+
+    public func searchArtistAgain() { definition.kinds = nil }
 
     public func save(name: String) {
         savedId = store.saveSearch(name: name, definition: definition)

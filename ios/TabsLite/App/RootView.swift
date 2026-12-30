@@ -262,8 +262,8 @@ struct RouteDestination: View {
             }
         case .savedSearch(let id):
             WithViewModel(make: { factory.savedSearch(id: id) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
-        case .artistSongs(let artistId):
-            WithViewModel(make: { factory.artistSongs(artistId: artistId) }) { SearchResultsScreen(viewModel: $0, purpose: .artist) }
+        case .artistSongs(let artistId, let artistName):
+            WithViewModel(make: { factory.artistSongs(artistId: artistId, artistName: artistName) }) { SearchResultsScreen(viewModel: $0, purpose: .artist) }
 
         case .songVersion(let songId, let type):
             WithViewModel(make: { factory.songVersions(songId: songId, type: type) }) { SongVersionScreen(viewModel: $0) }

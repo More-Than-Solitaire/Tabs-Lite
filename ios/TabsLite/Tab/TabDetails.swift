@@ -18,7 +18,7 @@ struct TabDetails: View {
                 state: state,
                 tab: tab,
                 viewModel: viewModel,
-                onArtist: { router.push(.artistSongs(artistId: tab.artistId)) },
+                onArtist: { router.push(.artistSongs(artistId: tab.artistId, artistName: tab.artistName)) },
                 onVersion: { router.swapToTab(tabId: $0.tabId) },
                 onDraft: { router.openDraft($0) },
                 onEditNote: { sheets.note = true },

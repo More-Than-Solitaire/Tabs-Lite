@@ -91,7 +91,7 @@ struct TVArtistScreen: View {
             .padding(.vertical, 40)
         }
         .toolbar(.hidden, for: .tabBar)
-        .onAppear { if viewModel == nil { viewModel = TVScreens.artistSongs(artistId) } }
+        .onAppear { if viewModel == nil { viewModel = TVScreens.artistSongs(artistId, name: name) } }
     }
 }
 

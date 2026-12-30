@@ -506,6 +506,17 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("versions")
     }
 
+    func testAnArtistsSongsStartWithASearchForThem() {
+        launch("-route", "tabslite://tab/sample-scarborough")
+        let artist = app.buttons["Traditional"].firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: Self.wait))
+        artist.tap()
+        let field = app.searchFields.matching(NSPredicate(format: "value == %@", "artist:\"Traditional\"")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(text(containing: "Shenandoah").waitForExistence(timeout: Self.wait))
+        keepScreenshot("artist-songs")
+    }
+
     /// The next song replaces the one showing, in the same place in the navigation stack
     func testNextShowsThePlaylistsNextSong() {
         // Favorites: Amazing Grace, then Scarborough Fair, by what their descriptions say

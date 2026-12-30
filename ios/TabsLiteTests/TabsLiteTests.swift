@@ -460,6 +460,20 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(search.state.results[0].typeCounts, [.chords: 2, .ukulele: 1, .tabs: 1])
     }
 
+    /// Searching for the artist whose songs are listed lists them again, as their ID finds them better than their name
+    func testAnArtistsSongsStartWithASearchForThem() {
+        let factory = FakeViewModelFactory(store: FakeStore())
+        let songs = factory.artistSongs(artistId: "1", artistName: "John Newton")
+        XCTAssertEqual(songs.tabSearchBarViewModel.query, "artist:\"John Newton\"")
+        XCTAssertTrue(songs.isThisArtist(definition: SearchDefinition(query: songs.tabSearchBarViewModel.query)))
+        XCTAssertFalse(songs.isThisArtist(definition: SearchDefinition(query: "John Newton")))
+        XCTAssertFalse(songs.isThisArtist(definition: SearchDefinition(query: songs.tabSearchBarViewModel.query, tagIds: [1])))
+
+        let fromLink = factory.artistSongs(artistId: "1", artistName: "")
+        XCTAssertEqual(fromLink.tabSearchBarViewModel.query, "")
+        XCTAssertFalse(fromLink.isThisArtist(definition: SearchDefinition(query: "")))
+    }
+
     func testTicksGoBackToWhatTheyWere() {
         var ticks = ChecklistTicks()
         ticks.toggle(1, withAll: [1], withSome: [2])
@@ -766,6 +780,7 @@ final class RouterTests: XCTestCase {
     func testAppLinks() {
         XCTAssertEqual(Router.route(for: URL(string: "tabslite://myplaylist/1")!), .playlist(playlistId: 1))
         XCTAssertEqual(Router.route(for: URL(string: "tabslite://account")!), .account)
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/artist/5")!), .artistSongs(artistId: "5", artistName: ""))
     }
 
     func testSwapToTabReplacesTheTab() {
