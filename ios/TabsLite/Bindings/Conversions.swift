@@ -482,6 +482,14 @@ extension SharedStubs.DraftSummary {
             editedAt: draft.editedAt.map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
         )
     }
+
+    /// The Kotlin draft this mirrors
+    var kotlin: Shared.DraftSummary {
+        Shared.DraftSummary(
+            editor: editor, songId: songId, songName: songName, artistName: artistName, firstLine: firstLine,
+            editedAt: editedAt.map { KotlinLong(longLong: Int64($0.timeIntervalSince1970 * 1000)) }
+        )
+    }
 }
 
 extension SharedStubs.DraftsUiState {

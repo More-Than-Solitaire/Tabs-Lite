@@ -4,7 +4,6 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.history.Recent
-import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
@@ -586,13 +585,13 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** Carry on from [draft], as from the list of drafts or its song's version menu */
     fun openDraft(draft: DraftSummary, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val changesTab = draft.kind == DraftKind.Fix || draft.kind == DraftKind.OwnTab
+        val subject = draft.opensFor
         val viewModel = keep(
             viewModels.createTab(
-                songId = if (draft.kind == DraftKind.NewTab) draft.startedFrom else draft.songId,
-                startingTabId = draft.startedFrom.takeIf { draft.kind == DraftKind.NewVersion },
-                editTabId = draft.startedFrom.takeIf { changesTab },
-                editOwn = draft.kind == DraftKind.OwnTab,
+                subject.songId,
+                subject.startingTabId,
+                subject.editTabId,
+                editOwn = subject.editOwn,
                 draft = draft.editor,
                 savedState = savedState,
             )

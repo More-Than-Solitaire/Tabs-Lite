@@ -1,22 +1,29 @@
 package com.gbros.tabslite.data.sync
 
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-/** Why inviting someone, or joining with an invite, didn't happen, so the screen can say so */
+/** Why sharing with a link, inviting someone, or joining with an invite can't be done, so the screen can say so */
 enum class SharingProblem {
     /** Nobody is signed in */
     SignInNeeded,
 
-    /** Creating invites needs Tabs Lite Pro */
+    /** Sharing playlists and creating invites need Tabs Lite Pro */
     ProNeeded,
 
-    /** It isn't private, it was taken down, or it isn't shared with the user any more */
+    /** A playlist that can't be shared, or a tab that isn't private, was taken down, or isn't shared with the user any more */
     NotShareable,
 
     /** A playlist shared with a link can't also be shared with people */
     SharedWithLink,
+
+    /** A playlist shared with people can't also be shared with a link */
+    SharedWithPeople,
+
+    /** Anyone with the playlist's link could see the private tabs in it */
+    PrivateTabs,
 
     /** The invite has expired */
     InviteExpired,
@@ -25,7 +32,7 @@ enum class SharingProblem {
     InviteNotWorking,
 }
 
-/** Inviting someone or joining with an invite didn't happen, for the reason [problem] */
+/** Sharing, inviting someone or joining can't be done, for the reason [problem]. The message is only for logs: the screen shows the text for [problem]. */
 class SharingException(val problem: SharingProblem, message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
@@ -52,6 +59,23 @@ internal suspend fun <T> withQueuedWriteTimeout(write: suspend () -> T): T = try
     withTimeout(SERVER_WRITE_TIMEOUT_MS) { write() }
 } catch (ex: TimeoutCancellationException) {
     throw WriteQueuedException("The server didn't confirm the write in time; it's sent once the device is back online", ex)
+}
+
+/**
+ * Joins [target] ("tab x", for logs) by running [join], a write Firestore queues offline, if [invite], read with [secret], works at [nowMs].
+ * @throws SharingException if the invite is missing or expired, or the server refuses it
+ * @throws WriteQueuedException if the server didn't answer in time; they've joined once it does
+ */
+internal suspend fun joinWithInvite(target: String, secret: String, invite: SharingRules.Invite?, nowMs: Long, join: suspend (SharingRules.Via.Invite) -> Unit) {
+    when (val check = SharingRules.checkInvite(invite, nowMs)) {
+        SharingRules.InviteCheck.Missing -> throw SharingException(SharingProblem.InviteNotWorking, "No such invite to $target")
+        SharingRules.InviteCheck.Expired -> throw SharingException(SharingProblem.InviteExpired, "The invite to $target expired")
+        is SharingRules.InviteCheck.Live -> try {
+            withQueuedWriteTimeout { join(SharingRules.Via.Invite(secret, check.by)) }
+        } catch (ex: AccessDeniedException) {
+            throw SharingException(SharingProblem.InviteNotWorking, "The server refused joining $target", ex)
+        }
+    }
 }
 
 /** How long a write waits for the server to answer before giving up, in milliseconds */

@@ -24,6 +24,14 @@ extension SharedStubs.SharingRules {
     }
 }
 
+extension SharedStubs.DraftSummary {
+    /// What to open the tab editor for to carry on from the draft, along with `editor` itself (`EditorSubject`)
+    var opensFor: (songId: String?, startingTabId: String?, editTabId: String?, editOwn: Bool) {
+        let subject = kotlin.opensFor
+        return (subject.songId, subject.startingTabId, subject.editTabId, subject.editOwn)
+    }
+}
+
 extension SharedStubs.ChordQuality {
     /// The Kotlin quality this mirrors
     private var kotlin: Shared.ChordQuality { sameCase(in: Shared.ChordQuality.self) }

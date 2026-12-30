@@ -16,7 +16,7 @@ import com.gbros.tabslite.data.cast.LanCastReceiverTransport
 import com.gbros.tabslite.data.cast.LineServerBridge
 import com.gbros.tabslite.data.create
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
-import com.gbros.tabslite.data.sync.RemoteTagStore
+import com.gbros.tabslite.data.sync.RemoteItemStore
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
@@ -46,7 +46,7 @@ fun createTvAppContainer(
     accountFunctions: AccountFunctions,
     purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
-    remoteTags: RemoteTagStore,
+    remoteTags: RemoteItemStore,
     feedback: FeedbackSender,
     errorReporter: ErrorReporter?,
     metrics: MetricsSink?,
@@ -66,7 +66,7 @@ private class TvAppContainer(
     accountFunctions: AccountFunctions,
     purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
-    remoteTags: RemoteTagStore,
+    remoteTags: RemoteItemStore,
     feedback: FeedbackSender,
 ) : AppContainer(
     edition = edition,

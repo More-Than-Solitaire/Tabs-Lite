@@ -1,7 +1,6 @@
 package com.gbros.tabslite.ui.create
 
 import com.gbros.tabslite.data.tab.DraftSummary
-import com.gbros.tabslite.data.tab.DraftKind
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -111,15 +110,8 @@ fun NavController.navigateToEditOwnTab(songId: String, tabId: String) {
 
 /** Carry on writing [draft] where the user left off */
 fun NavController.navigateToDraft(draft: DraftSummary) {
-    val startedFrom = draft.startedFrom
-    navigate(
-        when (draft.kind) {
-            DraftKind.NewTab -> CreateTabContentRoute(songId = startedFrom, draft = draft.editor)
-            DraftKind.NewVersion -> CreateTabContentRoute(draft.songId, tabId = startedFrom, draft = draft.editor)
-            DraftKind.Fix -> CreateTabContentRoute(draft.songId, editTabId = startedFrom, draft = draft.editor)
-            DraftKind.OwnTab -> CreateTabContentRoute(draft.songId, editTabId = startedFrom, editOwn = true, draft = draft.editor)
-        }
-    )
+    val subject = draft.opensFor
+    navigate(CreateTabContentRoute(subject.songId, subject.startingTabId, subject.editTabId, editOwn = subject.editOwn, draft = draft.editor))
 }
 
 /** Go on with a fix as [version], replacing the fix's editor in the back stack; the new one opens its draft */

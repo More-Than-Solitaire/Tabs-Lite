@@ -339,6 +339,10 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     }
 
     override suspend fun update(id: String, field: String, value: Any) = sendWhenOnline {
+        if (refuseWrites) {
+            refusedWrites++
+            deny()
+        }
         check(id in documents.value) { "No document $id to update" }
         write(id, mapOf(field to value), updateTime = false)
     }
