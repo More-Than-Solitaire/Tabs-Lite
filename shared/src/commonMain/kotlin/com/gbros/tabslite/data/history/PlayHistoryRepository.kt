@@ -55,7 +55,7 @@ class PlayHistoryRepository(
     fun forget(tab: Tab) {
         scope.launch {
             storing("data.forget_play") {
-                val versions = if (tab.songId.isBlank() || tab.songId == "0") emptyList() else dataAccess.getTabIdsOfSong(tab.songId)
+                val versions = if (Tab.isKnownSong(tab.songId)) dataAccess.getTabIdsOfSong(tab.songId) else emptyList()
                 dataAccess.removeFromPlayHistory((versions + tab.tabId).distinct())
             }
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import evenIfFullTab from '../../app/src/main/assets/EvenIfFullTab.json?raw';
+import evenIfFullTab from '../../shared/src/androidHostTest/resources/EvenIfFullTab.json?raw';
 import { chordLine, emptyDocument, rawLine, type TabDocument } from '../src/model/tabDocument';
 import { isTablatureLine, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
 import { parseTabContent, type ContentBlock } from '../src/model/tabContent';
@@ -103,7 +103,7 @@ describe('tabMarkup', () => {
   it('round-trips a full tab so it renders the same', () => {
     const content = findContent(JSON.parse(evenIfFullTab));
     expect(content).not.toBeNull();
-    // the asset uses the legacy [ch] syntax; convert it to the syntax the app stores and renders
+    // the sample uses the legacy [ch] syntax; convert it to the syntax the app stores and renders
     const converted = content!.replace(/\[ch\](.*?)\[\/ch\]/g, '{ch:$1}');
     expect(converted).toContain('{ch:');
     expectRoundTripRendersSame(converted);

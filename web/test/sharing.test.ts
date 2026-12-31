@@ -21,6 +21,7 @@ import {
   parseInvite,
   parseInviteLink,
   peopleWithAccess,
+  statusActions,
   suggestedName,
   tabsToJoin,
   tabsSharedThrough,
@@ -181,6 +182,16 @@ describe('private tabs', () => {
     expect(canEditDirectly(tab({ status: 'approved' }), 'owner')).toBe(false);
     expect(canEditDirectly(tab({}), 'reader')).toBe(false);
     expect(canEditDirectly(tab({}), null)).toBe(false);
+  });
+
+  it("offers the author what they can do about their tab's review, and publishing to admins", () => {
+    const offered = (status: PrivateTabInfo['status'], isAdmin = false, uid = 'owner') => statusActions(tab({ status }), uid, isAdmin);
+    expect(offered('private')).toEqual(['submit']);
+    expect(offered('private', true)).toEqual(['publish']);
+    expect(offered('pending')).toEqual(['takeBack']);
+    expect(offered('pending', true)).toEqual(['publish', 'takeBack']);
+    for (const status of ['rejected', 'approved'] as const) expect(offered(status, true)).toEqual([]);
+    expect(offered('private', true, 'reader')).toEqual([]);
   });
 
   it('is shared with others once it has another reader', () => {
