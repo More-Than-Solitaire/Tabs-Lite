@@ -121,78 +121,46 @@ fun NavController.navigateToArtistSongs(artistId: String, artistName: String) {
     navigate(ArtistSongsRoute(artistId, artistName))
 }
 
-/** Registers the search results' destination: search by title (the normal search) */
-fun NavGraphBuilder.searchScreen(
-    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (SearchDefinition) -> Unit,
-    onNavigateToTabByTabId: (tabId: String) -> Unit,
-    onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
-    onNavigateBack: () -> Unit,
-    onNavigateToCreateTab: (songQuery: String) -> Unit,
-    /** Shows a tab beside the results on a wide window */
-    tabPane: TabPane? = null,
-) {
+/** Where search results can go, built in `RootNavHost.kt` */
+class SearchNavigation(
+    /** Closes the results */
+    val onBack: () -> Unit = {},
+    /** The versions of a song, starting with a kind of tab if there's one */
+    val toSong: (songId: String, type: TabType?) -> Unit = { _, _ -> },
+    /** The results of another search */
+    val toSearch: (SearchDefinition) -> Unit = {},
+    /** A tab */
+    val toTab: (tabId: String) -> Unit = {},
+    /** A tab in a playlist, by its entry */
+    val toPlaylistEntry: (entryId: Int) -> Unit = {},
+    /** The editor for a new tab of the song searched for */
+    val toCreateTab: (songQuery: String) -> Unit = {},
+)
+
+/** Registers the search results' destination: search by title (the normal search). [tabPane] shows a tab beside the results on a wide window. */
+fun NavGraphBuilder.searchScreen(navigation: SearchNavigation, tabPane: TabPane? = null) {
     opaqueScreen<SearchRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SearchRoute>()
         SearchDestination(
             definition = SearchDefinition(route.query, tagIds = route.tagIds.toSet(), recent = Recent.entries.firstOrNull { it.name == route.recent }),
-            onNavigateToSongId = onNavigateToSongId,
-            onNavigateToSearch = onNavigateToSearch,
-            onNavigateBack = onNavigateBack,
-            onNavigateToTabByTabId = onNavigateToTabByTabId,
-            onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
-            onNavigateToCreateTab = onNavigateToCreateTab,
+            navigation = navigation,
             tabPane = tabPane,
         )
     }
 }
 
-/** Registers a saved search's destination, which looks like search results */
-fun NavGraphBuilder.savedSearchScreen(
-    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToTabByTabId: (tabId: String) -> Unit,
-    onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
-    onNavigateBack: () -> Unit,
-    onNavigateToCreateTab: (songQuery: String) -> Unit,
-    /** Shows a tab beside the results on a wide window */
-    tabPane: TabPane? = null,
-) {
+/** Registers a saved search's destination, which looks like search results; [tabPane] is as in [searchScreen] */
+fun NavGraphBuilder.savedSearchScreen(navigation: SearchNavigation, tabPane: TabPane? = null) {
     opaqueScreen<SavedSearchRoute> { navBackStackEntry ->
-        SearchDestination(
-            savedSearchId = navBackStackEntry.toRoute<SavedSearchRoute>().id,
-            onNavigateToSongId = onNavigateToSongId,
-            // it looks for something else itself, so that can be saved
-            onNavigateToSearch = null,
-            onNavigateBack = onNavigateBack,
-            onNavigateToTabByTabId = onNavigateToTabByTabId,
-            onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
-            onNavigateToCreateTab = onNavigateToCreateTab,
-            tabPane = tabPane,
-        )
+        SearchDestination(savedSearchId = navBackStackEntry.toRoute<SavedSearchRoute>().id, navigation = navigation, tabPane = tabPane)
     }
 }
 
-/** Registers the destination with every song by an artist */
-fun NavGraphBuilder.artistSongsScreen(
-    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (SearchDefinition) -> Unit,
-    onNavigateToTabByTabId: (tabId: String) -> Unit,
-    onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
-    onNavigateBack: () -> Unit,
-    /** Shows a tab beside the results on a wide window */
-    tabPane: TabPane? = null,
-) {
+/** Registers the destination with every song by an artist; [tabPane] is as in [searchScreen] */
+fun NavGraphBuilder.artistSongsScreen(navigation: SearchNavigation, tabPane: TabPane? = null) {
     opaqueScreen<ArtistSongsRoute> { navBackStackEntry ->
-        SearchDestination(
-            artistId = navBackStackEntry.toRoute<ArtistSongsRoute>().artistId,
-            artistName = navBackStackEntry.toRoute<ArtistSongsRoute>().artistName,
-            onNavigateToSongId = onNavigateToSongId,
-            onNavigateToSearch = onNavigateToSearch,
-            onNavigateBack = onNavigateBack,
-            onNavigateToTabByTabId = onNavigateToTabByTabId,
-            onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
-            tabPane = tabPane,
-        )
+        val route = navBackStackEntry.toRoute<ArtistSongsRoute>()
+        SearchDestination(artistId = route.artistId, artistName = route.artistName, navigation = navigation, tabPane = tabPane)
     }
 }
 
@@ -203,13 +171,7 @@ private fun SearchDestination(
     savedSearchId: Int? = null,
     artistId: String? = null,
     artistName: String = "",
-    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    /** Opens the results of another search, or null to show them here */
-    onNavigateToSearch: ((SearchDefinition) -> Unit)?,
-    onNavigateBack: () -> Unit,
-    onNavigateToTabByTabId: (tabId: String) -> Unit,
-    onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
-    onNavigateToCreateTab: ((String) -> Unit)? = null,
+    navigation: SearchNavigation,
     tabPane: TabPane?,
 ) {
     val app = LocalContext.current.appContainer
@@ -240,19 +202,20 @@ private fun SearchDestination(
             searchBar = searchBar,
             onMoreSearchResultsNeeded = viewModel::onMoreSearchResultsNeeded,
             onRetry = viewModel::onRetry,
-            onNavigateToSongVersions = onNavigateToSongId,
-            onNavigateBack = onNavigateBack,
-            // a search that was just saved is the saved one from then on too
+            onNavigateToSongVersions = navigation.toSong,
+            onNavigateBack = navigation.onBack,
+            // a saved search looks for something else itself, so that can be saved; one that was just saved is that from then on too
             onNavigateToSearch = { searched ->
                 when {
                     viewModel.isThisArtist(searched) -> viewModel.searchArtistAgain()
-                    onNavigateToSearch == null || state.saved != null -> viewModel.changeTo(searched)
-                    else -> onNavigateToSearch(searched)
+                    savedSearchId != null || state.saved != null -> viewModel.changeTo(searched)
+                    else -> navigation.toSearch(searched)
                 }
             },
-            onNavigateToTab = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
-            onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToPlaylistEntryByEntryId(id) } },
-            onNavigateToCreateTab = onNavigateToCreateTab,
+            onNavigateToTab = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { navigation.toTab(id) } },
+            onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { navigation.toPlaylistEntry(id) } },
+            // there's no query to write a tab for among an artist's songs
+            onNavigateToCreateTab = navigation.toCreateTab.takeIf { artistId == null },
             onTypeToggled = viewModel::onTypeToggled,
             onSearchAllTypes = viewModel::onSearchAllTypes,
             onTagRemoved = viewModel::onTagRemoved,
