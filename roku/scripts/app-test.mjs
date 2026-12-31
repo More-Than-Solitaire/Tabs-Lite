@@ -221,6 +221,8 @@ async function run(name, { deepLink = {}, online = () => true, firebase = fakeFi
     },
     /** The screen's pixels now */
     pixels: () => Buffer.from(frame.data),
+    /** The pixels of the hint at the bottom of a tab, which says what autoscroll does */
+    hint: () => app.pixels().subarray(Math.round((1000 * frame.height) / 1080) * frame.width * 4),
     /** Saves the screen as out/<file>.png once it has settled */
     async screenshot(file) {
       await sleep(300);
@@ -314,6 +316,41 @@ scenario('speed', () => run('autoscroll speed, a step at a time and held', {}, a
   assert.equal(saved(), less, 'letting go should stop it in the options too');
   await app.screenshot('speed-options');
   await app.press('back', 'back', 'back', 'back', 'back');
+}));
+
+scenario('autoscroll-end', () => run('autoscroll waits at the end of the tab', {}, async (app) => {
+  await app.popular();
+  await app.press('right', 'OK');
+  await app.open('1-1', 'OK');
+  await app.settled();
+  const off = app.hint();
+  await app.press('play');
+  await app.until('autoscroll', () => !app.hint().equals(off));
+  const on = app.hint();
+  await app.press(...Array(5).fill('fastforward'));
+  await app.settled();
+  const end = app.pixels();
+  await sleep(1000);
+  assert.deepEqual(app.pixels(), end, 'it should wait at the end');
+  assert.deepEqual(app.hint(), on, 'autoscroll should still be on at the end');
+  await app.screenshot('autoscroll-end');
+
+  // twice, as the first time it was moved to the end and the second time it scrolled there by itself
+  for (const time of ['first', 'second']) {
+    await app.pressNow('up');
+    await app.until(`the ${time} move up`, () => !app.pixels().equals(end));
+    await app.until(`autoscroll to reach the end again the ${time} time`, () => app.pixels().equals(end));
+  }
+
+  await app.press('play');
+  await app.until('autoscroll to stop', () => app.hint().equals(off));
+  await app.press('up');
+  await app.settled();
+  const stopped = app.pixels();
+  assert.notDeepEqual(stopped, end, 'up should still scroll');
+  await sleep(1000);
+  assert.deepEqual(app.pixels(), stopped, 'play should turn autoscroll off at the end too');
+  await app.press('back', 'back', 'back', 'back');
 }));
 
 scenario('playlists', () => run('playlists on this Roku', {}, async (app) => {
@@ -513,6 +550,10 @@ scenario('cast', () => run('show what a phone casts', {}, async (app) => {
   await app.until('the place asked for', () => Math.abs(phone.state().position - 3.5) < 0.05);
   phone.send('Autoscroll', { speed: 0.9, running: true });
   await app.until('autoscroll', () => phone.state().autoscroll && Math.abs(phone.state().autoscrollSpeed - 0.9) < 0.001 && phone.state().position > 4.5);
+  phone.send('SeekTo', { percent: 1 });
+  await app.until('the end', () => phone.state().progress > 0.999);
+  await sleep(500);
+  assert.equal(phone.state().autoscroll, true, 'autoscroll waits at the end');
   phone.send('Autoscroll', { running: false });
   await app.until('autoscroll to stop', () => !phone.state().autoscroll);
   phone.send('PinChords', { chords: [] });
