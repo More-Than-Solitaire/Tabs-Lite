@@ -243,7 +243,7 @@ struct RouteDestination: View {
         switch route {
         case .tab(let tabId, let invite):
             // a private tab opened from an invite link also gets the ViewModel to join it
-            WithViewModel(make: { (factory.tab(tabId: tabId, openedWithInvite: invite != nil), invite.map { factory.join(target: .tab, id: tabId, secret: $0) }) }) { viewModels in
+            WithViewModel(make: { (factory.tab(tabId: tabId, openedWithInvite: invite != nil, openedFromLink: router.linkRoute == route), invite.map { factory.join(target: .tab, id: tabId, secret: $0) }) }) { viewModels in
                 TabScreen(viewModel: viewModels.0, join: viewModels.1, makeSharing: { factory.tabSharing(tabId: $0) }, onDeleted: { router.close(route) })
             }
         case .playlistEntry(let entryId):

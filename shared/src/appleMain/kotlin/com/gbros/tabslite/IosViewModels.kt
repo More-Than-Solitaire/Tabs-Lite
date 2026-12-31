@@ -61,7 +61,8 @@ class IosViewModels(
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = factory.songVersions(songId, type)
 
     /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
-    fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = factory.tab(tabId, entryId = null, defaultFontSize, openedWithInvite = openedWithInvite)
+    fun tab(tabId: String, openedWithInvite: Boolean, openedFromLink: Boolean): TabViewModel =
+        factory.tab(tabId, entryId = null, defaultFontSize, openedWithInvite = openedWithInvite, openedFromLink = openedFromLink)
 
     /** The tab screen's ViewModel for the tab [tabId] a phone opened on this TV; transposing it here isn't saved, as the phone does that */
     fun castTab(tabId: String): TabViewModel = factory.tab(tabId, entryId = null, defaultFontSize, openedFrom = UsageMetrics.TabSource.REMOTE)

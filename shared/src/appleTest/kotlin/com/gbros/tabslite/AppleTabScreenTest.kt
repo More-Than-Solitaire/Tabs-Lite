@@ -59,7 +59,7 @@ class AppleTabScreenTest {
         val tabId = backend.addTab(songName = "Creep", content = "[tab]{ch:G}When you were {ch:C}here before[/tab]").tabId
         backend.addChord("G", listOf(3, 0, 0, 0, 2, 3))
         backend.addChord("C", listOf(0, 1, 0, 2, 3, -1))
-        val viewModel = IosViewModels(app).tab(tabId, openedWithInvite = false)
+        val viewModel = IosViewModels(app).tab(tabId, openedWithInvite = false, openedFromLink = false)
         val lifetime = ViewModelLifetime(viewModel)
         val shown = withTimeoutOrNull(15_000) { viewModel.state.first { it.chords.pinnedVariations.size == 2 } }
         val last = viewModel.state.value
@@ -81,7 +81,7 @@ class AppleTabScreenTest {
         repeat(2) { cast.onTransposeUpClick() }
         withTimeout(15_000) { cast.state.first { it.transpose == 2 } }
 
-        val own = IosViewModels(app).tab(tabId, openedWithInvite = false)
+        val own = IosViewModels(app).tab(tabId, openedWithInvite = false, openedFromLink = false)
         val ownLifetime = ViewModelLifetime(own)
         assertEquals(0, withTimeout(15_000) { own.state.first { it.tab != null } }.transpose)
         own.onTransposeUpClick()

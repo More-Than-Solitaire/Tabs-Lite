@@ -73,9 +73,9 @@ internal fun TabEnd(
     )
 }
 
-/** In place of the tab's content while it loads, or once that failed: what went wrong, and what can be done about it */
+/** In place of the tab's content while it loads, or once that failed: what went wrong, and what can be done about it ([onReport] is null if it can't be reported) */
 @Composable
-internal fun TabNotLoaded(loadingState: LoadingState, onReload: () -> Unit, onJoin: (() -> Unit)?) {
+internal fun TabNotLoaded(loadingState: LoadingState, onReload: () -> Unit, onJoin: (() -> Unit)?, onReport: (() -> Unit)?) {
     Box(
         modifier = Modifier.padding(all = 24.dp),
         contentAlignment = Alignment.Center
@@ -89,6 +89,14 @@ internal fun TabNotLoaded(loadingState: LoadingState, onReload: () -> Unit, onJo
                     }
                     // taken down, so it would only fail again
                     loadingState.message == Message.TabUnavailableForLegalReasons -> null
+                    onReport != null -> {
+                        {
+                            Column(horizontalAlignment = Alignment.End) {
+                                TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) }
+                                TextButton(onClick = onReport) { Text(stringResource(R.string.action_report_link)) }
+                            }
+                        }
+                    }
                     else -> {
                         { TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) } }
                     }

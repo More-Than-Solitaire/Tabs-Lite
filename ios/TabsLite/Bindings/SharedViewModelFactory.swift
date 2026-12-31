@@ -111,7 +111,9 @@ final class SharedViewModelFactory: ViewModelFactory {
     func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
         SongVersionAdapter(kotlin.songVersions(songId: songId, type: type?.sameCase(in: Shared.TabType.self)))
     }
-    func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { TabAdapter(kotlin.tab(tabId: tabId, openedWithInvite: openedWithInvite)) }
+    func tab(tabId: String, openedWithInvite: Bool, openedFromLink: Bool) -> any TabViewModeling {
+        TabAdapter(kotlin.tab(tabId: tabId, openedWithInvite: openedWithInvite, openedFromLink: openedFromLink))
+    }
     func playlistEntry(entryId: Int) -> any TabViewModeling { TabAdapter(kotlin.playlistEntry(entryId: Int32(entryId))) }
     func playlist(playlistId: Int) -> any PlaylistViewModeling { PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId))) }
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { SharedPlaylistAdapter(kotlin.sharedPlaylist(shareId: shareId)) }

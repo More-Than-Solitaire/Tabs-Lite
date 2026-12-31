@@ -124,6 +124,7 @@ class ViewModels(
         canListen: Boolean = true,
         openedWithInvite: Boolean = false,
         openedFrom: UsageMetrics.TabSource? = null,
+        openedFromLink: Boolean = entryId == null && (openedFrom ?: UsageMetrics.TabSource.LINK) == UsageMetrics.TabSource.LINK,
         savedState: SavedStateHandle = SavedStateHandle(),
         canAskForReview: Boolean = false,
     ): TabViewModel = TabViewModel(
@@ -146,6 +147,7 @@ class ViewModels(
         pdfWriter = app.tabPdfWriter,
         openedWithInvite = openedWithInvite,
         openedFrom = openedFrom,
+        openedFromLink = openedFromLink,
         cast = cast,
         savedState = savedState,
         canAskForReview = canAskForReview,
