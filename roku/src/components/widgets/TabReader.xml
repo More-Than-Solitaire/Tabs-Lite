@@ -10,10 +10,8 @@
         <field id="rows" type="array" onChange="ShowRows" />
         <!-- The index of each content block's first row, as from LayoutTab; set before rows -->
         <field id="blockRows" type="array" />
-        <!-- Autoscroll speed in pixels a second; 0 stops it -->
+        <!-- Autoscroll speed in pixels a second; 0 stops it. At the end of the tab it waits, and carries on if the reader is moved back up. -->
         <field id="autoscroll" type="float" onChange="OnAutoscroll" />
-        <!-- Set to true by the reader when autoscroll has reached the end -->
-        <field id="atEnd" type="boolean" alwaysNotify="true" />
         <function name="ScrollLines" />
         <function name="ScrollPages" />
         <function name="ScrollScreens" />

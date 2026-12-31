@@ -31,7 +31,6 @@ sub Init()
     m.top.focusable = true
     m.top.ObserveField("args", "LoadTab")
     m.top.ObserveField("shown", "OnShown")
-    m.reader.ObserveField("atEnd", "OnEnd")
     m.options.ObserveField("change", "OnChange")
     m.account.ObserveField("answer", "OnAccountAnswer")
     m.cast.ObserveField("command", "OnCastCommand")
@@ -241,11 +240,6 @@ sub SetPlaying(playing as boolean)
     end if
     ShowHint()
     TellPhone()
-end sub
-
-' Autoscroll reached the end of the tab
-sub OnEnd()
-    SetPlaying(false)
 end sub
 
 ' Changes the autoscroll speed by a step of -1 or 1
