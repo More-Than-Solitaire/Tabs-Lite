@@ -184,7 +184,7 @@ final class SampleViewModelFactoryTests: XCTestCase {
         let home = factory.home()
         try await waitUntil("listed the favorites") { !home.state.favorites.songs.isEmpty && home.state.playlists.count == store.playlists.count }
         XCTAssertFalse(home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" })
-        let tab = factory.tab(tabId: "sample-susanna", openedWithInvite: false)
+        let tab = factory.tab(tabId: "sample-susanna", openedWithInvite: false, openedFromLink: false)
         tab.onFavoriteButtonClick()
         try await waitUntil("showed the favorite") { home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" } }
 

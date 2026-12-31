@@ -646,6 +646,7 @@ extension SharedStubs.TabUiState {
         // some TVs say 1 down as 11
         castRemote?.transpose = Int(state.castTranspose)
         loadingState = SharedStubs.LoadingState(state.loadingState)
+        canReportLink = state.canReportLink
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)
         viewMode = state.viewMode.sameCase(in: SharedStubs.TabViewMode.self)

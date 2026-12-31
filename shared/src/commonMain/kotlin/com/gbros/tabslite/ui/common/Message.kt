@@ -57,6 +57,7 @@ enum class Message(val key: String) {
     TabImported("message_tab_imported"),
     TabCreationFailed("message_tab_creation_failed"),
     TabCreationFailedMissingArguments("message_tab_creation_failed_missing_arguments"),
+    TabLinkUnavailable("message_tab_link_unavailable"),
     TabLoadFromPlaylistUnexpectedError("message_tab_load_from_playlist_unexpected_error"),
     TabLoadNoInternet("message_tab_load_no_internet"),
     TabLoadUnexpectedError("message_tab_load_unexpected_error"),

@@ -81,6 +81,9 @@ struct TabScreen: View {
                             .buttonStyle(.tintProminent)
                     }
                     Button(L.s("generic_action_reload")) { viewModel.onReload() }
+                    if state.canReportLink {
+                        Button(L.s("action_report_link")) { sheets.feedback = true }
+                    }
                 }
             } else {
                 ProgressView()

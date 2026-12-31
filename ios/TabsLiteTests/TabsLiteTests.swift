@@ -542,6 +542,15 @@ final class RouterTests: XCTestCase {
         XCTAssertNil(Router.route(for: URL(string: "https://example.com/tab/1")!))
     }
 
+    /// Only a tab opened from a link says the link may be wrong; one from a list is reported as missing
+    func testOnlyLinksAreRememberedAsLinks() {
+        let router = Router()
+        router.open(URL(string: "https://tabslite.com/tab/abc")!)
+        XCTAssertEqual(router.linkRoute, .tab(tabId: "abc"))
+        router.push(.tab(tabId: "abc"))
+        XCTAssertNil(router.linkRoute)
+    }
+
     func testInviteLinksOpenTheJoinFlow() {
         let secret = SampleData.inviteSecret
         XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/tab/abc?invite=\(secret)")!), .tab(tabId: "abc", invite: secret))

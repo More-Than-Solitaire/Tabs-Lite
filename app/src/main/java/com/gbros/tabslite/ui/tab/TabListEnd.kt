@@ -73,27 +73,31 @@ internal fun TabEnd(
     )
 }
 
-/** In place of the tab's content while it loads, or once that failed: what went wrong, and what can be done about it */
+/** In place of the tab's content while it loads, or once that failed: what went wrong, and what can be done about it ([onReport] is null if it can't be reported) */
 @Composable
-internal fun TabNotLoaded(loadingState: LoadingState, onReload: () -> Unit, onJoin: (() -> Unit)?) {
+internal fun TabNotLoaded(loadingState: LoadingState, onReload: () -> Unit, onJoin: (() -> Unit)?, onReport: (() -> Unit)?) {
     Box(
         modifier = Modifier.padding(all = 24.dp),
         contentAlignment = Alignment.Center
     ) {
         if (loadingState is LoadingState.Error) {
-            ErrorCard(
-                text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails),
-                action = when {
-                    loadingState.message == Message.TabJoinToOpen && onJoin != null -> {
-                        { TextButton(onClick = onJoin) { Text(stringResource(R.string.action_join_shared)) } }
-                    }
-                    // taken down, so it would only fail again
-                    loadingState.message == Message.TabUnavailableForLegalReasons -> null
-                    else -> {
-                        { TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) } }
-                    }
-                },
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                ErrorCard(
+                    text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails),
+                    action = when {
+                        loadingState.message == Message.TabJoinToOpen && onJoin != null -> {
+                            { TextButton(onClick = onJoin) { Text(stringResource(R.string.action_join_shared)) } }
+                        }
+                        // taken down, so it would only fail again
+                        loadingState.message == Message.TabUnavailableForLegalReasons -> null
+                        else -> {
+                            { TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) } }
+                        }
+                    },
+                )
+                // under the card, as beside the message it would squeeze it into a narrow column
+                if (onReport != null) TextButton(onClick = onReport) { Text(stringResource(R.string.action_report_link)) }
+            }
         } else {
             CircularProgressIndicator()
         }

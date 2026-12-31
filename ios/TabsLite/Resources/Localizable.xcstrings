@@ -1368,6 +1368,18 @@
         }
       }
     },
+    "action_report_link": {
+      "comment": "Button under the message that a tab opened from a link can't be opened. It opens the feedback form, to tell the developer about it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report to the developer"
+          }
+        }
+      }
+    },
     "action_review_and_save": {
       "comment": "Button at the bottom of the editor, when the user edits their own private or pending tab, that opens a summary of the tab before saving it",
       "extractionState": "manual",
@@ -8691,6 +8703,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab is private. Join it to see it."
+          }
+        }
+      }
+    },
+    "message_tab_link_unavailable": {
+      "comment": "Error message when a tab opened from a link can't be found. The app can't tell which of these reasons it is. A button under it can report it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab can't be opened. It may be private or deleted, or the link may be wrong."
           }
         }
       }

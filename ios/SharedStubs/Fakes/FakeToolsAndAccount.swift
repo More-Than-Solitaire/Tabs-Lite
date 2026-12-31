@@ -154,7 +154,7 @@ open class FakeViewModelFactory: ViewModelFactory {
     open func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling { preconditionFailure("Search isn't faked in Swift") }
 
     open func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { preconditionFailure("The song's versions aren't faked in Swift") }
-    public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
+    public func tab(tabId: String, openedWithInvite: Bool, openedFromLink: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
     open func playlist(playlistId: Int) -> any PlaylistViewModeling { preconditionFailure("Playlists aren't faked in Swift") }
     open func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { preconditionFailure("Shared playlists aren't faked in Swift") }

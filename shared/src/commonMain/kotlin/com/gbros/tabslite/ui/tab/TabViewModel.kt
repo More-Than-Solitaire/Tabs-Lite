@@ -59,6 +59,7 @@ import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
@@ -557,6 +558,8 @@ data class TabUiState(
     val suggestFixOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.suggestFix(it.songId, it.tabId) }
     /** Whether reporting a problem is an email (without accounts) rather than the feedback form */
     val reportsProblemsByEmail: Boolean get() = !accountsAvailable
+    /** Whether to offer the feedback form because the tab's link couldn't be opened; never where feedback is an email */
+    val canReportLink: Boolean get() = !reportsProblemsByEmail && (loadingState as? LoadingState.Error)?.message == Message.TabLinkUnavailable
 }
 
 /** The tab screen's ViewModel, for a tab opened by its ID ([tabId]) or from a playlist entry ([entryId]) */
@@ -603,6 +606,8 @@ class TabViewModel(
      * it's in; otherwise null means a link.
      */
     private val openedFrom: UsageMetrics.TabSource? = null,
+    /** Whether the tab was opened from a link, which may be wrong or to a tab the user can't read, so not finding it isn't an error */
+    private val openedFromLink: Boolean = entryId == null && (openedFrom ?: UsageMetrics.TabSource.LINK) == UsageMetrics.TabSource.LINK,
     /** The link to a TV, if this build can cast */
     private val cast: CastRepository? = null,
     /**
@@ -1421,6 +1426,10 @@ class TabViewModel(
             AppLog.i(TAG, "$logName, opened from an invite, isn't readable yet")
             LoadResult(LoadingState.Error(Message.TabJoinToOpen), UsageMetrics.Outcome.UNAVAILABLE)
         }
+        openedFromLink -> {
+            AppLog.i(TAG, "$logName, opened from a link, not found; private, deleted or a wrong link")
+            LoadResult(LoadingState.Error(Message.TabLinkUnavailable), UsageMetrics.Outcome.UNAVAILABLE)
+        }
         else -> {
             ErrorReports.unexpected(TAG, "$logName not found", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
             val error = if (entryId != null) LoadingState.Error(Message.TabPlaylistEntryNotFound) else LoadingState.Error(Message.TabNotFound)
@@ -1573,9 +1582,15 @@ class TabViewModel(
         }
     }
 
+    /** What feedback says about a link that couldn't be opened, as nothing else reports it; empty otherwise */
+    private fun linkTags(): Array<Pair<String, Any?>> {
+        if ((screen.value.loadingState as? LoadingState.Error)?.message != Message.TabLinkUnavailable) return emptyArray()
+        return arrayOf("load_error" to "not_found", "opened_from" to UsageMetrics.TabSource.LINK.value, "link" to resolvedTabId?.let(TabLink::link))
+    }
+
     /** Sends the problem the user reported with this tab; while casting, it also says how casting stands */
     override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
-        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "tab_id" to (source.value?.tab?.tabId ?: tabId), *castRemote.feedbackTags()) { screen.update { state -> state.copy(userMessage = it) } }
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "tab_id" to (source.value?.tab?.tabId ?: tabId), *linkTags(), *castRemote.feedbackTags()) { screen.update { state -> state.copy(userMessage = it) } }
 
     /** Called once the UI has shown the user message, so it isn't shown again */
     override fun onUserMessageShown() {
