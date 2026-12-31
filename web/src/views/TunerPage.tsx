@@ -31,12 +31,11 @@ import {
   clampA4,
   customTunings,
   hasUsedMicrophone,
-  loadTunerSettings,
   rememberMicrophone,
-  saveTunerSettings,
+  updateTunerSettings,
+  useTunerSettings,
   withCustomTuning,
   withoutCustomTuning,
-  type TunerSettings,
 } from '../store/tuner';
 import { Modal } from './components/Modal';
 import { ProBadge } from './components/ProBadge';
@@ -54,11 +53,7 @@ type MicState = 'idle' | 'starting' | 'listening' | 'interrupted' | 'denied' | '
 
 export function TunerPage() {
   const { isPlus } = useAccount(true);
-  const [settings, setSettingsState] = useState<TunerSettings>(loadTunerSettings);
-  const setSettings = (next: TunerSettings) => {
-    saveTunerSettings(next);
-    setSettingsState(next);
-  };
+  const settings = useTunerSettings();
   const [{ useFlats, chordNotation: notation }] = usePreferences();
 
   const custom = customTunings(settings);
@@ -202,7 +197,7 @@ export function TunerPage() {
     setMic(next);
   }
 
-  const setMode = (m: TunerMode) => setSettings({ ...settings, mode: m });
+  const setMode = (m: TunerMode) => updateTunerSettings((s) => ({ ...s, mode: m }));
 
   function selectString(index: number) {
     window.clearTimeout(advanceTimer.current);
@@ -238,7 +233,7 @@ export function TunerPage() {
             value={tuning.id}
             onChange={(e) => {
               const tuningId = e.currentTarget.value;
-              setSettings({ ...settings, tuningId });
+              updateTunerSettings((s) => ({ ...s, tuningId }));
               const chosen = [...INSTRUMENT_IDS.flatMap(presetsFor), ...custom].find((t) => t.id === tuningId);
               if (chosen && !isAvailable(chosen, false)) void onProFeatureUsed();
             }}
@@ -358,12 +353,13 @@ export function TunerPage() {
               disabled={!isPlus}
               value={a4Hz}
               onChange={(e) => {
-                setSettings({ ...settings, a4Hz: clampA4(Number(e.currentTarget.value)) });
+                const a4Hz = clampA4(Number(e.currentTarget.value));
+                updateTunerSettings((s) => ({ ...s, a4Hz }));
                 void onProFeatureUsed();
               }}
             />
             Hz
-            <button type="button" disabled={!isPlus || a4Hz === DEFAULT_A4_HZ} onClick={() => setSettings({ ...settings, a4Hz: DEFAULT_A4_HZ })}>
+            <button type="button" disabled={!isPlus || a4Hz === DEFAULT_A4_HZ} onClick={() => updateTunerSettings((s) => ({ ...s, a4Hz: DEFAULT_A4_HZ }))}>
               Reset to 440 Hz
             </button>
           </span>
@@ -400,14 +396,14 @@ export function TunerPage() {
           onClose={() => setEditing(null)}
           onPlay={(midi) => playTone(frequency(midi, a4Hz))}
           onSave={(t) => {
-            setSettings(withCustomTuning(settings, t));
+            updateTunerSettings((s) => withCustomTuning(s, t));
             setEditing(null);
             void onProFeatureUsed();
           }}
           onDelete={
             editing.id
               ? () => {
-                  setSettings(withoutCustomTuning(settings, editing));
+                  updateTunerSettings((s) => withoutCustomTuning(s, editing));
                   setEditing(null);
                 }
               : undefined
