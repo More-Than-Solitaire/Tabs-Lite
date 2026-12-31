@@ -53,10 +53,26 @@ it('keeps a reviewed fix until the tab could be downloaded again', async () => {
   expect(stored()).toEqual({ t1: fix });
 });
 
+it('keeps a fix for this page when storage refuses it', async () => {
+  vi.stubGlobal('localStorage', {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('storage full');
+    },
+  });
+  fixes.rememberPendingFix('t1', fix);
+  onServer(null);
+  // known to have been waiting, so the tab is fetched again
+  expect(await fixes.refreshPendingFix('t1')).toEqual({ id: 't1' });
+});
+
 it("doesn't show one account's fix to another", async () => {
   fixes.rememberPendingFix('t1', fix);
   account.user = { uid: 'bob' };
   onServer(null);
   expect(await fixes.refreshPendingFix('t1')).toBeNull();
   expect(refreshTab).not.toHaveBeenCalled();
+
+  fixes.rememberPendingFix('t2', fix);
+  expect(stored()).toEqual({ t2: fix });
 });
