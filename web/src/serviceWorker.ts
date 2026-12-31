@@ -7,9 +7,12 @@ const UPDATE_CHECK_MS = 60 * 60 * 1000;
 /** How long reloading waits for the new release to be saved, in ms */
 const UPDATE_WAIT_MS = 10_000;
 
+/** Whether this browser runs the site's service worker, which only production builds have. */
+export const hasServiceWorker = (): boolean => import.meta.env.PROD && 'serviceWorker' in navigator;
+
 /** Registers the service worker that keeps the app itself available offline (production builds only). */
 export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  if (!hasServiceWorker()) return;
   if (runsAsApp()) keepInstalledAppReady();
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((e: unknown) => console.warn('Service worker registration failed', e));

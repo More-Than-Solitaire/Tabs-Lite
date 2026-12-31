@@ -26,6 +26,7 @@ import { AccountPage } from './views/AccountPage';
 import { NewResponseDot } from './views/components/ReviewResponses';
 import { DraftsPage } from './views/DraftsPage';
 import { ResponsesPage } from './views/ResponsesPage';
+import { startReviewNotifications } from './data/reviewNotifications';
 import { startReviewResponses } from './data/reviewResponses';
 import { ArtistPage } from './views/ArtistPage';
 import { BrowseArtistsPage, BrowseSongsPage } from './views/BrowsePages';
@@ -416,6 +417,7 @@ if (TV_CAST_PATH.test(location.pathname)) {
   startOfflineSync();
   startPrivateTabCleanup();
   startReviewResponses();
+  startReviewNotifications();
   registerServiceWorker();
   reloadWhenOutdated();
   startInstallPrompt();

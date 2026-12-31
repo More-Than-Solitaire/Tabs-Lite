@@ -4972,6 +4972,10 @@ input[role='switch']:not([switch]):checked::before {
   background: var(--on-primary);
 }
 
+input[role='switch']:disabled {
+  opacity: 0.5;
+}
+
 /* A row of buttons to filter songs with (FilterRow.tsx) */
 .filter-row,
 .filter-picked {

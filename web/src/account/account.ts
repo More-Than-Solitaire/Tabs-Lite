@@ -425,8 +425,16 @@ export async function setPassword(password: string): Promise<void> {
   }
 }
 
+let beforeSignOut: (() => Promise<void>) | null = null;
+
+/** Runs `work` before each sign-out, for what can only be done as the account. Signing out waits for it, and goes on if it fails. */
+export function onBeforeSignOut(work: () => Promise<void>): void {
+  beforeSignOut = work;
+}
+
 export async function signOut(): Promise<void> {
   const auth = await loadAuth();
+  await beforeSignOut?.().catch((e: unknown) => console.warn("Couldn't finish up before signing out", e));
   await auth.signOut();
 }
 
