@@ -1,6 +1,6 @@
 /**
  * The colors of the user's tags. A tag stores one color, any #RRGGBB, and what's drawn in light and dark mode is worked out from it.
- * The apps have the same logic in TagColor.kt and TagColor.swift, with the same tests, so keep them in step.
+ * The apps have the same logic in TagColor.kt, with the same tests, so keep them in step.
  */
 
 /** The colors there are to choose from, in the order they're shown */

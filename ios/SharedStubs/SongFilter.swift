@@ -71,28 +71,4 @@ public enum SearchTextButton: CaseIterable, Hashable, Sendable {
     /// Quotes, which the cursor goes between
     case phrase
     case leaveOut
-
-    /// What a tap leaves of `text`, with `selection` (in UTF-16 units; empty for a cursor) selected, and where the cursor goes
-    public func type(in text: String, selection: Range<Int>) -> (text: String, cursor: Int) {
-        let whole = text as NSString
-        let end = min(max(selection.upperBound, 0), whole.length)
-        var start = min(max(selection.lowerBound, 0), end)
-        let selected = whole.substring(with: NSRange(location: start, length: end - start))
-            .trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\"", with: "")
-        if selected.isEmpty { start = end }
-        var before = whole.substring(to: start)
-        if let last = before.last, !last.isWhitespace, last != ":", last != "-" { before += " " }
-        let after = String(whole.substring(from: end).drop(while: \.isWhitespace))
-        let prefix = switch self {
-        case .song: "title:"
-        case .artist: "artist:"
-        case .lyrics: "lyrics:"
-        case .leaveOut: "-"
-        case .phrase: ""
-        }
-        let quoted = self == .phrase || selected.contains(where: \.isWhitespace)
-        let typed = prefix + (quoted ? "\"\(selected)\"" : selected)
-        let cursor = (before + typed).utf16.count - (quoted && selected.isEmpty ? 1 : 0)
-        return (before + typed + (after.isEmpty ? "" : " " + after), cursor)
-    }
 }

@@ -67,7 +67,7 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertEqual(remote.useFlats, true)
         XCTAssertEqual(remote.hasChords, true)
         XCTAssertTrue(remote.isReady)
-        XCTAssertEqual(remote.problem, .messageCastTabNotShown)
+        XCTAssertEqual(remote.problem, SharedStubs.MessageKey(.castTabNotShown))
     }
 
     func testTheBarShowsWhatsOnTheTvAwayFromTheRemote() {
