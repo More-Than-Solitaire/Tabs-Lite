@@ -206,7 +206,8 @@ class BridgedTabsBackendTest {
         firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")
         assertFailsWith<TabsBackend.NoInternetException> { backend.fetchTabsBySongId("s1") }
         firestore.queryError = FirebaseBridgeError("INTERNAL", "broken")
-        assertFailsWith<TabsBackend.TabFetchException> { backend.fetchTabsBySongId("s1") }
+        val error = assertFailsWith<TabsBackend.TabFetchException> { backend.fetchTabsBySongId("s1") }
+        assertEquals("Error fetching tabs for songId s1 from Firestore.", error.message)
     }
 
     @Test
