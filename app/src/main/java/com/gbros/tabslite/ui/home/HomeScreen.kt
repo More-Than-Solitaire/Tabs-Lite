@@ -137,22 +137,8 @@ fun NavController.popUpToHome() {
     }
 }
 
-/** Registers the home screen's destination */
-fun NavGraphBuilder.homeScreen(
-    onNavigateToSearch: (SearchDefinition) -> Unit,
-    onNavigateToTab: (String, TabSource) -> Unit,
-    onNavigateToPlaylist: (Int) -> Unit,
-    onNavigateToSavedSearch: (Int) -> Unit,
-    onNavigateToPlaylistEntry: (Int, TabSource?) -> Unit,
-    onNavigateToCreateTab: (importUri: String?) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    onNavigateToTuner: () -> Unit,
-    onNavigateToAdvancedSettings: () -> Unit,
-    onNavigateToReviewResponses: () -> Unit,
-    onNavigateToDrafts: () -> Unit,
-    /** Shows a tab beside the lists on a wide window */
-    tabPane: TabPane? = null,
-) {
+/** Registers the home screen's destination; [tabPane] shows a tab beside the lists on a wide window */
+fun NavGraphBuilder.homeScreen(navigation: HomeNavigation, tabPane: TabPane? = null) {
     composable<HomeRoute> {
         val context = LocalContext.current
         val app = context.appContainer
@@ -185,26 +171,17 @@ fun NavGraphBuilder.homeScreen(
                 searchBar = searchBar,
                 actions = viewModel,
                 selectionActions = viewModel,
-                navigation = HomeNavigation(
-                    toSearch = onNavigateToSearch,
-                    toTab = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
-                    toPlaylistEntry = { id, source -> openTab(TabTarget.PlaylistEntry(id, source)) { onNavigateToPlaylistEntry(id, source) } },
-                    toPlaylist = onNavigateToPlaylist,
-                    toSavedSearch = onNavigateToSavedSearch,
-                    toCreateTab = onNavigateToCreateTab,
-                    toAccount = onNavigateToAccount,
-                    toTuner = onNavigateToTuner,
-                    toAdvancedSettings = onNavigateToAdvancedSettings,
-                    toReviewResponses = onNavigateToReviewResponses,
-                    toDrafts = onNavigateToDrafts,
+                navigation = navigation.copy(
+                    toTab = { id, source -> openTab(TabTarget.Tab(id, source)) { navigation.toTab(id, source) } },
+                    toPlaylistEntry = { id, source -> openTab(TabTarget.PlaylistEntry(id, source)) { navigation.toPlaylistEntry(id, source) } },
                 ),
             )
         }
     }
 }
 
-/** Where the home screen can go */
-class HomeNavigation(
+/** Where the home screen can go, built in `RootNavHost.kt` */
+data class HomeNavigation(
     /** The results of a search */
     val toSearch: (SearchDefinition) -> Unit = {},
     /** A tab, with where it was opened from */

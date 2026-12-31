@@ -136,5 +136,5 @@ it('shows an account only its own answers, and forgets them at sign-out', async 
   expect(bobs.getReviewResponses()).toEqual([]);
 
   await open(null);
-  expect(storage.size).toBe(0);
+  expect(JSON.parse(storage.get('tabslite:reviewResponses')!)).toMatchObject({ uid: '', responses: [] });
 });

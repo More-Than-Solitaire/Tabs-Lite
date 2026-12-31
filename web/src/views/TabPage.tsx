@@ -5,8 +5,8 @@ import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } 
 import { fetchTab, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { OfflineError } from '../model/errors';
-import { isAuthor, isPrivate, isSecret } from '../model/sharing';
-import { PENDING, PRIVATE, REJECTED } from '../model/tab';
+import { isAuthor, isPrivate, isSecret, type StatusAction } from '../model/sharing';
+import { PENDING, REJECTED } from '../model/tab';
 import { applyFix } from '../model/ownFix';
 import { useOwnFix } from '../data/ownFixes';
 import { useIsEscalated } from '../data/reviewResponses';
@@ -35,7 +35,7 @@ import { customizes, effectiveProfile, simplifyContent } from '../model/chordSim
 import { KeyCalculatorDialog } from './components/KeyCalculatorDialog';
 import { KeyPicker } from './components/KeyPicker';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
-import { DEFAULT_TV_FONT_SIZE_SP, TV_ZOOM_STEP } from '../model/tvView';
+import { DEFAULT_TV_FONT_SIZE_SP, SIMPLIFY_START_LEVEL, TV_ZOOM_STEP } from '../model/tvView';
 import { shortRating } from '../model/rating';
 import { tabOpenContext } from '../usage';
 import { FAVORITES_ID, getPlaylist, setEntryTranspose, updatePlaylist, type Playlist } from '../model/playlists';
@@ -222,9 +222,6 @@ export function TabPage({
   }
 }
 
-/** The level the TV starts simplifying at when it's turned on there, as in the app */
-const SIMPLIFY_START_LEVEL = 1;
-
 /** The link to the entry at `position` in the `order` a playlist is played in, or null past either of its ends. */
 function playlistEntryUrl(playlist: Playlist, playlistId: string, order: number[], position: number): string | null {
   const index = order[position];
@@ -291,18 +288,19 @@ function TabView({
   };
 
   // Customizing which chords simplifying keeps is a Pro feature, like page turner support.
-  const simplify = effectiveProfile(prefs.simplifyLevel, prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null);
+  const customization = prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null;
+  const simplify = useMemo(() => effectiveProfile(prefs.simplifyLevel, customization), [prefs.simplifyLevel, customization]);
   const parsed = useMemo(() => {
     // transposing first, so a simplified chord is spelled like the transposed one
     const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
     if (!simplify) return parseTabContent(transposed);
     const simplified = simplifyContent(transposed, simplify);
     return parseTabContent(simplified.content, simplified.originals);
-  }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
+  }, [tab.content, transpose, prefs.useFlats, simplify]);
   const hasChords = parsed.chords.length > 0;
   const keys = useMemo(
     () => keyChoices(tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify),
-    [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus],
+    [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify],
   );
   // the chords as written, since simplified ones say less about the key
   const calculator = useMemo(
@@ -332,7 +330,7 @@ function TabView({
     useFlats: prefs.useFlats,
     simplifyLevel: simplify ? prefs.simplifyLevel : null,
     startLevel: SIMPLIFY_START_LEVEL,
-    customization: prefs.simplifyCustom && isPlus ? JSON.stringify(prefs.chordCustomization) : undefined,
+    customization: customization ? JSON.stringify(customization) : undefined,
     instrument: isStringInstrument(choice.instrument) ? FIRESTORE_IDS[choice.instrument] : undefined,
     tuning: choice.tuning?.notes,
   });
@@ -610,7 +608,7 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
-      <TabActions tab={tab} actions={actions} onKeyCalculator={openKeyCalculator} />
+      <TabActions actions={actions} onKeyCalculator={openKeyCalculator} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
@@ -732,13 +730,18 @@ function castFeedbackTags(cast: CastState, problem: CastProblem | null): Record<
   return { cast_state: cast.status.kind, cast_tv_tab_id: cast.tv?.tabId ?? undefined, cast_problem: problem ?? undefined };
 }
 
+/** What the buttons for the author's changes to the tab's review say, with a tooltip where that isn't enough */
+const STATUS_BUTTONS: Record<StatusAction, { text: string; title?: string }> = {
+  publish: { text: 'Publish' },
+  submit: { text: 'Submit for review' },
+  takeBack: { text: 'Under review (cancel)', title: 'Make it private again' },
+};
+
 /** The buttons under the header, on tablets and computers. */
 function TabActions({
-  tab,
   actions,
   onKeyCalculator,
 }: {
-  tab: Tab;
   actions: TabActionsState;
   /** Opens the key calculator, or null for a tab without a key or chords */
   onKeyCalculator: (() => void) | null;
@@ -760,28 +763,15 @@ function TabActions({
         </button>
       )}
       {actions.editUrl && (
-        <>
-          <a class="button" href={actions.editUrl}>
-            Edit
-          </a>
-          {actions.publish && (
-            <button type="button" disabled={actions.statusBusy} onClick={actions.publish}>
-              Publish
-            </button>
-          )}
-          {tab.status === PRIVATE ? (
-            !actions.publish && (
-              <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus}>
-                Submit for review
-              </button>
-            )
-          ) : tab.status === REJECTED ? null : (
-            <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus} title="Make it private again">
-              Under review (cancel)
-            </button>
-          )}
-        </>
+        <a class="button" href={actions.editUrl}>
+          Edit
+        </a>
       )}
+      {actions.statusActions.map(({ action, run }) => (
+        <button key={action} type="button" disabled={actions.statusBusy} onClick={run} title={STATUS_BUTTONS[action].title}>
+          {STATUS_BUTTONS[action].text}
+        </button>
+      ))}
       {actions.contribute && (
         <button type="button" aria-haspopup="dialog" onClick={actions.contribute}>
           Edit tab

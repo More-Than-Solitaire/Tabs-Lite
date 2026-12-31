@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
 import { autoscrollSliderFor, DEFAULT_AUTOSCROLL_SPEED } from '../model/autoscroll';
 import { CHORD_NOTATIONS, type ChordNotation } from '../model/chord';
 import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
 import { isObject } from '../model/parse';
+import { stored } from './stored';
 
 /** Settings remembered per tab, like the app does (#209). */
 export interface TabSettings {
@@ -98,10 +98,6 @@ export function saveTabSettings(tabId: string, settings: TabSettings): void {
   write(`tab:${tabId}`, settings);
 }
 
-export function loadPreferences(): Preferences {
-  return parsePreferences(read('preferences'));
-}
-
 /** A stored whole number from 1 up, or null for anything else */
 function count(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null;
@@ -174,32 +170,20 @@ function oneOf<T>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find((a) => a === value) ?? fallback;
 }
 
-export function savePreferences(preferences: Preferences): void {
-  write('preferences', preferences);
-  applyTheme(preferences);
-  preferenceListeners.forEach((l) => l(preferences));
-}
+const preferences = stored('tabslite:preferences', parsePreferences, () => DEFAULT_PREFERENCES);
 
-const preferenceListeners = new Set<(p: Preferences) => void>();
+export const {
+  /** The preferences now */
+  get: loadPreferences,
+  /** Calls a listener whenever the preferences change, here or in another tab. Returns an unsubscribe function. */
+  subscribe: subscribePreferences,
+} = preferences;
 
-/** Calls `listener` whenever preferences are saved. Returns an unsubscribe function. */
-export function subscribePreferences(listener: (p: Preferences) => void): () => void {
-  preferenceListeners.add(listener);
-  return () => preferenceListeners.delete(listener);
-}
-
-export function updatePreferences(change: Partial<Preferences>): Preferences {
-  const next = { ...loadPreferences(), ...change };
-  savePreferences(next);
-  return next;
-}
+/** Changes the preferences in `change`, keeping the others, and returns them all. */
+export const updatePreferences = (change: Partial<Preferences>): Preferences => preferences.update((current) => ({ ...current, ...change }));
 
 /** The preferences, kept up to date, and `updatePreferences` to change them. */
-export function usePreferences(): [Preferences, (change: Partial<Preferences>) => void] {
-  const [preferences, setPreferences] = useState(loadPreferences);
-  useEffect(() => subscribePreferences(setPreferences), []);
-  return [preferences, updatePreferences];
-}
+export const usePreferences = (): [Preferences, (change: Partial<Preferences>) => void] => [preferences.use(), updatePreferences];
 
 /** The page background (`--bg` in style.css) in each theme, which the browser's status bar matches */
 export const THEME_COLORS = { light: '#fffbff', dark: '#1e1b16' } as const;
@@ -217,6 +201,9 @@ export function applyTheme(preferences: Preferences = loadPreferences()): void {
     meta.content = THEME_COLORS[preferences.theme === 'system' ? system : preferences.theme];
   }
 }
+
+// before any page's listener, so the theme has changed by the time pages are drawn again
+preferences.subscribe(applyTheme);
 
 const PREFIX = 'tabslite:';
 

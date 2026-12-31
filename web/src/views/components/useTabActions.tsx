@@ -4,7 +4,7 @@ import { publishOwnTab, setOwnTabStatus } from '../../data/create';
 import type { Tab } from '../../data/tabs';
 import { fixLimitOf } from '../../model/fixLimit';
 import { isFavorite, toggleFavorite } from '../../model/playlists';
-import { canEditDirectly, isPrivate } from '../../model/sharing';
+import { canEditDirectly, isPrivate, statusActions } from '../../model/sharing';
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../../model/tab';
 import { reportError } from '../../sentry';
 import { updateLibrary, useLibrary } from '../../store/library';
@@ -89,8 +89,9 @@ export function useTabActions({
     await change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
   };
 
-  /** Submit the author's private tab for review, or take a pending one back. */
-  const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
+  /** Submit the author's private tab for review, or make a pending or declined one private. */
+  const changeStatus = async () => {
+    const status = tab.status === PRIVATE ? PENDING : PRIVATE;
     // a declined tab isn't public any more, so there's nothing to warn about
     const question =
       tab.status === REJECTED
@@ -146,6 +147,8 @@ export function useTabActions({
     </>
   );
 
+  const editUrl = tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null;
+
   return {
     favorite,
     toggleFavorite: () => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab)),
@@ -153,11 +156,11 @@ export function useTabActions({
     choosePlaylists: () => localOnly.guard(() => setChoosingPlaylists(true)),
     share: () => void share(),
     /** Where the author edits the tab, or null for anyone else */
-    editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
+    editUrl,
     /** Submits the author's private tab for review, or makes a pending or declined one private */
-    changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
-    /** Publishes the tab without review, or null for anyone but an admin with a tab of their own to publish */
-    publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? () => void publish() : null,
+    changeStatus: () => void changeStatus(),
+    /** What the author can do about the tab's review, for the page to draw a button for each; none for anyone else */
+    statusActions: (editUrl ? statusActions(tab, uid, publishes) : []).map((action) => ({ action, run: () => void (action === 'publish' ? publish() : changeStatus()) })),
     statusBusy,
     /** Asks other readers whether to write their own version or fix the tab, or null where they can't */
     contribute: canContribute ? () => setChoosingEdit(true) : null,

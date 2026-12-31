@@ -36,7 +36,6 @@ end function
 sub ShowRows()
     share = 0
     if m.contentHeight > 0 then share = CurrentPosition() / m.contentHeight
-    wasRunning = m.running
     StopScroll()
     m.top.clippingRect = [0, 0, m.top.width, m.top.height]
     m.content.RemoveChildrenIndex(m.content.GetChildCount(), 0)
@@ -54,7 +53,7 @@ sub ShowRows()
     end for
     m.contentHeight = y
     MoveTo(share * y)
-    if wasRunning then StartScroll()
+    StartScroll()
 end sub
 
 ' How far down the tab the top of the reader is, in pixels
@@ -159,10 +158,9 @@ end sub
 
 ' Scrolls by a distance in pixels; autoscroll goes on from there
 sub ScrollBy(distance as float)
-    wasRunning = m.running
     StopScroll()
     MoveTo(CurrentPosition() + distance)
-    if wasRunning then StartScroll()
+    StartScroll()
 end sub
 
 ' Where the reader is
@@ -200,9 +198,8 @@ sub SeekTo(place as object)
     end if
     if target > LastPosition() then target = LastPosition()
     if target < 0 then target = 0
-    wasRunning = m.running
     StopScroll()
-    if wasRunning or Abs(target - CurrentPosition()) > m.top.height
+    if m.top.autoscroll > 0 or Abs(target - CurrentPosition()) > m.top.height
         MoveTo(target)
     else
         m.glidePath.keyValue = [m.content.translation, [0, -target]]
@@ -210,22 +207,20 @@ sub SeekTo(place as object)
         ' the rows drawn reach a screen further, so there's time for the ones it uncovers
         m.refresh.control = "start"
     end if
-    if wasRunning then StartScroll()
+    StartScroll()
 end sub
 
 ' Starts autoscroll, changes its speed, or stops it
 sub OnAutoscroll()
     StopScroll()
-    if m.top.autoscroll > 0 then StartScroll()
+    StartScroll()
 end sub
 
-' Scrolls to the end at the autoscroll speed. One animation does it, as the TV draws those smoothly by itself.
+' Scrolls to the end at the autoscroll speed, if that's on and there's any way to go.
+' One animation does it, as the TV draws those smoothly by itself.
 sub StartScroll()
     distance = LastPosition() - CurrentPosition()
-    if distance < 1
-        m.top.atEnd = true
-        return
-    end if
+    if m.top.autoscroll <= 0 or distance < 1 then return
     m.running = true
     m.path.keyValue = [m.content.translation, [0, -LastPosition()]]
     m.scroll.duration = distance / m.top.autoscroll
@@ -233,7 +228,7 @@ sub StartScroll()
     m.refresh.control = "start"
 end sub
 
-' Stops where it is, without saying autoscroll ended
+' Stops where it is; autoscroll stays on until its speed is 0
 sub StopScroll()
     m.running = false
     m.scroll.control = "stop"
@@ -241,10 +236,9 @@ sub StopScroll()
     m.refresh.control = "stop"
 end sub
 
-' The animation ended by itself: the end of the tab
+' The animation ended by itself: the end of the tab, where autoscroll waits for the reader to be moved back up
 sub OnScrollState()
     if m.scroll.state <> "stopped" or not m.running then return
     StopScroll()
     DrawVisibleRows()
-    m.top.atEnd = true
 end sub
