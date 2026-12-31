@@ -52,6 +52,7 @@ import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.DocumentFolders
 import com.gbros.tabslite.utilities.NoDocumentFolders
 import com.gbros.tabslite.data.FolderImporter
+import com.gbros.tabslite.data.LibraryBackup
 import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.data.note.NoteRepository
@@ -178,8 +179,11 @@ open class AppContainer(
     /** Syncs [savedSearches] with the account; null without accounts */
     private val savedSearchSyncer: SavedSearchSyncer? by lazy { remoteSavedSearches?.let { SavedSearchSyncer(dataAccess, account, it, appScope) } }
 
-    /** Playlists and Favorites, with backups, sharing and sync */
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), tags, savedSearches, appScope, clock) }
+    /** Playlists and Favorites, with sharing and sync */
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope, clock) }
+
+    /** Exports and imports backup files */
+    val libraryBackup: LibraryBackup by lazy { LibraryBackup(dataAccess, playlists, SettingsBackup(settings, tabs, account), tags, savedSearches, appScope) }
 
     /** Imports folders of tab files */
     val folderImporter: FolderImporter by lazy { FolderImporter(documents, folders, tabs, playlists, account, appScope) }
