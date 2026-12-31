@@ -137,22 +137,16 @@ async function onPush(event) {
   for (const page of await self.clients.matchAll({ type: 'window' })) page.postMessage(ARRIVED_ENTRY);
 }
 
-/** The notification for an answer: what was decided, then the song, as only the start shows until it's expanded. */
+/** The notification for an answer: what was decided, then the song, as only the start shows until it's expanded. Only a decline says more. */
 function reviewMessage({ kind, decision, newVersion, songName, artistName, reason, summary }) {
-  const approved = decision === 'approve';
-  const isNewVersion = approved && newVersion === 'true';
-  const what = kind === 'fix' || isNewVersion ? 'fix' : 'tab';
-  let title = approved ? `Your ${what} was approved` : `Your ${what} wasn’t approved`;
-  let meaning = reason || 'You can change it and submit it again.';
-  if (isNewVersion) {
-    title = 'Your fix is now its own version';
-    meaning = 'Everyone can find it in search next to the original, which stays as it was.';
-  } else if (approved) {
-    meaning = kind === 'fix' ? 'Everyone sees it now.' : 'Everyone can find it in search now.';
-  }
   const song = [songName, artistName].filter(Boolean).join(' by ');
-  const lines = [song && (approved ? `${song}.` : song), meaning, what === 'fix' && summary && `You changed: ${summary}`];
-  return { title, body: lines.filter(Boolean).join('\n') };
+  if (decision === 'approve') {
+    const title = newVersion === 'true' ? 'Your fix is now its own version' : kind === 'fix' ? 'Your fix was approved' : 'Your tab was approved';
+    return { title, body: song };
+  }
+  const isFix = kind === 'fix';
+  const lines = [song, reason || 'You can change it and submit it again.', isFix && summary && `You changed: ${summary}`];
+  return { title: isFix ? 'Your fix wasn’t approved' : 'Your tab wasn’t approved', body: lines.filter(Boolean).join('\n') };
 }
 
 /** Goes to the site's page at `path`, in the window that has it open if there is one: another could have unsaved changes. */

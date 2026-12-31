@@ -65,14 +65,14 @@ describe('what a notification says', () => {
   it('approved fix', async () => {
     expect(await shown({})).toEqual({
       title: 'Your fix was approved',
-      body: 'Creep by Radiohead.\nEveryone sees it now.\nYou changed: Fixed the bridge',
+      body: 'Creep by Radiohead',
     });
   });
 
   it('fix made a new version', async () => {
     expect(await shown({ kind: 'tab', newVersion: 'true' })).toEqual({
       title: 'Your fix is now its own version',
-      body: 'Creep by Radiohead.\nEveryone can find it in search next to the original, which stays as it was.\nYou changed: Fixed the bridge',
+      body: 'Creep by Radiohead',
     });
   });
 
@@ -86,7 +86,7 @@ describe('what a notification says', () => {
   it('approved tab', async () => {
     expect(await shown({ kind: 'tab', summary: '' })).toEqual({
       title: 'Your tab was approved',
-      body: 'Creep by Radiohead.\nEveryone can find it in search now.',
+      body: 'Creep by Radiohead',
     });
   });
 
@@ -98,7 +98,8 @@ describe('what a notification says', () => {
   });
 
   it('leaves out what it doesn’t know', async () => {
-    expect((await shown({ summary: '' })).body).toBe('Creep by Radiohead.\nEveryone sees it now.');
+    expect((await shown({ artistName: '' })).body).toBe('Creep');
+    expect((await shown({ decision: 'reject', reason: 'No.', summary: '' })).body).toBe('Creep by Radiohead\nNo.');
     expect((await shown({ decision: 'reject', artistName: '', summary: '' })).body).toBe('Creep\nYou can change it and submit it again.');
   });
 });
