@@ -60,19 +60,16 @@ object ReviewNotification {
         }
     )
 
-    /** The song first, since only one line shows until it's expanded, then what the decision means or why, then what the user changed */
+    /** The song, which is all an approval needs; after a declined one, why, and what the user had changed */
     internal fun text(context: Context, push: ReviewPush): String {
         val song = when {
             push.artistName.isBlank() -> push.songName
             else -> context.getString(R.string.notification_song, push.songName, push.artistName)
         }
-        val meaning = when (push.outcome) {
-            ReviewOutcome.FixApproved -> context.getString(R.string.notification_fix_approved)
-            ReviewOutcome.TabApproved -> context.getString(if (push.isNewVersion) R.string.notification_fix_new_version else R.string.message_tab_approved)
-            ReviewOutcome.FixDeclined, ReviewOutcome.TabDeclined -> push.reason.trim().ifEmpty { context.getString(R.string.message_declined_without_reason) }
-        }
-        val isAboutFix = push.outcome == ReviewOutcome.FixApproved || push.outcome == ReviewOutcome.FixDeclined || push.isNewVersion
-        val changed = push.summary.trim().takeIf { isAboutFix && it.isNotEmpty() }?.let { context.getString(R.string.notification_you_changed, it) }
-        return listOfNotNull(song.ifBlank { null }, meaning, changed).joinToString("\n")
+        val isDeclined = push.outcome == ReviewOutcome.FixDeclined || push.outcome == ReviewOutcome.TabDeclined
+        if (!isDeclined) return song
+        val reason = push.reason.trim().ifEmpty { context.getString(R.string.message_declined_without_reason) }
+        val changed = push.summary.trim().takeIf { push.outcome == ReviewOutcome.FixDeclined && it.isNotEmpty() }?.let { context.getString(R.string.notification_you_changed, it) }
+        return listOfNotNull(song.ifBlank { null }, reason, changed).joinToString("\n")
     }
 }

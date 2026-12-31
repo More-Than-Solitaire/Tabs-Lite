@@ -9211,18 +9211,6 @@
         }
       }
     },
-    "notification_fix_approved": {
-      "comment": "In the notification titled Your fix was approved, after the song's name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everyone sees it now."
-          }
-        }
-      }
-    },
     "notification_fix_approved_title": {
       "comment": "Title of the notification saying that moderators approved the fix the user suggested to a tab",
       "extractionState": "manual",
@@ -9243,18 +9231,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your fix wasn't approved"
-          }
-        }
-      }
-    },
-    "notification_fix_new_version": {
-      "comment": "In the notification titled Your fix is now its own version, after the song's name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It was different enough to stand on its own, so it's listed next to the original tab, which stays as it was. Everyone can find it now."
           }
         }
       }
@@ -9308,7 +9284,7 @@
       }
     },
     "notification_you_changed": {
-      "comment": "Last line of the notifications about a fix the user suggested. %s is what they wrote that they changed.",
+      "comment": "Last line of the notification titled Your fix wasn't approved. %s is what they wrote that they changed.",
       "extractionState": "manual",
       "localizations": {
         "en": {

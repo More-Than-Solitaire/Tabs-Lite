@@ -35,20 +35,10 @@ class ReviewNotificationTest {
     private fun words(push: ReviewPush) = ReviewNotification.title(context, push) to ReviewNotification.text(context, push)
 
     @Test
-    fun anApprovedFixSaysWhatChanged() {
-        assertEquals(
-            "Your fix was approved" to "Wonderwall by Oasis\nEveryone sees it now.\nYou changed: The second chorus",
-            words(push("fix", "approve", summary = "The second chorus")),
-        )
-        assertEquals("Your fix was approved" to "Wonderwall by Oasis\nEveryone sees it now.", words(push("fix", "approve")))
-    }
-
-    @Test
-    fun aFixMadeANewVersionSaysWhatThatMeans() {
-        assertEquals(
-            "Your fix is now its own version" to "Wonderwall by Oasis\nIt was different enough to stand on its own, so it's listed next to the original tab, which stays as it was. Everyone can find it now.\nYou changed: All of it",
-            words(push("tab", "approve", newVersion = true, summary = "All of it")),
-        )
+    fun approvalsOnlySayWhatWasApproved() {
+        assertEquals("Your fix was approved" to "Wonderwall by Oasis", words(push("fix", "approve", summary = "The second chorus")))
+        assertEquals("Your fix is now its own version" to "Wonderwall by Oasis", words(push("tab", "approve", newVersion = true, summary = "All of it")))
+        assertEquals("Your tab was approved" to "Wonderwall by Oasis", words(push("tab", "approve")))
     }
 
     @Test
@@ -62,26 +52,21 @@ class ReviewNotificationTest {
     }
 
     @Test
-    fun anApprovedTabSaysWhereItIs() {
-        assertEquals("Your tab was approved" to "Wonderwall by Oasis\nEveryone can find it in search now.", words(push("tab", "approve")))
-    }
-
-    @Test
     fun aDeclinedTabSaysWhy() {
         assertEquals("Your tab wasn't approved" to "Wonderwall by Oasis\nPlease remove the credit.", words(push("tab", "reject", reason = "Please remove the credit.")))
     }
 
     @Test
     fun anotherAnswerAboutATabReplacesTheFirstAndAllItsTextShows() {
-        ReviewNotification.show(context, push("fix", "reject", reason = "No."))
-        ReviewNotification.show(context, push("fix", "approve", summary = "The chorus"))
+        ReviewNotification.show(context, push("fix", "approve"))
+        ReviewNotification.show(context, push("fix", "reject", reason = "No.", summary = "The chorus"))
         ReviewNotification.show(context, push("tab", "approve", tabId = "456"))
 
         val shown = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
         assertEquals(2, shown.size)
         val about123 = shown.single { shadowOf(it.contentIntent).savedIntent.dataString == "https://tabslite.com/tab/123" }
-        assertEquals("Your fix was approved", about123.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
-        assertEquals("Wonderwall by Oasis\nEveryone sees it now.\nYou changed: The chorus", about123.extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT).toString())
+        assertEquals("Your fix wasn't approved", about123.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
+        assertEquals("Wonderwall by Oasis\nNo.\nYou changed: The chorus", about123.extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT).toString())
         assertEquals(HomeActivity::class.java.name, shadowOf(about123.contentIntent).savedIntent.component?.className)
     }
 
