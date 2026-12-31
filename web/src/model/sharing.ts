@@ -203,6 +203,16 @@ export function canEditDirectly(tab: Pick<PrivateTabInfo, 'status' | 'contributo
   return isAuthor(tab, uid) && (tab.status === PRIVATE || tab.status === PENDING || tab.status === REJECTED);
 }
 
+/** A change an author can make to where their tab is: publish it without review (admins), submit it for review, or take it back from review. */
+export type StatusAction = 'publish' | 'submit' | 'takeBack';
+
+/** What `uid` can do about their own tab's review, in the order it's offered: nothing once it's declined or public, or for anyone else's tab. */
+export function statusActions(tab: Pick<PrivateTabInfo, 'status' | 'contributorUid'>, uid: string | null | undefined, isAdmin: boolean): StatusAction[] {
+  if (!canEditDirectly(tab, uid) || tab.status === REJECTED) return [];
+  if (tab.status === PRIVATE) return [isAdmin ? 'publish' : 'submit'];
+  return isAdmin ? ['publish', 'takeBack'] : ['takeBack'];
+}
+
 /**
  * The tabs of a playlist shared with people that need `playlistId` added to their `shared_via`,
  * so members can join them: `owner`'s own private tabs that don't list it yet and have room.

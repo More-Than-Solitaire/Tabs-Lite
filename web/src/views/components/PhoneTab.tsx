@@ -1,7 +1,8 @@
 import type { ComponentChildren, ComponentProps, RefObject } from 'preact';
 import { useState } from 'preact/hooks';
 import { artistUrl } from '../../data/songs';
-import { PRIVATE, REJECTED, type Tab } from '../../model/tab';
+import type { StatusAction } from '../../model/sharing';
+import type { Tab } from '../../model/tab';
 import { linkify } from '../../model/tabContent';
 import { tabMenuItemPicked, type TabMenuItem } from '../../usage';
 import { songUrl } from '../routes';
@@ -20,6 +21,13 @@ export interface TabFacts {
   tuning: string;
   key: string;
 }
+
+/** The More sheet's rows for the author's changes to the tab's review */
+const STATUS_ROWS: Record<StatusAction, { item: TabMenuItem; icon: 'check' | 'close'; text: string; detail?: string }> = {
+  publish: { item: 'publish', icon: 'check', text: 'Publish' },
+  submit: { item: 'submit_for_review', icon: 'check', text: 'Submit for review' },
+  takeBack: { item: 'take_back', icon: 'close', text: 'Take back from review', detail: 'Makes it private again' },
+};
 
 /** The sheets this screen opens itself; the others belong to the tab page */
 type Sheet = 'more' | 'details' | 'text';
@@ -276,28 +284,18 @@ export function PhoneTab({
               {chords ? 'Text and chords' : 'Text size'}
             </MenuRow>
             {actions.editUrl && (
-              <>
-                <MenuRow item="edit" icon="edit" href={actions.editUrl}>
-                  Edit
-                </MenuRow>
-                {actions.publish && (
-                  <MenuRow item="publish" icon="check" disabled={actions.statusBusy} onClick={closeAnd(actions.publish)}>
-                    Publish
-                  </MenuRow>
-                )}
-                {tab.status === PRIVATE ? (
-                  !actions.publish && (
-                    <MenuRow item="submit_for_review" icon="check" disabled={actions.statusBusy} onClick={closeAnd(actions.changeStatus)}>
-                      Submit for review
-                    </MenuRow>
-                  )
-                ) : tab.status === REJECTED ? null : (
-                  <MenuRow item="take_back" icon="close" disabled={actions.statusBusy} detail="Makes it private again" onClick={closeAnd(actions.changeStatus)}>
-                    Take back from review
-                  </MenuRow>
-                )}
-              </>
+              <MenuRow item="edit" icon="edit" href={actions.editUrl}>
+                Edit
+              </MenuRow>
             )}
+            {actions.statusActions.map(({ action, run }) => {
+              const { text, ...row } = STATUS_ROWS[action];
+              return (
+                <MenuRow key={action} {...row} disabled={actions.statusBusy} onClick={closeAnd(run)}>
+                  {text}
+                </MenuRow>
+              );
+            })}
             {actions.contribute && (
               <MenuRow item="edit" icon="edit" detail="Make your own version, or fix a mistake" onClick={closeAnd(actions.contribute)}>
                 Edit tab

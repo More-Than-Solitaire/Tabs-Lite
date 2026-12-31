@@ -1,6 +1,7 @@
 /** Tuner settings, in localStorage like the other settings. Mirrors the app's TUNER_* preferences. */
 import { DEFAULT_A4_HZ, fromStored, MAX_A4_HZ, MIN_A4_HZ, presetsFor, type StoredCustomTuning, type Tuning, type TunerMode, toStored } from '../model/tuner';
 import { hasFlag, setFlag } from './flags';
+import { stored } from './stored';
 
 export interface TunerSettings {
   tuningId: string;
@@ -9,29 +10,18 @@ export interface TunerSettings {
   customTunings: StoredCustomTuning[];
 }
 
-const KEY = 'tabslite:tuner';
 const DEFAULTS: TunerSettings = { tuningId: 'guitar_standard', mode: 'Auto', a4Hz: DEFAULT_A4_HZ, customTunings: [] };
 
-export function loadTunerSettings(): TunerSettings {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const stored = raw ? (JSON.parse(raw) as Partial<TunerSettings>) : {};
-    const settings = { ...DEFAULTS, ...stored };
-    settings.a4Hz = clampA4(Number(settings.a4Hz));
-    if (!Array.isArray(settings.customTunings)) settings.customTunings = [];
-    return settings;
-  } catch {
-    return { ...DEFAULTS };
-  }
+/** Stored settings, with the defaults for what's missing or can't be used */
+function parseTunerSettings(value: unknown): TunerSettings {
+  const settings: TunerSettings = { ...DEFAULTS, ...(value as Partial<TunerSettings> | null) };
+  settings.a4Hz = clampA4(Number(settings.a4Hz));
+  if (!Array.isArray(settings.customTunings)) settings.customTunings = [];
+  return settings;
 }
 
-export function saveTunerSettings(settings: TunerSettings): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    // storage disabled: settings just won't persist
-  }
-}
+/** The tuner's settings. Change them from the value `update` gives, never from a render's: another tab may have added a custom tuning since. */
+export const { get: getTunerSettings, update: updateTunerSettings, use: useTunerSettings } = stored('tabslite:tuner', parseTunerSettings, () => DEFAULTS);
 
 /** Set once the tuner has listened here, until the microphone is refused */
 const MICROPHONE_KEY = 'tabslite:tunerMicrophone';
