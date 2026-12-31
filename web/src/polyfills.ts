@@ -9,9 +9,14 @@ function polyfill(target: object, name: string, value: unknown): void {
   Object.defineProperty(target, name, { value, writable: true, configurable: true });
 }
 
-polyfill(Array.prototype, 'at', function at(this: unknown[], index: number) {
-  const i = Math.trunc(index) || 0;
-  return this[i < 0 ? this.length + i : i];
-});
+/** Adds the built-ins this browser lacks; does nothing in current ones */
+export function addPolyfills(): void {
+  polyfill(Array.prototype, 'at', function at(this: unknown[], index: number) {
+    const i = Math.trunc(index) || 0;
+    return this[i < 0 ? this.length + i : i];
+  });
 
-polyfill(Object, 'hasOwn', (object: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(object, key));
+  polyfill(Object, 'hasOwn', (object: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(object, key));
+}
+
+addPolyfills();
