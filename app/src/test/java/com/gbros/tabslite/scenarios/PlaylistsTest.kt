@@ -123,7 +123,7 @@ class PlaylistsTest {
     fun renamingAPlaylistShowsTheNewTitleEverywhere() = app.scenario {
         val gig = playlistOf("Gig", "Creep")
 
-        newPlaylistScreen(gig).rename("Friday gig")
+        newPlaylistScreen(gig).titleChanged("Friday gig")
         settle()
 
         assertEquals("Friday gig", newPlaylistScreen(gig).state.shown().title)
@@ -135,7 +135,7 @@ class PlaylistsTest {
         val gig = playlistOf("Gig", "Creep")
         playlistOf("Practice", "Hallelujah")
 
-        newPlaylistScreen(gig).delete()
+        newPlaylistScreen(gig).playlistDeleted()
         settle()
 
         assertEquals(listOf("Practice"), newHome().state.shown().playlists.map { it.title })
