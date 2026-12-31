@@ -148,6 +148,9 @@ class TestHomeScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions, searchBar.tags)
 
+    /** The message was shown, which iOS says as soon as it appears */
+    fun messageShown() = viewModel.onUserMessageShown()
+
     /** Tap Undo on the message */
     fun tapUndo() = viewModel.onUserMessageAction(UserMessage.Action.UndoDelete).also { viewModel.onUserMessageShown() }
 

@@ -194,6 +194,15 @@ final class SampleViewModelFactoryTests: XCTestCase {
         XCTAssertFalse(tab.state.isFavorite)
     }
 
+    /// Opening the filter crashed, as the tags' IDs couldn't be read
+    func testTheFavoritesFilterHasTheTags() async throws {
+        let home = factory.home()
+        try await waitUntil("listed the favorites") { !home.state.favorites.songs.isEmpty }
+        home.openFavoritesFilter()
+        try await waitUntil("opened the filter") { home.state.favorites.filter?.tags[1]?.name == "Easy" }
+        XCTAssertEqual(home.state.favorites.filter?.playlistTitles[1], "Campfire")
+    }
+
     func testAPlaylistsOrderIsSavedInTheStore() async throws {
         let playlist = factory.playlist(playlistId: 1)
         try await waitUntil("listed the songs") { playlist.state.songs.count == 3 }
