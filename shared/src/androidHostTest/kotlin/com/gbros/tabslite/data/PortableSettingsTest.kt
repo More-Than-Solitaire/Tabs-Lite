@@ -49,7 +49,7 @@ class PortableSettingsTest {
     private val leftOut = setOf(
         "chordFollowCalibration", "savedAppleTvs",
         "volumeKeysTipShown", "chordFollowTapTipShown", "importTabFormatsDismissed", "tabGuideCardDismissed", "recentlyPlayedAdded", "savedSearchesExplained", "savesNotesOnDevice",
-        "adminMode",
+        "adminMode", "reviewNotifications",
     )
 
     @Test

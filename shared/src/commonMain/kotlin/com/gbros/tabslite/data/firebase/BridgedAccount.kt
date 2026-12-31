@@ -319,6 +319,19 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
         call("deletePasskey", mapOf("id" to id))
     }
 
+    // Android is the only app with push notifications so far
+    override suspend fun registerPushDevice(installationId: String) {
+        call("registerPushDevice", mapOf("fid" to installationId, "platform" to "android"))
+    }
+
+    override suspend fun unregisterPushDevice(installationId: String) {
+        call("unregisterPushDevice", mapOf("fid" to installationId))
+    }
+
+    override suspend fun setReviewEmails(enabled: Boolean) {
+        call("setReviewEmails", mapOf("enabled" to enabled))
+    }
+
     override suspend fun approveTvSignIn(userCode: String) {
         call("approveTvSignIn", mapOf("userCode" to userCode))
     }

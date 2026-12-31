@@ -27,6 +27,8 @@ import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.NoStoreReview
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SponsorshipSource
+import com.gbros.tabslite.data.NoPushNotifications
+import com.gbros.tabslite.data.PushNotifications
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
 import com.gbros.tabslite.data.proxy.ProxyTabsBackend
@@ -88,6 +90,9 @@ object EditionServices {
 
     /** None: rating needs an account, and this edition isn't in Google Play */
     fun storeReview(context: Context): StoreReview = NoStoreReview
+
+    /** None: Firebase Cloud Messaging needs Google Play services */
+    fun pushNotifications(context: Context): PushNotifications = NoPushNotifications
 
     /** Nowhere: this edition records nothing */
     fun recordingStore(): ChordFollowRecordingStore = ChordFollowRecordingStore.None

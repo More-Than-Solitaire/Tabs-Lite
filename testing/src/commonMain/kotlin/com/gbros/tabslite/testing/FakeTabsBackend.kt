@@ -713,6 +713,11 @@ class FakeTabsBackend :
         Unit
     }
 
+    /** Whether an account gets review emails, which its account server knows */
+    var hasReviewEmails: (uid: String) -> Boolean = { true }
+
+    override suspend fun fetchReviewEmails(uid: String): Boolean = respond { hasReviewEmails(uid) }
+
     override suspend fun fetchReviewResponses(): List<ReviewResponse> = respond {
         responses.filterKeys { (uid, _) -> uid == signedInUid }.values.toList()
     }

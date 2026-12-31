@@ -1188,6 +1188,18 @@
         }
       }
     },
+    "action_notify_me": {
+      "comment": "Main button of the dialog titled Get notified when it's reviewed?, which turns notifications on",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notify me"
+          }
+        }
+      }
+    },
     "action_open_playlist": {
       "comment": "Button after importing a folder of tab files, or above Favorites filtered by a playlist, that opens the playlist the text before it is about",
       "extractionState": "manual",
@@ -7651,6 +7663,54 @@
         }
       }
     },
+    "message_notify": {
+      "comment": "Second paragraph of the dialog titled Get notified when it's reviewed?, for users who don't get emails about it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on notifications to hear the moderators' answer on this device."
+          }
+        }
+      }
+    },
+    "message_notify_besides_email": {
+      "comment": "Second paragraph of the dialog titled Get notified when it's reviewed?, for users who get emails about it. Their answer is what the moderators decided.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We'll email you the moderators' answer. Turn on notifications to hear on this device too."
+          }
+        }
+      }
+    },
+    "message_notify_fix_submitted": {
+      "comment": "First paragraph of the dialog titled Get notified when it's reviewed?, after the user suggested a fix to a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thanks, your fix is submitted. Once moderators approve it, it replaces this tab."
+          }
+        }
+      }
+    },
+    "message_notify_tab_submitted": {
+      "comment": "First paragraph of the dialog titled Get notified when it's reviewed?, after the user submitted a new tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thanks, your tab is submitted and in your favorites. Keep it there to find it again: it won't be in search until moderators approve it."
+          }
+        }
+      }
+    },
     "message_other_tablature_has_notes": {
       "comment": "Warning in the sheet that changes the instrument or tuning of a block of tablature, when other blocks in the tab have notes too",
       "extractionState": "manual",
@@ -8199,6 +8259,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "You already suggested another fix to this tab. Submitting this one replaces it."
+          }
+        }
+      }
+    },
+    "message_review_emails_failed": {
+      "comment": "Error shown when the Review emails setting couldn't be changed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't change review emails. Check your internet connection and try again."
           }
         }
       }
@@ -9111,6 +9183,138 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "notification_channel_reviews": {
+      "comment": "Name of a kind of notification, in the device's settings: what moderators decided about the user's tabs and suggested fixes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews"
+          }
+        }
+      }
+    },
+    "notification_channel_reviews_description": {
+      "comment": "Describes the Reviews kind of notification, in the device's settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When moderators review your tabs and fixes"
+          }
+        }
+      }
+    },
+    "notification_fix_approved": {
+      "comment": "In the notification titled Your fix was approved, after the song's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone sees it now."
+          }
+        }
+      }
+    },
+    "notification_fix_approved_title": {
+      "comment": "Title of the notification saying that moderators approved the fix the user suggested to a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your fix was approved"
+          }
+        }
+      }
+    },
+    "notification_fix_declined_title": {
+      "comment": "Title of the notification saying that moderators declined the fix the user suggested; the reason follows",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your fix wasn't approved"
+          }
+        }
+      }
+    },
+    "notification_fix_new_version": {
+      "comment": "In the notification titled Your fix is now its own version, after the song's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It was different enough to stand on its own, so it's listed next to the original tab, which stays as it was. Everyone can find it now."
+          }
+        }
+      }
+    },
+    "notification_fix_new_version_title": {
+      "comment": "Title of the notification saying that moderators published the fix the user suggested as a separate version of the song, instead of changing the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your fix is now its own version"
+          }
+        }
+      }
+    },
+    "notification_song": {
+      "comment": "First line of the notifications about a review. %1$@ is the song's name and %2$@ the artist's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ by %2$@"
+          }
+        }
+      }
+    },
+    "notification_tab_approved_title": {
+      "comment": "Title of the notification saying that moderators approved the tab the user submitted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your tab was approved"
+          }
+        }
+      }
+    },
+    "notification_tab_declined_title": {
+      "comment": "Title of the notification saying that moderators declined the tab the user submitted; the reason follows",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your tab wasn't approved"
+          }
+        }
+      }
+    },
+    "notification_you_changed": {
+      "comment": "Last line of the notifications about a fix the user suggested. %s is what they wrote that they changed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You changed: %@"
           }
         }
       }
@@ -10383,6 +10587,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove %1$@?"
+          }
+        }
+      }
+    },
+    "review_emails_description": {
+      "comment": "Explanation under the Review emails setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get an email when moderators review your tabs and fixes."
+          }
+        }
+      }
+    },
+    "review_emails_title": {
+      "comment": "Title of the setting that emails the user when moderators approve or decline their tab or suggested fix",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review emails"
+          }
+        }
+      }
+    },
+    "review_notifications_blocked_description": {
+      "comment": "Under the Review notifications setting while the device's own settings don't let the app show notifications. Tapping the setting opens those settings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are turned off for Tabs Lite on this device. Tap to open its settings and allow them."
+          }
+        }
+      }
+    },
+    "review_notifications_description": {
+      "comment": "Explanation under the Review notifications setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a notification on this device when moderators review your tabs and fixes."
+          }
+        }
+      }
+    },
+    "review_notifications_title": {
+      "comment": "Title of the setting that shows a notification when moderators approve or decline the user's tab or suggested fix",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review notifications"
           }
         }
       }
@@ -14413,6 +14677,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "New version"
+          }
+        }
+      }
+    },
+    "title_notify_when_reviewed": {
+      "comment": "Title of the dialog shown after the user submitted a tab or a fix, which offers to send a notification once moderators have reviewed it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get notified when it's reviewed?"
           }
         }
       }

@@ -304,7 +304,7 @@ fun CreateTabContentScreen(
             if (isEditOwn) navigation.onBack()
         }
     }
-    SubmittedDialog(state, onBack = navigation.onBack, onOpenTab = navigation.onOpenTab)
+    SubmittedDialog(state, actions, onBack = navigation.onBack, onOpenTab = navigation.onOpenTab)
     SubmitErrorDialog(state)
 
     // the keyboard leaves a phone held sideways no room for the text under everything else; Back closes it, and brings the rest back

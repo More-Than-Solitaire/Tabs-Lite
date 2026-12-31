@@ -171,6 +171,9 @@ interface TabsBackend {
     /** What moderators answered about the signed in user's tabs and fixes that the user isn't done with, the latest for each tab; empty if nobody is signed in */
     suspend fun fetchReviewResponses(): List<ReviewResponse>
 
+    /** Whether the signed-in user [uid] gets emails about those answers, which they do until they turn them off; asks the server, not a cache */
+    suspend fun fetchReviewEmails(uid: String): Boolean
+
     /** The answer about the user's own tab, or their fix to it if [isFix]. Throws [IllegalStateException] if nobody is signed in. */
     suspend fun markReviewResponseRead(tabId: String, isFix: Boolean)
 

@@ -10,6 +10,8 @@ import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.ReviewNotificationRepository
+import com.gbros.tabslite.data.ReviewPushStatus
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -59,6 +61,14 @@ data class AdvancedSettingsUiState(
     val keepPlayHistory: Boolean = Settings().keepPlayHistory,
     /** Whether there is a play history to clear */
     val hasPlayHistory: Boolean = false,
+    /** Whether this device is told when moderators answer; null hides the setting (signed out, or a device without push notifications) */
+    val reviewNotifications: ReviewPushStatus? = null,
+    /** Whether the review emails setting is shown: only signed in, where tabs can be submitted */
+    val showReviewEmails: Boolean = false,
+    /** Whether moderators' answers are emailed too; null while that isn't known, when it can't be changed */
+    val reviewEmails: Boolean? = null,
+    /** Whether the review emails couldn't be changed, which the screen says; cleared with [AdvancedSettingsViewModel.onReviewEmailsFailureShown] */
+    val reviewEmailsFailed: Boolean = false,
     /** Whether the user, signed out, turned Smart Scroll on, so the screen asks them to sign in; cleared with [AdvancedSettingsViewModel.onSignInPromptClosed] */
     val asksToSignIn: Boolean = false,
 ) {
@@ -80,9 +90,14 @@ class AdvancedSettingsViewModel(
     private val playHistory: PlayHistoryRepository,
     /** Turns Smart Scroll on once the user has signed in for it */
     private val accountActions: AccountActions,
+    /** Whether and how the user is told about moderators' answers */
+    private val reviewNotifications: ReviewNotificationRepository,
 ) : ViewModel() {
     /** [AdvancedSettingsUiState.asksToSignIn] */
     private val asksToSignIn = MutableStateFlow(false)
+
+    /** [AdvancedSettingsUiState.reviewEmailsFailed] */
+    private val reviewEmailsFailed = MutableStateFlow(false)
 
     /** What the advanced settings screen shows */
     val state: StateFlow<AdvancedSettingsUiState> = combine(
@@ -90,7 +105,8 @@ class AdvancedSettingsViewModel(
         combine(account.isPlus, account.signedInUid, account.hasAdminRole, ::Triple),
         playHistory.hasHistory,
         asksToSignIn,
-    ) { settings, (isPlus, uid, hasAdminRole), hasPlayHistory, asksToSignIn ->
+        combine(reviewNotifications.status, reviewNotifications.reviewEmails, reviewEmailsFailed, ::Triple),
+    ) { settings, (isPlus, uid, hasAdminRole), hasPlayHistory, asksToSignIn, (pushStatus, reviewEmails, reviewEmailsFailed) ->
         AdvancedSettingsUiState(
             appTheme = settings.appTheme,
             autoscrollMode = if (uid != null) settings.autoscrollMode else AutoscrollMode.Timed,
@@ -107,9 +123,34 @@ class AdvancedSettingsViewModel(
             adminMode = hasAdminRole && settings.adminMode,
             keepPlayHistory = settings.keepPlayHistory,
             hasPlayHistory = hasPlayHistory,
+            reviewNotifications = pushStatus.takeIf { uid != null && it != ReviewPushStatus.Unavailable },
+            showReviewEmails = uid != null && reviewNotifications.showsReviews,
+            reviewEmails = reviewEmails,
+            reviewEmailsFailed = reviewEmailsFailed,
             asksToSignIn = asksToSignIn,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable, accountsAvailable = account.accountsAvailable))
+
+    init {
+        // someone can sign in from this screen, with the Smart Scroll popup
+        viewModelScope.launch { account.signedInUid.collect { if (it != null) reviewNotifications.refreshReviewEmails() } }
+    }
+
+    /** Turns notifications about moderators' answers on, once the app may show them (or to start when the system's settings allow them), or off */
+    fun setReviewNotifications(on: Boolean) = if (on) reviewNotifications.turnOn() else reviewNotifications.turnOff()
+
+    /** The user turned the notifications on, but then didn't allow the app to show any */
+    fun onNotificationsDenied() = reviewNotifications.onPermissionDenied()
+
+    /** Turns the emails about moderators' answers on or off */
+    fun setReviewEmails(on: Boolean) {
+        viewModelScope.launch { if (!reviewNotifications.setReviewEmails(on)) reviewEmailsFailed.value = true }
+    }
+
+    /** The user was told that the review emails couldn't be changed */
+    fun onReviewEmailsFailureShown() {
+        reviewEmailsFailed.value = false
+    }
 
     /** Saves the app's theme */
     fun setAppTheme(theme: ThemeSelection) {
