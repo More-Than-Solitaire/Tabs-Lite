@@ -1,3 +1,5 @@
+// first, so older browsers have what the other modules use
+import './polyfills';
 import { render } from 'preact';
 import './style.css';
 import type { ComponentChildren, ComponentType } from 'preact';
