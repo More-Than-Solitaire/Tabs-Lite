@@ -1,9 +1,15 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.history.Play
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.search.SearchDefinition
+import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
@@ -18,14 +24,18 @@ import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.create.TabLoad
 import com.gbros.tabslite.ui.drafts.DraftsUiState
+import com.gbros.tabslite.ui.playlist.SharedPlaylistUiState
 import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 /** The app the iOS app's `-fakes` opens its Kotlin screens in */
 class SampleAppTest {
@@ -148,17 +158,101 @@ class SampleAppTest {
         assertEquals(false to false, state.showProSettings to state.isPlus)
     }
 
+    /** Another song's tab, which is in Tabs Lite's search too */
+    private val other = tab.copy(tabId = "other", songId = "other-song", songName = "Shenandoah", artistName = "Traditional", artistId = "traditional", votes = 5)
+
+    /** An app with [tab] and [other], which [tab] was played in, starting with [tab] in Favorites and both in a playlist, signed in as "you" */
+    private fun sampleApp(hasPro: Boolean = false, onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit = { _, _ -> }): SampleApp {
+        val app = SampleApp(onPlaylistsChanged = onPlaylistsChanged)
+        app.update(listOf(tab, other), emptyList())
+        app.updatePlaylists(listOf(campfire), listOf(entry(1, Playlist.FAVORITES_PLAYLIST_ID, "sample"), entry(2, Playlist.TOP_TABS_PLAYLIST_ID, "other"), entry(3, 7, "sample"), entry(4, 7, "other")))
+        val now = Clock.System.now().toEpochMilliseconds()
+        app.seed(listOf(Play(tabId = "sample", openedAt = now, playedAt = now)), topTabIds = listOf("other"), newlyAddedTabIds = listOf("sample"), searches = listOf("amazing grace", "amazing grace chords"), syncedUid = "you")
+        app.putPlaylistOnline(CAMPFIRE_ID, "you", SharedPlaylist.Snapshot("Campfire", "", listOf("sample", "other").map { SharedPlaylist.Entry(it, 0, "", "") }), listOf(SharingRules.Access("grace", "Grace", 1, null)))
+        app.updateAccount("you", hasPro)
+        return app
+    }
+
+    /** The user's playlist in [sampleApp] */
+    private val campfire = Playlist(playlistId = 7, userCreated = true, title = "Campfire", dateCreated = 1, dateModified = 1, description = "", syncId = CAMPFIRE_ID)
+
+    /** The entry [id] of the playlist [playlistId], without links */
+    private fun entry(id: Int, playlistId: Int, tabId: String) = PlaylistEntry(id, playlistId, tabId, nextEntryId = null, prevEntryId = null, dateAdded = id.toLong(), transpose = 0)
+
     @Test
-    fun clearingThePlayHistoryIsToldOf() = runOnMainThread {
-        var cleared = 0
-        val app = SampleApp(onPlayHistoryCleared = { cleared++ })
-        app.updatePlayHistory(listOf(Play(tabId = "sample", openedAt = 1, playedAt = 2)))
-        app.updatePlayHistory(listOf(Play(tabId = "other", openedAt = 3)))
-        val screen = app.viewModels.advancedSettings()
-        withTimeout(15_000) { screen.state.first { it.hasPlayHistory } }
-        assertEquals(0, cleared)
-        screen.clearPlayHistory()
-        withTimeout(15_000) { while (cleared == 0) delay(10) }
+    fun homeShowsTheSampleListsAndWhatThePlaylistIsSharedWith() = runOnMainThread {
+        val home = sampleApp(hasPro = true).viewModels.home("Recently played")
+        val state = withTimeout(15_000) { home.state.first { it.playlistCount == 1 && it.savedSearchCount == 1 && it.favorites.songs.isNotEmpty() && it.popular.songs.isNotEmpty() && it.playlistsSharedWithPeople.isNotEmpty() } }
+        assertEquals(listOf(1 to "sample", 2 to "other"), (state.favorites.songs + state.popular.songs).map { it.entry.entryId to it.tab.tabId })
+        assertEquals(listOf(campfire), state.playlists)
+        assertEquals(setOf(CAMPFIRE_ID), state.playlistsSharedWithPeople)
+    }
+
+    @Test
+    fun recentlyPlayedIsThereAtOnceWithTheSongsPlayed() = runOnMainThread {
+        val search = sampleApp().viewModels.savedSearch(1)
+        val state = withTimeout(15_000) { search.state.first { it.saved != null && it.localResults.isNotEmpty() } }
+        assertEquals(listOf("sample"), state.localResults.map { it.tab.tabId })
+        assertEquals(false to false, state.isDeleted to state.explainSavedSearches)
+    }
+
+    @Test
+    fun playlistsKeepTheirIdsAndTheirChangesAreToldOf() = runOnMainThread {
+        var saved: Pair<List<String>, List<Pair<Int, Int>>>? = null
+        val app = sampleApp { playlists, entries -> saved = playlists.map { it.title } to entries.map { it.playlistId to it.entryId } }
+        suspend fun awaitSaved(titles: List<String>, vararg entries: Pair<Int, Int>) = withTimeout(15_000) { while (saved != titles to entries.toList()) delay(10) }
+        awaitSaved(listOf("Campfire"), -1 to 1, -2 to 2, 7 to 3, 7 to 4)
+
+        val playlist = app.viewModels.playlist(7)
+        withTimeout(15_000) { playlist.state.first { it.songs.size == 2 } }
+        playlist.moveEntry(3, targetEntryId = 4, after = true)
+        awaitSaved(listOf("Campfire"), -1 to 1, -2 to 2, 7 to 4, 7 to 3)
+
+        // a tab added, one no longer a favorite, and a new playlist with an ID that was another playlist's
+        app.updatePlaylists(listOf(campfire, campfire.copy(playlistId = 8, title = "New", syncId = "c".repeat(32))), listOf(entry(2, Playlist.TOP_TABS_PLAYLIST_ID, "other"), entry(4, 7, "other"), entry(5, 7, "sample"), entry(3, 8, "sample")))
+        awaitSaved(listOf("Campfire", "New"), -2 to 2, 7 to 4, 7 to 5, 8 to 3)
+        assertEquals(listOf(4 to 5, 5 to null), withTimeout(15_000) { playlist.state.first { it.songs.map { song -> song.entry.entryId } == listOf(4, 5) } }.songs.map { it.entry.entryId to it.entry.nextEntryId })
+
+        app.updatePlaylists(emptyList(), emptyList())
+        awaitSaved(emptyList())
+    }
+
+    @Test
+    fun aPlaylistOpensOnceJoinedWithItsPrivateTabLocked() = runOnMainThread {
+        val app = sampleApp()
+        val private = other.copy(tabId = "private", status = Tab.STATUS_PRIVATE, contributorUserId = "ben", readers = listOf("ben"))
+        app.update(listOf(tab, other, private), emptyList())
+        app.putPlaylistOnline(BAND_ID, "ben", SharedPlaylist.Snapshot("Band", "", listOf("sample", "private").map { SharedPlaylist.Entry(it, 0, it, "") }), emptyList())
+        val shared = app.viewModels.sharedPlaylist(BAND_ID)
+        withTimeout(15_000) { shared.state.first { it.status == SharedPlaylistUiState.Status.NotFound } }
+
+        app.joinPlaylist(BAND_ID, SharingRules.Access("you", "Sam", 1, null))
+        shared.retry()
+        val loaded = withTimeout(15_000) { shared.state.map { it.status }.filterIsInstance<SharedPlaylistUiState.Status.Loaded>().first { !it.isJoiningTabs && it.lockedTabIds.isNotEmpty() } }
+        assertEquals(setOf("private"), loaded.lockedTabIds)
+        assertTrue(loaded.playlist.isMember)
+    }
+
+    @Test
+    fun searchingFindsAndSuggestsButNotOffline() = runOnMainThread {
+        val app = sampleApp()
+        val found = app.viewModels.search(SearchDefinition("amazing"))
+        assertEquals(listOf("Amazing Grace"), withTimeout(15_000) { found.state.first { it.results.isNotEmpty() } }.results.map { it.song.songName })
+        val bar = found.tabSearchBarViewModel
+        bar.onQueryChange("grace")
+        withTimeout(15_000) { bar.suggestions.first { state -> state.searches.map { it.query } == listOf("amazing grace", "amazing grace chords") } }
+
+        withTimeout(15_000) { app.viewModels.search(SearchDefinition("offline")).state.first { it.loadingState is LoadingState.Error } }
+        withTimeout(15_000) { app.viewModels.songVersions("offline", null).state.first { it.loadingState is LoadingState.Error } }
+    }
+
+    @Test
+    fun aDeletedTabLeavesItsPlaylists() = runOnMainThread {
+        val app = sampleApp()
+        val home = app.viewModels.home("Recently played")
+        withTimeout(15_000) { home.state.first { it.favorites.songs.isNotEmpty() } }
+        app.update(listOf(other), emptyList())
+        withTimeout(15_000) { home.state.first { it.favorites.songs.isEmpty() } }
     }
 
     @Test
@@ -207,5 +301,13 @@ class SampleAppTest {
         withTimeout(15_000) { picker.state.first { it.userMessage != null } }
         picker.onUserMessageAction(UserMessage.Action.UndoDelete)
         withTimeout(15_000) { while (saved.customTunings != listOf(custom) || saved.tunerTuningId != custom.id) delay(10) }
+    }
+
+    private companion object {
+        /** The ID the user's playlist is online with */
+        const val CAMPFIRE_ID = "ca3f0000000000000000000000000001"
+
+        /** The ID of a playlist someone else shares */
+        const val BAND_ID = "ba4d0000000000000000000000000005"
     }
 }

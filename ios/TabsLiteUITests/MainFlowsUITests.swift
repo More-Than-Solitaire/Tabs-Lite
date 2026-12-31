@@ -186,6 +186,7 @@ final class MainFlowsUITests: XCTestCase {
     /// Picking songs, ⌘A takes all of them and Esc stops
     func testAKeyboardPicksSongs() {
         launch("-backquoteIsEscape", "-tab", "favorites")
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait), "the favorites never loaded")
         app.buttons["Edit"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
         // the simulator can lose a shortcut that's the first key an app gets, so type one that does nothing here
@@ -728,7 +729,7 @@ final class MainFlowsUITests: XCTestCase {
 
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: Self.wait), "deleting can't be undone")
-        XCTAssertFalse(row.exists)
+        waitUntilGone(row)
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: Self.wait), "Undo didn't bring it back")
     }
@@ -823,7 +824,7 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     func testClosedJoinSheetReopensFromThePlaylist() {
-        launch("-route", "tabslite://playlist/choir-practice?invite=\(inviteSecret)")
+        launch("-route", "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)")
         let join = app.buttons["join-button"]
         XCTAssertTrue(join.waitForExistence(timeout: Self.wait))
         app.buttons["Close"].firstMatch.tap()

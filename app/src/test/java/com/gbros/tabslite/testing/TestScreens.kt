@@ -367,6 +367,9 @@ class TestSearchScreen internal constructor(
     /** The search bar at the top of the screen */
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
+    /** Whether [definition] is the search for the artist whose songs are listed */
+    fun isThisArtist(definition: SearchDefinition): Boolean = viewModel.isThisArtist(definition)
+
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**

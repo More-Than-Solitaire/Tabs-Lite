@@ -616,14 +616,16 @@ private struct LockedEntryRow: View {
     }
 }
 
+#if DEBUG
 #Preview("Playlist") {
-    NavigationStack { PlaylistScreen(viewModel: FakePlaylistViewModel(playlistId: 2, loadDelay: .milliseconds(300))) }.environment(Router())
+    NavigationStack { PlaylistScreen(viewModel: SampleViewModelFactory.shared.playlist(playlistId: 2)) }.environment(Router())
 }
 
 #Preview("Shared playlist") {
-    NavigationStack { SharedPlaylistScreen(viewModel: FakeSharedPlaylistViewModel(shareId: "abc")) }.environment(Router())
+    NavigationStack { SharedPlaylistScreen(viewModel: SampleViewModelFactory.shared.sharedPlaylist(shareId: SampleData.folkNightId)) }.environment(Router())
 }
 
 #Preview("Playlist shared with the user") {
-    NavigationStack { SharedPlaylistScreen(viewModel: FakeSharedPlaylistViewModel(shareId: "band-setlist")) }.environment(Router())
+    NavigationStack { SharedPlaylistScreen(viewModel: SampleViewModelFactory.shared.sharedPlaylist(shareId: SampleData.bandSetlistId)) }.environment(Router())
 }
+#endif

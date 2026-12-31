@@ -45,7 +45,7 @@ public final class FakeJoinViewModel: JoinViewModeling {
         }
         switch target {
         case .tab: store.joinTab(id)
-        case .playlist: store.joinedPlaylists.insert(id)
+        case .playlist: store.joinPlaylist(id)
         }
         status = .joined
     }

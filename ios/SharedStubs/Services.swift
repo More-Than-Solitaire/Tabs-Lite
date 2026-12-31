@@ -3,18 +3,6 @@
 // `TabPdfRenderer`, which the app's `UIKitTabPdfRenderer` implements for both.
 import Foundation
 
-/// Sending feedback (Kotlin `FeedbackSender`)
-public protocol FeedbackSender: AnyObject {
-    func send(message: String, email: String?, tags: [String: String]) async
-}
-
-/// Whether the device's storage was full at launch (Kotlin `ui.home.StorageStatus`)
-public protocol StorageStatus: AnyObject {
-    var startedFull: Bool { get }
-    func isFull() -> Bool
-    func restartApp()
-}
-
 /// A credential from a sign-in provider
 public struct SignInCredential: Hashable, Sendable {
     public enum Provider: String, Sendable { case apple = "apple.com", google = "google.com" }
@@ -54,15 +42,11 @@ public protocol TabPdfRenderer: AnyObject {
 
 /// The services the fake ViewModels are built with
 public final class PlatformServices {
-    public let feedback: FeedbackSender
-    public let storage: StorageStatus
     public let googleSignIn: GoogleSignInProvider
     public let billing: StoreBilling
     public let pdf: TabPdfRenderer
 
-    public init(feedback: FeedbackSender, storage: StorageStatus, googleSignIn: GoogleSignInProvider, billing: StoreBilling, pdf: TabPdfRenderer) {
-        self.feedback = feedback
-        self.storage = storage
+    public init(googleSignIn: GoogleSignInProvider, billing: StoreBilling, pdf: TabPdfRenderer) {
         self.googleSignIn = googleSignIn
         self.billing = billing
         self.pdf = pdf

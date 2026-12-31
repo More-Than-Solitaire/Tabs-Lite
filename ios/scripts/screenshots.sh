@@ -45,7 +45,7 @@ free_shots() {
   shoot free-03-account-pro -fakes -pro -route tabslite://account
   shoot free-04-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
   shoot free-05-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot free-06-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+  WAIT=7 shoot free-06-playlist -fakes -tab playlists -route tabslite://myplaylist/1
   shoot free-07-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
   shoot free-08-private-tab-share -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
   shoot free-09-tuner-settings -fakes -tab tuner -openSheet tunerSettings
@@ -86,19 +86,19 @@ WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
 WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
 WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
 # sample data
-shoot 01-favorites -fakes -tab favorites
-shoot 01b-favorites-filter -fakes -tab favorites -filterFavorites
-shoot 02-popular -fakes -tab popular
-shoot 03-playlists -fakes -tab playlists
+WAIT=7 shoot 01-favorites -fakes -tab favorites
+WAIT=7 shoot 01b-favorites-filter -fakes -tab favorites -filterFavorites
+WAIT=7 shoot 02-popular -fakes -tab popular
+WAIT=7 shoot 03-playlists -fakes -tab playlists
 shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace
 shoot 05-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
 shoot 05b-chord-sheet-up-the-neck -fakes -route tabslite://tab/sample-amazing-grace -openChord Bm
 shoot 06-tablature -fakes -route tabslite://tab/sample-greensleeves
-shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
-shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/folk-night
-shoot 09-search -fakes -route tabslite://search/amazing%20grace
-shoot 09b-saved-search -fakes -tab playlists -route tabslite://savedsearch/1
-shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
+WAIT=7 shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+WAIT=7 shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/f01c0000000000000000000000000004
+WAIT=7 shoot 09-search -fakes -route tabslite://search/amazing%20grace
+WAIT=7 shoot 09b-saved-search -fakes -tab playlists -route tabslite://savedsearch/1
+WAIT=7 shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
 shoot 11-tuner -fakes -tab tuner
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
 shoot 13-settings -fakes -tab settings
@@ -106,7 +106,7 @@ shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advan
 shoot 14b-settings-responses -fakes -responses -tab settings
 shoot 14c-responses -fakes -responses -tab settings -route tabslite://settings/responses
 shoot 14d-tab-declined -fakes -responses -route tabslite://tab/sample-wayfaring-stranger
-shoot 14e-favorites-responses -fakes -responses -tab favorites
+WAIT=7 shoot 14e-favorites-responses -fakes -responses -tab favorites
 shoot 15-account -fakes -route tabslite://account
 shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
@@ -120,7 +120,7 @@ WAIT=7 shoot 18h-simplified-chord -fakes -route tabslite://tab/sample-amazing-gr
 shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range -openSheet remote
 shoot 18e-cast-remote-bar -fakes -pro -casting -route tabslite://tab/sample-home-range
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
-shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
+WAIT=7 shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
 shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
 shoot 18n-text-and-layout -fakes -route tabslite://tab/sample-amazing-grace -openSheet textAndLayout
 shoot 18o-fit-song -fakes -fitSong -route tabslite://tab/sample-amazing-grace
@@ -141,28 +141,28 @@ shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25i-tags -fakes -route tabslite://tab/sample-amazing-grace -openSheet tags
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 25d-versions -fakes -route tabslite://tab/sample-amazing-grace -openSheet versions
-shoot 29-search-tab -fakes -tab search
+WAIT=7 shoot 29-search-tab -fakes -tab search
 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
-shoot 31-song-versions-offline -fakes -route tabslite://song/offline
+WAIT=7 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start
 xcrun simctl ui "$DEVICE" content_size accessibility-medium
-shoot 32-large-text-favorites -fakes -tab favorites
+WAIT=7 shoot 32-large-text-favorites -fakes -tab favorites
 shoot 33-large-text-tab -fakes -route tabslite://tab/sample-amazing-grace
 xcrun simctl ui "$DEVICE" content_size large
 # sharing private tabs and playlists with people
 shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
-shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/choir-practice?invite=$INVITE"
+WAIT=7 shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/c4010000000000000000000000000006?invite=$INVITE"
 shoot 22-private-tab -fakes -route tabslite://tab/sample-wayfaring-stranger
-shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/band-setlist
+WAIT=7 shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
 # the Tabs Lite Pro gates with a Pro account (the shots above have a free one)
 shoot 12-tuning-picker-pro -fakes -pro -tab tuner -route tabslite://tunings/guitar
 shoot 14-advanced-settings-pro -fakes -pro -tab settings -route tabslite://settings/advanced
 shoot 15-account-pro -fakes -pro -route tabslite://account
 shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
 shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
-shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
+WAIT=7 shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
-shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+WAIT=7 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 shoot 26-private-tab-share-free -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
 # calibrating chord following: the message offering it while following, and the panel
 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace

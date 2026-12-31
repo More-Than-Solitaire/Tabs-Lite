@@ -158,10 +158,27 @@ public enum SampleData {
 
     public static func tab(_ id: String) -> Tab? { tabs.first { $0.tabId == id } }
 
+    // MARK: playlists
+
+    // the IDs the playlists are online with, which are only shareable as 32 lowercase hex characters
+    /// Shared with a link
+    public static let campfireId = "ca3f0000000000000000000000000001"
+    /// Shared with people (`sundayPracticeMembers`)
+    public static let sundayPracticeId = "5da10000000000000000000000000002"
+    /// Not shared
+    public static let weddingSetId = "3edd0000000000000000000000000003"
+    /// Someone else's, which they share with a link
+    public static let folkNightId = "f01c0000000000000000000000000004"
+    /// Someone else's, which they share with people, among them the signed-in account
+    public static let bandSetlistId = "ba4d0000000000000000000000000005"
+    /// Someone else's, which they share with people; an invite link opens it
+    public static let choirPracticeId = "c4010000000000000000000000000006"
+
+    /// The user's playlists
     public static let playlists: [Playlist] = [
-        Playlist(playlistId: 1, title: "Campfire", dateCreated: now - 90 * day, dateModified: now - 2 * day, description: "Easy songs everyone knows", syncId: "sync-campfire"),
-        Playlist(playlistId: 2, title: "Sunday practice", dateCreated: now - 30 * day, dateModified: now - 10 * day, description: "Fingerpicking warm-ups", syncId: "sync-sunday"),
-        Playlist(playlistId: 3, title: "Wedding set", dateCreated: now - 10 * day, dateModified: now - day, description: "", syncId: "sync-wedding"),
+        Playlist(playlistId: 1, title: "Campfire", dateCreated: now - 90 * day, dateModified: now - 2 * day, description: "Easy songs everyone knows", syncId: campfireId),
+        Playlist(playlistId: 2, title: "Sunday practice", dateCreated: now - 30 * day, dateModified: now - 10 * day, description: "Fingerpicking warm-ups", syncId: sundayPracticeId),
+        Playlist(playlistId: 3, title: "Wedding set", dateCreated: now - 10 * day, dateModified: now - day, description: "", syncId: weddingSetId),
     ]
 
     /// Entries per playlist, in playlist order: (playlist ID, tab ID, transpose)
@@ -185,9 +202,21 @@ public enum SampleData {
         (3, "sample-amazing-grace-d", 0),
     ]
 
+    /// The searches the search bar can suggest
     public static let searches = ["amazing grace", "amazing grace chords", "scarborough fair", "shenandoah", "greensleeves tab"]
 
-    public static let sharedPlaylist = SharedPlaylist.Snapshot(
+    /// The tabs in Newly added, by ID, latest first
+    public static let newlyAddedTabIds = ["sample-when-the-saints", "sample-shenandoah", "sample-home-range"]
+
+    /// Songs opened, and played if they were, over the last days: tab ID, hours ago, and whether it was played
+    public static let visits: [(tabId: String, hoursAgo: Double, played: Bool)] = [
+        ("sample-amazing-grace", 2, true),
+        ("sample-shenandoah", 5, false),
+        ("sample-greensleeves", 26, true),
+    ]
+
+    /// The playlist online as `folkNightId`, with a song whose tab is gone
+    public static let folkNight = SharedPlaylist.Snapshot(
         title: "Folk night",
         description: "Shared by a friend",
         entries: [
@@ -201,39 +230,34 @@ public enum SampleData {
     public static let tabAccess: [String: [SharingRules.Access]] = [
         myPrivateTabId: [
             SharingRules.Access(uid: "uid-ada", name: "Ada", joinedAtMs: now - 10 * day),
-            SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 3 * day, playlist: "sync-sunday"),
+            SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 3 * day, playlist: sundayPracticeId),
         ],
     ]
 
-    /// Who the signed-in account's playlists are shared with, by sync ID
-    public static let playlistMembers: [String: [SharingRules.Access]] = [
-        "sync-sunday": [
-            SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 5 * day),
-            SharingRules.Access(uid: "uid-ben", name: "Ben", joinedAtMs: now - 4 * day),
-        ],
+    /// Who the playlist `sundayPracticeId` is shared with
+    public static let sundayPracticeMembers = [
+        SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 5 * day),
+        SharingRules.Access(uid: "uid-ben", name: "Ben", joinedAtMs: now - 4 * day),
     ]
 
-    /// Playlists other people shared with the signed-in account (`SharedPlaylist.Snapshot.isMember`), by share ID:
-    /// `band-setlist`, which they joined, and `choir-practice`, which an invite link opens
-    public static let memberPlaylists: [String: SharedPlaylist.Snapshot] = [
-        "band-setlist": SharedPlaylist.Snapshot(
-            title: "Band setlist",
-            description: "Saturday's gig",
-            entries: [
-                .init(tabId: "sample-scarborough", transpose: 0, songName: "Scarborough Fair", artistName: "Traditional"),
-                .init(tabId: "sample-wade-water", transpose: 0, songName: "Wade in the Water", artistName: "Traditional"),
-                .init(tabId: "sample-shenandoah", transpose: 0, songName: "Shenandoah", artistName: "Traditional"),
-            ],
-            isMember: true
-        ),
-        "choir-practice": SharedPlaylist.Snapshot(
-            title: "Choir practice",
-            description: "Thursday rehearsal",
-            entries: [
-                .init(tabId: "sample-amazing-grace", transpose: 0, songName: "Amazing Grace", artistName: "John Newton"),
-                .init(tabId: "sample-home-range", transpose: 0, songName: "Home on the Range", artistName: "Traditional"),
-            ],
-            isMember: true
-        ),
-    ]
+    /// The playlist online as `bandSetlistId`, with a private tab its owner hasn't shared
+    public static let bandSetlist = SharedPlaylist.Snapshot(
+        title: "Band setlist",
+        description: "Saturday's gig",
+        entries: [
+            .init(tabId: "sample-scarborough", transpose: 0, songName: "Scarborough Fair", artistName: "Traditional"),
+            .init(tabId: "sample-wade-water", transpose: 0, songName: "Wade in the Water", artistName: "Traditional"),
+            .init(tabId: "sample-shenandoah", transpose: 0, songName: "Shenandoah", artistName: "Traditional"),
+        ]
+    )
+
+    /// The playlist online as `choirPracticeId`
+    public static let choirPractice = SharedPlaylist.Snapshot(
+        title: "Choir practice",
+        description: "Thursday rehearsal",
+        entries: [
+            .init(tabId: "sample-amazing-grace", transpose: 0, songName: "Amazing Grace", artistName: "John Newton"),
+            .init(tabId: "sample-home-range", transpose: 0, songName: "Home on the Range", artistName: "Traditional"),
+        ]
+    )
 }

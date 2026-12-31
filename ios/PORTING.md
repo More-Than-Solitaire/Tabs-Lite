@@ -3,8 +3,8 @@
 The iOS app is a native SwiftUI screen layer over the shared Kotlin code (the `:shared` KMP module). Each
 Android screen has a SwiftUI counterpart that shows the same UI state and sends the same events, through a
 Swift protocol named after its Kotlin ViewModel (`ios/SharedStubs/ViewModels.swift`). The app implements the
-protocols with adapters over the Kotlin ViewModels; previews, UI tests and most screenshots use fakes over
-sample data (`ios/SharedStubs/Fakes`). `INTEGRATION.md` describes the binding.
+protocols with adapters over the Kotlin ViewModels; previews, UI tests and most screenshots run on
+sample data (`-fakes`), with Kotlin's ViewModels or, for a few screens, Swift fakes (`ios/SharedStubs/Fakes`). `INTEGRATION.md` describes the binding.
 
 It's the same app with the same features, laid out the iOS way rather than copying the Material layout:
 
@@ -75,7 +75,7 @@ navigate only through `Router`.
   the menu) only while it autoscrolls. A tap on the tab shows them, and autoscroll's controls (otherwise only a faded pause button), for a moment.
 - **Feedback screenshots**: Android attaches a screenshot of the screen to feedback. That isn't done on iOS.
 - **Storage full**: iOS doesn't watch for full storage (`IosViewModels.home()` passes
-  `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.
+  `StorageStatus.Available`), so `StorageFullBanner` never shows.
 
 ## Tabs Lite Pro
 

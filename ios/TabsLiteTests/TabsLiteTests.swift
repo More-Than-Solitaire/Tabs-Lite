@@ -335,16 +335,6 @@ final class TabPdfLayoutTests: XCTestCase {
 }
 
 final class FakeViewModelTests: XCTestCase {
-    func testFavoritingATabShowsInFavorites() {
-        let store = FakeStore()
-        let home = FakeHomeViewModel(store: store)
-        let tab = FakeTabViewModel(store: store, tabId: "sample-susanna")
-        XCTAssertFalse(home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" })
-        tab.onFavoriteButtonClick()
-        XCTAssertTrue(tab.state.isFavorite)
-        XCTAssertTrue(home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" })
-    }
-
     func testTransposeChangesTheChordsShown() {
         let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
         tab.onTransposeUpClick()
@@ -415,53 +405,6 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(state.availableViewModes, [.default, .chordMap])
     }
 
-    func testRemovingAFavoriteAndDeletingAPlaylist() throws {
-        let store = FakeStore()
-        let home = FakeHomeViewModel(store: store)
-        let favorite = try XCTUnwrap(home.state.favorites.songs.first)
-        home.removeFavorite(entry: favorite.entry)
-        XCTAssertFalse(home.state.favorites.songs.contains { $0.entry.entryId == favorite.entry.entryId })
-
-        let playlist = try XCTUnwrap(home.state.playlists.first)
-        home.deletePlaylist(playlistId: playlist.playlistId)
-        XCTAssertFalse(home.state.playlists.contains { $0.playlistId == playlist.playlistId })
-    }
-
-    func testReorderingAPlaylist() {
-        let store = FakeStore()
-        let playlist = FakePlaylistViewModel(store: store, playlistId: 1)
-        let before = playlist.state.songs.map(\.tab.tabId)
-        let entries = playlist.state.songs.map(\.entry.entryId)
-        playlist.moveEntry(entryId: entries[0], targetEntryId: entries[2], after: true)
-        XCTAssertEqual(playlist.state.songs.map(\.tab.tabId), [before[1], before[2], before[0]])
-        playlist.moveEntry(entryId: entries[0], targetEntryId: entries[1], after: false)
-        XCTAssertEqual(playlist.state.songs.map(\.tab.tabId), [before[0], before[1], before[2]])
-        XCTAssertNil(playlist.state.songs.first?.entry.prevEntryId)
-        XCTAssertEqual(playlist.state.songs.first?.entry.nextEntryId, playlist.state.songs[1].entry.entryId)
-    }
-
-    func testSearchGroupsVersionsBySong() {
-        let store = FakeStore()
-        store.settings.searchTabTypes = Set(TabType.allCases)
-        let search = FakeSearchViewModel(store: store, definition: SearchDefinition(query: "amazing grace"))
-        XCTAssertEqual(search.state.results.count, 1)
-        XCTAssertEqual(search.state.results[0].typeCounts, [.chords: 2, .ukulele: 1, .tabs: 1])
-    }
-
-    /// Searching for the artist whose songs are listed lists them again, as their ID finds them better than their name
-    func testAnArtistsSongsStartWithASearchForThem() {
-        let factory = FakeViewModelFactory(store: FakeStore())
-        let songs = factory.artistSongs(artistId: "1", artistName: "John Newton")
-        XCTAssertEqual(songs.tabSearchBarViewModel.query, "artist:\"John Newton\"")
-        XCTAssertTrue(songs.isThisArtist(definition: SearchDefinition(query: songs.tabSearchBarViewModel.query)))
-        XCTAssertFalse(songs.isThisArtist(definition: SearchDefinition(query: "John Newton")))
-        XCTAssertFalse(songs.isThisArtist(definition: SearchDefinition(query: songs.tabSearchBarViewModel.query, tagIds: [1])))
-
-        let fromLink = factory.artistSongs(artistId: "1", artistName: "")
-        XCTAssertEqual(fromLink.tabSearchBarViewModel.query, "")
-        XCTAssertFalse(fromLink.isThisArtist(definition: SearchDefinition(query: "")))
-    }
-
     func testTicksGoBackToWhatTheyWere() {
         var ticks = ChecklistTicks()
         ticks.toggle(1, withAll: [1], withSome: [2])
@@ -495,55 +438,6 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(TagColor.suggest(used: all + [all[0], all[1]]), all[2])
     }
 
-    func testSearchingByTagFindsOnlyTheSongsWithEveryTag() {
-        let store = FakeStore()
-        let search = FakeSearchViewModel(store: store, definition: SearchDefinition(tagIds: [1, 2]))
-        XCTAssertTrue(search.state.isLocal)
-        XCTAssertEqual(search.state.localResults.map(\.id), ["sample-amazing-grace"])
-    }
-
-    func testRecentlyPlayedListsTheSongsPlayedLastFirst() {
-        let store = FakeStore()
-        let search = FakeSearchViewModel(store: store, savedSearchId: 1)
-        XCTAssertEqual(search.state.localResults.map(\.id), ["sample-amazing-grace", "sample-greensleeves"])
-        XCTAssertFalse(search.state.canSave)
-
-        search.onTypeToggled(type: .chords)
-
-        XCTAssertEqual(search.state.saved?.isChanged, true)
-        XCTAssertTrue(search.state.canSave)
-    }
-
-    func testFavoritesNotPlayedRecentlyNeedAPlayHistory() {
-        let store = FakeStore()
-        let home = FakeHomeViewModel(store: store)
-        home.sortFavorites(sortBy: .notPlayedRecently)
-        XCTAssertEqual(home.state.favorites.sortBy, .notPlayedRecently)
-        XCTAssertNotNil(home.state.favorites.lastPlayed?["sample-amazing-grace"])
-        XCTAssertFalse(home.state.popular.sortOptions.contains(.notPlayedRecently))
-
-        store.settings.keepPlayHistory = false
-        XCTAssertEqual(home.state.favorites.sortBy, .dateAdded)
-        XCTAssertNil(home.state.favorites.lastPlayed)
-        XCTAssertFalse(home.state.favorites.sortOptions.contains(.notPlayedRecently))
-    }
-
-    func testFavoritesMostPlayedSayHowOften() {
-        let store = FakeStore()
-        let home = FakeHomeViewModel(store: store)
-        home.sortFavorites(sortBy: .mostPlayed)
-        XCTAssertEqual(home.state.favorites.sortBy, .mostPlayed)
-        XCTAssertNil(home.state.favorites.lastPlayed)
-        let counts = home.state.favorites.songs.map { home.state.favorites.timesPlayed?[$0.tab.tabId] ?? 0 }
-        XCTAssertGreaterThan(counts.first ?? 0, 0)
-        XCTAssertEqual(counts, counts.sorted(by: >))
-        XCTAssertFalse(home.state.popular.sortOptions.contains(.mostPlayed))
-
-        store.settings.keepPlayHistory = false
-        XCTAssertEqual(home.state.favorites.sortBy, .dateAdded)
-        XCTAssertNil(home.state.favorites.timesPlayed)
-    }
-
     func testAFavoriteSaysHowOftenItWasPlayed() {
         XCTAssertEqual(L.timesPlayed(12), "Played 12 times in the past year")
         XCTAssertEqual(L.timesPlayed(1), "Played 1 time in the past year")
@@ -557,91 +451,11 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(L.lastPlayed(nil, addedAt: 0), "No recorded plays")
     }
 
-    func testPlaylistsAreFilteredByEveryWordTyped() {
-        let home = FakeHomeViewModel(store: FakeStore())
-        let all = home.state.playlistItems
-        home.searchPlaylists(query: "EASY camp")
-        XCTAssertEqual(home.state.playlistItems.count, 1)
-        XCTAssertEqual(home.state.playlists.map(\.title), ["Campfire"])
-
-        home.searchPlaylists(query: "recently")
-        XCTAssertEqual(home.state.playlistItems.count, 1)
-        XCTAssertEqual(home.state.playlists, [])
-        XCTAssertGreaterThan(home.state.playlistCount, 0)
-        XCTAssertEqual(home.state.savedSearchCount, 1)
-
-        home.searchPlaylists(query: " ")
-        XCTAssertEqual(home.state.playlistItems, all)
-    }
-
-    func testSortingAndFilteringAPlaylistKeepsItsOwnOrder() throws {
-        let store = FakeStore()
-        let id = try XCTUnwrap(store.playlists.first { $0.title == "Campfire" }).playlistId
-        let playlist = FakePlaylistViewModel(store: store, playlistId: id)
-        let own = playlist.state.songs
-        XCTAssertEqual(playlist.state.list.sortBy, .playlistOrder)
-        XCTAssertTrue(playlist.state.canReorder)
-
-        playlist.sort(sortBy: .name)
-        XCTAssertEqual(playlist.state.songs, FakeStore.sortSongs(own, by: .name))
-        XCTAssertFalse(playlist.state.canReorder)
-        playlist.sort(sortBy: .playlistOrder)
-        XCTAssertEqual(playlist.state.songs, own)
-
-        playlist.openFilter()
-        XCTAssertTrue(playlist.state.canReorder)
-        XCTAssertFalse(playlist.state.list.filter?.options[.playlists]?.contains { $0.value == .inPlaylist(id) } ?? false)
-        playlist.setFilterText(text: "no such song")
-        XCTAssertEqual(playlist.state.songs, [])
-        XCTAssertTrue(playlist.state.canExport)
-        XCTAssertFalse(playlist.state.canReorder)
-        playlist.closeFilter()
-        XCTAssertEqual(playlist.state.songs, own)
-    }
-
-    func testADeletedSavedSearchCanBeBroughtBack() {
-        let store = FakeStore()
-        let home = FakeHomeViewModel(store: store)
-        let search = FakeSearchViewModel(store: store, savedSearchId: 1)
-
-        search.deleteSaved()
-        XCTAssertTrue(search.state.isDeleted)
-        XCTAssertEqual(home.state.userMessage?.message, .messageSavedSearchDeleted)
-        XCTAssertEqual(home.state.playlistItems.count, home.state.playlists.count)
-
-        home.onUserMessageShown()
-        XCTAssertNil(home.state.userMessage)
-        home.onUserMessageAction(action: .undoDelete)
-        XCTAssertEqual(store.savedSearches.count, 1)
-    }
-
-    func testFeedbackFromASavedSearchIsThanked() {
-        let search = FakeSearchViewModel(store: FakeStore(), savedSearchId: 1)
-
-        search.sendFeedback(message: "Let me sort these", email: nil)
-
-        XCTAssertEqual(search.state.userMessage?.message, .messageFeedbackSent)
-    }
-
     func testASavedSearchIsDescribedByWhatItLooksFor() {
         let definition = SearchDefinition(query: " oasis ", kinds: [.chords], recent: .played)
         let details = SavedSearchDetails(id: 1, name: "Mine", definition: definition, tagNames: ["Easy"])
         XCTAssertEqual(L.searchDescription(details), "oasis · Played songs · Easy · Chords")
         XCTAssertEqual(L.savedSearchName(nil), "Recently played")
-    }
-
-    func testSearchingAllTypesIsForThatSearchOnly() {
-        let store = FakeStore()
-        store.settings.searchTabTypes = [.chords]
-        let search = FakeSearchViewModel(store: store, definition: SearchDefinition(query: "greensleeves"))
-        XCTAssertTrue(search.state.results.isEmpty)
-        XCTAssertTrue(search.state.canSearchAllTypes)
-
-        search.onSearchAllTypes()
-
-        XCTAssertEqual(search.state.results.count, 1)
-        XCTAssertFalse(search.state.canSearchAllTypes)
-        XCTAssertEqual(store.settings.searchTabTypes, [.chords])
     }
 
     func testChordClickOpensItsShapes() {
@@ -1023,16 +837,6 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
-    func testSharingAPlaylistNeedsPro() {
-        for pro in [false, true] {
-            let store = store(pro: pro)
-            store.sharedSyncIds = []
-            let playlist = FakePlaylistViewModel(store: store, playlistId: 1)
-            playlist.share { _ in }
-            XCTAssertEqual(playlist.state.shareLink != nil, pro)
-        }
-    }
-
     func testInvitingPeopleNeedsPro() {
         for pro in [false, true] {
             let sharing = FakeTabSharingViewModel(store: store(pro: pro), tabId: SampleData.myPrivateTabId)
@@ -1061,7 +865,7 @@ final class ProGatingTests: XCTestCase {
     }
 }
 
-/// Sharing with people on the fakes, which follow the shared ViewModels: joining with an invite, and the owner
+/// Sharing tabs with people on the fakes, which follow the shared ViewModels: joining with an invite, and the author
 /// seeing and removing who has access
 final class SharingTests: XCTestCase {
     func testJoiningAPrivateTabOpensIt() {
@@ -1084,40 +888,12 @@ final class SharingTests: XCTestCase {
 
     func testJoiningNeedsANameAndAnAccount() {
         let store = FakeStore()
-        let join = FakeJoinViewModel(store: store, target: .playlist, id: "choir-practice", secret: SampleData.inviteSecret)
+        let join = FakeJoinViewModel(store: store, target: .playlist, id: SampleData.choirPracticeId, secret: SampleData.inviteSecret)
         join.onNameChange(name: "  ")
         XCTAssertFalse(join.state.canJoin)
         store.signedInEmail = nil
         join.onNameChange(name: "Sam")
         XCTAssertFalse(join.state.canJoin)
-    }
-
-    func testAPlaylistSharedWithTheUserLocksTabsTheyCantOpen() {
-        let shared = FakeSharedPlaylistViewModel(store: FakeStore(), shareId: "band-setlist")
-        guard case .loaded(let playlist, let locked, _) = shared.state.status else { return XCTFail("not loaded") }
-        XCTAssertTrue(playlist.isMember)
-        XCTAssertEqual(locked, ["sample-wade-water"])
-    }
-
-    func testASharedPlaylistIsSortedAndFiltered() {
-        let shared = FakeSharedPlaylistViewModel(store: FakeStore(), shareId: "band-list")
-        let own = shared.state.list.songs.map(\.tab.tabId)
-        XCTAssertEqual(own, SampleData.sharedPlaylist.entries.map(\.tabId))
-        shared.sort(sortBy: .name)
-        XCTAssertEqual(shared.state.list.songs.last?.tab.songName, "Scarborough Fair")
-        XCTAssertTrue(shared.state.hasMoreFilters)
-
-        shared.openFilter()
-        shared.setFilterText(text: "susanna")
-        XCTAssertEqual(shared.state.list.songs.map(\.tab.tabId), ["sample-susanna"])
-        XCTAssertNil(shared.state.list.filter?.options[.kind])
-        shared.setFilterText(text: "")
-        shared.downloadDetails()
-        XCTAssertFalse(shared.state.hasMoreFilters)
-        XCTAssertNotNil(shared.state.list.filter?.options[.kind])
-        shared.closeFilter()
-        shared.sort(sortBy: .playlistOrder)
-        XCTAssertEqual(shared.state.list.songs.map(\.tab.tabId), own)
     }
 
     func testTheAuthorSeesAndRemovesPeople() {
@@ -1136,17 +912,6 @@ final class SharingTests: XCTestCase {
         sharing.onRemovePersonConfirmed(links: .keep) { _ in XCTFail("the links were kept") }
         XCTAssertEqual(sharing.state.people?.map(\.name), ["Grace"])
         XCTAssertFalse(store.tabs[SampleData.myPrivateTabId]!.readers.contains("uid-ada"))
-    }
-
-    func testThePlaylistOwnerSeesAndRemovesMembers() {
-        let store = FakeStore()
-        let playlist = FakePlaylistViewModel(store: store, playlistId: 2)
-        XCTAssertEqual(playlist.state.memberCount, 2)
-        playlist.loadPeople()
-        playlist.askToRemoveMember(uid: "uid-ben")
-        playlist.onRemoveMemberConfirmed(links: .keep) { _ in XCTFail("the links were kept") }
-        XCTAssertEqual(playlist.state.people?.map(\.uid), ["uid-grace"])
-        XCTAssertEqual(playlist.state.memberCount, 1)
     }
 }
 
@@ -1168,7 +933,6 @@ final class EditionTests: XCTestCase {
             XCTAssertEqual(state.proAvailable, pro)
             XCTAssertEqual(state.isPlus, pro)
             XCTAssertEqual(state.hasUnavailablePro, !pro)
-            XCTAssertEqual(FakeHomeViewModel(store: store(pro: pro)).state.proAvailable, pro)
         }
         let free = store(pro: false)
         free.isPlus = false
@@ -1185,11 +949,9 @@ final class EditionTests: XCTestCase {
         XCTAssertFalse(tab.chords.simplify.showCustomize)
     }
 
-    func testSharingWithoutProOnlyOpensWhatOthersShare() {
+    func testJoiningWorksWithoutPro() {
         for pro in [false, true] {
             let store = store(pro: pro)
-            XCTAssertEqual(FakePlaylistViewModel(store: store, playlistId: store.playlists[0].playlistId).state.canShare, pro)
-            XCTAssertEqual(FakeSharedPlaylistViewModel(store: store, shareId: "folk-night").state.showSharedByPro, pro)
             let join = FakeJoinViewModel(store: store, target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
             XCTAssertEqual(join.state.showSharedByPro, pro)
             join.join()
