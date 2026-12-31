@@ -190,7 +190,7 @@ describe('private tabs', () => {
     expect(offered('private', true)).toEqual(['publish']);
     expect(offered('pending')).toEqual(['takeBack']);
     expect(offered('pending', true)).toEqual(['publish', 'takeBack']);
-    for (const status of ['rejected', 'approved']) expect(offered(status, true)).toEqual([]);
+    for (const status of ['rejected', 'approved'] as const) expect(offered(status, true)).toEqual([]);
     expect(offered('private', true, 'reader')).toEqual([]);
   });
 
