@@ -1,7 +1,7 @@
 package com.gbros.tabslite.ui.home
 
 import com.gbros.tabslite.ui.common.Message
-import com.gbros.tabslite.data.PlaylistRepository.ImportResult
+import com.gbros.tabslite.data.LibraryBackup.ImportResult
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.ui.common.UserMessage
 import kotlin.test.assertEquals

@@ -4,18 +4,12 @@ package com.gbros.tabslite.data
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.data.search.SavedSearchBackup
-import com.gbros.tabslite.data.search.SavedSearchRepository
-import com.gbros.tabslite.data.tag.TagBackup
-import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.TabMembership
-import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.SavedTab
-import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
@@ -27,24 +21,16 @@ import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
-import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
 
 /** Entries are a doubly linked list; every change here keeps both links. */
@@ -56,13 +42,7 @@ class PlaylistRepository(
     /** The signed in account, which playlists sync with and are shared from */
     private val account: AccountRepository,
     remotePlaylists: RemotePlaylistStore,
-    /** Writes and restores the settings in backups */
-    private val settingsBackup: SettingsBackup,
-    /** The user's tags, which backups have too */
-    private val tags: TagRepository,
-    /** The searches the user saved, which backups have too */
-    private val savedSearches: SavedSearchRepository,
-    /** Where background work, [edit]s and imports run */
+    /** Where background work and [edit]s run */
     private val scope: CoroutineScope,
     clock: Clock = Clock.System,
 ) {
@@ -133,6 +113,16 @@ class PlaylistRepository(
 
     /** Tries again to download the playlist tabs whose download failed */
     fun retryMissingTabDownloads() = missingTabs.retry()
+
+    /** Downloads tabs added to playlists from now on, as [start] does; safe to call more than once */
+    fun startMissingTabDownloads() = missingTabs.start()
+
+    /**
+     * Waits until the saved tabs with [tabIds] are downloaded, and returns whether some couldn't be because the device isn't
+     * connected to the internet. [onProgressChange] gets the share downloaded so far, from 0 to 1.
+     */
+    suspend fun awaitMissingTabDownloads(tabIds: Set<String>, onProgressChange: (progress: Float) -> Unit): Boolean =
+        missingTabs.await(tabIds, onProgressChange)
 
     /**
      * In the app's scope rather than the screen's, so it's saved even if the screen closes right away
@@ -219,7 +209,7 @@ class PlaylistRepository(
         dataAccess.getPlaylist(insertPlaylist(title, description))
 
     /** Stores a new, empty playlist and returns its ID */
-    private suspend fun insertPlaylist(title: String, description: String, userCreated: Boolean = true): Int =
+    suspend fun insertPlaylist(title: String, description: String, userCreated: Boolean = true): Int =
         dataAccess.upsert(newPlaylist(title, description, userCreated)).toInt()
 
     /** A new, empty playlist created and modified now, not stored yet */
@@ -325,134 +315,6 @@ class PlaylistRepository(
         } else {
             dataAccess.updateFavoriteTabTransposition(tabId, transpose)
         }
-    }
-
-    /** Favorites, the user's playlists (not Popular), tags and saved searches, and the settings if [includeSettings], as the contents of a backup file */
-    suspend fun exportBackup(includeSettings: Boolean): String {
-        val favorites = Playlist(playlistId = Playlist.FAVORITES_PLAYLIST_ID, userCreated = false, title = DefaultData.FAVORITES_TITLE, dateCreated = 0, dateModified = 0, description = "")
-        val playlists = (listOf(favorites) + dataAccess.getPlaylists()).map { playlist ->
-            val entries = dataAccess.getOrderedEntriesInPlaylist(playlist.playlistId).map { SelfContainedPlaylist.Entry(it.tabId, it.transpose) }
-            SelfContainedPlaylist(playlist, entries)
-        }
-        return Json.encodeToString(PlaylistFileExportType(playlists = playlists, settings = if (includeSettings) settingsBackup.export() else null, tags = tags.export(), savedSearches = savedSearches.export()))
-    }
-
-    /**
-     * With [waitingForInternet], the tabs were added and are downloaded once the internet is back. With [settingsNeedPro],
-     * some of the backup's settings weren't restored because they need Tabs Lite Pro.
-     */
-    data class ImportResult(val failedPlaylists: Int, val waitingForInternet: Boolean, val settingsNeedPro: Boolean = false)
-
-    /** Where importing a backup stands */
-    sealed interface ImportStatus {
-        /** No import is running, or the last one's outcome has been shown */
-        data object Idle : ImportStatus
-
-        /** [progress] is from 0 to 1 */
-        data class Running(val progress: Float) : ImportStatus
-        /** The import finished with [result] */
-        data class Finished(val result: ImportResult) : ImportStatus
-        /** The import stopped because of an unexpected error */
-        data object Failed : ImportStatus
-    }
-
-    /** Backs [importStatus] */
-    private val _importStatus = MutableStateFlow<ImportStatus>(ImportStatus.Idle)
-
-    /** The import runs in the app's scope, so this outlives the screen that started it */
-    val importStatus: StateFlow<ImportStatus> = _importStatus.asStateFlow()
-
-    /**
-     * In the app's scope, so it carries on when the screen that started it closes or the screen
-     * turns off. Does nothing if an import is already running. Restores [settings] too, unless it's null, and adds [tags] and [searches] to the user's.
-     */
-    fun startImport(playlists: List<SelfContainedPlaylist>, settings: JsonObject? = null, tags: List<TagBackup> = emptyList(), searches: List<SavedSearchBackup> = emptyList()) {
-        var started = false
-        _importStatus.update { status ->
-            started = status !is ImportStatus.Running
-            if (started) ImportStatus.Running(0f) else status
-        }
-        if (!started) return
-
-        scope.launch {
-            _importStatus.value = try {
-                // first: the playlists may wait a long time for the network, and the user may change settings meanwhile
-                val settingsNeedPro = settings != null && settingsBackup.restore(settings)
-                val result = importBackup(playlists, tags, searches) { progress -> _importStatus.value = ImportStatus.Running(progress) }
-                    .copy(settingsNeedPro = settingsNeedPro)
-                // pause at 100% for a moment before the progress goes away
-                _importStatus.value = ImportStatus.Running(1f)
-                delay(700)
-                UsageMetrics.playlistImportFinished(UsageMetrics.Outcome.SUCCESS)
-                ImportStatus.Finished(result)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Unexpected error during playlist import: ${ex.message}", ex, "playlist.import")
-                UsageMetrics.playlistImportFinished(UsageMetrics.Outcome.ERROR)
-                ImportStatus.Failed
-            }
-        }
-    }
-
-    /** So the outcome isn't shown again */
-    fun onImportOutcomeShown() {
-        _importStatus.update { if (it is ImportStatus.Finished || it is ImportStatus.Failed) ImportStatus.Idle else it }
-    }
-
-    /**
-     * While the system blocks the app's network access (e.g. the screen is off), this waits for it
-     * to come back rather than giving up. [onProgressChange] gets 0 to 1.
-     */
-    suspend fun importBackup(
-        playlists: List<SelfContainedPlaylist>, tags: List<TagBackup> = emptyList(), searches: List<SavedSearchBackup> = emptyList(), onProgressChange: (progress: Float) -> Unit,
-    ): ImportResult {
-        missingTabs.start() // in case the background work hasn't started
-
-        // at least 1 so a backup of only empty playlists doesn't divide by zero
-        val totalEntries = playlists.sumOf { it.entries.size }.coerceAtLeast(1).toFloat()
-        var entriesDone = 0
-        var failedPlaylists = 0
-        val importedTabIds = this.tags.import(tags).toMutableSet()
-        savedSearches.import(searches)
-
-        for (playlist in playlists) {
-            try {
-                importedTabIds += import(playlist) { onProgressChange(++entriesDone / totalEntries * ADDING_ENTRIES_PROGRESS) }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                failedPlaylists++
-                // not the title: the user wrote it
-                ErrorReports.unexpected(TAG, "Import of playlist ${playlist.playlistId} failed: ${ex.message}", ex, "playlist.import")
-            }
-        }
-
-        val waitingForInternet = missingTabs.await(importedTabIds) { progress ->
-            onProgressChange(ADDING_ENTRIES_PROGRESS + progress * (1 - ADDING_ENTRIES_PROGRESS))
-        }
-        if (waitingForInternet) AppLog.i(TAG, "Playlist import completed without internet access.")
-        return ImportResult(failedPlaylists, waitingForInternet)
-    }
-
-    /** Tabs already in Favorites aren't added to it again. Returns the IDs of the tabs added. */
-    private suspend fun import(playlist: SelfContainedPlaylist, onEntryAdded: () -> Unit): List<String> {
-        // backups from before tab IDs had a source prefix only have numbers; those are all UG tabs
-        val compatibilityMode = playlist.entries.none { entry -> entry.tabId.contains(LETTER_OR_DASH) }
-        val entries = if (compatibilityMode) playlist.entries.map { it.copy(tabId = Tab.UG_ID_PREFIX + it.tabId) } else playlist.entries
-
-        val (targetPlaylistId, entriesToImport) = if (playlist.playlistId == Playlist.FAVORITES_PLAYLIST_ID) {
-            val currentFavorites = dataAccess.getAllEntriesInPlaylist(Playlist.FAVORITES_PLAYLIST_ID).map { it.tabId }.toSet()
-            Playlist.FAVORITES_PLAYLIST_ID to entries.filter { it.tabId !in currentFavorites }
-        } else {
-            insertPlaylist(playlist.title, playlist.description, playlist.userCreated) to entries
-        }
-
-        entriesToImport.forEach { entry ->
-            addToPlaylist(targetPlaylistId, entry.tabId, entry.transpose)
-            onEntryAdded()
-        }
-        return entriesToImport.map { it.tabId }
     }
 
     /** The sync IDs of the playlists the signed in account shares with a link; empty when signed out or without Pro */
@@ -610,13 +472,7 @@ class PlaylistRepository(
         dataAccess.insertPlaylistWithTabs(newPlaylist(shared.title, shared.description), shared.entries.map { it.tabId to it.transpose })
 
     companion object {
-        /** A character no tab ID had before IDs got a source prefix, when they were all numbers */
-        private val LETTER_OR_DASH = Regex("[A-Za-z\\-]")
-
         /** The name a member joins tabs under when there's no other name for them */
         private const val DEFAULT_MEMBER_NAME = "Playlist member"
-
-        /** The share of an import's progress taken by adding the entries; downloading their tabs is the rest */
-        private const val ADDING_ENTRIES_PROGRESS = 0.4f
     }
 }
