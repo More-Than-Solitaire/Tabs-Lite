@@ -67,14 +67,19 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.experimental.ExperimentalObjCName
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.native.ObjCName
 import kotlin.time.Clock
 
 /**
  * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with [seed]
  * and the `update` functions. The callbacks run on the main thread.
  */
+// without it, Swift would see the class with a prefix, as this module is not one the framework exports
+@OptIn(ExperimentalObjCName::class)
+@ObjCName("SampleApp", exact = true)
 class SampleApp(
     /** The edition the screens are for */
     private val edition: Edition = Edition.FULL,
