@@ -49,8 +49,11 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
     /**
      * Sign this device in as [uid] (or out, for null), as a session restored at startup would
      */
-    fun signInAs(uid: String?) {
-        signedIn.value = uid?.let { AccountUser(it, email = "$it@example.com", displayName = it.replaceFirstChar(Char::uppercase)) }
+    fun signInAs(uid: String?) = signIn(uid?.let { AccountUser(it, email = "$it@example.com", displayName = it.replaceFirstChar(Char::uppercase)) })
+
+    /** Sign this device in as [user], or out for null */
+    fun signIn(user: AccountUser?) {
+        signedIn.value = user
     }
 
     /**

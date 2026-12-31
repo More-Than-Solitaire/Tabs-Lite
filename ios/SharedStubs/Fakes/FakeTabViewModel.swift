@@ -491,6 +491,8 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public func onSignInPromptClosed() {
         signInPrompt = nil
+        // done already if they signed in
+        store.onSignedIn = nil
         if autoscrollsAfterSignIn { autoscroll.paused = false }
         autoscrollsAfterSignIn = false
     }

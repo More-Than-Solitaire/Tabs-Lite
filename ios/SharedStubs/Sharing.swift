@@ -3,7 +3,7 @@
 // tab's share sheet (`ui.common.TabSharingViewModel`).
 import Foundation
 
-/// `com.gbros.tabslite.data.sync.SharingRules`: invite links, and the names people join with
+/// `com.gbros.tabslite.data.sync.SharingRules`: what invite links open, and who has access
 public enum SharingRules {
     /// What an invite opens, named by the first part of its link's path
     public enum Target: String, CaseIterable, Hashable, Sendable {
@@ -28,23 +28,6 @@ public enum SharingRules {
             self.playlist = playlist
         }
     }
-
-    public static let maxNameLength = 100
-
-    /// The link that opens `target` `id` with the invite `secret`
-    public static func inviteLink(target: Target, id: String, secret: String) -> String {
-        let encodedId = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
-        return "https://tabslite.com/\(target.path)/\(encodedId)?invite=\(secret)"
-    }
-
-    /// The name someone joining shows the owner, tidied: trimmed, single spaces, at most `maxNameLength`
-    public static func normalizeName(_ name: String) -> String {
-        let singleSpaced = name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        return String(singleSpaced.prefix(maxNameLength)).trimmingCharacters(in: .whitespaces)
-    }
-
-    /// Whether `name` can be used to join
-    public static func isValidName(_ name: String) -> Bool { !normalizeName(name).isEmpty }
 }
 
 // MARK: - Joining with an invite

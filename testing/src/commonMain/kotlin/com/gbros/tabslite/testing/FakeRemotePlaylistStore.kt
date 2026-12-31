@@ -88,6 +88,12 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         write(id, mapOf(SharingRules.MEMBERS_FIELD to (membersOf(id) + person.uid).distinct()), updateTime = false)
     }
 
+    /** Puts [invite] to the playlist [id] online, for whoever has its [secret] */
+    @Synchronized
+    fun putInvite(id: String, secret: String, invite: SharingRules.Invite) {
+        invites[id to secret] = invite
+    }
+
     /**
      * The owner of the playlist shared as [id] stops sharing it
      */

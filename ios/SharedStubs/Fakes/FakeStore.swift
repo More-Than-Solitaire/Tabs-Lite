@@ -63,7 +63,7 @@ public final class FakeStore {
     /// The IDs of the tabs with each tag, by the tag's ID
     public var taggedTabs: [Int: Set<String>] = [1: ["sample-amazing-grace", "sample-susanna"], 2: ["sample-amazing-grace", "sample-greensleeves"]]
     public var settings = FakeSettings()
-    /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
+    /// Whether the user's account has Tabs Lite Pro, signed in or not. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
     /// The signed in account is an admin
     public var hasAdminRole = false
@@ -76,9 +76,10 @@ public final class FakeStore {
     /// Whether the edition has Pro (`Edition.proAvailable`); the `TabsLiteFree` target turns it off, so its screens
     /// on the fakes look as they do on the shared code
     public var proAvailable = true
-    /// Whether Pro works: the account has it, and so does the edition (`AccountRepository.isPlus`)
-    public var hasPro: Bool { isPlus && proAvailable }
-    public var signedInEmail: String? = "you@example.com"
+    /// Whether Pro works: the signed in account has it, and so does the edition (`AccountRepository.isPlus`)
+    public var hasPro: Bool { isSignedIn && isPlus && proAvailable }
+    /// Whether the user is signed in to the sample account
+    public var isSignedIn = true
     /// What a signed out user asked for, done once they sign in from the popup (`AccountActions`)
     public var onSignedIn: (() -> Void)?
     /// Whether notes written signed out are saved without offering to sign in
@@ -130,25 +131,14 @@ public final class FakeStore {
 
     public static let shared = FakeStore()
 
-    public var isSignedIn: Bool { signedInEmail != nil }
-
-    // MARK: sharing with people
-
-    /// The account's display name, which joining with an invite suggests
-    public var displayName: String? = "Sam"
-    /// Who each of the account's private tabs is shared with, by tab ID
-    public var tabAccess: [String: [SharingRules.Access]] = SampleData.tabAccess
-    /// The share IDs of the playlists other people shared with the account that it joined
-    public private(set) var joinedPlaylists: Set<String> = [SampleData.bandSetlistId]
-    /// Told of a playlist's share ID when the account joins it, before the join screen says it did
-    public var onPlaylistJoined: ((String) -> Void)?
-
-    /// Become one of the people the playlist shared as `id` is shared with
-    public func joinPlaylist(_ id: String) {
-        joinedPlaylists.insert(id)
-        onPlaylistJoined?(id)
+    /// Signs in, and does what the user was asked to sign in for
+    public func signIn() {
+        isSignedIn = true
+        onSignedIn?()
+        onSignedIn = nil
     }
 
+    /// The signed in account's ID, or nil while signed out
     public var uid: String? { isSignedIn ? SampleData.youUid : nil }
 
     /// Whether the account can see `tab`: it isn't private, or the account is one of its readers
@@ -156,21 +146,6 @@ public final class FakeStore {
         guard tab.isPrivate else { return true }
         guard let uid else { return false }
         return tab.readers.contains(uid)
-    }
-
-    /// Become one of a private tab's readers
-    public func joinTab(_ tabId: String) {
-        guard let uid, var tab = tabs[tabId], !tab.readers.contains(uid) else { return }
-        tab.readers.append(uid)
-        tabs[tabId] = tab
-    }
-
-    /// Stop sharing the account's private tab with `uid`, or stop having access to someone else's
-    public func removeReader(tabId: String, uid: String) {
-        guard var tab = tabs[tabId] else { return }
-        tab.readers.removeAll { $0 == uid }
-        tabs[tabId] = tab
-        tabAccess[tabId]?.removeAll { $0.uid == uid }
     }
 
     // MARK: playlists
