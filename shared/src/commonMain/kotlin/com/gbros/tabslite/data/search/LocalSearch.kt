@@ -55,12 +55,7 @@ class LocalSearch(
             val picked = kinds + allTags.filter { it.tagId in definition.tagIds }.map { FilterValue.WithTag(it.tagId) }
             found.filterSongs(SongFilter(definition.query, picked.toSet()), tabsByTag = tabsByTag) { it.tab }.songs
                 // two versions of a song are one song to someone looking for what they played
-                .distinctBy { it.tab.songId.takeUnless { id -> id.isBlank() || id == NO_SONG } ?: it.tab.tabId }
+                .distinctBy { it.tab.songId.takeIf { id -> Tab.isKnownSong(id) } ?: it.tab.tabId }
         }.distinctUntilChanged().flowOn(scope.coroutineContext.minusKey(Job)) // finding lyrics reads every tab
-    }
-
-    private companion object {
-        /** The song ID of a tab whose song isn't known */
-        const val NO_SONG = "0"
     }
 }

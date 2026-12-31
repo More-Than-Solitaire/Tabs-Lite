@@ -101,14 +101,14 @@
     </issue>
 
     <issue
-        id="MissingQuantity"
-        message="For locale &quot;it&quot; (Italian) the following quantity should also be defined: `many`"
+        id="MissingDefaultResource"
+        message="The plurals &quot;num_song_versions&quot; in values-it has no declaration in the base `values` folder; this can lead to crashes when the resource is queried in a configuration that does not match this qualifier"
         errorLine1="    &lt;plurals name=&quot;num_song_versions&quot;>"
-        errorLine2="    ^">
+        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values-it/plurals.xml"
             line="3"
-            column="5"/>
+            column="14"/>
     </issue>
 
     <issue

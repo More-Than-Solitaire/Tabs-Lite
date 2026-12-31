@@ -185,6 +185,7 @@ class ProxyBackendTest {
         answer = { HttpStatusCode.BadRequest to """{"error":"bad id"}""" }
 
         val error = assertFailsWith<TabsBackend.TabFetchException> { backend.fetchTabsBySongId("song1") }
+        assertEquals("Error fetching tabs for songId song1 from tabslite.com.", error.message)
         assertEquals(400, (error.cause as TabsLiteApiException).status)
     }
 
