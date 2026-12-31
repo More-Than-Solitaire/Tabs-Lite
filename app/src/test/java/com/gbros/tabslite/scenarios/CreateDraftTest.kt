@@ -22,6 +22,7 @@ import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.withRecordedReports
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabContentScreen
 import com.gbros.tabslite.ui.create.CreateTabNavigation
@@ -430,6 +431,54 @@ class CreateDraftTest {
         val fresh = newSuggestFix(wonderwall.songId, wonderwall.tabId)
         assertFalse(fresh.state.shown().isSavedDraft)
         assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", fresh.content)
+    }
+
+    @Test
+    fun aDraftThatCantBeReadIsReportedAndKept() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day", difficulty = "novice")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.typeContent("Today is gonna be the day")
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+        damage(drafts().single())
+
+        withRecordedReports { reports ->
+            val reopened = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+            val shown = reopened.state.shown()
+            assertEquals("Today is gona be the day", shown.content)
+            assertFalse(shown.isSavedDraft)
+            assertEquals(listOf("create_tab.read_draft"), reports.exceptions.map { it.tags["what"] })
+
+            // what's written instead is saved beside it, not over it
+            reopened.typeContent("Today is going to be the day")
+            reopened.saveDraft()
+            reopened.state.shown()
+        }
+        assertEquals(listOf("Today is going to be the day", "Today is gonna be the day"), drafts().map { it.firstLine })
+    }
+
+    @Test
+    fun aDraftThatCantBeReadOnceItsTabIsSentIsKept() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day", difficulty = "novice")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.typeContent("Today is gonna be the day")
+        screen.saveDraft()
+        screen.state.shown()
+
+        backend.failure = FakeTabsBackend.Failure.Late
+        screen.submitTab()
+        screen.state.shown()
+        damage(drafts().single())
+        withRecordedReports { reports ->
+            backend.failure = null
+            assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+            assertEquals(listOf("create_tab.delete_draft"), reports.exceptions.map { it.tags["what"] })
+        }
+        // it may have more than what was sent
+        assertEquals(1, drafts().size)
     }
 
     @Test
