@@ -1,5 +1,7 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.ui.search.SearchNavigation
+import com.gbros.tabslite.ui.home.HomeNavigation
 import com.gbros.tabslite.ui.search.savedSearchScreen
 import com.gbros.tabslite.ui.search.navigateToSavedSearch
 import com.gbros.tabslite.ui.review.reviewResponsesScreen
@@ -198,6 +200,31 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             toDraft = navigateToDraft,
         )
     }
+    val homeNavigation = remember(navController, accounts) {
+        HomeNavigation(
+            toSearch = navController::navigateToSearch,
+            toTab = navController::navigateToTab,
+            toPlaylistEntry = navController::navigateToPlaylistEntry,
+            toPlaylist = navController::navigateToPlaylist,
+            toSavedSearch = navController::navigateToSavedSearch,
+            toCreateTab = { importUri -> navigateToCreateTab(importUri, null) },
+            toAccount = navigateToAccount,
+            toTuner = navController::navigateToTuner,
+            toAdvancedSettings = navController::navigateToAdvancedSettings,
+            toReviewResponses = navController::navigateToReviewResponses,
+            toDrafts = navController::navigateToDrafts,
+        )
+    }
+    val searchNavigation = remember(navController, accounts) {
+        SearchNavigation(
+            onBack = navController::leaveSearch,
+            toSong = navController::navigateToSongVersion,
+            toSearch = navController::navigateToSearch,
+            toTab = { navController.navigateToTab(it, TabSource.SEARCH) },
+            toPlaylistEntry = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
+            toCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) },
+        )
+    }
     // on a wide window, the lists of songs show the tab picked beside them
     val tabPane = remember(tabNavigation) { tabPane(tabNavigation) }
 
@@ -238,20 +265,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             if (showCastBar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier
         ).ignoreTouchesBetweenScreens(navController),
     ) {
-        homeScreen(
-            onNavigateToSearch = navController::navigateToSearch,
-            onNavigateToTab = navController::navigateToTab,
-            onNavigateToSavedSearch = navController::navigateToSavedSearch,
-            onNavigateToPlaylist = navController::navigateToPlaylist,
-            onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateToCreateTab = { importUri -> navigateToCreateTab(importUri, null) },
-            onNavigateToAccount = navigateToAccount,
-            onNavigateToTuner = navController::navigateToTuner,
-            onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings,
-            onNavigateToReviewResponses = navController::navigateToReviewResponses,
-            onNavigateToDrafts = navController::navigateToDrafts,
-            tabPane = tabPane,
-        )
+        homeScreen(homeNavigation, tabPane)
 
         advancedSettingsScreen(
             onNavigateBack = navController::popBackStack,
@@ -291,23 +305,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             tabPane = tabPane,
         )
 
-        searchScreen(
-            onNavigateToSongId = navController::navigateToSongVersion,
-            onNavigateToSearch = navController::navigateToSearch,
-            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
-            onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::leaveSearch,
-            onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) },
-            tabPane = tabPane,
-        )
-        savedSearchScreen(
-            onNavigateToSongId = navController::navigateToSongVersion,
-            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
-            onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::leaveSearch,
-            onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) },
-            tabPane = tabPane,
-        )
+        searchScreen(searchNavigation, tabPane)
+        savedSearchScreen(searchNavigation, tabPane)
 
         quickSearchScreen(
             onNavigateToSearch = navController::navigateToSearch,
@@ -324,14 +323,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateBack = { if (navController.currentDestination?.hasRoute<QuickSearchRoute>() == true) navController.popBackStack() },
         )
 
-        artistSongsScreen(
-            onNavigateToSongId = navController::navigateToSongVersion,
-            onNavigateToSearch = navController::navigateToSearch,
-            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
-            onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::leaveSearch,
-            tabPane = tabPane,
-        )
+        artistSongsScreen(searchNavigation, tabPane)
 
         songVersionScreen(
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
