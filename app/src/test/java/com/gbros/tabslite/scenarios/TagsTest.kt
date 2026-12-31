@@ -75,10 +75,10 @@ class TagsTest {
         addSong("Creep", true)
         addSong("Yesterday", false, "Campfire", "Easy")
         val home = newHome()
-        home.openFavoritesFilter()
+        home.favoritesFilter.openFilter()
         settle()
         assertTrue(FilterGroup.Tags in home.state.shown().favorites.filter!!.options)
-        home.toggleFavoritesFilter(FilterValue.WithTag(tagId("Campfire")))
+        home.favoritesFilter.toggleFilter(FilterValue.WithTag(tagId("Campfire")))
         assertEquals(listOf("Wonderwall"), favoritesIn(home).sorted())
 
         // only this device is searched
@@ -115,7 +115,7 @@ class TagsTest {
         val easy = tagId("Easy")
         assertEquals(setOf(easy), home.state.shown().selection.tagChecklist.withSome)
 
-        home.changePickedSongsTags(Change(add = setOf(easy), create = listOf(NewTag("Set 1"))))
+        home.changeSelectedSongsTags(Change(add = setOf(easy), create = listOf(NewTag("Set 1"))))
         settle()
         assertEquals(Message.TagsChanged, home.state.shown().userMessage?.message)
         assertFalse(home.state.shown().selection.isSelecting)
@@ -178,7 +178,7 @@ class TagsTest {
     fun aBackupKeepsColorsButDoesNotChangeOnesHere() = app.scenario {
         val tab = backend.addTab(songName = "Yesterday", artistName = "The Beatles").tabId
         addSong("Wonderwall", true, "Easy")
-        newHome().also { settle() }.importPlaylists(
+        newHome().also { settle() }.importBackup(
             """{"formatVersion":1,"playlists":[],"tags":[{"name":"easy","color":"#123ABC","tabIds":["$tab"]},{"name":"Sad","color":"#123ABC","tabIds":["$tab"]}]}"""
         )
         settle()
@@ -193,9 +193,9 @@ class TagsTest {
         addSong("Wonderwall", true, "Campfire")
         addSong("Creep", true)
         val home = newHome()
-        home.openFavoritesFilter()
+        home.favoritesFilter.openFilter()
         settle()
-        home.toggleFavoritesFilter(FilterValue.WithTag(tagId("Campfire")))
+        home.favoritesFilter.toggleFilter(FilterValue.WithTag(tagId("Campfire")))
         assertEquals(listOf("Wonderwall"), favoritesIn(home).sorted())
         newManageTags().also { settle() }.delete("Campfire")
         assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home).sorted())
@@ -208,14 +208,14 @@ class TagsTest {
         val yesterday = addSong("Yesterday", false, "Campfire")
         val home = newHome()
         settle()
-        val file = home.exportPlaylists()
+        val file = home.exportBackup()
         settle()
         val backup = documents.text(file)!!
 
         newManageTags().also { settle() }.delete("Campfire")
         settle()
         val creep = addSong("Creep", true, "campfire")
-        home.importPlaylists(backup)
+        home.importBackup(backup)
         settle()
         assertNull(home.state.shown().userMessage?.takeIf { it.isError })
         for (tabId in listOf(wonderwall, yesterday, creep)) assertEquals(listOf("campfire"), tagsOf(tabId))
@@ -224,7 +224,7 @@ class TagsTest {
     @Test
     fun anImportedTagsSongsAreDownloaded() = app.scenario {
         val tab = backend.addTab(songName = "Yesterday", artistName = "The Beatles")
-        newHome().also { settle() }.importPlaylists("""{"formatVersion":1,"playlists":[],"tags":[{"name":"Easy","tabIds":["${tab.tabId}"]}]}""")
+        newHome().also { settle() }.importBackup("""{"formatVersion":1,"playlists":[],"tags":[{"name":"Easy","tabIds":["${tab.tabId}"]}]}""")
         settle()
         assertEquals(listOf("Yesterday"), foundIn(newSearch("", setOf(tagId("Easy")))))
     }

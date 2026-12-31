@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.common
 
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.ui.playlist.SwipeToRemove
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
@@ -22,7 +23,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.gbros.tabslite.R
-import com.gbros.tabslite.ui.home.HomeActions
 import com.gbros.tabslite.ui.home.HomeNavigation
 import com.gbros.tabslite.ui.home.HomeScreen
 import com.gbros.tabslite.ui.home.HomeUiState
@@ -113,7 +113,7 @@ class RotationStateTest {
             }
             CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
                 AppTheme {
-                    HomeScreen(HomeUiState(), TabsSearchBarState(query = ""), HomeActions(), SongSelectionActions(), HomeNavigation())
+                    HomeScreen(HomeUiState(), TabsSearchBarState(query = ""), NoHomeActions, NoHomeActions, HomeNavigation())
                 }
             }
         }
@@ -131,5 +131,31 @@ class RotationStateTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText(playlists).assertIsSelected()
+    }
+
+    @Test
+    fun theQuestionAboutThePickedSongsStaysOpenInTheOtherLayout() {
+        var size = IntSize(400, 800)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            val window = object : WindowInfo {
+                override val isWindowFocused = true
+                override val containerSize = size
+            }
+            CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
+                AppTheme {
+                    val state = HomeUiState(selection = SongSelectionUiState(selectedEntryIds = setOf(1), canRemove = true))
+                    HomeScreen(state, TabsSearchBarState(query = ""), NoHomeActions, NoHomeActions, HomeNavigation())
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.action_remove_from_favorites)).performClick()
+        val title = compose.activity.getString(R.string.favorites_remove_confirm_title)
+        compose.onNodeWithText(title).assertIsDisplayed()
+
+        size = IntSize(1280, 800)
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText(title).assertIsDisplayed()
     }
 }

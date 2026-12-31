@@ -1,12 +1,15 @@
 package com.gbros.tabslite.testing
 
-import com.gbros.tabslite.ui.common.PlaylistsSortBy
+import com.gbros.tabslite.ui.playlist.SharedPlaylistListActions
+import com.gbros.tabslite.ui.playlist.PlaylistSharingActions
+import com.gbros.tabslite.ui.playlist.PlaylistActions
+import com.gbros.tabslite.ui.home.HomeActions
+import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.ui.tags.ManageTagsUiState
 import com.gbros.tabslite.ui.search.SearchTagsUiState
-import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsUiState
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
@@ -19,7 +22,6 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
-import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
@@ -63,7 +65,6 @@ import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
-import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.OwnTabActions
@@ -130,7 +131,7 @@ class TestHomeScreen internal constructor(
     private val viewModel: HomeViewModel,
     /** The device's files, for importing and exporting playlists */
     private val documents: FakeDocuments,
-) : OpenScreen() {
+) : OpenScreen(), HomeActions by viewModel, SongSelectionActions by viewModel {
 
     /**
      * What the screen shows: Favorites, Popular, the playlists and the settings
@@ -151,55 +152,17 @@ class TestHomeScreen internal constructor(
     fun tapUndo() = viewModel.onUserMessageAction(UserMessage.Action.UndoDelete).also { viewModel.onUserMessageShown() }
 
     /**
-     * Tap Don't show again on the popup saying which files Import tab reads
-     */
-    fun dontShowImportTabFormatsAgain() = viewModel.dismissImportTabFormats()
-
-    /**
      * Write [message] (and [email]) in the main menu's Send feedback form and tap Send
      */
     fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
-    /**
-     * Tap Try again on the storage full banner
-     */
-    fun tapStorageFullTryAgain() = viewModel.onStorageFullTryAgain()
-
-    /**
-     * Change how the Favorites list is sorted
-     */
-    fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
-
     /** The screen comes to the front, from another screen or another app */
     fun comeToFront() = viewModel.onShown()
-
-    /** Tap Filter above Favorites */
-    fun openFavoritesFilter() = viewModel.openFavoritesFilter()
-
-    /** Tap Back in the field that finds favorites */
-    fun closeFavoritesFilter() = viewModel.closeFavoritesFilter()
-
-    /** Type [text] in the field that finds favorites */
-    fun setFavoritesFilterText(text: String) = viewModel.setFavoritesFilterText(text)
-
-    /** Tap [value] in the filter row, or its chip */
-    fun toggleFavoritesFilter(value: FilterValue) = viewModel.toggleFavoritesFilter(value)
-
-    /** Tap Clear above the filtered favorites */
-    fun clearFavoritesFilter() = viewModel.clearFavoritesFilter()
-
-    /**
-     * Type [query] in the Playlists tab's search field
-     */
-    fun searchPlaylists(query: String) = viewModel.searchPlaylists(query)
 
     /**
      * Create a new, empty playlist from the Playlists tab
      */
-    fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
-
-    /** Sort the Playlists tab by [sortBy] */
-    fun sortPlaylists(sortBy: PlaylistsSortBy) = viewModel.sortPlaylists(sortBy)
+    fun createPlaylist(title: String) = viewModel.createPlaylist(title, description = "")
 
     /** Delete [playlist] from the list of playlists (a swipe on iOS) */
     fun deletePlaylist(playlist: Playlist) = viewModel.deletePlaylist(playlist.playlistId)
@@ -210,12 +173,6 @@ class TestHomeScreen internal constructor(
 
     /** Pull the Popular list down to fetch it again, returning whether it finished */
     suspend fun refreshPopular() = viewModel.refreshPopular()
-
-    /** Reach the end of Popular, or tap Load more or Try again there */
-    fun loadMorePopular() = viewModel.loadMorePopular()
-
-    /** Change how the Popular list is sorted */
-    fun sortPopular(sortBy: SortBy) = viewModel.sortPopular(sortBy)
 
     /**
      * Pick the song in Favorites or Popular named [songName] (a long press on the first, then taps),
@@ -233,59 +190,18 @@ class TestHomeScreen internal constructor(
         viewModel.changeSelectedSongsPlaylists(add = listOf(playlist), remove = emptyList())
     }
 
-    /** Make [change] to the picked songs' tags and tap Done */
-    fun changePickedSongsTags(change: TagRepository.Change) = viewModel.changeSelectedSongsTags(change)
-
-    /**
-     * Add the picked songs to Favorites with the heart button
-     */
-    fun addPickedSongsToFavorites() = viewModel.addSelectedSongsToFavorites()
-
-    /**
-     * Remove the picked songs from the list they're in, confirming it
-     */
-    fun removePickedSongs() = viewModel.removeSelectedSongs()
-
     /**
      * Import a playlist backup file containing [fileContent], as from the settings menu
      */
-    fun importPlaylists(fileContent: String) = importPlaylistsFrom(documents.add("playlist-backup.json", fileContent))
-
-    /**
-     * Import the playlist backup file the user picked, named [file] on the device (see [FakeDocuments])
-     */
-    fun importPlaylistsFrom(file: String) = viewModel.importPlaylists(file)
-
-    /** Pick [folder] (see [FakeDocuments]) with Import a folder of tabs, which looks for tab files in it */
-    fun pickFolderToImport(folder: String) = viewModel.scanFolder(folder)
-
-    /** Tap Import on what [pickFolderToImport] found */
-    fun confirmFolderImport() = viewModel.importFolder()
-
-    /** Tap Stop while a folder is imported */
-    fun stopFolderImport() = viewModel.cancelFolderImport()
-
-    /** Close the dialog about importing a folder */
-    fun closeFolderImport() = viewModel.onFolderImportClosed()
-
-    /** Answer the question whether to restore the settings in the backup being imported */
-    fun answerRestoreSettings(restore: Boolean) = viewModel.confirmImport(restore)
-
-    /** Close the question whether to restore the settings in the backup being imported, without an answer */
-    fun cancelImport() = viewModel.cancelImport()
+    fun importBackup(fileContent: String) = viewModel.importPlaylists(documents.add("playlist-backup.json", fileContent))
 
     /**
      * Export the playlists, and the settings if [includeSettings], to a new file named [file], as from the settings menu, and return its name
      */
-    fun exportPlaylists(file: String = "Tabs Lite backup.json", includeSettings: Boolean = false): String {
+    fun exportBackup(file: String = "Tabs Lite backup.json", includeSettings: Boolean = false): String {
         viewModel.exportPlaylists(documents.create(file), includeSettings)
         return file
     }
-
-    /**
-     * Dismiss the message the screen is showing (e.g. how an import went)
-     */
-    fun dismissMessage() = viewModel.onUserMessageShown()
 }
 
 /**
@@ -296,7 +212,10 @@ class TestPlaylistScreen internal constructor(
     private val viewModel: PlaylistViewModel,
     /** The device's files, for exporting the playlist */
     private val documents: FakeDocuments,
-) : OpenScreen() {
+) : OpenScreen(),
+    PlaylistActions by viewModel,
+    PlaylistSharingActions by viewModel,
+    SongSelectionActions by viewModel {
 
     /**
      * What the screen shows
@@ -309,21 +228,6 @@ class TestPlaylistScreen internal constructor(
     val statesShown: List<PlaylistUiState> get() = everyStateShown(state)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
-
-    /** Pick how the songs are sorted, above them */
-    fun sort(sortBy: SortBy) = viewModel.sort(sortBy)
-
-    /** Tap Filter above the songs */
-    fun openFilter() = viewModel.openFilter()
-
-    /** Tap Back in the field that finds songs */
-    fun closeFilter() = viewModel.closeFilter()
-
-    /** Type [text] in the field that finds songs */
-    fun setFilterText(text: String) = viewModel.setFilterText(text)
-
-    /** Tap [value] in the filter row, or its chip */
-    fun toggleFilter(value: FilterValue) = viewModel.toggleFilter(value)
 
     /**
      * Drag the song at [fromIndex] to [toIndex]
@@ -345,23 +249,8 @@ class TestPlaylistScreen internal constructor(
      */
     fun remove(index: Int) = viewModel.entryRemoved(state.value.songs[index].entry)
 
-    /**
-     * Edit the playlist's title (as the title field saves it)
-     */
-    fun rename(title: String) = viewModel.titleChanged(title)
-
-    /**
-     * Edit the playlist's description (as the description field saves it)
-     */
-    fun describe(description: String) = viewModel.descriptionChanged(description)
-
-    /**
-     * Delete the playlist from the three dot menu, confirming the dialog
-     */
-    fun delete() = viewModel.playlistDeleted()
-
     /** Export the playlist's songs as [format] into [folder], which is made if there's none */
-    fun export(format: PlaylistExportFormat, folder: String = "Documents") = viewModel.export(format, documents.addFolder(folder))
+    fun exportTo(format: PlaylistExportFormat, folder: String = "Documents") = viewModel.export(format, documents.addFolder(folder))
 
     /** Export the list of songs to a new file named [file], and return its name */
     fun exportSongList(file: String = "Songs.txt"): String {
@@ -369,33 +258,10 @@ class TestPlaylistScreen internal constructor(
         return file
     }
 
-    /** Close the dialog that says how an export went */
-    fun closeExport() = viewModel.onExportClosed()
-
     /**
      * Write [message] in the three dot menu's Send feedback form and tap Send
      */
     fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
-
-    /**
-     * Share the playlist with a link, from the share button
-     */
-    fun share() = viewModel.share()
-
-    /**
-     * Stop sharing the playlist, so its link stops working
-     */
-    fun stopSharing() = viewModel.stopSharing()
-
-    /**
-     * Tap Create invite link in the share dialog
-     */
-    fun invite() = viewModel.invite()
-
-    /**
-     * Load the people with access, as the share dialog does when it opens
-     */
-    fun loadPeople() = viewModel.loadPeople()
 
     /**
      * Tap the remove button next to the person named [name] in the share dialog's People with access,
@@ -403,7 +269,7 @@ class TestPlaylistScreen internal constructor(
      */
     fun removeMember(name: String) {
         tapRemoveMember(name)
-        confirmRemoval(InviteLinksChoice.Keep)
+        onRemoveMemberConfirmed(InviteLinksChoice.Keep)
     }
 
     /**
@@ -413,19 +279,9 @@ class TestPlaylistScreen internal constructor(
     fun tapRemoveMember(name: String) = viewModel.askToRemoveMember(state.value.people!!.single { it.name == name }.uid)
 
     /**
-     * Pick what happens to the invite links in the dialog asking before removing someone
-     */
-    fun confirmRemoval(links: InviteLinksChoice) = viewModel.onRemoveMemberConfirmed(links)
-
-    /**
      * Pick the song at [index] (a long press on the first, then taps), or unpick it if it's picked
      */
     fun pickSong(index: Int) = viewModel.toggleSongSelected(state.value.songs[index].entry.entryId)
-
-    /**
-     * Stop picking songs, with the close button or back
-     */
-    fun clearPickedSongs() = viewModel.clearSongSelection()
 
     /**
      * Add the picked songs to [playlist] with the Playlists dialog
@@ -433,16 +289,6 @@ class TestPlaylistScreen internal constructor(
     fun addPickedSongsTo(playlist: Playlist) {
         viewModel.changeSelectedSongsPlaylists(add = listOf(playlist), remove = emptyList())
     }
-
-    /**
-     * Add the picked songs to Favorites with the heart button
-     */
-    fun addPickedSongsToFavorites() = viewModel.addSelectedSongsToFavorites()
-
-    /**
-     * Remove the picked songs from the list they're in, confirming it
-     */
-    fun removePickedSongs() = viewModel.removeSelectedSongs()
 
     /**
      * In the Playlists dialog, create a playlist named [title] for the picked songs
@@ -1047,7 +893,7 @@ class TestTabScreen internal constructor(
 class TestSharedPlaylistScreen internal constructor(
     /** The screen's ViewModel */
     private val viewModel: SharedPlaylistViewModel,
-) : OpenScreen() {
+) : OpenScreen(), SharedPlaylistListActions by viewModel {
 
     /**
      * What the screen shows
@@ -1055,24 +901,6 @@ class TestSharedPlaylistScreen internal constructor(
     val state: StateFlow<SharedPlaylistUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
-
-    /** Pick how to sort the songs */
-    fun sort(sortBy: SortBy) = viewModel.sort(sortBy)
-
-    /** Tap Filter */
-    fun openFilter() = viewModel.openFilter()
-
-    /** Go back from the filter */
-    fun closeFilter() = viewModel.closeFilter()
-
-    /** Type [text] in the field that finds songs, replacing what's there */
-    fun setFilterText(text: String) = viewModel.setFilterText(text)
-
-    /** Pick [value] to filter by, or unpick it */
-    fun toggleFilter(value: FilterValue) = viewModel.toggleFilter(value)
-
-    /** Tap More filters, or Try again after the songs couldn't be downloaded */
-    fun downloadDetails() = viewModel.downloadDetails()
 
     /**
      * Tap Save a copy. The screen then opens the playlist in [SharedPlaylistUiState.savedCopyPlaylistId].

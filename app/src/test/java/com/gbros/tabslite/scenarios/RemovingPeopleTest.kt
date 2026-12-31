@@ -89,7 +89,7 @@ class RemovingPeopleTest {
 
         screen.tapRemoveMember("Bobby")
         screen.state.shown()
-        screen.confirmRemoval(InviteLinksChoice.Cancel)
+        screen.onRemoveMemberConfirmed(InviteLinksChoice.Cancel)
         assertNull(screen.state.shown().confirmingRemoval)
         assertEquals(0, screen.state.shown().memberCount)
 
@@ -105,7 +105,7 @@ class RemovingPeopleTest {
 
         screen.tapRemoveMember("Bobby")
         screen.state.shown()
-        screen.confirmRemoval(InviteLinksChoice.Keep)
+        screen.onRemoveMemberConfirmed(InviteLinksChoice.Keep)
         assertEquals(0, screen.state.shown().memberCount)
 
         signIn("carol")
@@ -119,7 +119,7 @@ class RemovingPeopleTest {
 
         screen.tapRemoveMember("Bobby")
         screen.state.shown()
-        screen.confirmRemoval(InviteLinksChoice.Replace)
+        screen.onRemoveMemberConfirmed(InviteLinksChoice.Replace)
         val newLink = screen.state.shown().inviteLink
         assertNotNull(newLink)
         assertNotEquals(oldLink, newLink)
@@ -141,7 +141,7 @@ class RemovingPeopleTest {
         remotePlaylists.online.value = false
         screen.tapRemoveMember("Bobby")
         screen.state.shown()
-        screen.confirmRemoval(InviteLinksChoice.Cancel)
+        screen.onRemoveMemberConfirmed(InviteLinksChoice.Cancel)
         val shown = screen.state.shown()
         assertEquals(Message.SharingQueued, shown.userMessage?.message)
         assertFalse(shown.userMessage!!.isError)

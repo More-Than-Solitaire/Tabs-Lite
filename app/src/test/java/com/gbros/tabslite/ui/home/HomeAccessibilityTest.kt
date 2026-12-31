@@ -15,8 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.TextLayoutResult
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -50,7 +50,7 @@ class HomeAccessibilityTest {
 
     /** Shows Home with an import [importProgress] of the way through, or none at 0 */
     private fun showHome(importProgress: Float = 0f, fontScale: Float = 1f) = show(fontScale) {
-        HomeScreen(HomeUiState(importProgress = importProgress), TabsSearchBarState(query = ""), HomeActions(), SongSelectionActions(), HomeNavigation())
+        HomeScreen(HomeUiState(importProgress = importProgress), TabsSearchBarState(query = ""), NoHomeActions, NoHomeActions, HomeNavigation())
     }
 
     /** Shows the menu */

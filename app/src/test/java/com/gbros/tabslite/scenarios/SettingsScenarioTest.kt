@@ -84,7 +84,7 @@ class SettingsScenarioTest {
         val home = newHome()
         assertEquals(true, home.state.shown().showImportTabFormats)
 
-        home.dontShowImportTabFormatsAgain()
+        home.dismissImportTabFormats()
         settle()
 
         assertEquals(false, home.state.shown().showImportTabFormats)

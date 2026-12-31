@@ -16,10 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestPlaylistScreen
-import com.gbros.tabslite.ui.common.SongSelectionActions
-import com.gbros.tabslite.ui.playlist.PlaylistActions
 import com.gbros.tabslite.ui.playlist.PlaylistScreen
-import com.gbros.tabslite.ui.playlist.PlaylistSharingActions
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -66,9 +63,9 @@ class PlaylistTitleEditTest {
             if (isOpen()) {
                 PlaylistScreen(
                     state = state(),
-                    actions = PlaylistActions(onTitleChange = screen::rename, onDescriptionChange = screen::describe),
-                    sharingActions = PlaylistSharingActions(),
-                    selectionActions = SongSelectionActions(),
+                    actions = screen,
+                    sharingActions = screen,
+                    selectionActions = screen,
                     onNavigateToAccount = {},
                     onNavigateToPlaylistEntry = {},
                     onNavigateBack = navigateBack,

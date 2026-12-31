@@ -7,7 +7,7 @@ end function
 
 ' What each level is called
 function LevelNames() as object
-    return ["Majors only", "Majors and minors", "Sevenths and sus", "Bass notes", "Every chord"]
+    return ["Majors only", "Majors and minors", "Sevenths and suspended", "All but rare chords", "Original chords"]
 end function
 
 ' How each kind of chord is written after its root, and the simpler kind it becomes when its own isn't kept
@@ -26,7 +26,7 @@ function ChordQualities() as object
         six: { suffix: "6", simpler: "major" },
         minorSix: { suffix: "m6", simpler: "minor" },
         add9: { suffix: "add9", simpler: "major" },
-        sevenSus4: { suffix: "7sus4", simpler: "dom7" },
+        sevenSus4: { suffix: "7sus4", simpler: "sus4" },
         minMaj7: { suffix: "m(maj7)", simpler: "minor" },
         dim7: { suffix: "dim7", simpler: "dim" },
         halfDim: { suffix: "m7b5", simpler: "min7" }
@@ -46,7 +46,7 @@ function ProfileForLevel(level as integer) as object
     end if
     profile = { kept: { major: true }, keepBass: level >= 3, keepExtras: false, removeRepeats: true }
     if level >= 1 then profile.kept.minor = true
-    if level >= 2 then profile.kept.Append({ dom7: true, min7: true, sus4: true })
+    if level >= 2 then profile.kept.Append({ dom7: true, min7: true, sus4: true, sevenSus4: true })
     return profile
 end function
 
@@ -214,11 +214,19 @@ function EatNumber(state as object) as integer
     return Val(digits[0], 10)
 end function
 
+' If state.text goes on by saying "major", moves past it; whether it did
+function EatMajor(state as object) as boolean
+    ' "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
+    if CreateObject("roRegex", "^(ma|MA)[0-9]", "").IsMatch(state.text) then return Eat(state, ["ma", "MA"])
+    ' the "a" of CMadd9 and CMaug isn't part of "Ma"
+    if CreateObject("roRegex", "^M(add|aug)", "").IsMatch(state.text) then return Eat(state, ["M"])
+    return Eat(state, ["major", "Major", "maj", "Maj", "MAJ", "Ma", "M", Chr(916), "^"])
+end function
+
 ' The kind of chord the text after a root describes and whether that's all it describes, as {quality, exact}, or invalid
 function ClassifySuffix(suffix as string) as object
     whole = CreateObject("roRegex", "[() ,]", "").ReplaceAll(suffix, "")
     state = { text: whole }
-    majorMarks = ["maj", "Maj", "M", Chr(916), "^"]
     triad = "major"
     majorSeventh = false
     extension = 0
@@ -228,17 +236,17 @@ function ClassifySuffix(suffix as string) as object
     flatFive = false
     extras = false
 
-    if Eat(state, ["maj", "Maj", "MAJ", "Ma", "M", Chr(916), "^"])
+    if EatMajor(state)
         majorSeventh = true
-    else if Eat(state, ["min", "mi", "m", "-"])
+    else if Eat(state, ["minor", "min", "mi", "m", "-"])
         triad = "minor"
         ' a minor chord's major seventh: m(maj7), mM7
-        if Eat(state, majorMarks) then majorSeventh = true
-    else if Eat(state, ["dim", Chr(176), "o"])
+        if EatMajor(state) then majorSeventh = true
+    else if Eat(state, ["dim", Chr(176), Chr(186), "o"])
         triad = "dim"
     else if Eat(state, [Chr(248)])
         triad = "halfDim"
-    else if Eat(state, ["aug", "+"])
+    else if Eat(state, ["aug", "Aug", "+"])
         triad = "aug"
     end if
 
@@ -250,6 +258,9 @@ function ClassifySuffix(suffix as string) as object
                 if extension = 0 then extension = number
             else if number = 6
                 six = true
+            else if number = 69
+                six = true
+                extras = true
             else if number = 5
                 if triad = "major" and not majorSeventh and extension = 0 and not six and state.text = ""
                     triad = "power"
@@ -266,10 +277,11 @@ function ClassifySuffix(suffix as string) as object
         else if Eat(state, ["sus"])
             sus = EatNumber(state)
             if sus < 0 then sus = 4
-        else if Eat(state, ["add"])
+        else if Eat(state, ["add", "Add"])
+            altered = Eat(state, ["b", "#"])
             number = EatNumber(state)
             if number < 0 then return invalid
-            if number = 9 or number = 2
+            if not altered and (number = 9 or number = 2)
                 add9 = true
             else
                 extras = true
@@ -277,9 +289,9 @@ function ClassifySuffix(suffix as string) as object
         else if Eat(state, ["no", "omit"])
             if EatNumber(state) < 0 then return invalid
             extras = true
-        else if Eat(state, ["alt"])
+        else if Eat(state, ["alt", "aug"])
             extras = true
-        else if Eat(state, majorMarks)
+        else if EatMajor(state)
             majorSeventh = true
             if extension = 0 and not CreateObject("roRegex", "^[0-9]", "").IsMatch(state.text) then extension = 7
         else if Eat(state, ["b", "-", Chr(9837)])
@@ -290,9 +302,20 @@ function ClassifySuffix(suffix as string) as object
             else
                 extras = true
             end if
-        else if Eat(state, ["#", "+", Chr(9839), "/"])
+        else if Eat(state, ["#", Chr(9839)])
             if EatNumber(state) < 0 then return invalid
             extras = true
+        else if Eat(state, ["+"])
+            ' without a number it means augmented (C7+)
+            EatNumber(state)
+            extras = true
+        else if Eat(state, ["/"])
+            ' an altered number (the #11 of Cadd9/#11) is read as it is without the slash
+            if EatNumber(state) >= 0
+                extras = true
+            else if not CreateObject("roRegex", "^[#b+-][0-9]", "").IsMatch(state.text)
+                return invalid
+            end if
         else
             return invalid
         end if

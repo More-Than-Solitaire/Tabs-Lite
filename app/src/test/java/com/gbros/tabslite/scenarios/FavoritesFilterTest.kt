@@ -34,20 +34,20 @@ class FavoritesFilterTest {
         addSongs("Wonderwall", "Creep")
         val home = newHome()
         home.sortFavorites(SortBy.Name)
-        home.openFavoritesFilter()
+        home.favoritesFilter.openFilter()
         assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home))
 
-        home.setFavoritesFilterText("artist:wond")
+        home.favoritesFilter.setFilterText("artist:wond")
         assertEquals(listOf("Wonderwall"), favoritesIn(home))
         val filter = home.state.shown().favorites.filter!!
         assertEquals(1 to 2, filter.shownCount to filter.totalCount)
 
-        home.closeFavoritesFilter()
+        home.favoritesFilter.closeFilter()
         assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home))
         assertNull(home.state.shown().favorites.filter)
 
         // opened again, it starts empty
-        home.openFavoritesFilter()
+        home.favoritesFilter.openFilter()
         assertEquals(listOf("Creep", "Wonderwall"), favoritesIn(home))
     }
 
@@ -61,8 +61,8 @@ class FavoritesFilterTest {
         storeInPlaylist(campfire, ids.getValue("Creep"))
         storeInPlaylist(campfire, ids.getValue("Yesterday"))
 
-        home.openFavoritesFilter()
-        home.toggleFavoritesFilter(FilterValue.InPlaylist(campfire))
+        home.favoritesFilter.openFilter()
+        home.favoritesFilter.toggleFilter(FilterValue.InPlaylist(campfire))
         assertEquals(listOf("Creep"), favoritesIn(home))
         val filter = home.state.shown().favorites.filter!!
         assertEquals("Campfire" to 1, filter.moreInPlaylist?.let { it.title to it.count })
@@ -77,7 +77,7 @@ class FavoritesFilterTest {
     fun onlyWhatNarrowsFavoritesIsOffered() = app.scenario {
         addSongs("Wonderwall", "Tabbed", "Creep")
         val home = newHome()
-        home.openFavoritesFilter()
+        home.favoritesFilter.openFilter()
         settle()
         val options = home.state.shown().favorites.filter!!.options
         assertEquals(setOf(FilterGroup.Kind), options.keys)
@@ -91,13 +91,13 @@ class FavoritesFilterTest {
         settle()
         home.state.shown()
         home.pickSong("Creep")
-        home.openFavoritesFilter()
-        home.setFavoritesFilterText("wonderwall")
+        home.favoritesFilter.openFilter()
+        home.favoritesFilter.setFilterText("wonderwall")
         assertEquals(listOf("Wonderwall"), favoritesIn(home))
         assertTrue(home.state.shown().selection.canRemove)
 
-        home.removePickedSongs()
-        home.clearFavoritesFilter()
+        home.removeSelectedSongs()
+        home.favoritesFilter.clearFilter()
         assertEquals(listOf("Wonderwall"), favoritesIn(home))
     }
 }

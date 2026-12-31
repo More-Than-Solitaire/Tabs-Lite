@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.gbros.tabslite.ui.common.SongFilterActions
+import com.gbros.tabslite.ui.common.SongSelectionDialogs
+import com.gbros.tabslite.ui.common.SongSelectionDialog
 import com.gbros.tabslite.ui.common.SongFilterRow
 import com.gbros.tabslite.ui.common.SongFilterSummary
 import com.gbros.tabslite.ui.common.SongListHeader
@@ -13,8 +14,6 @@ import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.common.rememberFindFieldState
-import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
-import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import com.gbros.tabslite.ui.common.ProNeededPrompt
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -28,16 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.gbros.tabslite.ui.common.rememberFeedback
-import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.RemovePersonDialog
-import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.utilities.LocalIsTv
-import com.gbros.tabslite.utilities.Screenshot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -53,7 +48,6 @@ import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.ui.common.SongSelectionActions
-import com.gbros.tabslite.ui.common.SongSelectionRemoveDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.TabListDetail
@@ -100,60 +94,12 @@ fun NavGraphBuilder.playlistScreen(
                 viewModel.onLinkSent()
             }
         }
-        val actions = remember(viewModel) {
-            PlaylistActions(
-                onTitleChange = viewModel::titleChanged,
-                onDescriptionChange = viewModel::descriptionChanged,
-                onSort = viewModel::sort,
-                filter = SongFilterActions(
-                    onOpen = viewModel::openFilter,
-                    onClose = viewModel::closeFilter,
-                    onTextChange = viewModel::setFilterText,
-                    onToggle = viewModel::toggleFilter,
-                    onClear = viewModel::clearFilter,
-                ),
-                onMoveEntry = viewModel::moveEntry,
-                onRemoveEntry = viewModel::entryRemoved,
-                onDeletePlaylist = viewModel::playlistDeleted,
-                onExport = viewModel::export,
-                onStopExport = viewModel::cancelExport,
-                onExportClosed = viewModel::onExportClosed,
-                onUserMessageShown = viewModel::onUserMessageShown,
-                onSendFeedback = viewModel::sendFeedback,
-            )
-        }
-        val sharingActions = remember(viewModel) {
-            PlaylistSharingActions(
-                onShareWithLink = viewModel::share,
-                onStopSharing = viewModel::stopSharing,
-                onInvite = viewModel::invite,
-                onProOffered = viewModel::onProNeeded,
-                onLoadPeople = viewModel::loadPeople,
-                onRemoveMember = viewModel::askToRemoveMember,
-                onConfirmRemoveMember = viewModel::onRemoveMemberConfirmed,
-                onDismissRemoveMember = viewModel::onRemoveMemberDismissed,
-                onDismissError = viewModel::dismissShareError,
-            )
-        }
-        val selectionActions = remember(viewModel) {
-            SongSelectionActions(
-                onToggleSong = viewModel::toggleSongSelected,
-                onSelectSongs = viewModel::selectSongs,
-                onClear = viewModel::clearSongSelection,
-                onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
-                onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
-                onChangeTags = viewModel::changeSelectedSongsTags,
-                onAddToFavorites = viewModel::addSelectedSongsToFavorites,
-                onRemove = viewModel::removeSelectedSongs,
-            )
-        }
-
         TabListDetail(tabPane) { openTab ->
             PlaylistScreen(
                 state = state,
-                actions = actions,
-                sharingActions = sharingActions,
-                selectionActions = selectionActions,
+                actions = viewModel,
+                sharingActions = viewModel,
+                selectionActions = viewModel,
                 onNavigateToAccount = onNavigateToAccount,
                 onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.PLAYLIST)) { onNavigateToTabByPlaylistEntryId(id) } },
                 onNavigateBack = onNavigateBack
@@ -161,56 +107,6 @@ fun NavGraphBuilder.playlistScreen(
         }
     }
 }
-
-/** Edits to a playlist and its songs, and how they are shown */
-class PlaylistActions(
-    /** Saves the playlist's new title */
-    val onTitleChange: (newTitle: String) -> Unit = {},
-    /** Saves the playlist's new description */
-    val onDescriptionChange: (newDescription: String) -> Unit = {},
-    /** The user picked how to sort the songs on this screen */
-    val onSort: (SortBy) -> Unit = {},
-    /** Filtering the songs on this screen */
-    val filter: SongFilterActions = SongFilterActions(),
-    /** Move the song in an entry to just after (if `after`) or before the one in `targetEntryId` */
-    val onMoveEntry: (entryId: Int, targetEntryId: Int, after: Boolean) -> Unit = { _, _, _ -> },
-    /** Removes a song from the playlist */
-    val onRemoveEntry: (entry: PlaylistEntry) -> Unit = {},
-    /** Deletes the playlist and its entries */
-    val onDeletePlaylist: () -> Unit = {},
-    /** Exports the playlist's songs to the folder the user picked (a URI), or a song list to the file they picked */
-    val onExport: (format: PlaylistExportFormat, destination: String) -> Unit = { _, _ -> },
-    /** Ends the export after the song it's on */
-    val onStopExport: () -> Unit = {},
-    /** The user closed the export's result */
-    val onExportClosed: () -> Unit = {},
-    /** The snackbar finished showing [PlaylistUiState.userMessage] */
-    val onUserMessageShown: () -> Unit = {},
-    /** Sends feedback from the feedback form; the email is null if the user left it out */
-    val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
-)
-
-/** Sharing a playlist, with a link or with people */
-class PlaylistSharingActions(
-    /** Shares the playlist with a link (or gets the link it already has), to send */
-    val onShareWithLink: () -> Unit = {},
-    /** Stops sharing the playlist, so its link stops working */
-    val onStopSharing: () -> Unit = {},
-    /** Makes a new invite link to the playlist (Pro), to send */
-    val onInvite: () -> Unit = {},
-    /** The share dialog offers Pro, as inviting people needs it */
-    val onProOffered: () -> Unit = {},
-    /** Read who the playlist is shared with, for the share dialog */
-    val onLoadPeople: () -> Unit = {},
-    /** Asks before removing someone ([PlaylistUiState.confirmingRemoval]) */
-    val onRemoveMember: (uid: String) -> Unit = {},
-    /** Removes the person [onRemoveMember] asked about, doing what the user chose with the invite links that still work */
-    val onConfirmRemoveMember: (links: InviteLinksChoice) -> Unit = {},
-    /** Doesn't remove the person [onRemoveMember] asked about */
-    val onDismissRemoveMember: () -> Unit = {},
-    /** The user closed the sharing error */
-    val onDismissError: () -> Unit = {},
-)
 
 /** One of the user's playlists: its editable title and description, its songs, and sharing */
 @Composable
@@ -231,16 +127,14 @@ fun PlaylistScreen(
         defaultEmail = state.accountEmail,
         isPro = state.isPlus,
         byEmail = state.sendsFeedbackByEmail,
-        onSend = actions.onSendFeedback,
+        onSend = actions::sendFeedback,
     )
-    var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
+    var selectionDialog by rememberSaveable { mutableStateOf<SongSelectionDialog?>(null) }
     var showExportDialog by rememberSaveable { mutableStateOf(false) }
-    var showTagsDialog by rememberSaveable { mutableStateOf(false) }
-    var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val shareError = state.shareError
-    val find = rememberFindFieldState(actions.filter)
+    val find = rememberFindFieldState(actions)
     val filter = state.list.filter
     val isShort = currentWindowSize().isShortAndWide
 
@@ -249,7 +143,7 @@ fun PlaylistScreen(
     BackHandler(enabled = !state.selection.isSelecting) {
         onNavigateBack()
     }
-    BackHandler(enabled = filter != null && !state.selection.isSelecting, onBack = actions.filter.onClose)
+    BackHandler(enabled = filter != null && !state.selection.isSelecting, onBack = actions::closeFilter)
 
     // on a TV the row is under the sort, where the remote gets to it
     val filterRow = filter.takeUnless { LocalIsTv.current }
@@ -258,8 +152,8 @@ fun PlaylistScreen(
             PlaylistHeader(
                 title = state.title,
                 description = state.description,
-                onTitleChange = actions.onTitleChange,
-                onDescriptionChange = actions.onDescriptionChange,
+                onTitleChange = actions::titleChanged,
+                onDescriptionChange = actions::descriptionChanged,
                 onNavigateBack = onNavigateBack,
                 onDeletePlaylist = { showDeleteConfirmation = true },
                 onSendFeedback = {
@@ -289,8 +183,8 @@ fun PlaylistScreen(
                 controlsBesideDescription = isShort,
                 songControls = {
                     if (!state.isEmpty) Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-                        SongListHeader(state.list, find, stringResource(R.string.playlist_find_hint), actions.onSort, actions.filter)
-                        if (filter != null && filterRow == null) SongFilterRow(filter, find, place = "playlist", onToggle = actions.filter.onToggle)
+                        SongListHeader(state.list, find, stringResource(R.string.playlist_find_hint), actions::sort, actions)
+                        if (filter != null && filterRow == null) SongFilterRow(filter, find, place = "playlist", onToggle = actions::toggleFilter)
                     }
                 },
             )
@@ -300,9 +194,7 @@ fun PlaylistScreen(
                     selection = state.selection,
                     songs = state.songs,
                     actions = selectionActions,
-                    onPlaylistsClick = { showPlaylistsDialog = true },
-                    onTagsClick = { showTagsDialog = true },
-                    onRemoveClick = { showRemoveSongsDialog = true },
+                    onOpenDialog = { selectionDialog = it },
                     removeLabel = stringResource(R.string.playlist_song_remove),
                 )
             }
@@ -322,10 +214,10 @@ fun PlaylistScreen(
                     focusManager.clearFocus()  // saves an edited title or description first
                     onNavigateToPlaylistEntry(entryId)
                 },
-                onReorder = actions.onMoveEntry,
-                onRemove = { actions.onRemoveEntry(it.entry) },
+                onReorder = actions::moveEntry,
+                onRemove = { actions.entryRemoved(it.entry) },
                 selectedEntryIds = state.selection.selectedEntryIds,
-                onToggleSelected = selectionActions.onToggleSong,
+                onToggleSelected = selectionActions::toggleSongSelected,
                 canReorder = state.canReorder,
                 emptyListText = stringResource(if (state.isEmpty) R.string.playlist_empty_description else R.string.playlist_filter_no_results),
                 lastPlayed = state.list.lastPlayed,
@@ -337,14 +229,14 @@ fun PlaylistScreen(
                         SongFilterSummary(
                             filter = it,
                             countText = pluralStringResource(R.plurals.playlist_filter_count, it.totalCount, it.shownCount, it.totalCount),
-                            onToggle = actions.filter.onToggle,
+                            onToggle = actions::toggleFilter,
                             onClear = find.onClear,
                         )
                     }
                 },
             )
         }
-        if (filterRow != null) SongFilterRow(filterRow, find, place = "playlist", onToggle = actions.filter.onToggle)
+        if (filterRow != null) SongFilterRow(filterRow, find, place = "playlist", onToggle = actions::toggleFilter)
     }
 
     PlaylistExportDialogs(
@@ -355,20 +247,13 @@ fun PlaylistScreen(
         actions = actions,
     )
 
-    if (showPlaylistsDialog) {
-        SongSelectionPlaylistsDialog(state.selection, selectionActions, onDismiss = { showPlaylistsDialog = false })
-    }
-
-    if (showTagsDialog) SongSelectionTagsDialog(state.selection, selectionActions, onDismiss = { showTagsDialog = false })
-
-    if (showRemoveSongsDialog) {
-        SongSelectionRemoveDialog(
-            title = stringResource(R.string.playlist_entry_remove_confirm_title),
-            selection = state.selection,
-            actions = selectionActions,
-            onDismiss = { showRemoveSongsDialog = false },
-        )
-    }
+    SongSelectionDialogs(
+        open = selectionDialog,
+        selection = state.selection,
+        actions = selectionActions,
+        removeTitle = stringResource(R.string.playlist_entry_remove_confirm_title),
+        onDismiss = { selectionDialog = null },
+    )
 
     if (showDeleteConfirmation) {
         ConfirmDeleteDialog(
@@ -376,7 +261,7 @@ fun PlaylistScreen(
             text = stringResource(R.string.playlist_delete_confirm_message),
             onConfirm = {
                 showDeleteConfirmation = false
-                actions.onDeletePlaylist()
+                actions.playlistDeleted()
                 onNavigateBack()
             },
             onDismiss = { showDeleteConfirmation = false }
@@ -394,22 +279,22 @@ fun PlaylistScreen(
 
     if (showShareDialog) {
         LaunchedEffect(state.memberCount) {
-            if (state.memberCount > 0) sharingActions.onLoadPeople()
+            if (state.memberCount > 0) sharingActions.loadPeople()
         }
         SharePlaylistDialog(
             state = state,
-            onShareWithLink = sharingActions.onShareWithLink,
+            onShareWithLink = sharingActions::share,
             onSendLink = { link -> sendLink(context, link, state.title) },
-            onStopSharing = sharingActions.onStopSharing,
-            onCreateInvite = sharingActions.onInvite,
-            onRemoveMember = sharingActions.onRemoveMember,
-            onRetryPeople = sharingActions.onLoadPeople,
-            onGetPro = { showShareDialog = false; sharingActions.onDismissRemoveMember(); onNavigateToAccount() },
-            onProOffered = sharingActions.onProOffered,
+            onStopSharing = sharingActions::stopSharing,
+            onCreateInvite = sharingActions::invite,
+            onRemoveMember = sharingActions::askToRemoveMember,
+            onRetryPeople = sharingActions::loadPeople,
+            onGetPro = { showShareDialog = false; sharingActions.onRemoveMemberDismissed(); onNavigateToAccount() },
+            onProOffered = sharingActions::onProNeeded,
             // a removal it was asking about goes with it, rather than showing when it's opened again
             onDismiss = {
                 showShareDialog = false
-                sharingActions.onDismissRemoveMember()
+                sharingActions.onRemoveMemberDismissed()
                 actions.onUserMessageShown()  // the dialog showed it
             },
         )
@@ -417,27 +302,30 @@ fun PlaylistScreen(
             RemovePersonDialog(
                 state = asking,
                 isTab = false,
-                onConfirm = sharingActions.onConfirmRemoveMember,
-                onDismiss = sharingActions.onDismissRemoveMember,
+                onConfirm = sharingActions::onRemoveMemberConfirmed,
+                onDismiss = sharingActions::onRemoveMemberDismissed,
             )
         }
     }
 
     if (shareError != null) {
         AlertDialog(
-            onDismissRequest = sharingActions.onDismissError,
+            onDismissRequest = sharingActions::dismissShareError,
             title = { Text(stringResource(R.string.error)) },
             text = { Text(stringResource(shareError.stringRes())) },
-            confirmButton = { TextButton(onClick = sharingActions.onDismissError) { Text(stringResource(R.string.generic_action_close)) } },
+            confirmButton = { TextButton(onClick = sharingActions::dismissShareError) { Text(stringResource(R.string.generic_action_close)) } },
         )
     }
 
     UserMessageSnackbarHost(
         // the share dialog shows it while it's open, as it covers the snackbar
         message = state.userMessage.takeUnless { showShareDialog },
-        onMessageShown = actions.onUserMessageShown,
+        onMessageShown = actions::onUserMessageShown,
     )
 }
+
+/** Does nothing, for previews and for tests of what the screen shows */
+object NoPlaylistActions : PlaylistActions, PlaylistSharingActions, SongSelectionActions
 
 /** Preview of [PlaylistScreen] for a playlist shared with a link */
 @Composable @PhoneAndTabletPreviews
@@ -451,9 +339,9 @@ private fun PlaylistScreenPreview() {
                 isPlus = true,
                 shareLink = "https://tabslite.com/playlist/abc123",
             ),
-            actions = PlaylistActions(),
-            sharingActions = PlaylistSharingActions(),
-            selectionActions = SongSelectionActions(),
+            actions = NoPlaylistActions,
+            sharingActions = NoPlaylistActions,
+            selectionActions = NoPlaylistActions,
             onNavigateToAccount = {},
             onNavigateToPlaylistEntry = {},
             onNavigateBack = {},

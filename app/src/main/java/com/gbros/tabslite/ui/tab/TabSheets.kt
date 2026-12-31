@@ -94,7 +94,7 @@ internal fun rememberTabSheets(): TabSheets {
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
-private fun TabActions.zoomStep(bigger: Boolean) {
+internal fun TabActions.zoomStep(bigger: Boolean) {
     onZoom(if (bigger) KEYBOARD_ZOOM_FACTOR else 1 / KEYBOARD_ZOOM_FACTOR)
     onZoomFinished()
 }
@@ -202,42 +202,8 @@ internal fun TvTabSheetsHost(
     showRating: Boolean,
 ) {
     if (sheets.tvSettings) {
-        // the panel closes for what it opens, so Back from there goes to the tab
-        fun closeThen(action: () -> Unit) {
-            sheets.tvSettings = false
-            action()
-        }
         LaunchedEffect(Unit) { actions.onVersionsOpened() }
-        TvTabSettingsPanel(
-            state = state,
-            actions = TvTabSettingsActions(
-                onTransposeUp = chordActions::onTransposeUpClick,
-                onTransposeDown = chordActions::onTransposeDownClick,
-                keyPicker = keyPicker(state, chordActions)?.takeIf { it.choices.isNotEmpty() },
-                onZoom = { bigger -> actions.zoomStep(bigger) },
-                onSpeedStep = autoscrollActions::onKeyboardSpeedStep,
-                onSimplify = { closeThen { sheets.openSimplify(chordActions) } },
-                onUseFlats = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
-                onCompactSpacing = actions::onCompactSpacingChange,
-                onMonospace = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
-                onPreviousSong = { closeThen { state.playlist?.let(navigation::toPreviousSong) } },
-                onNextSong = { closeThen { state.playlist?.let(navigation::toNextSong) } },
-                onVersion = { closeThen { navigation.toVersion(it) } },
-                onPlaylists = { closeThen { sheets.tvPlaylists = true } },
-                onReload = { closeThen(actions::onReload) },
-                onReportProblem = { closeThen(onReportProblem) },
-                // signed out, it asks to sign in, over the tab
-                onRate = { if (state.canRate) actions.onRate(it) else closeThen { actions.onRate(it) } },
-                onArtist = {
-                    closeThen {
-                        val artistId = state.tab?.artistId
-                        if (!artistId.isNullOrEmpty()) navigation.toArtist(artistId, state.tab?.artistName.orEmpty())
-                    }
-                },
-            ),
-            onDismiss = { sheets.tvSettings = false },
-            showRating = showRating,
-        )
+        TvTabSettingsPanel(sheets, state, navigation, actions, chordActions, autoscrollActions, onReportProblem, showRating)
     }
     if (sheets.tvPlaylists) {
         PlaylistChecklistDialog(

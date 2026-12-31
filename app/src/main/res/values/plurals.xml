@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <plurals name="num_song_versions">
-        <item quantity="one">%d version</item>
-        <item quantity="other">%d versions</item>
-    </plurals>
     <plurals name="tuner_tuning_count" translation_description="Shown under an instrument in the tuner's list of instruments: how many tunings it has">
         <item quantity="one">%d tuning</item>
         <item quantity="other">%d tunings</item>

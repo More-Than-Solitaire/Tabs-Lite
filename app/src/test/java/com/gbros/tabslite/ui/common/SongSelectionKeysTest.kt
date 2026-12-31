@@ -41,11 +41,16 @@ class SongSelectionKeysTest {
     @Test
     fun ctrlAPicksEverySongAndDeleteAsksToRemoveThem() {
         val songs = (1..3).map { PlaylistTab(Tab("$it"), PlaylistEntry(entryId = it, playlistId = 1, tabId = "$it", nextEntryId = null, prevEntryId = null, dateAdded = 0, transpose = 0)) }
+        val actions = object : SongSelectionActions {
+            override fun selectSongs(entryIds: Collection<Int>) {
+                asked = entryIds.toList()
+            }
+        }
         compose.setContent {
             AppTheme {
                 SongSelectionTopBar(
-                    selection, songs, SongSelectionActions(onSelectSongs = { asked = it }),
-                    onPlaylistsClick = {}, onTagsClick = {}, onRemoveClick = { removals++ }, removeLabel = "Remove",
+                    selection, songs, actions,
+                    onOpenDialog = { if (it == SongSelectionDialog.Remove) removals++ }, removeLabel = "Remove",
                 )
             }
         }

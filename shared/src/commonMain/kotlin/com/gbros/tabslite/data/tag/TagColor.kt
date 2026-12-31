@@ -41,8 +41,8 @@ enum class TagColor(
 
 /**
  * What a tag's chip is drawn with, as 0xRRGGBB: its color's hue as a pale tint with dark text, or the other way around on a dark
- * screen, so any color is readable on both. The website and the iPhone app have the same logic in `tagColors.ts` and `TagColor.swift`,
- * with the same tests, so keep them in step.
+ * screen, so any color is readable on both. The website has the same logic in `tagColors.ts`, with the
+ * same tests, so keep them in step.
  */
 data class TagChipColors(
     /** What the chip is filled with */

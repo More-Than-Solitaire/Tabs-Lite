@@ -18,10 +18,8 @@ import com.gbros.tabslite.data.filter.FilterGroup
 import com.gbros.tabslite.data.filter.FilterOption
 import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.ui.common.SongFilterActions
 import com.gbros.tabslite.ui.common.SongFilterUiState
 import com.gbros.tabslite.ui.common.SongListUiState
-import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -62,6 +60,23 @@ class PlaylistFilterUiTest {
     private fun showPlaylist(size: Int = 3) {
         val all = playlistSongsForPreview(size)
         val chords = FilterOption(FilterValue.OfKind(TabType.Chords), size, picked = false)
+        val actions = object : PlaylistActions {
+            override fun sort(sortBy: SortBy) {
+                this@PlaylistFilterUiTest.sortBy = sortBy
+            }
+
+            override fun openFilter() {
+                filter = SongFilterUiState(options = mapOf(FilterGroup.Kind to listOf(chords)))
+            }
+
+            override fun closeFilter() {
+                filter = null
+            }
+
+            override fun setFilterText(text: String) {
+                filter = filter?.copy(text = text)
+            }
+        }
         restoration.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             val shown = all.filter { filter?.text.orEmpty() in it.tab.songName }
@@ -71,15 +86,8 @@ class PlaylistFilterUiTest {
                         title = "Campfire", description = "Easy ones",
                         list = SongListUiState(shown, sortBy, SortBy.forPlaylist(keepsPlayHistory = true), filter = filter?.copy(shownCount = shown.size, totalCount = size), allSongs = all),
                     ),
-                    actions = PlaylistActions(
-                        onSort = { sortBy = it },
-                        filter = SongFilterActions(
-                            onOpen = { filter = SongFilterUiState(options = mapOf(FilterGroup.Kind to listOf(chords))) },
-                            onClose = { filter = null },
-                            onTextChange = { filter = filter?.copy(text = it) },
-                        ),
-                    ),
-                    sharingActions = PlaylistSharingActions(), selectionActions = SongSelectionActions(),
+                    actions = actions,
+                    sharingActions = NoPlaylistActions, selectionActions = NoPlaylistActions,
                     onNavigateToAccount = {}, onNavigateToPlaylistEntry = {}, onNavigateBack = { timesLeft++ },
                 )
             }

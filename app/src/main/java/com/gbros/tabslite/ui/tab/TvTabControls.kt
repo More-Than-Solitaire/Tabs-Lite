@@ -184,64 +184,31 @@ internal fun TvTabTopBar(
     }
 }
 
-/** What the TV's settings panel changes; each is one of the tab screen's own events */
-internal class TvTabSettingsActions(
-    /** Transposes up a half step */
-    val onTransposeUp: () -> Unit = {},
-    /** Transposes down a half step */
-    val onTransposeDown: () -> Unit = {},
-    /** The keys to choose from and what picking one does, or null if none are easier */
-    val keyPicker: KeyPickerState? = null,
-    /** Makes the text bigger ([bigger]) or smaller by a step */
-    val onZoom: (bigger: Boolean) -> Unit = {},
-    /** Makes autoscroll [faster] or slower by a step */
-    val onSpeedStep: (faster: Boolean) -> Unit = {},
-    /** Opens the simplify chords sheet */
-    val onSimplify: () -> Unit = {},
-    /** Writes chords with flats, or sharps */
-    val onUseFlats: (Boolean) -> Unit = {},
-    /** Shows the tab with less space between its lines and sections, or not */
-    val onCompactSpacing: (Boolean) -> Unit = {},
-    /** Shows the tab in a monospace font, or not */
-    val onMonospace: (Boolean) -> Unit = {},
-    /** Opens the previous song in the playlist */
-    val onPreviousSong: () -> Unit = {},
-    /** Opens the next song in the playlist */
-    val onNextSong: () -> Unit = {},
-    /** Opens another version of the song, by its tab ID */
-    val onVersion: (tabId: String) -> Unit = {},
-    /** Opens the add to playlist dialog */
-    val onPlaylists: () -> Unit = {},
-    /** Downloads the tab again */
-    val onReload: () -> Unit = {},
-    /** Reports a problem with the tab */
-    val onReportProblem: () -> Unit = {},
-    /** Rates the tab with this many stars */
-    val onRate: (stars: Int) -> Unit = {},
-    /** Opens the list of the artist's songs */
-    val onArtist: () -> Unit = {},
-)
-
 /**
  * The tab screen's controls and menu on a TV, in a panel at the end of the screen so the tab itself shows only music;
  * [showRating] adds rating.
  */
 @Composable
 internal fun TvTabSettingsPanel(
+    /** Where it's closed, and the sheets it opens are opened */
+    sheets: TabSheets,
     state: TabUiState,
-    actions: TvTabSettingsActions,
-    onDismiss: () -> Unit,
+    navigation: TabNavigation,
+    actions: TabActions,
+    chordActions: TabChordActions,
+    autoscrollActions: TabAutoscrollActions,
+    onReportProblem: () -> Unit,
     /** Whether to offer rating the tab: it can be rated, and no phone is casting to the TV (its remote rates it) */
     showRating: Boolean = state.showRating,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { sheets.tvSettings = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 // the screen's focus ring doesn't reach a dialog, which is a window of its own
                 modifier = Modifier.fillMaxHeight().widthIn(max = 420.dp).focusRing(MaterialTheme.colorScheme.primary),
             ) {
-                TvTabSettings(state, actions, showRating)
+                TvTabSettings(sheets, state, navigation, actions, chordActions, autoscrollActions, onReportProblem, showRating)
             }
         }
     }
@@ -249,7 +216,21 @@ internal fun TvTabSettingsPanel(
 
 /** The rows of [TvTabSettingsPanel] */
 @Composable
-private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, showRating: Boolean) {
+private fun TvTabSettings(
+    sheets: TabSheets,
+    state: TabUiState,
+    navigation: TabNavigation,
+    actions: TabActions,
+    chordActions: TabChordActions,
+    autoscrollActions: TabAutoscrollActions,
+    onReportProblem: () -> Unit,
+    showRating: Boolean,
+) {
+    // the panel closes for what it opens, so Back from there goes to the tab
+    fun closeThen(action: () -> Unit) {
+        sheets.tvSettings = false
+        action()
+    }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     Column(
@@ -262,19 +243,19 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
                 value = if (state.transpose > 0) "+${state.transpose}" else state.transpose.toString(),
                 lessDescription = stringResource(R.string.tab_transpose_down),
                 moreDescription = stringResource(R.string.tab_transpose_up),
-                onLess = actions.onTransposeDown,
-                onMore = actions.onTransposeUp,
+                onLess = chordActions::onTransposeDownClick,
+                onMore = chordActions::onTransposeUpClick,
                 modifier = Modifier.focusRequester(first),
             )
-            actions.keyPicker?.let { EasierKeys(it) }
+            keyPicker(state, chordActions)?.takeIf { it.choices.isNotEmpty() }?.let { EasierKeys(it) }
         }
         Stepper(
             label = stringResource(R.string.tab_remote_text_size),
             value = state.fontSizeSp.roundToInt().toString(),
             lessDescription = stringResource(R.string.tab_remote_text_smaller),
             moreDescription = stringResource(R.string.tab_remote_text_bigger),
-            onLess = { actions.onZoom(false) },
-            onMore = { actions.onZoom(true) },
+            onLess = { actions.zoomStep(bigger = false) },
+            onMore = { actions.zoomStep(bigger = true) },
             modifier = if (state.hasChords) Modifier else Modifier.focusRequester(first),
         )
         Stepper(
@@ -282,22 +263,22 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
             value = "%.1f".format(state.autoscroll.sliderPosition * 10),
             lessDescription = stringResource(R.string.tab_remote_speed_slower),
             moreDescription = stringResource(R.string.tab_remote_speed_faster),
-            onLess = { actions.onSpeedStep(false) },
-            onMore = { actions.onSpeedStep(true) },
+            onLess = { autoscrollActions.onKeyboardSpeedStep(faster = false) },
+            onMore = { autoscrollActions.onKeyboardSpeedStep(faster = true) },
             repeats = true,
         )
         if (state.hasChords) {
             val simplify = state.chords.simplify
             DropdownMenuItem(
                 text = { Text(stringResource(if (simplify.active) simplify.shortLabelResId() else R.string.tab_simplify)) },
-                onClick = actions.onSimplify,
+                onClick = { closeThen { sheets.openSimplify(chordActions) } },
             )
-            UseFlatsMenuItem(useFlats = state.chords.useFlats, onClick = { actions.onUseFlats(!state.chords.useFlats) })
+            UseFlatsMenuItem(useFlats = state.chords.useFlats, onClick = { chordActions.onUseFlatsToggled(!state.chords.useFlats, UseFlatsToggleLocation.Menu) })
         }
         DropdownMenuItem(
             text = { Text(stringResource(R.string.tab_compact_spacing)) },
             trailingIcon = { Switch(checked = state.compactSpacing, onCheckedChange = null) },
-            onClick = { actions.onCompactSpacing(!state.compactSpacing) },
+            onClick = { actions.onCompactSpacingChange(!state.compactSpacing) },
             modifier = Modifier.semantics {
                 role = Role.Switch
                 toggleableState = ToggleableState(state.compactSpacing)
@@ -307,7 +288,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         DropdownMenuItem(
             text = { Text(stringResource(R.string.tab_use_monospace)) },
             trailingIcon = { Switch(checked = monospace, onCheckedChange = null) },
-            onClick = { actions.onMonospace(!monospace) },
+            onClick = { actions.onFontStyleChange(if (monospace) FontStyle.Modern else FontStyle.Mono) },
             modifier = Modifier.semantics {
                 role = Role.Switch
                 toggleableState = ToggleableState(monospace)
@@ -318,10 +299,10 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         if (playlist != null) {
             Section(playlist.title)
             if (playlist.previousEntryId != null) {
-                Item(Icons.Default.SkipPrevious, stringResource(R.string.shortcut_previous_song), actions.onPreviousSong)
+                Item(Icons.Default.SkipPrevious, stringResource(R.string.shortcut_previous_song), onClick = { closeThen { navigation.toPreviousSong(playlist) } })
             }
             if (playlist.nextEntryId != null) {
-                Item(Icons.Default.SkipNext, stringResource(R.string.shortcut_next_song), actions.onNextSong)
+                Item(Icons.Default.SkipNext, stringResource(R.string.shortcut_next_song), onClick = { closeThen { navigation.toNextSong(playlist) } })
             }
         }
 
@@ -329,26 +310,27 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         if (showRating) {
             TabRating(
                 myRating = state.myRating,
-                onRate = actions.onRate,
+                // signed out, it asks to sign in, over the tab
+                onRate = { if (state.canRate) actions.onRate(it) else closeThen { actions.onRate(it) } },
                 modifier = Modifier.padding(vertical = 4.dp),
             )
         }
         val tab = state.tab
         if (tab != null && tab.artistId.isNotEmpty()) {
-            Item(Icons.Default.Person, stringResource(R.string.tab_tv_artist_tabs, tab.artistName), actions.onArtist)
+            Item(Icons.Default.Person, stringResource(R.string.tab_tv_artist_tabs, tab.artistName), onClick = { closeThen { navigation.toArtist(tab.artistId, tab.artistName) } })
         }
         if (!state.isCopyFromPhone) {
-            Item(Icons.Default.Add, stringResource(R.string.title_add_to_playlist_dialog), actions.onPlaylists)
+            Item(Icons.Default.Add, stringResource(R.string.title_add_to_playlist_dialog), onClick = { closeThen { sheets.tvPlaylists = true } })
         }
-        Item(Icons.Default.Refresh, stringResource(R.string.generic_action_reload), actions.onReload)
-        Item(Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), actions.onReportProblem)
+        Item(Icons.Default.Refresh, stringResource(R.string.generic_action_reload), onClick = { closeThen(actions::onReload) })
+        Item(Icons.Default.Feedback, stringResource(R.string.tab_action_report_problem), onClick = { closeThen(onReportProblem) })
 
         // last, since a popular song has dozens
         if (state.versionGroups.any { group -> group.versions.any { it.tabId != state.tab?.tabId } }) {
             Section(stringResource(R.string.tab_tv_versions))
             VersionGroups(state.versionGroups) { version ->
                 val current = version.tabId == state.tab?.tabId
-                VersionItem(version, state.versionMarks[version.tabId], current, onClick = { if (!current) actions.onVersion(version.tabId) })
+                VersionItem(version, state.versionMarks[version.tabId], current, onClick = { if (!current) closeThen { navigation.toVersion(version.tabId) } })
             }
         }
     }
@@ -440,6 +422,7 @@ private fun TvTabSettingsPreview() {
     AppTheme {
         Surface {
             TvTabSettings(
+                sheets = rememberTabSheets(),
                 state = TabUiState(
                     transpose = 2,
                     fontSizeSp = 24f,
@@ -447,7 +430,11 @@ private fun TvTabSettingsPreview() {
                     versionGroups = listOf(VersionGroup(NewTabKind.Chords, listOf(Tab(tabId = "1", version = 1), Tab(tabId = "2", version = 2, rating = 4.6, votes = 120)))),
                     tab = Tab(tabId = "1", version = 1),
                 ),
-                actions = TvTabSettingsActions(),
+                navigation = TabNavigation(),
+                actions = NoTabActions,
+                chordActions = NoTabActions,
+                autoscrollActions = NoTabActions,
+                onReportProblem = {},
                 showRating = true,
             )
         }

@@ -117,7 +117,7 @@ class PlaylistSyncTest {
         remotePlaylists.refuseWrites = true
         newPlaylistScreen(roadTrip.playlistId).apply {
             state.shown()
-            delete()
+            playlistDeleted()
         }
         settle()
         // and then something else syncs
@@ -267,7 +267,7 @@ class PlaylistSyncTest {
         settle()
         newPlaylistScreen(gig.playlistId).apply {
             state.shown()
-            delete()
+            playlistDeleted()
         }
         settle()
         remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))

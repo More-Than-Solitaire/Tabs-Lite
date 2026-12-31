@@ -29,18 +29,6 @@ public enum SharingRules {
         }
     }
 
-    /// The invite in a tab or playlist link
-    public struct InviteLink: Hashable, Sendable {
-        public var target: Target
-        public var id: String
-        public var secret: String
-        public init(target: Target, id: String, secret: String) {
-            self.target = target
-            self.id = id
-            self.secret = secret
-        }
-    }
-
     public static let maxNameLength = 100
 
     /// The link that opens `target` `id` with the invite `secret`

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -15,7 +14,6 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.FindFieldState
-import com.gbros.tabslite.ui.common.SongFilterActions
 import com.gbros.tabslite.ui.common.SongFilterRow
 import com.gbros.tabslite.ui.common.SongFilterSummary
 import com.gbros.tabslite.ui.common.SongListHeader
@@ -119,13 +117,6 @@ fun NavGraphBuilder.sharedPlaylistScreen(
             viewModel.onShown()
             onPauseOrDispose {}
         }
-        val listActions = remember(viewModel) {
-            SharedPlaylistListActions(
-                onSort = viewModel::sort,
-                filter = SongFilterActions(viewModel::openFilter, viewModel::closeFilter, viewModel::setFilterText, viewModel::toggleFilter, viewModel::clearFilter),
-                onDownloadDetails = viewModel::downloadDetails,
-            )
-        }
         // the sheet to join a playlist opened from an invite link, which the user can close and reopen
         var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
         // opened from here once it's saved, so it only replaces this screen if it's still shown
@@ -139,7 +130,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         TabListDetail(tabPane) { openTab ->
             SharedPlaylistScreen(
                 state = state,
-                listActions = listActions,
+                listActions = viewModel,
                 onTabClick = { id -> openTab(TabTarget.Tab(id, TabSource.SHARED_PLAYLIST)) { onNavigateToTab(id) } },
                 onSaveCopy = viewModel::saveCopy,
                 onRetry = viewModel::retry,
@@ -163,16 +154,6 @@ fun NavGraphBuilder.sharedPlaylistScreen(
     }
 }
 
-/** What the user does to see a shared playlist's songs another way */
-class SharedPlaylistListActions(
-    /** The user picked how to sort the songs */
-    val onSort: (SortBy) -> Unit = {},
-    /** Filtering the songs */
-    val filter: SongFilterActions = SongFilterActions(),
-    /** Downloads the songs' tabs, for more filters or after it failed */
-    val onDownloadDetails: () -> Unit = {},
-)
-
 /** A playlist someone shared, read-only: its songs, or a message (with Join, from an invite) if it can't be read */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -188,7 +169,7 @@ fun SharedPlaylistScreen(
     onJoinClick: (() -> Unit)? = null,
 ) {
     val status = state.status
-    val find = rememberFindFieldState(listActions.filter)
+    val find = rememberFindFieldState(listActions)
     val isFilterOpen = status is SharedPlaylistUiState.Status.Loaded && state.list.filter != null
     // with the keyboard open there's little room for the songs in landscape
     val showTitle = !isFilterOpen || LocalIsTv.current || !currentWindowSize().isShortAndWide
@@ -197,7 +178,7 @@ fun SharedPlaylistScreen(
     BackHandler {
         onNavigateBack()
     }
-    BackHandler(enabled = isFilterOpen, onBack = listActions.filter.onClose)
+    BackHandler(enabled = isFilterOpen, onBack = listActions::closeFilter)
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (showTitle) TopAppBar(
@@ -279,8 +260,8 @@ private fun ColumnScope.LoadedPlaylist(
     val filterRow: (@Composable () -> Unit)? = filter?.let {
         {
             SongFilterRow(
-                it, find, place = "shared_playlist", onToggle = listActions.filter.onToggle,
-                onMoreFilters = listActions.onDownloadDetails.takeIf { state.hasMoreFilters },
+                it, find, place = "shared_playlist", onToggle = listActions::toggleFilter,
+                onMoreFilters = (listActions::downloadDetails).takeIf { state.hasMoreFilters },
             )
         }
     }
@@ -292,7 +273,7 @@ private fun ColumnScope.LoadedPlaylist(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(if (isUnderStatusBar) sides + WindowInsetsSides.Top else sides))
                 .padding(horizontal = 16.dp),
         ) {
-            SongListHeader(state.list, find, stringResource(R.string.playlist_find_hint), listActions.onSort, listActions.filter)
+            SongListHeader(state.list, find, stringResource(R.string.playlist_find_hint), listActions::sort, listActions)
             if (isTv) filterRow?.invoke()
         }
     }
@@ -312,7 +293,7 @@ private fun ColumnScope.LoadedPlaylist(
                     SongFilterSummary(
                         filter = filter,
                         countText = pluralStringResource(R.plurals.playlist_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
-                        onToggle = listActions.filter.onToggle,
+                        onToggle = listActions::toggleFilter,
                         onClear = find.onClear,
                     )
                 }
@@ -320,7 +301,7 @@ private fun ColumnScope.LoadedPlaylist(
             if (state.songDetails == SongDetails.Failed) {
                 item(key = "failed") {
                     ErrorCard(stringResource(R.string.shared_playlist_details_failed)) {
-                        TextButton(onClick = listActions.onDownloadDetails) { Text(stringResource(R.string.generic_action_try_again)) }
+                        TextButton(onClick = listActions::downloadDetails) { Text(stringResource(R.string.generic_action_try_again)) }
                     }
                 }
             }
@@ -406,7 +387,7 @@ internal fun sharedPlaylistForPreview(songs: List<Pair<String, String>>): Shared
 @Composable @Preview
 private fun SharedPlaylistScreenPreview() {
     AppTheme {
-        SharedPlaylistScreen(sharedPlaylistForPreview(listOf("Wonderwall" to "Oasis", "Hallelujah" to "Leonard Cohen", "" to "")), SharedPlaylistListActions(), {}, {}, {}, {})
+        SharedPlaylistScreen(sharedPlaylistForPreview(listOf("Wonderwall" to "Oasis", "Hallelujah" to "Leonard Cohen", "" to "")), object : SharedPlaylistListActions {}, {}, {}, {}, {})
     }
 }
 
@@ -414,6 +395,6 @@ private fun SharedPlaylistScreenPreview() {
 @Composable @Preview
 private fun SharedPlaylistScreenNotFoundPreview() {
     AppTheme {
-        SharedPlaylistScreen(SharedPlaylistUiState(SharedPlaylistUiState.Status.NotFound), SharedPlaylistListActions(), {}, {}, {}, {})
+        SharedPlaylistScreen(SharedPlaylistUiState(SharedPlaylistUiState.Status.NotFound), object : SharedPlaylistListActions {}, {}, {}, {}, {})
     }
 }

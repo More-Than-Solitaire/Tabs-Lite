@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.ui.common.SongListArrangement
@@ -142,7 +143,7 @@ class PlaylistViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time */
     clock: Clock = Clock.System,
-) : ViewModel() {
+) : ViewModel(), PlaylistActions, PlaylistSharingActions, SongSelectionActions {
 
     /** Sharing the playlist with a link: the work in progress and its result, which [state] shows */
     private data class ShareProgress(
@@ -217,7 +218,7 @@ class PlaylistViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(list = SongListUiState(sortBy = SortBy.PlaylistOrder, isLoading = true), accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
-    fun share() = updateShare(Message.PlaylistShareFailed) {
+    override fun share() = updateShare(Message.PlaylistShareFailed) {
         val link = playlists.share(playlistId)
         people.send(link)
         account.onProFeatureUsed(ProFeature.SharePlaylist)
@@ -227,12 +228,12 @@ class PlaylistViewModel(
     fun onLinkSent() = people.onLinkSent()
 
     /** Stops sharing the playlist with a link */
-    fun stopSharing() = updateShare(Message.PlaylistUnshareFailed) {
+    override fun stopSharing() = updateShare(Message.PlaylistUnshareFailed) {
         playlists.stopSharing(playlistId)
     }
 
     /** Clears [PlaylistUiState.shareError] */
-    fun dismissShareError() {
+    override fun dismissShareError() {
         shareProgress.update { it.copy(error = null) }
     }
 
@@ -260,25 +261,24 @@ class PlaylistViewModel(
     }
 
     /** Each tap makes another, so a link can be sent to one person at a time. */
-    fun invite() = people.invite()
+    override fun invite() = people.invite()
 
-    /** The share dialog offers Pro, which inviting people needs */
-    fun onProNeeded() = people.onProNeeded()
+    override fun onProNeeded() = people.onProNeeded()
 
     /** Loads who the playlist is shared with into [PlaylistUiState.people] */
-    fun loadPeople() = people.loadPeople()
+    override fun loadPeople() = people.loadPeople()
 
     /** Asks before removing the person with [uid], checking for invite links that still work */
-    fun askToRemoveMember(uid: String) = people.askToRemove(uid)
+    override fun askToRemoveMember(uid: String) = people.askToRemove(uid)
 
     /** Doesn't remove the person [askToRemoveMember] asked about */
-    fun onRemoveMemberDismissed() = people.onRemoveDismissed()
+    override fun onRemoveMemberDismissed() = people.onRemoveDismissed()
 
     /** Removes the person [askToRemoveMember] asked about, doing [links] with the invite links that still work */
-    fun onRemoveMemberConfirmed(links: InviteLinksChoice) = people.onRemoveConfirmed(links)
+    override fun onRemoveMemberConfirmed(links: InviteLinksChoice) = people.onRemoveConfirmed(links)
 
     /** Shows the songs in [sortBy]'s order while this screen is open, leaving the playlist's own order as it is */
-    fun sort(sortBy: SortBy) {
+    override fun sort(sortBy: SortBy) {
         songList.useLatestPlays()
         this.sortBy.value = sortBy
     }
@@ -287,88 +287,88 @@ class PlaylistViewModel(
     fun onShown() = songList.onShown()
 
     /** Opens the filter, with nothing picked or typed */
-    fun openFilter() = songList.openFilter()
+    override fun openFilter() = songList.openFilter()
 
     /** Closes the filter, which shows every song again */
-    fun closeFilter() = songList.closeFilter()
+    override fun closeFilter() = songList.closeFilter()
 
     /** Shows only the songs that match [text] and the picked values */
-    fun setFilterText(text: String) = songList.setFilterText(text)
+    override fun setFilterText(text: String) = songList.setFilterText(text)
 
     /** Picks [value] to filter the songs by, or unpicks it */
-    fun toggleFilter(value: FilterValue) = songList.toggleFilter(value)
+    override fun toggleFilter(value: FilterValue) = songList.toggleFilter(value)
 
     /** Unpicks every value and empties the text, leaving the filter open */
-    fun clearFilter() = songList.clearFilter()
+    override fun clearFilter() = songList.clearFilter()
 
     /** By entry IDs, so it's right even before the state shows an earlier move. */
-    fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) {
+    override fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) {
         AppLog.d(TAG, "Moving entry $entryId to ${if (after) "after" else "before"} entry $targetEntryId")
         playlists.edit { moveEntry(entryId, targetEntryId, after) }
     }
 
     /** Removes [entry] from the playlist */
-    fun entryRemoved(entry: PlaylistEntry) {
+    override fun entryRemoved(entry: PlaylistEntry) {
         playlists.edit { removeEntry(entry) }
     }
 
     /** Deletes the playlist and its entries */
-    fun playlistDeleted() {
+    override fun playlistDeleted() {
         playlists.edit { deletePlaylist(playlistId) }
     }
 
     /** Saves the playlist's new description */
-    fun descriptionChanged(newDescription: String) {
+    override fun descriptionChanged(newDescription: String) {
         playlists.edit { setDescription(playlistId, newDescription) }
         UsageMetrics.playlistDescriptionChanged(hasDescription = newDescription.isNotBlank())
     }
 
     /** Saves the playlist's new title */
-    fun titleChanged(newTitle: String) {
+    override fun titleChanged(newTitle: String) {
         playlists.edit { setTitle(playlistId, newTitle) }
     }
 
     /** Exports the playlist to [destination]: a file for the song list, and otherwise a folder to make the tabs' folder in */
-    fun export(format: PlaylistExportFormat, destination: String) = exporter.start(playlistId, format, destination)
+    override fun export(format: PlaylistExportFormat, destination: String) = exporter.start(playlistId, format, destination)
 
     /** Ends the export after the song it's on, keeping the files written */
-    fun cancelExport() = exporter.cancel()
+    override fun cancelExport() = exporter.cancel()
 
     /** The user closed the export's result */
-    fun onExportClosed() = exporter.onClosed()
+    override fun onExportClosed() = exporter.onClosed()
 
     /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
-    fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
+    override fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
 
     /** Picks the songs in playlist entries [entryIds], beside those already picked */
-    fun selectSongs(entryIds: Collection<Int>) = selection.select(entryIds)
+    override fun selectSongs(entryIds: Collection<Int>) = selection.select(entryIds)
 
     /** Unpicks every song */
-    fun clearSongSelection() = selection.clear()
+    override fun clearSongSelection() = selection.clear()
 
     /** Creates a playlist from the picked songs' checklist, which then shows in it */
-    fun createPlaylistForSelectedSongs(title: String, description: String) = selection.createPlaylist(title, description)
+    override fun createPlaylistForSelectedSongs(title: String, description: String) = selection.createPlaylist(title, description)
 
     /** Adds the picked songs to the playlists [add], in the order they are shown in, and removes them from [remove] */
-    fun changeSelectedSongsPlaylists(add: List<Playlist>, remove: List<Playlist>) =
+    override fun changeSelectedSongsPlaylists(add: List<Playlist>, remove: List<Playlist>) =
         selection.changePlaylists(add, remove, state.value.list.allSongs) { userMessage.value = it }
 
     /** Adds tags to the picked songs and removes others from them */
-    fun changeSelectedSongsTags(change: TagRepository.Change) = selection.changeTags(change, state.value.list.allSongs) { userMessage.value = it }
+    override fun changeSelectedSongsTags(change: TagRepository.Change) = selection.changeTags(change, state.value.list.allSongs) { userMessage.value = it }
 
     /** Adds the picked songs that aren't in Favorites yet to it */
-    fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.list.allSongs) { userMessage.value = it }
+    override fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.list.allSongs) { userMessage.value = it }
 
     /** Removes the picked songs from this playlist */
-    fun removeSelectedSongs() = selection.removeFrom(state.value.list.allSongs)
+    override fun removeSelectedSongs() = selection.removeFrom(state.value.list.allSongs)
 
     /** Called once the screen has shown the user message, so it isn't shown again */
-    fun onUserMessageShown() {
+    override fun onUserMessageShown() {
         userMessage.value = null
     }
 
     /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
-    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+    override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
         viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot) { userMessage.value = it }
 
     /** The playlist, for [people] to share */

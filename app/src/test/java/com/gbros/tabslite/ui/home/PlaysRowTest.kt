@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.ui.common.SongListUiState
 import android.text.format.DateUtils.DAY_IN_MILLIS
 import android.text.format.DateUtils.HOUR_IN_MILLIS
@@ -12,7 +13,6 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.SortBy
-import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.common.longAgo
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -42,7 +42,7 @@ class PlaysRowTest {
 
     /** Shows Home with [favorites] */
     private fun show(favorites: SongListUiState) = compose.setContent {
-        AppTheme { HomeScreen(HomeUiState(favorites = favorites), TabsSearchBarState(query = ""), HomeActions(), SongSelectionActions(), HomeNavigation()) }
+        AppTheme { HomeScreen(HomeUiState(favorites = favorites), TabsSearchBarState(query = ""), NoHomeActions, NoHomeActions, HomeNavigation()) }
     }
 
     @Test

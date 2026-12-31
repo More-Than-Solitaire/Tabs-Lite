@@ -12,7 +12,7 @@ command line of a debug build, see `ViewModelSource`). The tab editor, the lists
 In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
 Kotlin's layout code: `CastScrollSync`, `FitSong` and `TabColumns`. In the Apple TV app, `TabsLiteTVApp`, `TVTabModel`,
 `TVAccountModel`, `TVTabScrolling` and `BonjourLineServer` do. Other rules the screens and `Router` ask Kotlin for directly,
-such as links to tabs and where pinned chords go, are in `Bindings/SharedRules.swift`. Section 4 lists what implements each platform
+such as links to tabs, chord names in other notations and where pinned chords go, are in `Bindings/SharedRules.swift`. Section 4 lists what implements each platform
 interface.
 
 ### Two editions: `TabsLite` and `TabsLiteFree`
@@ -133,8 +133,8 @@ What keeps the mirrors honest:
   copies of the rules (`SharedStubs/Fakes/FakeDerivedState.swift`). When a Kotlin state gets a new getter, add
   the field, copy it in the convert-init and set it in `fillDerivedValues()`.
 - **Enums map by position** (`sameCase(in:)`), so a mirror enum has the Kotlin cases in the Kotlin order.
-  `KotlinMirrorAgreementTests` checks every pair by name, that every Kotlin `Message` has a `MessageKey`
-  (whose raw value is the Android string name, the key in the string catalog), and that the few Swift copies of
+  `KotlinMirrorAgreementTests` checks every pair by name, that every Kotlin `Message` has its text in the
+  string catalog (its key is the Android string's name, which `MessageKey` wraps), and that the few Swift copies of
   Kotlin rules the app itself uses (Pro instruments, tag names and colors, tunings) agree with Kotlin. Add new
   pairs there.
 - **Resource IDs become names.** Kotlin exposes string names where Android uses `R.string` IDs

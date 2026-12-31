@@ -29,7 +29,7 @@ class AddToDeletedPlaylistTest {
         tabScreen.state.shown()
 
         // the playlist is deleted while the dialog still offers it
-        newPlaylistScreen(gig.playlistId).delete()
+        newPlaylistScreen(gig.playlistId).playlistDeleted()
         settle()
         tabScreen.addToPlaylist(gig)
         settle()
@@ -57,7 +57,7 @@ class AddToDeletedPlaylistTest {
         home.pickSong("Creep")
 
         // deleted just before the add is saved
-        newPlaylistScreen(gig.playlistId).delete()
+        newPlaylistScreen(gig.playlistId).playlistDeleted()
         home.addPickedSongsTo(gig)
         settle()
 

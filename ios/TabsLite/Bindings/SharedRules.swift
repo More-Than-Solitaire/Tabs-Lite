@@ -52,6 +52,38 @@ extension SharedStubs.ChordQuality {
     var commonness: SharedStubs.ChordCommonness { kotlin.commonness.sameCase(in: SharedStubs.ChordCommonness.self) }
 }
 
+extension SharedStubs.ChordNotation {
+    /// A chord's English name (like Bbm7/D, or a note like F#) in this notation; anything that isn't a chord, like N.C., is left as it is
+    func display(_ chord: String) -> String {
+        // laying out a tab asks this for every chord, and most tabs are in English, so don't convert those to Kotlin and back
+        self == .english ? chord : sameCase(in: Shared.ChordNotation.self).display(chord: chord)
+    }
+}
+
+/// What a tag's chip is drawn with, as 0xRRGGBB, readable on a light or dark screen
+struct TagChipColors {
+    /// What the chip is filled with
+    let background: Int
+    /// Its text and icons
+    let text: Int
+
+    /// The chip of a tag with the color `hex` (`SongTag.color`), on a dark screen or a light one
+    init(hex: String, dark: Bool) {
+        let colors = Shared.TagChipColors.companion.of(hex: hex, dark: dark)
+        background = Int(colors.background)
+        text = Int(colors.text)
+    }
+}
+
+extension SharedStubs.SearchTextButton {
+    /// What a tap leaves of `text`, with `selection` (in UTF-16 units; empty for a cursor) selected, and where the cursor goes
+    func type(in text: String, selection: Range<Int>) -> (text: String, cursor: Int) {
+        let typed = sameCase(in: Shared.SearchTextButton.self)
+            .type(text: text, selectionStart: Int32(selection.lowerBound), selectionEnd: Int32(selection.upperBound))
+        return (typed.text, Int(typed.cursor))
+    }
+}
+
 /// How a tab is laid out in landscape and on an iPad, in points
 enum TabPageLayout {
     private static let kotlin = Shared.TabPageLayout.shared

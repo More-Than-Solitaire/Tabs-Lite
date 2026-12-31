@@ -25,7 +25,6 @@ final class TuningPickerAdapter: ViewModelAdapter<Shared.TuningPickerViewModel, 
     }
 
     func showInstrument(instrument: SharedStubs.TunerInstrument) { kotlin.showInstrument(instrument: instrument.sameCase(in: Shared.TunerInstrument.self)) }
-    func showInstrumentList() { kotlin.showInstrumentList() }
     func selectTuning(tuning: SharedStubs.Tuning) { kotlin.selectTuning(tuning: tuning.kotlin) }
     func saveCustomTuning(tuning: SharedStubs.Tuning) { kotlin.saveCustomTuning(tuning: tuning.kotlin) }
     func deleteCustomTuning(tuning: SharedStubs.Tuning) { kotlin.deleteCustomTuning(tuning: tuning.kotlin) }

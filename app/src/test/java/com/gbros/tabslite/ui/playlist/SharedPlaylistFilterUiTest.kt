@@ -19,7 +19,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
-import com.gbros.tabslite.ui.common.SongFilterActions
 import com.gbros.tabslite.ui.common.SongFilterUiState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -60,6 +59,23 @@ class SharedPlaylistFilterUiTest {
             val shown = all.filter { text in it.tab.songName }
             state = state.copy(list = state.list.copy(songs = shown, filter = SongFilterUiState(text, shownCount = shown.size, totalCount = all.size), allSongs = all))
         }
+        val actions = object : SharedPlaylistListActions {
+            override fun sort(sortBy: SortBy) {
+                state = state.copy(list = state.list.copy(sortBy = sortBy))
+            }
+
+            override fun openFilter() = filterBy("")
+
+            override fun closeFilter() {
+                state = state.copy(list = state.list.copy(songs = all, filter = null))
+            }
+
+            override fun setFilterText(text: String) = filterBy(text)
+
+            override fun downloadDetails() {
+                downloads++
+            }
+        }
         val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, sideBar, 0)).build()
         compose.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
@@ -67,15 +83,7 @@ class SharedPlaylistFilterUiTest {
                 AppTheme {
                     SharedPlaylistScreen(
                         state,
-                        SharedPlaylistListActions(
-                            onSort = { state = state.copy(list = state.list.copy(sortBy = it)) },
-                            filter = SongFilterActions(
-                                onOpen = { filterBy("") },
-                                onClose = { state = state.copy(list = state.list.copy(songs = all, filter = null)) },
-                                onTextChange = ::filterBy,
-                            ),
-                            onDownloadDetails = { downloads++ },
-                        ),
+                        actions,
                         onTabClick = {}, onSaveCopy = {}, onRetry = {}, onNavigateBack = { timesLeft++ },
                     )
                 }
