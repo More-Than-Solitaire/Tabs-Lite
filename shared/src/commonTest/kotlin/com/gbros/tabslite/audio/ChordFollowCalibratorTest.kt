@@ -23,12 +23,12 @@ class ChordFollowCalibratorTest {
     )
 
     /**
-     * What a phone hears for the chord at [index] with [offset] semitones of capo: each note, [fifth] of the fifth
+     * What a phone hears for the chord at [index] of [song] with [offset] semitones of capo: each note, [fifth] of the fifth
      * above it, a little noise, at [flatness]
      */
-    private fun heard(index: Int, flatness: Double, fifth: Double = 0.25, offset: Int = 0): ChromaFrame {
+    private fun heard(index: Int, flatness: Double, fifth: Double = 0.25, offset: Int = 0, song: ChordSequence = sequence): ChromaFrame {
         val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.2) }
-        for (note in sequence.events[index].pitchClasses) {
+        for (note in song.events[index].pitchClasses) {
             val pc = (note + offset) % 12
             chroma[pc] += 1.0
             chroma[(pc + 7) % 12] += fifth
@@ -38,18 +38,25 @@ class ChordFollowCalibratorTest {
     }
 
     /**
-     * Records the player playing each chord for [secondsEach], tapping Next about 200 ms after each change, as
+     * Records the player playing each chord of [song] for [secondsEach], tapping Next about 200 ms after each change, as
      * a phone at [flatness] hears it
      */
-    private fun record(secondsEach: Double, flatness: Double, fifth: Double = 0.25, offset: Int = 0, chords: Int = sequence.events.size): ChordCalibrationRecording {
-        val recording = ChordCalibrationRecording(sequence, 0)
+    private fun record(
+        secondsEach: Double,
+        flatness: Double,
+        fifth: Double = 0.25,
+        offset: Int = 0,
+        song: ChordSequence = sequence,
+        chords: Int = song.events.size,
+    ): ChordCalibrationRecording {
+        val recording = ChordCalibrationRecording(song, 0)
         val framesEach = (secondsEach * 1000 / frameMs).toInt()
         val tapAfter = 200 / frameMs
         var timeMs = 0L
         for (index in 0 until chords) {
             for (f in 0 until framesEach) {
                 if (index > 0 && f.toLong() == tapAfter) recording.next()
-                recording.add(heard(index, flatness, fifth, offset), timeMs)
+                recording.add(heard(index, flatness, fifth, offset, song), timeMs)
                 timeMs += frameMs
             }
         }
@@ -131,6 +138,38 @@ class ChordFollowCalibratorTest {
         assertTrue(report.chords.all { it.chroma.size == 12 })
         assertEquals(3, report.flatnessPercentiles.size)
         assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
+    }
+
+    @Test
+    fun aChordWrittenTwoWaysStillShowsTheKey() {
+        // C#m and Dbm are the same chord, played here with a capo on the 3rd fret
+        val song = ChordSequence.from(TabContent("{ch:C#m} {ch:E} {ch:Dbm} {ch:E} {ch:C#m} {ch:E} {ch:Dbm} {ch:E}").contentBlocks)
+        val result = assertNotNull(ChordFollowCalibrator.fit(record(3.0, flatness = 0.05, offset = 3, song = song), capo = 3, current = ChordFollowCalibration.DEFAULT))
+        assertEquals(3, result.keyOffset)
+    }
+
+    @Test
+    fun aChordHeardAsAnotherNameForItsNotesIsRight() {
+        for (tab in listOf("{ch:C#m} {ch:A} {ch:Dbm} {ch:E}", "{ch:C7sus} {ch:F} {ch:C7sus4} {ch:Gm}", "{ch:D} {ch:G} {ch:D/F#} {ch:A}")) {
+            val song = ChordSequence.from(TabContent("$tab $tab").contentBlocks)
+            val report = assertNotNull(ChordFollowCalibrator.fit(record(3.0, flatness = 0.05, song = song), 0, ChordFollowCalibration.DEFAULT)).report
+            // each name is still reported by itself, with only its own frames
+            assertEquals(song.distinctChords.map { it.name }.toSet(), report.chords.map { it.name }.toSet())
+            assertEquals(report.frames, report.chords.sumOf { it.frames })
+            assertEquals(4, report.distinctChords)
+            for (chord in report.chords) {
+                assertTrue(chord.defaultAccuracy > 0.9, "${chord.name} with the defaults: ${chord.defaultAccuracy}")
+                assertTrue(chord.fittedAccuracy > 0.9, "${chord.name} fitted: ${chord.fittedAccuracy}")
+            }
+        }
+    }
+
+    @Test
+    fun cannotFitToOneChordWrittenTwoWays() {
+        for (tab in listOf("{ch:C#m} {ch:Dbm}", "{ch:D} {ch:D/F#}")) {
+            val song = ChordSequence.from(TabContent("$tab $tab $tab $tab").contentBlocks)
+            assertNull(ChordFollowCalibrator.fit(record(3.0, flatness = 0.05, song = song), 0, ChordFollowCalibration.DEFAULT))
+        }
     }
 
     @Test

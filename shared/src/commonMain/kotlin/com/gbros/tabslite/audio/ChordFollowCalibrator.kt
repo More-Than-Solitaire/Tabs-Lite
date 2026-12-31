@@ -2,6 +2,7 @@
 
 package com.gbros.tabslite.audio
 
+import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
@@ -212,7 +213,7 @@ data class ChordFollowCalibrationReport(
         val frames: Int,
         /** Their average chroma, C = 0, as heard (so shifted by the key offset) */
         val chroma: List<Double>,
-        /** The share of them, 0..1, that the default templates took for this chord */
+        /** The share of them, 0..1, that the default templates took for this chord or one with the same notes */
         val defaultAccuracy: Double,
         /** The same with the fitted templates */
         val fittedAccuracy: Double,
@@ -283,8 +284,9 @@ object ChordFollowCalibrator {
         val sequence = recording.sequence
         val distinct = sequence.distinctChords
         val chordOf = IntArray(sequence.events.size) { i -> distinct.indexOfFirst { it.name == sequence.events[i].name } }
+        val matchedAs = matchedAs(distinct)
         val usable = usableFrames(recording)
-        if (usable.size < MIN_FRAMES || usable.map { chordOf[it.eventIndex] }.distinct().size < 2) return null
+        if (usable.size < MIN_FRAMES || usable.map { matchedAs[chordOf[it.eventIndex]] }.distinct().size < 2) return null
 
         val default = ChordFollowCalibration.DEFAULT
         val keyOffset = (0 until 12).maxBy { offset ->
@@ -400,17 +402,24 @@ object ChordFollowCalibrator {
             .map { Labelled(recording.frames[it].first, labels[it]) }
     }
 
+    /**
+     * For each of [distinct], the index of the first chord with its notes, which it's matched as. As in [ChordFollower], that includes
+     * D and D/F#: only the lowest note tells them apart when following, so templates shouldn't be chosen for doing it.
+     */
+    private fun matchedAs(distinct: List<ChordEvent>): IntArray =
+        IntArray(distinct.size) { d -> distinct.indexOfFirst { it.pitchClasses == distinct[d].pitchClasses } }
+
     /** How chord templates fared on frames one at a time; compared by [accuracy], then by [meanMargin] */
     private class Scores(
-        /** The share of frames whose likeliest chord in the song was the one played */
+        /** The share of frames whose likeliest chord in the song was the one played, or one with the same notes */
         val accuracy: Double,
-        /** The played chord's match minus the best other chord's, averaged over the frames */
+        /** The played chord's match minus the best of the chords with other notes, averaged over the frames */
         val meanMargin: Double,
         /** Each frame's best match with any of the song's chords */
         val bestMatches: List<Double>,
         /** Each frame's match with the chord played */
         val playedMatches: List<Double>,
-        /** For each distinct chord, how many of its frames it was the likeliest for */
+        /** For each distinct chord (by name), how many of its frames it, or one with the same notes, was the likeliest for */
         val correctByChord: IntArray,
     ) {
         /** Whether these templates did better than [other]'s */
@@ -421,6 +430,8 @@ object ChordFollowCalibrator {
     /** How well [calibration]'s templates, shifted by [offset], tell each frame's chord from the song's others */
     private fun classify(frames: List<Labelled>, sequence: ChordSequence, chordOf: IntArray, offset: Int, calibration: ChordFollowCalibration): Scores {
         val distinct = sequence.distinctChords
+        val matchedAs = matchedAs(distinct)
+        val matched = matchedAs.distinct()
         val templates = distinct.map { ChordTemplate.of(it.pitchClasses, it.root, it.bass, offset, calibration) }
         val correctByChord = IntArray(distinct.size)
         val bestMatches = ArrayList<Double>(frames.size)
@@ -428,16 +439,17 @@ object ChordFollowCalibrator {
         var correct = 0
         var margin = 0.0
         for (labelled in frames) {
-            val played = chordOf[labelled.eventIndex]
+            val name = chordOf[labelled.eventIndex]
+            val played = matchedAs[name]
             var bestOther = Double.NEGATIVE_INFINITY
             var playedScore = 0.0
-            for (d in templates.indices) {
+            for (d in matched) {
                 val score = ChordTemplate.match(labelled.frame.chroma, templates[d])
                 if (d == played) playedScore = score else if (score > bestOther) bestOther = score
             }
             if (playedScore > bestOther) {
                 correct++
-                correctByChord[played]++
+                correctByChord[name]++
             }
             margin += playedScore - bestOther
             bestMatches.add(maxOf(playedScore, bestOther))
