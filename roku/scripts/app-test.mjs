@@ -331,8 +331,9 @@ scenario('autoscroll-end', () => run('autoscroll waits at the end of the tab', {
   await app.settled();
   const end = app.pixels();
   await sleep(1000);
-  assert.deepEqual(app.pixels(), end, 'it should wait at the end');
-  assert.deepEqual(app.hint(), on, 'autoscroll should still be on at the end');
+  // not deepEqual, which takes minutes and gigabytes to describe how two screens differ
+  assert(app.pixels().equals(end), 'it should wait at the end');
+  assert(app.hint().equals(on), 'autoscroll should still be on at the end');
   await app.screenshot('autoscroll-end');
 
   // twice, as the first time it was moved to the end and the second time it scrolled there by itself
@@ -347,9 +348,9 @@ scenario('autoscroll-end', () => run('autoscroll waits at the end of the tab', {
   await app.press('up');
   await app.settled();
   const stopped = app.pixels();
-  assert.notDeepEqual(stopped, end, 'up should still scroll');
+  assert(!stopped.equals(end), 'up should still scroll');
   await sleep(1000);
-  assert.deepEqual(app.pixels(), stopped, 'play should turn autoscroll off at the end too');
+  assert(app.pixels().equals(stopped), 'play should turn autoscroll off at the end too');
   await app.press('back', 'back', 'back', 'back');
 }));
 
