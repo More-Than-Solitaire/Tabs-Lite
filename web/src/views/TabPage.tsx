@@ -35,7 +35,7 @@ import { customizes, effectiveProfile, simplifyContent } from '../model/chordSim
 import { KeyCalculatorDialog } from './components/KeyCalculatorDialog';
 import { KeyPicker } from './components/KeyPicker';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
-import { DEFAULT_TV_FONT_SIZE_SP, TV_ZOOM_STEP } from '../model/tvView';
+import { DEFAULT_TV_FONT_SIZE_SP, SIMPLIFY_START_LEVEL, TV_ZOOM_STEP } from '../model/tvView';
 import { shortRating } from '../model/rating';
 import { tabOpenContext } from '../usage';
 import { FAVORITES_ID, getPlaylist, setEntryTranspose, updatePlaylist, type Playlist } from '../model/playlists';
@@ -222,9 +222,6 @@ export function TabPage({
   }
 }
 
-/** The level the TV starts simplifying at when it's turned on there, as in the app */
-const SIMPLIFY_START_LEVEL = 1;
-
 /** The link to the entry at `position` in the `order` a playlist is played in, or null past either of its ends. */
 function playlistEntryUrl(playlist: Playlist, playlistId: string, order: number[], position: number): string | null {
   const index = order[position];
@@ -291,18 +288,19 @@ function TabView({
   };
 
   // Customizing which chords simplifying keeps is a Pro feature, like page turner support.
-  const simplify = effectiveProfile(prefs.simplifyLevel, prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null);
+  const customization = prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null;
+  const simplify = useMemo(() => effectiveProfile(prefs.simplifyLevel, customization), [prefs.simplifyLevel, customization]);
   const parsed = useMemo(() => {
     // transposing first, so a simplified chord is spelled like the transposed one
     const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
     if (!simplify) return parseTabContent(transposed);
     const simplified = simplifyContent(transposed, simplify);
     return parseTabContent(simplified.content, simplified.originals);
-  }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
+  }, [tab.content, transpose, prefs.useFlats, simplify]);
   const hasChords = parsed.chords.length > 0;
   const keys = useMemo(
     () => keyChoices(tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify),
-    [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus],
+    [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify],
   );
   // the chords as written, since simplified ones say less about the key
   const calculator = useMemo(
@@ -332,7 +330,7 @@ function TabView({
     useFlats: prefs.useFlats,
     simplifyLevel: simplify ? prefs.simplifyLevel : null,
     startLevel: SIMPLIFY_START_LEVEL,
-    customization: prefs.simplifyCustom && isPlus ? JSON.stringify(prefs.chordCustomization) : undefined,
+    customization: customization ? JSON.stringify(customization) : undefined,
     instrument: isStringInstrument(choice.instrument) ? FIRESTORE_IDS[choice.instrument] : undefined,
     tuning: choice.tuning?.notes,
   });
