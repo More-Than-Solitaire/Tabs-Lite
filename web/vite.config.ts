@@ -5,10 +5,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { LAUNCH_FOLDER, LAUNCH_IMAGES } from './src/model/launchImages.ts';
 
-/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, and the full Firestore SDK they share */
+/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, push messages, and the full Firestore SDK */
 function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
   if (output.type !== 'chunk') return false;
-  if (['liveDocuments', 'TvCastPage', 'ReviewPage'].includes(output.name ?? '')) return true;
+  if (['liveDocuments', 'TvCastPage', 'ReviewPage', 'pushMessaging'].includes(output.name ?? '')) return true;
   return (output.moduleIds ?? []).some((id) => /@firebase[\\/]firestore[\\/]dist[\\/]index\.esm/.test(id));
 }
 
@@ -27,7 +27,7 @@ function serviceWorker(): Plugin {
         .filter((f) => f.isFile() && !f.name.startsWith('.'))
         .map((f) => f.name);
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html');
-      // only accounts that sync and the TV cast page need the full Firestore SDK; they're saved when first used
+      // few need these, such as the full Firestore SDK for sync; they're saved when first used
       const files = [...built.filter((f) => !onDemandOnly(bundle[f])), ...publicFiles].sort();
       const hash = createHash('sha256');
       for (const f of built) {

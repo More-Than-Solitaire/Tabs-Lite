@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../account/account';
 import { onProFeatureUsed } from '../account/sponsorship';
+import { setReviewEmails, turnOffReviewNotifications, turnOnReviewNotifications, usePushStatus, useReviewEmails } from '../data/reviewNotifications';
 import { chordChoice } from '../model/chordInstruments';
 import { isIosBrowser } from '../model/install';
 import { MAX_OTHER_TABS } from '../model/offline';
@@ -13,6 +14,8 @@ import { exportLibrary } from './components/exportLibrary';
 import { confirmClearHistory, setKeepPlayHistory } from './components/playHistoryDialogs';
 import { IosInstallSteps } from './components/InstallOffer';
 import { ProBadge } from './components/ProBadge';
+import { sayHowOptInWent } from './components/reviewNotificationMessages';
+import { showSnackbar } from './components/Snackbar';
 import { Switch } from './components/Switch';
 import { inThisPlace } from './text';
 import { useTitle } from './components/useTitle';
@@ -129,6 +132,7 @@ export function SettingsPage() {
           Clear play history
         </button>
       </fieldset>
+      <ReviewSettings />
       <InstallSettings isPlus={isPlus} />
       <OfflineSettings />
       <fieldset>
@@ -174,6 +178,47 @@ export function SettingsPage() {
         </p>
       </fieldset>
     </section>
+  );
+}
+
+/** How the user hears what moderators answered about their tabs and fixes. Nothing while signed out, as only accounts submit any. */
+function ReviewSettings() {
+  const { user } = useAccount();
+  const push = usePushStatus();
+  const emails = useReviewEmails();
+  const [, setAnswers] = useState(0);
+  if (!user || (push === 'unsupported' && !user.email)) return null;
+  const changePush = (on: boolean) => {
+    if (on)
+      void turnOnReviewNotifications().then((outcome) => {
+        sayHowOptInWent(outcome);
+        // the switch moved with the tap, and goes back only if this renders again
+        setAnswers((n) => n + 1);
+      });
+    else turnOffReviewNotifications();
+  };
+  const changeEmails = (on: boolean) => {
+    setReviewEmails(on).catch(() => showSnackbar('Couldn’t save that. Check your connection and try again.'));
+  };
+  return (
+    <fieldset>
+      <legend>Reviews</legend>
+      <p class="hint">Hear what moderators decide about the tabs and fixes you submit.</p>
+      {push !== 'unsupported' && (
+        <label class="setting-row">
+          <span>Review notifications {inThisPlace()}</span>
+          <Switch checked={push === 'on'} disabled={push === 'blocked'} onChange={changePush} />
+        </label>
+      )}
+      {push === 'blocked' && <p class="hint">Notifications from this site are blocked. Allow them in your browser’s settings to turn this on.</p>}
+      {user.email && (
+        <label class="setting-row">
+          <span>Review emails</span>
+          <Switch checked={emails === true} disabled={typeof emails !== 'boolean'} onChange={changeEmails} />
+        </label>
+      )}
+      {user.email && emails === 'failed' && <p class="hint">Couldn’t load whether you get emails. Check your connection.</p>}
+    </fieldset>
   );
 }
 

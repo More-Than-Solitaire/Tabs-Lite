@@ -11,6 +11,7 @@ import { canEditDirectly } from '../model/sharing';
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { fetchMyTabFix } from '../data/ownFixes';
 import { discardFixResponse, getReviewResponses } from '../data/reviewResponses';
+import { loadReviewEmails } from '../data/reviewNotifications';
 import {
   DEFAULT_TAB_KIND,
   hasTunings,
@@ -649,6 +650,8 @@ export function CreateTabPage({
     if (problems.length > 0 || !uid || submission.kind === 'submitting') return;
     forgetDeletedStaff.current();
     setSubmission({ kind: 'submitting' });
+    // the dialog afterwards says whether an email is coming
+    void loadReviewEmails();
     let addingSong = false;
     try {
       if (mode === 'edit' && base) {

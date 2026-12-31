@@ -1,6 +1,7 @@
 /*
  * Tabs Lite service worker: keeps the app itself (HTML, scripts, styles, icons) available offline.
- * Tabs and chord diagrams are saved separately, in IndexedDB, by the app. The build (vite.config.ts)
+ * Tabs and chord diagrams are saved separately, in IndexedDB, by the app. It also shows the notifications about
+ * reviewed tabs and fixes. The build (vite.config.ts)
  * fills in the version and the list of files to precache.
  */
 const VERSION = self.__VERSION__;
@@ -82,4 +83,75 @@ async function cacheFirst(request) {
   const isPage = response.headers.get('content-type')?.startsWith('text/html');
   if (response.ok && !isPage && new URL(request.url).pathname.startsWith('/assets/')) cache.put(request, response.clone());
   return response;
+}
+
+/** What the page and this worker tell each other (src/data/reviewNotifications.ts has the same names) */
+const SHARED_CACHE = 'review-notifications';
+/** Holds the ID of the account whose answers may be shown */
+const ACCOUNT_ENTRY = '/__/account';
+/** Exists once an answer arrived that the page hasn't fetched yet; also what open pages are sent then */
+const ARRIVED_ENTRY = '/__/arrived';
+
+self.addEventListener('push', (event) => event.waitUntil(onPush(event)));
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openPath(event.notification.data?.path ?? '/'));
+});
+
+/** Shows what moderators answered. Every push has to show something, or the browser says so itself and may end the subscription. */
+async function onPush(event) {
+  let answer = {};
+  try {
+    answer = event.data.json().data ?? {};
+  } catch {
+    // not one of ours: shown as below
+  }
+  let shared = null;
+  let uid = null;
+  try {
+    // not created here, as the page deletes it on signing out
+    if (await caches.has(SHARED_CACHE)) shared = await caches.open(SHARED_CACHE);
+    uid = (await (await shared?.match(ACCOUNT_ENTRY))?.text()) || null;
+  } catch {
+    // storage is blocked, so it can't tell whose answer it is
+  }
+  if (answer.type !== 'review' || !answer.tabId || !uid || answer.uid !== uid) {
+    // someone else may be using this browser now, so it doesn't say what the answer is or about which tab
+    return self.registration.showNotification('Tabs Lite', {
+      body: 'Moderators answered an account that isn’t signed in here.',
+      icon: '/icon-192.png',
+      tag: 'review-other-account',
+      silent: true,
+    });
+  }
+  const { title, body } = reviewMessage(answer);
+  await self.registration.showNotification(title, {
+    body,
+    icon: '/icon-192.png',
+    tag: `review-${answer.tabId}`,
+    renotify: true,
+    data: { path: `/tab/${encodeURIComponent(answer.tabId)}` },
+  });
+  await shared.put(ARRIVED_ENTRY, new Response('')).catch(() => {});
+  for (const page of await self.clients.matchAll({ type: 'window' })) page.postMessage(ARRIVED_ENTRY);
+}
+
+/** The notification for an answer: what was decided, then the song, as only the start shows until it's expanded. Only a decline says more. */
+function reviewMessage({ kind, decision, newVersion, songName, artistName, reason, summary }) {
+  const song = [songName, artistName].filter(Boolean).join(' by ');
+  if (decision === 'approve') {
+    const title = newVersion === 'true' ? 'Your fix is now its own version' : kind === 'fix' ? 'Your fix was approved' : 'Your tab was approved';
+    return { title, body: song };
+  }
+  const isFix = kind === 'fix';
+  const lines = [song, reason || 'You can change it and submit it again.', isFix && summary && `You changed: ${summary}`];
+  return { title: isFix ? 'Your fix wasn’t approved' : 'Your tab wasn’t approved', body: lines.filter(Boolean).join('\n') };
+}
+
+/** Goes to the site's page at `path`, in the window that has it open if there is one: another could have unsaved changes. */
+async function openPath(path) {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const open = pages.find((page) => new URL(page.url).pathname.replace(/(.)\/$/, '$1') === path);
+  return open ? open.focus() : self.clients.openWindow(path);
 }
