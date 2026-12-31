@@ -802,7 +802,7 @@ fun TabScreen(
                             }
                         }
                     } else {
-                        item { TabNotLoaded(state.loadingState, onReload = actions::onReload, onJoin = onJoin) }
+                        item { TabNotLoaded(state.loadingState, onReload = actions::onReload, onJoin = onJoin, onReport = onReportProblem.takeIf { state.canReportLink }) }
                     }
                 }
 

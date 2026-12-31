@@ -613,8 +613,9 @@ public protocol ViewModelFactory: AnyObject {
     func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling
 
     func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling
-    /// `openedWithInvite`: opened from an invite link to a private tab, which the user can't read until they join
-    func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling
+    /// `openedWithInvite`: opened from an invite link to a private tab, which the user can't read until they join.
+    /// `openedFromLink`: opened from a link, which may be wrong, so not finding the tab isn't reported as an error
+    func tab(tabId: String, openedWithInvite: Bool, openedFromLink: Bool) -> any TabViewModeling
     func playlistEntry(entryId: Int) -> any TabViewModeling
     func playlist(playlistId: Int) -> any PlaylistViewModeling
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling
@@ -644,7 +645,7 @@ public protocol ViewModelFactory: AnyObject {
 }
 
 extension ViewModelFactory {
-    public func tab(tabId: String) -> any TabViewModeling { tab(tabId: tabId, openedWithInvite: false) }
+    public func tab(tabId: String) -> any TabViewModeling { tab(tabId: tabId, openedWithInvite: false, openedFromLink: false) }
 }
 
 extension PlaylistViewModeling {

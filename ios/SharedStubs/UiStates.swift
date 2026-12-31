@@ -608,6 +608,8 @@ public struct VersionMarks: Hashable, Sendable {
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
+    /// Whether to offer the feedback form because the tab's link couldn't be opened
+    public var canReportLink = false
     public var tab: Tab? = nil
     /// The tab as `viewMode` shows it; a block with nothing to show in it is empty
     public var content: [TabContentBlock] = []

@@ -186,14 +186,14 @@ enum TVScreens {
         case .song, .artist, .playlist, .account: preconditionFailure("\(route) isn't a tab")
         }
         if useFakes {
-            return TVTabModel(viewModel: entryId.map { fakes.playlistEntry(entryId: $0) } ?? fakes.tab(tabId: tabId ?? "", openedWithInvite: false))
+            return TVTabModel(viewModel: entryId.map { fakes.playlistEntry(entryId: $0) } ?? fakes.tab(tabId: tabId ?? "", openedWithInvite: false, openedFromLink: false))
         }
         let tab = if let entryId {
             kotlin.playlistEntry(entryId: Int32(entryId))
         } else if fromPhone {
             kotlin.castTab(tabId: tabId ?? "")
         } else {
-            kotlin.tab(tabId: tabId ?? "", openedWithInvite: false)
+            kotlin.tab(tabId: tabId ?? "", openedWithInvite: false, openedFromLink: false)
         }
         return TVTabModel(viewModel: TabAdapter(tab)) { scroller in
             Shared.TvTabRemote(receiver: TVSharedApp.shared.receiver, tabId: tabId, viewModel: tab, scroller: scroller)

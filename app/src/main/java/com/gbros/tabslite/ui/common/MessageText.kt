@@ -69,6 +69,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabLoadFromPlaylistUnexpectedError -> R.string.message_tab_load_from_playlist_unexpected_error
     Message.TabLoadNoInternet -> R.string.message_tab_load_no_internet
     Message.TabLoadUnexpectedError -> R.string.message_tab_load_unexpected_error
+    Message.TabLinkUnavailable -> R.string.message_tab_link_unavailable
     Message.TabNotFound -> R.string.message_tab_not_found
     Message.TabNotOnTv -> R.string.message_tab_not_on_tv
     Message.TagsChanged -> R.string.message_tags_changed

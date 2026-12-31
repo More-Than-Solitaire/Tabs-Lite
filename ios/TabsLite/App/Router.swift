@@ -119,6 +119,8 @@ final class Router {
         let router = launchArgumentsTaken ? Router() : Router(launchArguments: LaunchArguments.current)
         launchArgumentsTaken = true
         if let link { router.open(link) }
+        // only Open in new window opens windows with a link, and that's of a tab in a list; links from outside come in `open`
+        router.linkRoute = nil
         return router
     }
 
@@ -137,10 +139,14 @@ final class Router {
         isSplit && Router.splitTabs.contains(tab) && Router.isTabRoute(route)
     }
 
+    /// The route the last link opened (`open`), or nil once another screen was opened: so a tab's screen knows it came from a link
+    @ObservationIgnored private(set) var linkRoute: Route?
+
     func path(_ tab: AppTab) -> Binding<[Route]> {
         // NavigationLinks append here rather than through `push`, so a tab they open on a wide window goes beside
         // the list
         Binding(get: { self.paths[tab] ?? [] }, set: { newValue in
+            if newValue != self.paths[tab] ?? [] { self.linkRoute = nil }
             var routes = newValue
             if let last = routes.last, self.opensBeside(last, in: tab) {
                 routes.removeLast()
@@ -159,6 +165,7 @@ final class Router {
     }
 
     func push(_ route: Route) {
+        linkRoute = nil
         if showingSettings {
             switch route {
             case .account, .signIn, .advancedSettings, .reviewResponses, .drafts:
@@ -302,6 +309,7 @@ final class Router {
             push(route)
         default:
             push(route)
+            linkRoute = route
         }
     }
 
