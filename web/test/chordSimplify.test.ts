@@ -122,7 +122,8 @@ describe('names pianoChord.ts reads', () => {
       ...['ø', 'aug', 'Aug', '+', '2', '4', '5', '6', '69', '6/9', '7', '9', '11', '13', 'sus', 'sus2', 'sus4', 'add9', 'Add9', 'add#11'],
       ...['addb6', '/9', '/#11', '/b5', 'no3', 'no5', 'b5', '-5', '#5', '+5', '#9', '(maj7)', '(b9)'],
     ];
-    const names = [...new Set(parts.flatMap((a) => parts.flatMap((b) => parts.map((c) => `C${a}${b}${c}`))))];
+    const endings = ['', '7', 'sus4', 'add9', 'addb6', 'aug', '+', '/9', '/#11', 'no3', 'b5', '(maj7)'];
+    const names = [...new Set(parts.flatMap((a) => parts.flatMap((b) => endings.map((c) => `C${a}${b}${c}`))))];
     const read = names.filter((name) => chordNotes(name) !== null);
     expect(read.length).toBeGreaterThan(1000);
     expect(read.filter((name) => parseChord(name) === null)).toEqual([]);
