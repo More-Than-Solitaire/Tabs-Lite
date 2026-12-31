@@ -47,7 +47,7 @@ class FilesAndMicrophoneTest {
         assertTrue(documents.text(file).orEmpty().contains(wonderwall.tabId))
 
         // a fresh import of the same file finds a backup with something in it
-        home.dismissMessage()
+        home.onUserMessageShown()
         home.importPlaylists(file)
         assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
     }

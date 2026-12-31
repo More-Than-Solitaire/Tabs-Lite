@@ -132,4 +132,30 @@ class RotationStateTest {
 
         compose.onNodeWithText(playlists).assertIsSelected()
     }
+
+    @Test
+    fun theQuestionAboutThePickedSongsStaysOpenInTheOtherLayout() {
+        var size = IntSize(400, 800)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            val window = object : WindowInfo {
+                override val isWindowFocused = true
+                override val containerSize = size
+            }
+            CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
+                AppTheme {
+                    val state = HomeUiState(selection = SongSelectionUiState(selectedEntryIds = setOf(1), canRemove = true))
+                    HomeScreen(state, TabsSearchBarState(query = ""), NoHomeActions, NoHomeActions, HomeNavigation())
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.action_remove_from_favorites)).performClick()
+        val title = compose.activity.getString(R.string.favorites_remove_confirm_title)
+        compose.onNodeWithText(title).assertIsDisplayed()
+
+        size = IntSize(1280, 800)
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText(title).assertIsDisplayed()
+    }
 }

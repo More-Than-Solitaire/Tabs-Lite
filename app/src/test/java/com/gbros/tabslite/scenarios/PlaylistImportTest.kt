@@ -101,7 +101,7 @@ class PlaylistImportTest {
         assertEquals(Message.PlaylistImportDelayedInternetAccess, home.state.shown().userMessage?.message)
         assertEquals(emptyList<String>(), songsIn("Gig"))
 
-        home.dismissMessage()
+        home.onUserMessageShown()
         backend.failure = null
         bringToForeground()
 
@@ -119,7 +119,7 @@ class PlaylistImportTest {
         assertEquals(Message.PlaylistImportDelayedInternetAccess, home.state.shown().userMessage?.message)
         assertEquals(emptyList<String>(), songsIn("Gig"))
 
-        home.dismissMessage()
+        home.onUserMessageShown()
         reconnect()
 
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
