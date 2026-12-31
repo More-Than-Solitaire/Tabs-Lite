@@ -311,7 +311,9 @@ final class SampleViewModelFactoryTests: XCTestCase {
         settings.setAutoscrollMode(mode: .followChords)
         try await waitUntil("asked to sign in") { settings.state.asksToSignIn }
         XCTAssertEqual(store.settings.autoscrollMode, .timed)
-        factory.signInPrompt().signInWithGoogle()
+        let prompt = factory.signInPrompt()
+        prompt.signInWithGoogle()
+        try await waitUntil("signed in") { prompt.state.isSignedIn }
         try await waitUntil("turned on Smart Scroll") { settings.state.autoscrollMode == .followChords && store.settings.autoscrollMode == .followChords }
     }
 
