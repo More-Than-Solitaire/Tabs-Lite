@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The website and the iPhone app have the same tests, in `web/test/tagColors.test.ts` and `TagColorTests.swift` */
+/** The website has the same tests, in `web/test/tagColors.test.ts` */
 class TagColorTest {
     /** The chip of a tag with the color [hex], as its background and text */
     private fun chip(hex: String, dark: Boolean): Pair<String, String> =

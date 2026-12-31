@@ -187,18 +187,6 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(ChordTuning.standard(.banjo)?.stringLabels, ["D", "B", "G", "D", "g"])
     }
 
-    func testNotation() {
-        XCTAssertEqual(ChordNotation.german.display("B7"), "H7")
-        XCTAssertEqual(ChordNotation.german.display("Bb"), "B")
-        XCTAssertEqual(ChordNotation.solfege.display("Am"), "Lam")
-        XCTAssertEqual(ChordNotation.english.display("F#m"), "F#m")
-        // each part of a slash chord, and A# is B in German as Bb is
-        XCTAssertEqual(ChordNotation.german.display("G/B"), "G/H")
-        XCTAssertEqual(ChordNotation.german.display("A#m"), "Bm")
-        XCTAssertEqual(ChordNotation.solfege.display("D/F#"), "Re/Fa#")
-        XCTAssertEqual(ChordNotation.solfege.display("N.C."), "N.C.")
-    }
-
     /// The fake's copy of the speed curve (the app's delay is Kotlin's), and the delay as points per second
     func testAutoscrollSpeed() throws {
         let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
@@ -500,16 +488,7 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(checklist.newName("  Campfire  songs "), "Campfire songs")
     }
 
-    func testATagsChipIsATintOfItsColor() {
-        let light = TagChipColors(hex: "#F76B15", dark: false)
-        XCTAssertEqual([light.background, light.text], [0xFCD9C9, 0x632A0B])
-        let dark = TagChipColors(hex: "#0090FF", dark: true)
-        XCTAssertEqual([dark.background, dark.text], [0x143E69, 0xD4E7FD])
-    }
-
-    func testTagColorsAreStoredInCapitalsAndOfferedInTurn() {
-        XCTAssertEqual(TagColor.parse("#12abEF"), "#12ABEF")
-        for bad in [nil, "", "red", "12ABEF", "#12ABE", "#12ABEFF", "#12ABEG"] { XCTAssertNil(TagColor.parse(bad)) }
+    func testTagColorsAreOfferedInTurn() {
         let all = TagColor.allCases.map(\.rawValue)
         XCTAssertEqual(TagColor.suggest(used: []), all[0])
         XCTAssertEqual(TagColor.suggest(used: [all[0], "#123456"]), all[1])
