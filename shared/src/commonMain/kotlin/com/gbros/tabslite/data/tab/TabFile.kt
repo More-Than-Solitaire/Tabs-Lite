@@ -186,9 +186,6 @@ object TabFile {
         return if (tablature > chords) FORM_TABS else if (chords > 0) FORM_CHORDS else null
     }
 
-    /** Null if the file doesn't name its song, as formats other than ChordPro don't */
-    fun songSearch(text: String): String? = songOf(text)?.let { song -> listOfNotNull(song.title, song.artist).joinToString(" ") }
-
     /** The song a tab file names: a ChordPro file's title, and its artist if it has one */
     data class Song(val title: String, val artist: String?)
 

@@ -1,7 +1,9 @@
 package com.gbros.tabslite.data.chord
 
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.Test
 
 /** Tests of [ChordSimplifier] */
@@ -103,9 +105,63 @@ class ChordSimplifierTest {
             "C(add9)" to ChordQuality.ADD9,
             "C6/9" to ChordQuality.SIX,
             "Cm6" to ChordQuality.MINOR_SIX,
+            "Cmajor" to ChordQuality.MAJOR,
+            "Cmajor7" to ChordQuality.MAJ7,
+            "Cma7" to ChordQuality.MAJ7,
+            "CMA7" to ChordQuality.MAJ7,
+            "Cminor" to ChordQuality.MINOR,
+            "Cminor7" to ChordQuality.MIN7,
+            "CmMAJ7" to ChordQuality.MIN_MAJ7,
+            "Cº7" to ChordQuality.DIM7,
+            "CAug" to ChordQuality.AUG,
+            "C7+" to ChordQuality.DOM7,
+            "CAdd9" to ChordQuality.ADD9,
+            "CMadd9" to ChordQuality.ADD9,
+            "Cadd#11" to ChordQuality.MAJOR,
+            "C69" to ChordQuality.SIX,
+            "Cadd9/#11" to ChordQuality.ADD9,
+            "Cm7/b5" to ChordQuality.HALF_DIM,
         )
         for ((name, kind) in kinds) {
             assertEquals(kind, ChordSimplifier.parse(name)?.quality, name)
+        }
+    }
+
+    @Test
+    fun spelledOutChordsAreSimplified() {
+        assertEquals("C", ChordSimplifier.simplify("Cmajor7", ChordProfile.forLevel(1)))
+        assertEquals("A", ChordSimplifier.simplify("Aminor", ChordProfile.forLevel(0)))
+        assertEquals("Aminor", ChordSimplifier.simplify("Aminor/G", ChordProfile.forLevel(1)))
+        // the kind doesn't say what's added, so a simplified chord loses it
+        assertEquals("C", ChordSimplifier.simplify("Cadd#11", ChordProfile.forLevel(2)))
+        assertEquals("C7", ChordSimplifier.simplify("C7+", ChordProfile.forLevel(2)))
+    }
+
+    @Test
+    fun everyNamePianoChordReadsIsAChordHereToo() {
+        val parts = listOf(
+            "", "major", "Major", "maj", "Maj", "MAJ", "Ma", "M", "ma7", "MA7", "Δ", "^", "minor", "min", "mi", "m", "-", "dim", "°", "º", "o",
+            "ø", "aug", "Aug", "+", "2", "4", "5", "6", "69", "6/9", "7", "9", "11", "13", "sus", "sus2", "sus4", "add9", "Add9", "add#11",
+            "addb6", "/9", "/#11", "/b5", "no3", "no5", "b5", "-5", "#5", "+5", "#9", "(maj7)", "(b9)",
+        )
+        val names = parts.flatMap { a -> parts.flatMap { b -> parts.map { c -> "C$a$b$c" } } }.distinct()
+        val read = names.filter { PianoChord.notes(it) != null }
+        assertTrue(read.size > 1_000)
+        assertEquals(emptyList(), read.filter { ChordSimplifier.parse(it) == null })
+        assertEquals(emptyList(), read.filter { ChordSimplifier.parse("$it/G")?.bass != "G" })
+    }
+
+    @Test
+    fun solfegeAndMisspelledChordsAreNotChords() {
+        // plain text is searched for chords with this, where LA and MI are words; PianoChord reads these
+        for (name in listOf("DO", "RE", "MI", "SOL", "LA", "SI", "SOLm/RE", "E/SOL#")) {
+            assertNotNull(PianoChord.notes(name), name)
+            assertNull(ChordSimplifier.parse(name), name)
+        }
+        // these are fixed in the tab instead
+        for (name in listOf("C/G*", "am7", "Gm#")) {
+            assertNull(PianoChord.notes(name), name)
+            assertNull(ChordSimplifier.parse(name), name)
         }
     }
 

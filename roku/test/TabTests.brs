@@ -152,6 +152,46 @@ sub TestSimplifyChord()
     Check(AtLevel(2), ["D7", "Am7", "Bm", "C", "Dsus4", "D", "C", "C", "Em7", "G7", "G7", "F#m7", "C", "C", "Bb", "E7", "Am"])
     Check(AtLevel(3), ["D7/G", "Am7", "Bm", "C", "Dsus4/F#", "D", "C", "C", "Em7", "G7", "G7", "F#m7/C#", "C", "C/G", "Bb", "E7", "Am/G"])
     Check(SimplifyChord("N.C.", ProfileForLevel(0)), "N.C.")
+    ' seventh sus chords are kept at the sevenths level, but not turned into sevenths
+    Check([SimplifyChord("F#7sus4", ProfileForLevel(2)), SimplifyChord("F#7sus", ProfileForLevel(2))], ["F#7sus4", "F#7sus"])
+    Check(SimplifyChord("F#7sus4", ProfileForLevel(1)), "F#")
+    noSus = ProfileForLevel(0)
+    noSus.kept.dom7 = true
+    Check(SimplifyChord("F#7sus4", noSus), "F#")
+    ' spelled-out chords
+    Check([SimplifyChord("Cmajor7", ProfileForLevel(1)), SimplifyChord("Aminor", ProfileForLevel(0))], ["C", "A"])
+    Check([SimplifyChord("Aminor/G", ProfileForLevel(1)), SimplifyChord("Cadd#11", ProfileForLevel(2))], ["Aminor", "C"])
+    Check(SimplifyChord("C7+", ProfileForLevel(2)), "C7")
+end sub
+
+sub TestChordKinds()
+    kinds = [
+        { name: "Cmajor", quality: "major" },
+        { name: "Cmajor7", quality: "maj7" },
+        { name: "Cma7", quality: "maj7" },
+        { name: "CMA7", quality: "maj7" },
+        { name: "Cminor", quality: "minor" },
+        { name: "Cminor7", quality: "min7" },
+        { name: "CmMAJ7", quality: "minMaj7" },
+        { name: "C" + Chr(186) + "7", quality: "dim7" },
+        { name: "CAug", quality: "aug" },
+        { name: "C7+", quality: "dom7" },
+        { name: "CAdd9", quality: "add9" },
+        { name: "CMadd9", quality: "add9" },
+        { name: "Cadd#11", quality: "major" },
+        { name: "C69", quality: "six" },
+        { name: "Cadd9/#11", quality: "add9" },
+        { name: "Cm7/b5", quality: "halfDim" }
+    ]
+    for each kind in kinds
+        parsed = ParseChordName(kind.name)
+        Check(parsed <> invalid, true)
+        if parsed <> invalid then Check([kind.name, parsed.quality], [kind.name, kind.quality])
+    end for
+    ' solfege, words and misspelled chords aren't chords
+    for each name in ["DO", "MI", "LA", "SOLm", "am7", "Gm#", "C/G*", "Chorus", "Bridge"]
+        Check(ParseChordName(name) = invalid, true)
+    end for
 end sub
 
 sub TestSimplifyContent()
@@ -206,7 +246,7 @@ sub TestChordCandidates()
         if candidate.simpler then text = "(" + text + ")"
         names.Push(text)
     end for
-    Check(names, ["C7sus/G", "C7sus4/G", "(C7sus)", "(C7sus4)", "(C7)", "(C)"])
+    Check(names, ["C7sus/G", "C7sus4/G", "(C7sus)", "(C7sus4)", "(Csus4)", "(C)"])
     Check(ChordCandidates("Bbm")[1].name, "A#m")
 end sub
 
