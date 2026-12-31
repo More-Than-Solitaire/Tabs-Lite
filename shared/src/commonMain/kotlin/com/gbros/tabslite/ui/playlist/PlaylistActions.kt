@@ -41,6 +41,8 @@ interface PlaylistSharingActions {
     fun stopSharing() {}
     /** Makes a new invite link to the playlist (Pro), to send */
     fun invite() {}
+    /** The share dialog offers Pro, which inviting people needs */
+    fun onProNeeded() {}
     /** Reads who the playlist is shared with, for the share dialog */
     fun loadPeople() {}
     /** Asks before removing someone ([PlaylistUiState.confirmingRemoval]) */

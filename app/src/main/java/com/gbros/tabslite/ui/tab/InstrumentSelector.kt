@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.ui.common.InstrumentTuningPicker
@@ -37,9 +38,9 @@ fun InstrumentSelector(
     tunings: List<ChordTuning> = ChordTuning.forInstrument(instrument),
 ) {
     /** The message about the Pro option just picked without Pro, or null */
-    var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
+    var proNeeded by rememberSaveable { mutableStateOf<ProFeature?>(null) }
     var onUnlocked by remember { mutableStateOf<() -> Unit>({}) }
-    proNeeded?.let { ProNeededPrompt(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() }) }
+    proNeeded?.let { ProNeededPrompt(feature = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() }) }
 
     InstrumentTuningPicker(
         instruments = instruments.map { PickerOption(it, label = stringResource(it.nameRes), icon = it.icon(), isPlus = it.isPlus) },
@@ -49,7 +50,7 @@ fun InstrumentSelector(
                 onInstrumentSelected(it)
             } else {
                 onUnlocked = { onInstrumentSelected(it) }
-                proNeeded = R.string.message_instrument_pro_needed
+                proNeeded = ProFeature.ChordInstrument
             }
         },
         tunings = tunings.map {
@@ -61,7 +62,7 @@ fun InstrumentSelector(
                 onTuningSelected(it)
             } else {
                 onUnlocked = { onTuningSelected(it) }
-                proNeeded = R.string.message_tuning_pro_needed
+                proNeeded = ProFeature.ChordTuning
             }
         },
         modifier = modifier,

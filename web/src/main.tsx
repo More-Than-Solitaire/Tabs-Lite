@@ -69,6 +69,7 @@ import { headerLinks, isCurrentLink } from './views/navigation';
 import { useTitle } from './views/components/useTitle';
 import { NotFound } from './views/components/NotFound';
 import { createUrl, DRAFTS_PATH, inviteParam, parsePlaylistContext, NO_SEARCH, searchDefinition, transposeParam } from './views/routes';
+import { startProMetrics } from './account/proMetrics';
 
 /** The TV cast page: `/cast`, or `/tv/cast`, its first address, which people may have saved on their TV */
 const TV_CAST_PATH = /^(\/tv)?\/cast\/?$/;
@@ -401,7 +402,7 @@ if (TV_CAST_PATH.test(location.pathname)) {
   subscribeAccount((account) => account.isPlus && startCast());
   let casting = false;
   subscribeCast(({ status }) => {
-    if (status.kind === 'connected' && !casting) void onProFeatureUsed();
+    if (status.kind === 'connected' && !casting) void onProFeatureUsed('cast');
     casting = status.kind === 'connected';
   });
   startSponsorships();
@@ -421,5 +422,6 @@ if (TV_CAST_PATH.test(location.pathname)) {
   document.addEventListener('touchstart', () => {}, { passive: true });
   startSearchShortcut();
   startUsageMetrics();
+  startProMetrics();
   render(<Root />, document.getElementById('root')!);
 }

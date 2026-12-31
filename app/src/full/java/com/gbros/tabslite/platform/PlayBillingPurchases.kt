@@ -30,9 +30,12 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -81,6 +84,10 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     /** The completed Pro purchase Play last reported, or null */
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
+
+    /** How each Pro purchase went, kept until it's collected */
+    private val _results = Channel<ProPurchases.Result>(Channel.UNLIMITED)
+    override val results: Flow<ProPurchases.Result> = _results.receiveAsFlow()
 
     /** The sponsorships' Play listings, which the purchase flow needs */
     @Volatile
@@ -282,17 +289,17 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
                 // also called when a pending purchase completes, so only a purchase that's done
                 // counts as a success, and a pending one as pending
                 val plusPurchase = purchases.orEmpty().firstOrNull { proPlan(it) != null }
-                val plan = metricName(plusPurchase?.let(::proPlan) ?: proPlanLaunched)
+                val plan = plusPurchase?.let(::proPlan) ?: proPlanLaunched
                 when (plusPurchase?.purchaseState) {
-                    Purchase.PurchaseState.PURCHASED -> UsageMetrics.proPurchaseFinished(plan, UsageMetrics.Outcome.SUCCESS)
-                    Purchase.PurchaseState.PENDING -> UsageMetrics.proPurchaseFinished(plan, UsageMetrics.Outcome.PENDING)
+                    Purchase.PurchaseState.PURCHASED -> _results.trySend(ProPurchases.Result(plan, UsageMetrics.Outcome.SUCCESS))
+                    Purchase.PurchaseState.PENDING -> _results.trySend(ProPurchases.Result(plan, UsageMetrics.Outcome.PENDING))
                     else -> AppLog.i(TAG, "Purchases updated without a Pro purchase: ${plusPurchase?.purchaseState}")
                 }
                 scope.launch { handlePurchases(purchases.orEmpty()) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 AppLog.i(TAG, "Pro purchase cancelled")
-                UsageMetrics.proPurchaseFinished(metricName(proPlanLaunched), UsageMetrics.Outcome.CANCELLED)
+                _results.trySend(ProPurchases.Result(proPlanLaunched, UsageMetrics.Outcome.CANCELLED))
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 // this Play account already has Pro (e.g. bought on another device, or a pending
@@ -307,7 +314,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
                     "pro.purchase",
                     ErrorReports.tags("response_code" to billingResult.responseCode),
                 )
-                UsageMetrics.proPurchaseFinished(metricName(proPlanLaunched), UsageMetrics.Outcome.ERROR)
+                _results.trySend(ProPurchases.Result(proPlanLaunched, UsageMetrics.Outcome.ERROR))
                 _purchaseFailed.value = true
             }
         }
@@ -315,9 +322,6 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
 
     /** The Pro plan [purchase] is for, or null if it's a sponsorship */
     private fun proPlan(purchase: Purchase): ProPlan? = purchase.products.firstNotNullOfOrNull(ProPlan::fromPlayProductId)
-
-    /** [plan] as [UsageMetrics.proPurchaseFinished] takes it */
-    private fun metricName(plan: ProPlan) = plan.name.lowercase()
 
     /** The sponsorship [purchase] is for, or null if it's Pro */
     private fun sponsorPlan(purchase: Purchase): SponsorPlan? = purchase.products.firstNotNullOfOrNull(SponsorPlan::fromProductId)

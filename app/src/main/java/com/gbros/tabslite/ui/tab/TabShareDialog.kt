@@ -78,6 +78,7 @@ fun TabShareDialogHost(
         onLeave = viewModel::leave,
         onGetPro = { onDismiss(); onNavigateToAccount() },
         onDismiss = { viewModel.onMessageShown(); onDismiss() },
+        onProOffered = viewModel::onProNeeded,
     )
     state.confirmingRemoval?.let { asking ->
         RemovePersonDialog(
@@ -103,6 +104,7 @@ fun TabShareDialog(
     onLeave: () -> Unit,
     onGetPro: () -> Unit,
     onDismiss: () -> Unit,
+    onProOffered: () -> Unit = {},
 ) {
     AlertDialog(
         icon = { Icon(Icons.Default.Group, contentDescription = null) },
@@ -118,6 +120,7 @@ fun TabShareDialog(
                     onCreateInvite = onCreateInvite,
                     onSendLink = onSendLink,
                     onGetPro = onGetPro,
+                    onProOffered = onProOffered,
                 )
                 state.message?.let {
                     val text = stringResource(it.message.stringRes())

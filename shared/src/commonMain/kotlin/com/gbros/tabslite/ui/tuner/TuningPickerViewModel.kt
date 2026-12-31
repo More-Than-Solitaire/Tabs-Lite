@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tuner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -115,7 +116,7 @@ class TuningPickerViewModel(
     fun selectTuning(tuning: Tuning) {
         if (!tuning.isAvailable(state.value.isPlus)) return
         save { setTunerTuningId(tuning.id) }
-        if (tuning.isPlus || tuning.instrument.isPlus) account.onProFeatureUsed()
+        tuning.proFeature?.let(account::onProFeatureUsed)
     }
 
     /** Stars [tuning], so the tuner offers it, or takes its star away; does nothing if it needs Pro the user doesn't have */
@@ -138,7 +139,7 @@ class TuningPickerViewModel(
             setTunerTuningId(toSave.id)
         }
         UsageMetrics.tunerCustomTuningSaved(toSave.instrument.name, isNew)
-        account.onProFeatureUsed()
+        account.onProFeatureUsed(ProFeature.CustomTuning)
     }
 
     /** Deletes a custom tuning; if it was selected, the instrument's first built-in tuning is selected instead */

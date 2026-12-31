@@ -17,6 +17,7 @@ import {
   type SyncState,
 } from '../model/playlistSync';
 import { getAccount, subscribeAccount, type AccountState } from './account';
+import { proFeatureInUse } from './proMetrics';
 
 /**
  * Keeps documents in this browser in sync with a signed-in Pro account's, using the same reconciliation as the app's DocumentSyncer: it
@@ -313,6 +314,7 @@ export class DocumentSync<A> {
     for (const action of actions) if (changesLocal(action) && edited.has(action.syncId)) notApplied.add(action);
     const { skipped, syncAgain = false } = this.fromSync(() => this.kind.applyLocal(actions.filter((a) => !notApplied.has(a)), local));
     skipped?.forEach((action) => notApplied.add(action));
+    if (actions.some((a) => changesLocal(a) && !notApplied.has(a))) proFeatureInUse('sync');
     for (const action of actions) if (!notApplied.has(action) && !unsynced.has(action)) updateHashes(state, action);
     return { written, failure, syncAgain };
   }

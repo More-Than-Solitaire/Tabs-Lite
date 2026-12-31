@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
@@ -269,13 +270,13 @@ internal class TabChords(
     fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
         scope.launch { settings.setInstrument(instrument) }
-        if (instrument.isPlus) account.onProFeatureUsed()
+        if (instrument.isPlus) account.onProFeatureUsed(ProFeature.ChordInstrument)
     }
 
     /** Shows chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs */
     fun onTuningSelected(tuning: ChordTuning) {
         screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
-        if (tuning.isPlus) account.onProFeatureUsed()
+        if (tuning.isPlus) account.onProFeatureUsed(ProFeature.ChordTuning)
         scope.launch {
             settings.setInstrument(tuning.instrument)
             settings.setChordTuning(tuning)
@@ -368,7 +369,7 @@ internal class TabChords(
     /** Changes what the slider's level keeps, moving the slider to the level the changes amount to; Pro only */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
-        account.onProFeatureUsed()
+        account.onProFeatureUsed(ProFeature.Simplify)
         scope.launch {
             takeOverPhoneSimplify()
             val current = settings.current()

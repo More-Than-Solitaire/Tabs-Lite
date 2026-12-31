@@ -90,7 +90,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
                     data-replace
                     onClick={() => {
                       cacheListedTab(version); // it's already downloaded, so opening it needn't read it again
-                      void onProFeatureUsed();
+                      void onProFeatureUsed('search');
                     }}
                   >
                     <VersionOption version={version} uid={uid} />

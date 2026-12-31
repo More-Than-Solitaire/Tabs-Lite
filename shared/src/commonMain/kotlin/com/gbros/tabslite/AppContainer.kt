@@ -31,6 +31,7 @@ import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.NoPasskeys
 import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SettingsBackup
@@ -220,7 +221,7 @@ open class AppContainer(
 
     /** Not reported while storage is full: the in-memory database would forget that it was reported. */
     protected val usage: UsageReporter by lazy {
-        UsageReporter({ dataAccess }, settings, platform, account::awaitSignedInAndPro, today = { clock.todayIn(TimeZone.UTC) })
+        UsageReporter({ dataAccess }, settings, platform, account, today = { clock.todayIn(TimeZone.UTC) })
     }
 
     /** Reports the app's use, if due, [USAGE_REPORT_DELAY_MS] from now; not while [storageFull] */
@@ -292,7 +293,7 @@ open class AppContainer(
         appScope.launch {
             account.isPlus.first { it }
             castTransport.start()
-            cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected -> if (connected) account.onProFeatureUsed() }
+            cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected -> if (connected) account.onProFeatureUsed(ProFeature.Cast) }
         }
         reportUsage()
     }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../../model/shortcuts';
 import { replacePage } from '../../router';
+import { proFeatureInUse } from '../../account/proMetrics';
 
 /** What each keyboard shortcut of the tab page does */
 interface TabShortcutActions {
@@ -34,6 +35,7 @@ export function useTabShortcuts(actions: TabShortcutActions) {
         const url = shortcut === 'nextSong' ? a.nextSong : a.previousSong;
         if (!url) return; // left to the browser (⌘← is Back in some)
         event.preventDefault();
+        proFeatureInUse('page_turner');
         replacePage(url, shortcut === 'nextSong' ? 'next' : 'previous');
         return;
       }

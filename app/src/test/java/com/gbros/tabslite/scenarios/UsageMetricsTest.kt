@@ -1,5 +1,8 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.ProFeature
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import org.junit.Assert.assertEquals
@@ -172,5 +175,95 @@ class UsageMetricsTest {
         newSearch("wonderwall").state.shown()
 
         assertEquals("title", metrics.named("search.performed").single().attributes["kind"])
+    }
+
+    /** The `period:month` samples of [name], which each first use has besides the `day` one */
+    private fun TestApp.monthly(name: String) = metrics.named(name).map { it.attributes }.filter { it["period"] == "month" }.map { it - "period" }
+
+    @Test
+    fun aLockedFeatureIsFollowedThroughToThePurchase() = app.scenario {
+        signIn("free-user")
+        repeat(2) { newSignInPromptViewModel().onProNeeded(ProFeature.ChordTuning) }
+        settle()
+        val screen = newAccountScreen()
+        screen.state.shown()
+        playStore.userCancels = true
+        screen.subscribe()
+        settle()
+        playStore.userCancels = false
+        screen.subscribe(ProPlan.Monthly)
+        settle()
+
+        assertEquals(listOf("prompt", "page", "checkout").map { mapOf("step" to it, "feature" to "chord_tuning") }, monthly("pro.offer"))
+        assertEquals(6, metrics.named("pro.offer").size)
+        assertEquals(
+            listOf(
+                mapOf("outcome" to "cancelled", "plan" to "yearly", "feature" to "chord_tuning"),
+                mapOf("outcome" to "success", "plan" to "monthly", "feature" to "chord_tuning"),
+            ),
+            metrics.named("pro.purchase").map { it.attributes },
+        )
+    }
+
+    @Test
+    fun aPurchaseLongAfterALockedFeatureIsntLedByIt() = app.scenario {
+        signIn("free-user")
+        newSignInPromptViewModel().onProNeeded(ProFeature.Immersive)
+        settle()
+        passHours(24 * 8)
+
+        newAccountScreen().subscribe()
+        settle()
+
+        assertEquals("none", metrics.named("pro.purchase").single().attributes["feature"])
+    }
+
+    @Test
+    fun aPurchasePaidLaterIsCountedOnceItCompletes() = app.scenario {
+        signIn("free-user")
+        newSignInPromptViewModel().onProNeeded(ProFeature.Simplify)
+        settle()
+        playStore.paysInAShop = true
+        newAccountScreen().subscribe()
+        settle()
+        assertEquals(listOf("pending"), metrics.named("pro.purchase").map { it.attributes["outcome"] })
+
+        playStore.proPaymentArrives()
+        settle()
+
+        assertEquals(listOf("pending", "success"), metrics.named("pro.purchase").map { it.attributes["outcome"] })
+        assertEquals("simplify", metrics.named("pro.purchase").last().attributes["feature"])
+    }
+
+    @Test
+    fun proFeaturesAreCountedOnceADayAndOnceAMonthForPeopleWithPro() = app.scenario {
+        signIn("free-user")
+        newAdvancedSettings().setAutoscrollButtonOpacity(0.9f)
+        settle()
+        assertEquals(emptyList<Any?>(), metrics.named("pro.feature.used"))
+
+        accountServer.grantPro("subscriber", expiresAtMs = nowMs + 300L * 24 * 60 * 60 * 1000, source = "google_play")
+        signIn("subscriber")
+        repeat(2) { newAdvancedSettings().setAutoscrollButtonOpacity(0.9f) }
+        settle()
+        assertEquals(listOf(mapOf("feature" to "button_opacity", "pro_source" to "bought")), monthly("pro.feature.used"))
+        assertEquals(2, metrics.named("pro.feature.used").size)
+
+        // still in effect the next day, without being chosen again
+        metrics.clear()
+        passHours(24)
+        reportUsage()
+        assertEquals(listOf("button_opacity" to "day"), metrics.named("pro.feature.used").map { it.attributes["feature"] to it.attributes["period"] })
+        assertEquals("bought", metrics.named("app.active").first().attributes["pro_source"])
+    }
+
+    @Test
+    fun sponsoredProIsToldFromBoughtPro() = app.scenario {
+        accountServer.sponsorPro("s1", nowMs + 200L * 24 * 60 * 60 * 1000)
+        signIn("player")
+        newAdvancedSettings().setPageTurnerMode(PageTurnerMode.PageDown)
+        settle()
+
+        assertEquals(listOf(mapOf("feature" to "page_turner", "pro_source" to "sponsored")), monthly("pro.feature.used"))
     }
 }

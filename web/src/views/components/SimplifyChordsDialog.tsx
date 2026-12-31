@@ -20,6 +20,7 @@ import type { Preferences } from '../../store/settings';
 import { Modal } from './Modal';
 import { ProBadge } from './ProBadge';
 import { useLongPress } from './useLongPress';
+import { proPromptShown } from '../../account/proMetrics';
 
 /**
  * The label for the button that opens this dialog, like the app's: "Simplify" while chords are
@@ -57,7 +58,7 @@ export function SimplifyChordsDialog({
   const customize = (change: (c: ChordCustomization) => ChordCustomization) => {
     if (!isPlus) return;
     onChange({ chordCustomization: change(customization) });
-    void onProFeatureUsed();
+    void onProFeatureUsed('simplify');
   };
 
   return (
@@ -97,7 +98,7 @@ export function SimplifyChordsDialog({
 
           <label class="simplify-check">
             <input type="checkbox" checked={prefs.simplifyCustom} onChange={(e) => onChange({ simplifyCustom: e.currentTarget.checked })} />
-            Customize <ProBadge isPro={isPlus} />
+            Customize <ProBadge isPro={isPlus} feature="simplify" />
           </label>
 
           {prefs.simplifyCustom && (
@@ -142,7 +143,7 @@ export function SimplifyChordsDialog({
               </label>
               {!isPlus && (
                 <p class="hint">
-                  Customizing needs <a href="/account">Tabs Lite Pro</a>. Until then, the slider's level is used.
+                  Customizing needs <a href="/account" onClick={() => proPromptShown('simplify')}>Tabs Lite Pro</a>. Until then, the slider's level is used.
                 </p>
               )}
             </>

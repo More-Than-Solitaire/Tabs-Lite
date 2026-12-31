@@ -31,6 +31,7 @@ import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
 import { inThisPlace } from './text';
 import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
+import { accountPageShown } from '../account/proMetrics';
 
 /** Whether the Roku app is out, as only it asks for a password (VITE_ROKU_ENABLED in web/.env) */
 const rokuAppReleased = import.meta.env.VITE_ROKU_ENABLED === 'true';
@@ -42,6 +43,7 @@ export function AccountPage() {
   useEffect(() => {
     refreshEntitlement();
     void loadSponsorships();
+    void accountPageShown();
   }, []);
 
   // back to the page that asked for an account, such as an invite

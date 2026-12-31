@@ -43,6 +43,7 @@ import androidx.navigation.NavGraphBuilder
 import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -269,7 +270,7 @@ fun PlaylistScreen(
 
     if (showProNeeded) {
         ProNeededPrompt(
-            text = R.string.message_playlist_share_pro_needed,
+            feature = ProFeature.SharePlaylist,
             onGetPro = onNavigateToAccount,
             onDismiss = { showProNeeded = false },
             onUnlocked = { showShareDialog = true },
@@ -289,6 +290,7 @@ fun PlaylistScreen(
             onRemoveMember = sharingActions::askToRemoveMember,
             onRetryPeople = sharingActions::loadPeople,
             onGetPro = { showShareDialog = false; sharingActions.onRemoveMemberDismissed(); onNavigateToAccount() },
+            onProOffered = sharingActions::onProNeeded,
             // a removal it was asking about goes with it, rather than showing when it's opened again
             onDismiss = {
                 showShareDialog = false

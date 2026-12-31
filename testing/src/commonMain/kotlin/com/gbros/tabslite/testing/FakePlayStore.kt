@@ -5,9 +5,13 @@ import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.data.UiHost
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * The device's app store, selling Tabs Lite Pro. The user completes every purchase sheet that's
@@ -31,6 +35,17 @@ class FakePlayStore : ProPurchases {
 
     private val _purchaseFailed = MutableStateFlow(false)
     override val purchaseFailed: StateFlow<Boolean> = _purchaseFailed.asStateFlow()
+
+    private val _results = Channel<ProPurchases.Result>(Channel.UNLIMITED)
+    override val results: Flow<ProPurchases.Result> = _results.receiveAsFlow()
+
+    /** The Pro purchase waiting for [proPaymentArrives] */
+    private var pendingPurchase: ProPurchases.Purchase? = null
+
+    /** The payment for the pending Pro purchase was made while the app wasn't running, so the store only lists it */
+    fun proPaymentArrives() {
+        _purchase.value = pendingPurchase
+    }
 
     /**
      * Whether the user closes the purchase sheet without buying
@@ -98,7 +113,7 @@ class FakePlayStore : ProPurchases {
     private val _sponsorPurchaseStatus = MutableStateFlow(ProPurchases.SponsorPurchaseStatus.None)
     override val sponsorPurchaseStatus: StateFlow<ProPurchases.SponsorPurchaseStatus> = _sponsorPurchaseStatus.asStateFlow()
 
-    /** Whether sponsorships are paid for in a shop, so they stay pending until [paymentArrives] */
+    /** Whether purchases are paid for in a shop, so they stay pending until [paymentArrives] or [proPaymentArrives] */
     var paysInAShop = false
 
     /** The sponsorship waiting for [paymentArrives] */
@@ -146,14 +161,20 @@ class FakePlayStore : ProPurchases {
     override fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean {
         if ((if (plan == ProPlan.Monthly) _monthlyProduct else _product).value == null) return false
         _purchaseFailed.value = false
-        when {
-            userCancels -> {}
-            purchasesFail -> _purchaseFailed.value = true
+        val outcome = when {
+            userCancels -> UsageMetrics.Outcome.CANCELLED
+            purchasesFail -> {
+                _purchaseFailed.value = true
+                UsageMetrics.Outcome.ERROR
+            }
             else -> {
                 obfuscatedAccountIds += obfuscatedAccountId
-                _purchase.value = ProPurchases.Purchase("purchase-${nextToken++}", plan = plan)
+                val purchase = ProPurchases.Purchase("purchase-${nextToken++}", plan = plan)
+                if (paysInAShop) pendingPurchase = purchase else _purchase.value = purchase
+                if (paysInAShop) UsageMetrics.Outcome.PENDING else UsageMetrics.Outcome.SUCCESS
             }
         }
+        _results.trySend(ProPurchases.Result(plan, outcome))
         return true
     }
 }

@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.UserFeedback
@@ -26,6 +27,7 @@ internal fun CoroutineScope.launchFeedback(
     if (message.isBlank()) return
     val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value, *extraTags)
     launch {
+        account.onProFeatureInUse(ProFeature.PrioritySupport)
         val sent = withContext(ioDispatcher) { sender.send(UserFeedback(message, email, tags), screenshot) }
         showMessage(UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed))
     }

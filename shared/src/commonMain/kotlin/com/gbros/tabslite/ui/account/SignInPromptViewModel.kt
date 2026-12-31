@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountActions
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.SponsorshipRepository
 import com.gbros.tabslite.data.UiHost
 import com.gbros.tabslite.data.shownEnd
@@ -90,6 +91,9 @@ class SignInPromptViewModel(
     init {
         viewModelScope.launch { sponsorships.refresh() }
     }
+
+    /** The popup says that [feature] needs Pro */
+    fun onProNeeded(feature: ProFeature) = account.onProPromptShown(feature)
 
     /** Signs in with Google */
     fun signInWithGoogle(host: UiHost) = runBusy { account.signInWithGoogle(host) }

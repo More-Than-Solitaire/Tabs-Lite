@@ -4,6 +4,15 @@ import Foundation
 import Shared
 import SharedStubs
 
+/// What the views tell the usage metrics about Tabs Lite Pro (`ProReports.kt`)
+enum ProReports {
+    /// Something says it needs Pro, in the message with this key; `inTuner` if it's one of the tuner's
+    static func promptShown(_ message: String, inTuner: Bool = false) { Shared.ProReports.shared.promptShown(message: message, inTuner: inTuner) }
+
+    /// A page turner turned the page or started autoscroll, or the keyboard moved to another song in the playlist
+    static func pageTurnerUsed() { Shared.ProReports.shared.pageTurnerUsed() }
+}
+
 /// Links to tabs on tabslite.com
 enum TabLink {
     /// The link to the tab with this ID

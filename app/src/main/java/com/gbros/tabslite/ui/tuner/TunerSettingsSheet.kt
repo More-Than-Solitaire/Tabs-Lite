@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.ui.common.ProNeededPrompt
 import kotlin.math.roundToInt
@@ -55,7 +56,7 @@ fun TunerSettingsSheet(
 
     var showProNeeded by rememberSaveable { mutableStateOf(false) }
     if (showProNeeded) {
-        ProNeededPrompt(text = R.string.message_reference_pitch_pro_needed, onGetPro = onNavigateToAccount, onDismiss = { showProNeeded = false })
+        ProNeededPrompt(feature = ProFeature.ReferencePitch, onGetPro = onNavigateToAccount, onDismiss = { showProNeeded = false })
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {

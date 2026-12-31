@@ -89,7 +89,7 @@ internal fun TabKeys(
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onToggleAutoscroll,
             scrollBy = scrollBy,
-        )
+        ).also { handled -> if (handled && !isTv && isPageTurnerPress(event)) actions.onPageTurnerUsed() }
     }
 
     val volumeKeys = remember { VolumeKeySpeed() }
@@ -129,6 +129,7 @@ internal fun TabKeys(
     ProvideKeyboardShortcutHelp(remember(playlistShortcuts) { tabShortcutHelp(playlistShortcuts) })
     OnKeyboardShortcut { event ->
         handleShortcut(event, tabShortcut(event.key, event.modifiers)) { shortcut ->
+            if (shortcut == TabShortcut.NextInPlaylist && playlist?.nextEntryId != null || shortcut == TabShortcut.PreviousInPlaylist && playlist?.previousEntryId != null) actions.onPageTurnerUsed()
             when (shortcut) {
                 TabShortcut.TextBigger -> { actions.onZoom(KEYBOARD_ZOOM_FACTOR); actions.onZoomFinished() }
                 TabShortcut.TextSmaller -> { actions.onZoom(1 / KEYBOARD_ZOOM_FACTOR); actions.onZoomFinished() }

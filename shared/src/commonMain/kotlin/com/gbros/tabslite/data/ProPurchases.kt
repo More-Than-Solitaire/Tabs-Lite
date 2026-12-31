@@ -1,8 +1,11 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** How often Tabs Lite Pro is paid for; [playProductId] is its Google Play subscription, which the backend has to accept */
 enum class ProPlan(val playProductId: String) {
@@ -53,6 +56,12 @@ interface ProPurchases {
 
     /** Not set for a cancelled purchase. Cleared when the next one starts. */
     val purchaseFailed: StateFlow<Boolean>
+
+    /** How a Pro purchase went, as the store said when its sheet closed, or later for a pending one */
+    data class Result(val plan: ProPlan, val outcome: UsageMetrics.Outcome)
+
+    /** Each Pro purchase's [Result] once, for the usage metrics; collect it only once */
+    val results: Flow<Result> get() = emptyFlow()
 
     /** Ways to sponsor Pro for everyone in this store, with their prices; empty until they load, or if it doesn't sell any */
     val sponsorProducts: StateFlow<Map<SponsorPlan, Product>> get() = NO_SPONSOR_PRODUCTS

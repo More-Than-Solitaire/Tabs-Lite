@@ -2,12 +2,15 @@ import { useAccount } from '../account/account';
 import { SignInLink } from './components/SignInLink';
 import { useTitle } from './components/useTitle';
 import { isAndroid, isIos, openInAppUrl, PLAY_STORE_URL } from './links';
+import { useEffect } from 'preact/hooks';
+import { proPromptShown } from '../account/proMetrics';
 
 /** What search, browse, artist and song pages show without Pro: that they need it, and where else to search. */
 export function ProNeededPage() {
   const { user } = useAccount();
   const title = user ? 'This page needs Tabs Lite Pro' : 'Sign in to open this page';
   useTitle(title);
+  useEffect(() => proPromptShown('search'), []);
   return (
     <section class="not-found">
       <h1>{title}</h1>

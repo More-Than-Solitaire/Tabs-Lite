@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { callFunction, describeAuthError, refreshEntitlement, type AccountState } from '../../account/account';
 import { replaceUrl } from '../../router';
 import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../links';
+import { proCheckoutStarted } from '../../account/proMetrics';
 
 /** Whether Pro can be bought here. Without it, this only points to the Android app. */
 const webPaymentsEnabled = import.meta.env.VITE_STRIPE_ENABLED === 'true';
@@ -65,6 +66,7 @@ export function useStripeRedirect() {
     setError('');
     try {
       const { url } = await callFunction<{ url: string }>(name, { returnUrl: `${location.origin}/account`, ...options });
+      if (name === 'createStripeCheckout') proCheckoutStarted(options.monthly ? 'monthly' : 'yearly');
       location.assign(url);
       opened.current = true;
       // not every iOS version tells the page it was covered

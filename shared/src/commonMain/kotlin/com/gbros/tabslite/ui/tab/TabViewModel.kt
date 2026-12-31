@@ -33,6 +33,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SongColumns
@@ -1734,9 +1735,12 @@ class TabViewModel(
 
     /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro]: says it's a Pro feature, unless a message is already showing */
     override fun onPageTurnerNeedsPro() {
+        account.onProPromptShown(ProFeature.PageTurner)
         val message = UserMessage(Message.PageTurnerProNeeded, action = UserMessage.Action.GetPro, secondaryAction = UserMessage.Action.TurnOffPageTurner)
         screen.update { if (it.userMessage == null) it.copy(userMessage = message) else it }
     }
+
+    override fun onPageTurnerUsed() = account.onProFeatureInUse(ProFeature.PageTurner)
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */
     override fun onAutoscrollButtonClick() {

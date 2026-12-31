@@ -24,8 +24,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.platform.ActivityUiHost
 import com.gbros.tabslite.ui.account.SignInPromptUiState
 import com.gbros.tabslite.ui.account.SignInPromptViewModel
@@ -72,25 +76,50 @@ fun SignInPrompt(
 /** A button of [SignInPrompt] that goes on without an account; [onClick] closes the popup */
 class SignInAlternative(@StringRes val label: Int, val onClick: () -> Unit)
 
+/** What [ProNeededPrompt] says about this feature; null for one that's never locked behind the popup */
+@StringRes
+internal fun ProFeature.proNeededText(): Int? = when (this) {
+    ProFeature.SharePlaylist -> R.string.message_playlist_share_pro_needed
+    ProFeature.ChordInstrument -> R.string.message_instrument_pro_needed
+    ProFeature.ChordTuning, ProFeature.TunerTuning -> R.string.message_tuning_pro_needed
+    ProFeature.Simplify -> R.string.simplify_plus_needed
+    ProFeature.CustomTuning -> R.string.message_custom_tuning_pro_needed
+    ProFeature.ReferencePitch -> R.string.message_reference_pitch_pro_needed
+    ProFeature.Immersive -> R.string.message_immersive_pro_needed
+    ProFeature.ButtonOpacity -> R.string.message_button_opacity_pro_needed
+    ProFeature.PageTurner -> R.string.message_page_turner_pro_needed
+    // these say so where they are, or are never offered without Pro
+    ProFeature.Invite, ProFeature.Sync, ProFeature.Cast, ProFeature.PrioritySupport -> null
+}
+
 /**
- * Says what was just tapped needs Pro ([text]), signs in right there if nobody is, and offers Pro if the account doesn't
+ * Says what was just tapped needs Pro ([feature]), signs in right there if nobody is, and offers Pro if the account doesn't
  * have it. Calls [onUnlocked] if the account they signed in to does; it never buys anything by itself.
  */
 @Composable
 fun ProNeededPrompt(
-    @StringRes text: Int,
+    feature: ProFeature,
     /** Opens the account screen, to get Pro */
     onGetPro: () -> Unit,
     onDismiss: () -> Unit,
     onUnlocked: () -> Unit = {},
-) = AccountPrompt(text, needsPro = true, onOpenAccount = onGetPro, onDismiss = onDismiss, onReady = onUnlocked)
+) {
+    val text = feature.proNeededText() ?: return
+    AccountPrompt(text, needsPro = true, onOpenAccount = onGetPro, onDismiss = onDismiss, onReady = onUnlocked, feature = feature)
+}
 
 /** [SignInPrompt] or, if it [needsPro], [ProNeededPrompt]; closes and calls [onReady] once the account has what's needed */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccountPrompt(@StringRes text: Int, needsPro: Boolean, onOpenAccount: () -> Unit, onDismiss: () -> Unit, onReady: () -> Unit, alternative: SignInAlternative? = null) {
+private fun AccountPrompt(@StringRes text: Int, needsPro: Boolean, onOpenAccount: () -> Unit, onDismiss: () -> Unit, onReady: () -> Unit, alternative: SignInAlternative? = null, feature: ProFeature? = null) {
     val context = LocalContext.current
     val viewModel = signInPromptViewModel("sign-in-prompt")
+    // turning the screen isn't running into it again
+    var counted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!counted && feature != null) viewModel.onProNeeded(feature)
+        counted = true
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val wasSignedIn = remember { state.isSignedIn }

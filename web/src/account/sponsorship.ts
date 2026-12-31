@@ -4,6 +4,8 @@ import { noticeFor, type SponsorNotice, type Sponsorship } from '../model/sponso
 import { countMetric, reportError } from '../sentry';
 import { callFunction, getAccount, refreshEntitlement, subscribeAccount } from './account';
 import { createStore, useStore } from '../store/state';
+import type { ProFeature } from '../model/proMetrics';
+import { proFeatureInUse } from './proMetrics';
 
 /**
  * Pro that someone sponsors for everyone, or an admin for one account, mirroring the app's SponsorshipRepository: who sponsors it, the dialog that
@@ -99,9 +101,10 @@ let shownThisVisit: string[] = [];
 
 /**
  * The user chose something that needs Pro: shows the dialog about who sponsors it, if that's why they have it. Not for
- * what goes on while they play (page turns, sync), which it would interrupt.
+ * what goes on while they play (page turns, sync), which it would interrupt: that calls `proFeatureInUse`.
  */
-export async function onProFeatureUsed(): Promise<void> {
+export async function onProFeatureUsed(feature: ProFeature): Promise<void> {
+  proFeatureInUse(feature);
   const uid = getAccount().user?.uid;
   // checked before anything is read, as most accounts with their own Pro never need it
   if (!uid || !getAccount().isPlus || store.get().notice || !needsNotice()) return;

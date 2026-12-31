@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.ThemeSelection
@@ -136,14 +137,14 @@ class AdvancedSettingsViewModel(
     fun setAutoscrollButtonOpacity(opacity: Float) {
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollButtonOpacity(opacity) }
-        account.onProFeatureUsed()
+        account.onProFeatureUsed(ProFeature.ButtonOpacity)
     }
 
     /** Saves when the system bars are hidden on the tab screen; ignored without Pro for a mode that [ImmersiveMode.needsPro] */
     fun setImmersiveMode(mode: ImmersiveMode) {
         if (mode.needsPro && !account.isPlus.value) return
         viewModelScope.launch { settings.setImmersiveMode(mode) }
-        if (mode.needsPro) account.onProFeatureUsed()
+        if (mode.needsPro) account.onProFeatureUsed(ProFeature.Immersive)
     }
 
     /** Saves whether the volume keys change the autoscroll speed while autoscroll runs */
@@ -156,7 +157,7 @@ class AdvancedSettingsViewModel(
         val isPlus = account.isPlus.value
         if (!isPlus && mode.needsPro) return
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
-        if (isPlus) account.onProFeatureUsed()
+        if (isPlus) account.onProFeatureUsed(ProFeature.PageTurner)
     }
 
     /** Turns admin mode on or off; ignored unless the account is an admin */

@@ -143,6 +143,15 @@ data class Settings(
     fun immersiveMode(isPlus: Boolean): ImmersiveMode =
         if (immersiveMode.needsPro && !isPlus) DEFAULT_IMMERSIVE_MODE else immersiveMode
 
+    /** The Pro features that are on because of these settings, for someone with Pro */
+    fun proFeaturesInEffect(): List<ProFeature> = buildList {
+        if (immersiveMode.needsPro) add(ProFeature.Immersive)
+        if (autoscrollButtonOpacity != DEFAULT_AUTOSCROLL_BUTTON_OPACITY) add(ProFeature.ButtonOpacity)
+        if (chordSimplifyCustom) add(ProFeature.Simplify)
+        if (instrument.isPlus) add(ProFeature.ChordInstrument)
+        if (chordTuning(instrument, isPlus = true)?.isPlus == true) add(ProFeature.ChordTuning)
+    }
+
     companion object {
         /** Log tag */
         private const val TAG = "tabslite.Settings"

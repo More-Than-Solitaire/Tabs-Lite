@@ -10,6 +10,7 @@ import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.audio.ReferenceTonePlayer
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -248,6 +249,8 @@ class TunerViewModel(
         if (sessionStartMs == null) {
             sessionStartMs = nowMs()
             UsageMetrics.tunerSessionStarted(currentTuning.instrument.name, config.value.mode.name, currentTuning.isCustom)
+            currentTuning.proFeature?.let(account::onProFeatureInUse)
+            if (config.value.a4Hz != Note.DEFAULT_A4_HZ) account.onProFeatureInUse(ProFeature.ReferencePitch)
         }
 
         listenJob = viewModelScope.launch {
@@ -284,7 +287,7 @@ class TunerViewModel(
     fun selectFavorite(tuning: Tuning) {
         if (!tuning.isAvailable(config.value.isPlus)) return
         save { setTunerTuningId(tuning.id) }
-        if (!tuning.isAvailable(isPlus = false)) account.onProFeatureUsed()
+        tuning.proFeature?.let(account::onProFeatureUsed)
     }
 
     /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
@@ -332,7 +335,7 @@ class TunerViewModel(
     fun setA4(hz: Double) {
         if (!config.value.isPlus) return
         save { setTunerA4Hz(hz) }
-        account.onProFeatureUsed()
+        account.onProFeatureUsed(ProFeature.ReferencePitch)
     }
 
     /** Saves whether there's haptic feedback when a string comes in tune */

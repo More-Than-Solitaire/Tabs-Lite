@@ -1,7 +1,10 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.data.firebase.NoUiHost
+import com.gbros.tabslite.utilities.UsageMetrics.Outcome
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,6 +66,20 @@ class BridgedProPurchasesTest {
         assertFalse(purchases.purchaseFailed.value)
         assertEquals("abababab-abab-8bab-abab-abababababab", store.accountToken)
         assertEquals(ProPlan.Monthly, store.plan)
+    }
+
+    @Test
+    fun everyPurchasesResultIsReportedWithItsPlan() = runTest {
+        purchases.start()
+        purchases.launchPurchase(NoUiHost, "ab".repeat(32), ProPlan.Monthly)
+        store.listener!!.onPurchaseFinished(Outcome.CANCELLED)
+        purchases.launchPurchase(NoUiHost, "ab".repeat(32), ProPlan.Yearly)
+        store.listener!!.onPurchaseFailed()
+
+        assertEquals(
+            listOf(ProPurchases.Result(ProPlan.Monthly, Outcome.CANCELLED), ProPurchases.Result(ProPlan.Yearly, Outcome.ERROR)),
+            purchases.results.take(2).toList(),
+        )
     }
 
     @Test

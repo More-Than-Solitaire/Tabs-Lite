@@ -106,10 +106,14 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         do {
             switch try await product.purchase(options: [.appAccountToken(token)]) {
             case .success(let result):
+                if case .verified = result { listener?.onPurchaseFinished(outcome: .success) }
                 await finished(result)
                 if case .unverified = result { listener?.onPurchaseFailed() }
-            case .userCancelled, .pending:
-                break
+            case .userCancelled:
+                listener?.onPurchaseFinished(outcome: .cancelled)
+            case .pending:
+                // Ask to Buy: once it's approved, `Transaction.updates` has it
+                listener?.onPurchaseFinished(outcome: .pending)
             @unknown default:
                 break
             }

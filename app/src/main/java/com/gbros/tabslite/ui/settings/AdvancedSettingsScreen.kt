@@ -60,6 +60,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.gbros.tabslite.ui.common.opaqueScreen
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
@@ -142,10 +143,10 @@ fun AdvancedSettingsScreen(
     onClearPlayHistory: () -> Unit,
 ) {
     // the Pro setting tapped without Pro, and what picking it would have done
-    var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
+    var proNeeded by rememberSaveable { mutableStateOf<ProFeature?>(null) }
     var onUnlocked by remember { mutableStateOf<() -> Unit>({}) }
     proNeeded?.let {
-        ProNeededPrompt(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() })
+        ProNeededPrompt(feature = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() })
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -189,7 +190,7 @@ fun AdvancedSettingsScreen(
                     onModeChange = onImmersiveModeChange,
                     onLockedMode = { mode ->
                         onUnlocked = { onImmersiveModeChange(mode) }
-                        proNeeded = R.string.message_immersive_pro_needed
+                        proNeeded = ProFeature.Immersive
                     },
                     modifier = Modifier.padding(top = 24.dp)
                 )
@@ -202,7 +203,7 @@ fun AdvancedSettingsScreen(
                     onOpacityChange = onAutoscrollButtonOpacityChange,
                     onLocked = {
                         onUnlocked = {}
-                        proNeeded = R.string.message_button_opacity_pro_needed
+                        proNeeded = ProFeature.ButtonOpacity
                     },
                     modifier = Modifier.padding(top = 24.dp)
                 )
@@ -212,7 +213,7 @@ fun AdvancedSettingsScreen(
                     onModeChange = onPageTurnerModeChange,
                     onLockedMode = { mode ->
                         onUnlocked = { onPageTurnerModeChange(mode) }
-                        proNeeded = R.string.message_page_turner_pro_needed
+                        proNeeded = ProFeature.PageTurner
                     },
                     modifier = Modifier.padding(top = 24.dp)
                 )

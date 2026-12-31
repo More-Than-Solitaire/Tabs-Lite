@@ -1,10 +1,14 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** What a [StoreBridge] reports to [BridgedProPurchases] */
 interface StoreListener {
@@ -19,6 +23,9 @@ interface StoreListener {
 
     /** Not called for a cancelled purchase */
     fun onPurchaseFailed()
+
+    /** A purchase completed, was cancelled, or waits for approval (pending); one that failed is [onPurchaseFailed] */
+    fun onPurchaseFinished(outcome: UsageMetrics.Outcome)
 
     /** Answers [StoreBridge.restore], after [onPurchase] has reported what the store has */
     fun onRestoreFinished(result: StoreRestoreResult)
@@ -52,6 +59,10 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
     /** Backs [purchaseFailed] */
     private val _purchaseFailed = MutableStateFlow(false)
+    /** Backs [results] */
+    private val _results = Channel<ProPurchases.Result>(Channel.UNLIMITED)
+    /** The plan whose purchase was started last, since the store doesn't say what a failed or cancelled one was of */
+    private var planLaunched = ProPlan.Yearly
     /** Whether [start] has run */
     private var started = false
     /** Completed when the store answers the restore under way, or null if there's none */
@@ -63,6 +74,7 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     override val monthlyProduct: StateFlow<ProPurchases.Product?> = _monthlyProduct.asStateFlow()
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
     override val purchaseFailed: StateFlow<Boolean> = _purchaseFailed.asStateFlow()
+    override val results: Flow<ProPurchases.Result> = _results.receiveAsFlow()
 
     override fun start() {
         if (started) return
@@ -83,6 +95,11 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
 
                 override fun onPurchaseFailed() {
                     _purchaseFailed.value = true
+                    onPurchaseFinished(UsageMetrics.Outcome.ERROR)
+                }
+
+                override fun onPurchaseFinished(outcome: UsageMetrics.Outcome) {
+                    _results.trySend(ProPurchases.Result(planLaunched, outcome))
                 }
 
                 override fun onRestoreFinished(result: StoreRestoreResult) {
@@ -95,6 +112,7 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
 
     override fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean {
         _purchaseFailed.value = false
+        planLaunched = plan
         return bridge.purchase(appAccountToken(obfuscatedAccountId), plan)
     }
 

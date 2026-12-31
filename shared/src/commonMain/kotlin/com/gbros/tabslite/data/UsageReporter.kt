@@ -16,6 +16,13 @@ import kotlinx.datetime.todayIn
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 
+/** Which samples of a metric sent once a day and once a month to send on [today], given the [lastDay] it was: "day", then "month" if it's the month's first */
+internal fun duePeriods(lastDay: LocalDate?, today: LocalDate): List<String> = when {
+    lastDay == today -> emptyList()
+    lastDay != null && lastDay.year == today.year && lastDay.month == today.month -> listOf("day")
+    else -> listOf("day", "month")
+}
+
 /**
  * Only counts and setting values are sent, never names, descriptions or IDs. Days and months are in
  * UTC, the same as Sentry's, so a month's count of `app.active` with `period:month` is the installs that used the app.
@@ -27,8 +34,8 @@ class UsageReporter(
     private val settings: SettingsRepository,
     /** What the app runs on, sent with each `app.active` report */
     private val platform: AppPlatform,
-    /** Whether someone is signed in, and whether they have Tabs Lite Pro, once that's known */
-    private val accountState: suspend () -> Pair<Boolean, Boolean>,
+    /** Whether someone is signed in and has Tabs Lite Pro, and where the use of its settings is recorded */
+    private val account: AccountRepository,
     /** Today's date in UTC */
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.UTC) },
 ) {
@@ -42,16 +49,17 @@ class UsageReporter(
             val lastDay = dataAccess().getPreferenceValue(Preference.LAST_ACTIVE_REPORT_DAY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (lastDay == day) return@withLock
             // before the day is saved, since it can wait and the app may be stopped meanwhile
-            val (signedIn, pro) = accountState()
+            val (signedIn, pro) = account.awaitSignedInAndPro()
             // saved first, so a failure below can't make it report again and again
             dataAccess().upsert(Preference(Preference.LAST_ACTIVE_REPORT_DAY, day.toString()))
 
-            val attributes = attributes(settings.current(), signedIn, pro)
-            UsageMetrics.appActive("day", attributes)
-            if (lastDay == null || lastDay.year != day.year || lastDay.month != day.month) {
-                UsageMetrics.appActive("month", attributes)
-                reportLibrary()
-            }
+            val current = settings.current()
+            val attributes = attributes(current, signedIn, pro)
+            val periods = duePeriods(lastDay, day)
+            for (period in periods) UsageMetrics.appActive(period, attributes)
+            if ("month" in periods) reportLibrary()
+            // chosen once and in effect ever since, so nothing else says they're used
+            current.proFeaturesInEffect().forEach(account::onProFeatureInUse)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -86,6 +94,7 @@ class UsageReporter(
             "app_platform" to platform.metricName,
             "signed_in" to signedIn,
             "pro" to pro,
+            "pro_source" to account.proSource,
             "setting.theme" to settings.appTheme.name,
             "setting.font_style" to settings.fontStyle.name,
             "setting.song_columns" to settings.songColumns.name,

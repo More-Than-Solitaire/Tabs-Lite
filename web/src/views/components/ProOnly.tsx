@@ -13,7 +13,7 @@ export function ProOnly({ placeholder, children }: { placeholder: ComponentChild
   const { isPlus, plusKnown } = useAccount();
   const allowed = plusKnown && isPlus;
   useEffect(() => {
-    if (allowed) void onProFeatureUsed();
+    if (allowed) void onProFeatureUsed('search');
   }, [allowed]);
   if (!plusKnown) return <>{placeholder}</>;
   return isPlus ? <>{children}</> : <ProNeededPage />;

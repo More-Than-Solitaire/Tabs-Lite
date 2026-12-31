@@ -57,7 +57,7 @@ export function ShareButton({
     setError(null);
     // a press while the account loads waits for it, rather than offering Pro to someone who has it
     const { user, isPlus } = await whenPlusKnown();
-    if (!user || !isPlus) return offerPro('Sharing playlists needs Tabs Lite Pro.');
+    if (!user || !isPlus) return offerPro('Sharing playlists needs Tabs Lite Pro.', 'share_playlist');
     setOpen(true);
   };
 

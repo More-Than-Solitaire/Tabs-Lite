@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.tuner
 
+import com.gbros.tabslite.data.ProFeature
 import kotlinx.serialization.Serializable
 
 /** Saved custom tunings hold its name, so entries can't be renamed. */
@@ -47,6 +48,9 @@ data class Tuning(
 
     /** Whether this tuning can be used, [isPlus] being whether the user has Pro */
     fun isAvailable(isPlus: Boolean): Boolean = isPlus || (!this.isPlus && !instrument.isPlus)
+
+    /** The Pro feature that using this tuning is, or null if it needs none */
+    val proFeature: ProFeature? get() = if (isAvailable(isPlus = false)) null else if (isCustom) ProFeature.CustomTuning else ProFeature.TunerTuning
 
     /** This tuning as a custom tuning is saved */
     fun toStored(): StoredCustomTuning = StoredCustomTuning(id = id, instrument = instrument.name, name = customName ?: "", strings = strings)

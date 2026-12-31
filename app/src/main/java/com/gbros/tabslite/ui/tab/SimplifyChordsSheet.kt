@@ -50,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.ui.common.ProNeededPrompt
 import com.gbros.tabslite.utilities.KeepSystemBarsHidden
 import com.gbros.tabslite.data.chord.ChordCustomization
@@ -126,7 +127,7 @@ fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsAct
 internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onNavigateToAccount: () -> Unit = {}) {
     var showProNeeded by rememberSaveable { mutableStateOf(false) }
     if (showProNeeded) {
-        ProNeededPrompt(text = R.string.simplify_plus_needed, onGetPro = onNavigateToAccount, onDismiss = { showProNeeded = false })
+        ProNeededPrompt(feature = ProFeature.Simplify, onGetPro = onNavigateToAccount, onDismiss = { showProNeeded = false })
     }
     // the slider moves as it's dragged, and the level is saved when it's let go
     var sliderLevel by remember { mutableIntStateOf(state.level) }
