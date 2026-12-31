@@ -81,27 +81,23 @@ internal fun TabNotLoaded(loadingState: LoadingState, onReload: () -> Unit, onJo
         contentAlignment = Alignment.Center
     ) {
         if (loadingState is LoadingState.Error) {
-            ErrorCard(
-                text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails),
-                action = when {
-                    loadingState.message == Message.TabJoinToOpen && onJoin != null -> {
-                        { TextButton(onClick = onJoin) { Text(stringResource(R.string.action_join_shared)) } }
-                    }
-                    // taken down, so it would only fail again
-                    loadingState.message == Message.TabUnavailableForLegalReasons -> null
-                    onReport != null -> {
-                        {
-                            Column(horizontalAlignment = Alignment.End) {
-                                TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) }
-                                TextButton(onClick = onReport) { Text(stringResource(R.string.action_report_link)) }
-                            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                ErrorCard(
+                    text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails),
+                    action = when {
+                        loadingState.message == Message.TabJoinToOpen && onJoin != null -> {
+                            { TextButton(onClick = onJoin) { Text(stringResource(R.string.action_join_shared)) } }
                         }
-                    }
-                    else -> {
-                        { TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) } }
-                    }
-                },
-            )
+                        // taken down, so it would only fail again
+                        loadingState.message == Message.TabUnavailableForLegalReasons -> null
+                        else -> {
+                            { TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) } }
+                        }
+                    },
+                )
+                // under the card, as beside the message it would squeeze it into a narrow column
+                if (onReport != null) TextButton(onClick = onReport) { Text(stringResource(R.string.action_report_link)) }
+            }
         } else {
             CircularProgressIndicator()
         }
