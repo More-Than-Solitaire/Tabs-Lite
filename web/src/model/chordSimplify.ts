@@ -2,6 +2,7 @@
  * Simplifying chords (D7/G → D), ported from the app's `ChordSimplifier.kt`. Keep the two in step:
  * test/chordSimplify.test.ts has the same cases as `ChordSimplifierTest`.
  */
+import { ADDED, AUGMENTED, DIMINISHED, HALF_DIMINISHED, lengthAt, majorLength, MINOR } from './chordSpellings';
 import { chordTag, nextChord } from './markup';
 
 /** The kinds of chord simplifying knows, in the order the Customize chips list them. */
@@ -151,7 +152,7 @@ const FALLBACK: Record<ChordQuality, ChordQuality | null> = {
   SIX: 'MAJOR',
   MINOR_SIX: 'MINOR',
   ADD9: 'MAJOR',
-  SEVEN_SUS4: 'DOM7',
+  SEVEN_SUS4: 'SUS4',
   MIN_MAJ7: 'MINOR',
   DIM7: 'DIM',
   HALF_DIM: 'MIN7',
@@ -191,7 +192,7 @@ const ORIGINAL: ChordProfile = { kept: new Set(QUALITIES), keepBass: true, keepE
 /** The chords a level of the simplify slider keeps. */
 export function profileForLevel(level: number): ChordProfile {
   const majorsAndMinors: ChordQuality[] = ['MAJOR', 'MINOR'];
-  const sevenths: ChordQuality[] = [...majorsAndMinors, 'DOM7', 'MIN7', 'SUS4'];
+  const sevenths: ChordQuality[] = [...majorsAndMinors, 'DOM7', 'MIN7', 'SUS4', 'SEVEN_SUS4'];
   const profile = (kept: ChordQuality[], keepBass: boolean): ChordProfile => ({ kept: new Set(kept), keepBass, keepExtras: false, removeRepeats: true });
   switch (level) {
     case 0:
@@ -317,21 +318,17 @@ export function parseChord(chord: string): ParsedChord | null {
 }
 
 type Triad = 'major' | 'minor' | 'dim' | 'halfDim' | 'aug' | 'power';
-/** How a chord says "major" straight after its root */
-const MAJOR_MARKS = ['maj', 'Maj', 'MAJ', 'Ma', 'M', 'Δ', '^'];
-/** How it says so later on, as in m(maj7) or 7M: fewer spellings, as in the app's `ChordSimplifier` */
-const LATER_MAJOR_MARKS = ['maj', 'Maj', 'M', 'Δ', '^'];
 
 /** The kind of chord the suffix after a root describes, and whether it describes nothing more. */
 function classify(suffix: string): { quality: ChordQuality; exact: boolean } | null {
   const s = suffix.replace(/[() ,]/g, '');
   let i = 0;
-  const eat = (...tokens: string[]): boolean => {
-    const token = tokens.find((t) => s.startsWith(t, i));
-    if (token === undefined) return false;
-    i += token.length;
-    return true;
+  const skip = (length: number): boolean => {
+    i += length;
+    return length > 0;
   };
+  const eat = (...tokens: string[]): boolean => skip(lengthAt(tokens, s, i));
+  const eatMajor = (): boolean => skip(majorLength(s, i));
   const number = (): number | null => {
     const start = i;
     while (i < s.length && s[i] >= '0' && s[i] <= '9') i++;
@@ -348,13 +345,13 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
   let flatFive = false;
   let extras = false;
 
-  if (eat(...MAJOR_MARKS)) majorSeventh = true;
-  else if (eat('min', 'mi', 'm', '-')) triad = 'minor';
-  else if (eat('dim', '°', 'o')) triad = 'dim';
-  else if (eat('ø')) triad = 'halfDim';
-  else if (eat('aug', '+')) triad = 'aug';
+  if (eatMajor()) majorSeventh = true;
+  else if (eat(...MINOR)) triad = 'minor';
+  else if (eat(...DIMINISHED)) triad = 'dim';
+  else if (eat(...HALF_DIMINISHED)) triad = 'halfDim';
+  else if (eat(...AUGMENTED, '+')) triad = 'aug';
   // a minor chord's major seventh: m(maj7), mM7
-  if (triad === 'minor' && eat(...LATER_MAJOR_MARKS)) majorSeventh = true;
+  if (triad === 'minor' && eatMajor()) majorSeventh = true;
 
   while (i < s.length) {
     if (isDigit(s[i])) {
@@ -365,23 +362,27 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
           if (n !== 7) extras = true;
         } else extras = true;
       } else if (n === 6) six = true;
-      else if (n === 5) {
+      else if (n === 69) {
+        six = true;
+        extras = true;
+      } else if (n === 5) {
         if (triad === 'major' && !majorSeventh && extension === null && !six && i === s.length) triad = 'power';
         else extras = true;
       } else if (n === 2) add9 = true;
       else if (n === 4) sus = 4;
       else return null;
     } else if (eat('sus')) sus = number() ?? 4;
-    else if (eat('add')) {
+    else if (eat(...ADDED)) {
+      const altered = eat('b', '#');
       const n = number();
       if (n === null) return null;
-      if (n === 9 || n === 2) add9 = true;
+      if (!altered && (n === 9 || n === 2)) add9 = true;
       else extras = true;
     } else if (eat('no', 'omit')) {
       if (number() === null) return null;
       extras = true;
-    } else if (eat('alt')) extras = true;
-    else if (eat(...LATER_MAJOR_MARKS)) {
+    } else if (eat('alt', 'aug')) extras = true;
+    else if (eatMajor()) {
       majorSeventh = true;
       if (!isDigit(s[i])) extension = extension ?? 7;
     } else if (eat('b', '-', '♭')) {
@@ -389,13 +390,17 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
       if (n === null) return null;
       if (n === 5) flatFive = true;
       else extras = true;
-    } else if (eat('#', '+', '♯')) {
+    } else if (eat('#', '♯')) {
       if (number() === null) return null;
+      extras = true;
+    } else if (eat('+')) {
+      // without a number it means augmented (C7+)
+      number();
       extras = true;
     } else if (eat('/')) {
-      // 6/9
-      if (number() === null) return null;
-      extras = true;
+      // an altered number (the #11 of Cadd9/#11) is read as it is without the slash
+      if (number() !== null) extras = true;
+      else if (!/^[#b+-][0-9]/.test(s.slice(i))) return null;
     } else return null;
   }
 

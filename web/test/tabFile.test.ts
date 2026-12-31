@@ -123,6 +123,11 @@ describe('readTabFile', () => {
     expect(readTabFile('[Am]Hello [F]there').content).toBe('[tab]{ch:Am}Hello {ch:F}there[/tab]');
   });
 
+  it('reads chords spelled out as chords', () => {
+    expect(readTabFile('[Cmajor]Hello [Aminor]there').content).toBe('[tab]{ch:Cmajor}Hello {ch:Aminor}there[/tab]');
+    expect(readTabFile('{title: Creep}\n[Aminor]').content).toBe('{ch:Aminor}');
+  });
+
   it('keeps bracketed words as text and lines of only chords inline', () => {
     const chordPro = '{title: Creep}\n[Chorus] (play loud)\n[Cm](x3)\n[G] [B] [Cmaj7]';
     const expected = '[Chorus] (play loud)\n[tab]{ch:Cm}(x3)[/tab]\n{ch:G} {ch:B} {ch:Cmaj7}';

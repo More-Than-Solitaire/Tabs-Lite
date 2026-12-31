@@ -69,10 +69,6 @@ enum class TabTuning(val notes: String, val instrument: Instrument = Instrument.
         /** The tunings a tab for the instrument with this ID (as [instrumentId] gives it) can have, the standard one first; empty for drums and piano */
         fun forInstrument(instrumentId: String): List<TabTuning> = entries.filter { it.instrument.firestoreId == instrumentId }
 
-        /** @throws IllegalArgumentException if there's no such tuning */
-        fun fromString(tuning: String): TabTuning =
-            fromStringOrNull(tuning) ?: throw IllegalArgumentException("Invalid tuning string: $tuning")
-
         /**
          * Null for a tuning that isn't one of these (Drop C, a 5-string bass, …), as tabs from other sources
          * can have. The form then asks for a tuning instead of failing to open.

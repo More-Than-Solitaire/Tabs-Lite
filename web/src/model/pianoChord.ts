@@ -2,6 +2,7 @@
  * Piano voicings worked out from chord names, ported from the app's `PianoChord.kt` so piano
  * chords need no backend data.
  */
+import { ADDED as ADD_MARKS, AUGMENTED, DIMINISHED, HALF_DIMINISHED, lengthAt, majorLength, MINOR } from './chordSpellings';
 import { NATURALS, noteNames, withLetters } from './noteNames';
 
 export interface PianoVoicing {
@@ -14,8 +15,6 @@ export interface PianoVoicing {
   inversion: number;
 }
 
-/** How a chord says "major", as in the app's `PianoChord`; `ma` counts too, before a number */
-const MAJOR_MARKS = ['major', 'Major', 'maj', 'Maj', 'MAJ', 'Ma', 'M', 'Δ', '^'];
 /** The semitones above the root of a number after "add" or a slash */
 const ADDED: Record<number, number> = { 2: 2, 4: 5, 6: 9, 9: 14, 11: 17, 13: 9 };
 const MAX_NOTES_FOR_INVERSIONS = 4;
@@ -152,41 +151,27 @@ function parseIntervals(rawSuffix: string): number[] | null {
     return Number(digits);
   };
 
-  // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
-  const atMa = () => /^(ma|MA)[0-9]/.test(suffix.slice(i));
+  const atMajor = () => majorLength(suffix, i) > 0;
+  const eat = (spellings: readonly string[]): boolean => {
+    const length = lengthAt(spellings, suffix, i);
+    i += length;
+    return length > 0;
+  };
 
-  if (atMa() || MAJOR_MARKS.some(at)) {
+  if (atMajor()) {
     // major extension, handled in the loop
-  } else if (at('minor')) {
+  } else if (eat(MINOR)) {
     third = 3;
-    i += 5;
-  } else if (at('min')) {
-    third = 3;
-    i += 3;
-  } else if (at('mi')) {
-    third = 3;
-    i += 2;
-  } else if (at('m') || at('-')) {
-    third = 3;
-    i += 1;
-  } else if (at('dim')) {
+  } else if (eat(DIMINISHED)) {
     third = 3;
     fifth = 6;
     diminished = true;
-    i += 3;
-  } else if (at('°') || at('º') || at('o')) {
-    third = 3;
-    fifth = 6;
-    diminished = true;
-    i += 1;
-  } else if (at('ø')) {
+  } else if (eat(HALF_DIMINISHED)) {
     third = 3;
     fifth = 6;
     seventh = 10;
-    i += 1;
-  } else if (at('aug') || at('Aug')) {
+  } else if (eat(AUGMENTED)) {
     fifth = 8;
-    i += 3;
   } else if (at('+') && ['', '7', '9', '11', '13'].includes(/^\d*/.exec(suffix.slice(i + 1))![0])) {
     // augmented, or an augmented seventh, ninth, ... (C+7 is Caug7). C+5 is read in the loop.
     fifth = 8;
@@ -194,8 +179,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
   }
 
   while (i < suffix.length) {
-    if (at('add') || at('Add')) {
-      i += 3;
+    if (eat(ADD_MARKS)) {
       const shift = at('b') ? -1 : at('#') ? 1 : 0;
       if (shift) i += 1;
       const added = ADDED[readNumber() ?? -1];
@@ -225,9 +209,9 @@ function parseIntervals(rawSuffix: string): number[] | null {
     } else if (at('no5')) {
       fifth = null;
       i += 3;
-    } else if (!hasExtension && (atMa() || MAJOR_MARKS.some(at))) {
+    } else if (!hasExtension && atMajor()) {
       const isDelta = at('Δ') || at('^');
-      i += atMa() ? 2 : MAJOR_MARKS.find(at)!.length;
+      i += majorLength(suffix, i);
       const n = readNumber();
       if (n !== null) {
         if (!applyExtension(n, true)) return null;
