@@ -142,14 +142,14 @@ describe('on the site', () => {
   it('thanks every sponsor as the account, then stays quiet', async () => {
     await sponsors('Sam', 'Kim');
     signIn('alice', { sponsoredUntil: soon() });
-    await site.onProFeatureUsed();
+    await site.onProFeatureUsed('cast');
     await site.thankSponsors();
     expect(firestore.setDoc.mock.calls).toEqual([
       ['sponsorships/s0/thanks/alice', { uid: 'alice', createdAt: 'now' }],
       ['sponsorships/s1/thanks/alice', { uid: 'alice', createdAt: 'now' }],
     ]);
     expect(JSON.parse(storage.get('tabslite:sponsorsShown')!)).toEqual(['s0', 's1']);
-    await site.onProFeatureUsed();
+    await site.onProFeatureUsed('cast');
     await site.thankSponsors();
     expect(firestore.setDoc).toHaveBeenCalledTimes(2);
   });
@@ -157,10 +157,10 @@ describe('on the site', () => {
   it("reads nothing for an account with its own Pro, and reads once for one whose sponsor isn't approved", async () => {
     await sponsors(null);
     signIn('subscriber', { sponsoredUntil: soon(), ownProUntil: soon() });
-    await site.onProFeatureUsed();
+    await site.onProFeatureUsed('cast');
     expect(firestore.getDocs).not.toHaveBeenCalled();
     signIn('alice', { sponsoredUntil: soon() });
-    for (let i = 0; i < 5; i++) await site.onProFeatureUsed();
+    for (let i = 0; i < 5; i++) await site.onProFeatureUsed('cast');
     expect(firestore.getDocs).toHaveBeenCalledTimes(1);
     await site.thankSponsors();
     expect(firestore.setDoc).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe('on the site', () => {
     expect(countMetric).toHaveBeenCalledWith('sponsor.notice_shown', { sponsors: 1 });
     await site.thankSponsors();
     account.listener(account.state);
-    await site.onProFeatureUsed();
+    await site.onProFeatureUsed('cast');
     await site.thankSponsors();
     expect(firestore.setDoc.mock.calls).toEqual([['accountSponsorships/alice/thanks/own', { uid: 'alice', createdAt: 'now' }]]);
     expect(firestore.getDocs).not.toHaveBeenCalled();
@@ -182,7 +182,7 @@ describe('on the site', () => {
     await sponsors('Sam');
     signIn('alice', { sponsoredUntil: soon() });
     expect(countMetric).not.toHaveBeenCalled();
-    await site.onProFeatureUsed();
+    await site.onProFeatureUsed('cast');
     expect(countMetric).toHaveBeenCalledWith('sponsor.notice_shown', { sponsors: 1 });
   });
 

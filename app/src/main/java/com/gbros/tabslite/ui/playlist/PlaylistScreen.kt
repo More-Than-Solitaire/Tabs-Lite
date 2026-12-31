@@ -48,6 +48,7 @@ import androidx.navigation.NavGraphBuilder
 import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -126,6 +127,7 @@ fun NavGraphBuilder.playlistScreen(
                 onShareWithLink = viewModel::share,
                 onStopSharing = viewModel::stopSharing,
                 onInvite = viewModel::invite,
+                onProOffered = viewModel::onProNeeded,
                 onLoadPeople = viewModel::loadPeople,
                 onRemoveMember = viewModel::askToRemoveMember,
                 onConfirmRemoveMember = viewModel::onRemoveMemberConfirmed,
@@ -196,6 +198,8 @@ class PlaylistSharingActions(
     val onStopSharing: () -> Unit = {},
     /** Makes a new invite link to the playlist (Pro), to send */
     val onInvite: () -> Unit = {},
+    /** The share dialog offers Pro, as inviting people needs it */
+    val onProOffered: () -> Unit = {},
     /** Read who the playlist is shared with, for the share dialog */
     val onLoadPeople: () -> Unit = {},
     /** Asks before removing someone ([PlaylistUiState.confirmingRemoval]) */
@@ -381,7 +385,7 @@ fun PlaylistScreen(
 
     if (showProNeeded) {
         ProNeededPrompt(
-            text = R.string.message_playlist_share_pro_needed,
+            feature = ProFeature.SharePlaylist,
             onGetPro = onNavigateToAccount,
             onDismiss = { showProNeeded = false },
             onUnlocked = { showShareDialog = true },
@@ -401,6 +405,7 @@ fun PlaylistScreen(
             onRemoveMember = sharingActions.onRemoveMember,
             onRetryPeople = sharingActions.onLoadPeople,
             onGetPro = { showShareDialog = false; sharingActions.onDismissRemoveMember(); onNavigateToAccount() },
+            onProOffered = sharingActions.onProOffered,
             // a removal it was asking about goes with it, rather than showing when it's opened again
             onDismiss = {
                 showShareDialog = false

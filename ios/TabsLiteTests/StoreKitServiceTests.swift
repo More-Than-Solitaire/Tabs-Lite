@@ -53,6 +53,7 @@ final class StoreKitServiceTests: XCTestCase {
         // a JWS: header, payload and signature
         XCTAssertEqual(listener.signedTransaction?.split(separator: ".").count, 3)
         XCTAssertFalse(listener.failed)
+        XCTAssertEqual(listener.outcome, .success)
     }
 
     func testABadAccountTokenIsRefused() async throws {
@@ -119,11 +120,14 @@ private final class RecordingStoreListener: NSObject, Shared.StoreListener {
     private var _signedTransaction: String?
     private var _failed = false
     private var _productReports = 0
+    private var _outcome: Shared.UsageMetrics.Outcome?
 
     var price: String? { lock.withLock { _price } }
     var monthlyPrice: String? { lock.withLock { _monthlyPrice } }
     var signedTransaction: String? { lock.withLock { _signedTransaction } }
     var failed: Bool { lock.withLock { _failed } }
+    /// How the last purchase that didn't fail went, or nil without one
+    var outcome: Shared.UsageMetrics.Outcome? { lock.withLock { _outcome } }
     /// How many times the product (or that there's none) was reported
     var productReports: Int { lock.withLock { _productReports } }
 
@@ -136,6 +140,7 @@ private final class RecordingStoreListener: NSObject, Shared.StoreListener {
     func onMonthlyProduct(formattedPrice: String?) { lock.withLock { _monthlyPrice = formattedPrice } }
     func onPurchase(signedTransaction: String?) { lock.withLock { _signedTransaction = signedTransaction } }
     func onPurchaseFailed() { lock.withLock { _failed = true } }
+    func onPurchaseFinished(outcome: Shared.UsageMetrics.Outcome) { lock.withLock { _outcome = outcome } }
     func onRestoreFinished(result: Shared.StoreRestoreResult) {}
 
     func waitFor(timeout: TimeInterval = 20, _ condition: (RecordingStoreListener) -> Bool) async throws {

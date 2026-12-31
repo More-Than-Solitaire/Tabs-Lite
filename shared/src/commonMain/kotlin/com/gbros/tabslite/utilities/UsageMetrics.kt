@@ -618,9 +618,19 @@ object UsageMetrics {
         count("tab.publish", null, outcomeAttributes(outcome) + ("kind" to if (isFix) "fix" else "tab"))
     }
 
-    /** A Pro purchase flow finished; [plan] is "yearly" or "monthly" */
-    fun proPurchaseFinished(plan: String, outcome: Outcome) {
-        count("pro.purchase", null, outcomeAttributes(outcome) + ("plan" to plan))
+    /** A Pro purchase flow finished; [plan] is "yearly" or "monthly", and [feature] the locked feature that led to it, or "none" */
+    fun proPurchaseFinished(plan: String, outcome: Outcome, feature: String) {
+        count("pro.purchase", null, outcomeAttributes(outcome) + mapOf("plan" to plan, "feature" to feature))
+    }
+
+    /** Pro was offered at [step] ("prompt", "page" or "checkout") because of [feature]; once per [period] ("day" or "month"), as [appActive] */
+    fun proOffered(step: String, feature: String, period: String) {
+        count("pro.offer", null, mapOf("step" to step, "feature" to feature, "period" to period))
+    }
+
+    /** Someone with Pro from [proSource] ([com.gbros.tabslite.data.AccountRepository.proSource]) used [feature]; once per [period], as [appActive] */
+    fun proFeatureUsed(feature: String, period: String, proSource: String) {
+        count("pro.feature.used", null, mapOf("feature" to feature, "period" to period, "pro_source" to proSource))
     }
 
     /** The notice that says who sponsors Pro was shown, naming [sponsors] of them */

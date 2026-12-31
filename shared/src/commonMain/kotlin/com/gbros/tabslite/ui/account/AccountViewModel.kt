@@ -220,6 +220,7 @@ class AccountViewModel(
 
     init {
         viewModelScope.launch { sponsorships.refresh() }
+        viewModelScope.launch { account.onAccountScreenShown() }
         if (account.arePasskeysAvailable) {
             viewModelScope.launch {
                 account.signedInUid.collectLatest { uid ->

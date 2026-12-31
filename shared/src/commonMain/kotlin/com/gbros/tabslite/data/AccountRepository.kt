@@ -251,9 +251,37 @@ class AccountRepository(
     /** Each time the user chooses something that needs Pro while they have it, for [SponsorshipRepository]'s notice */
     val proFeatureUses: SharedFlow<Unit> = _proFeatureUses.asSharedFlow()
 
-    /** The user chose something that needs Pro. Not for what goes on while they play (page turns, sync), which a notice would interrupt. */
-    fun onProFeatureUsed() {
-        if (isPlus.value) _proFeatureUses.tryEmit(Unit)
+    /** Records what leads people to Pro and which of its features they use */
+    private val proMetrics = ProMetrics(dataAccess, scope, clock) { proSource }
+
+    /** Where the Pro the account has now comes from, for the usage metrics: "bought", "sponsored", "granted" (by hand) or "none" */
+    val proSource: String
+        get() {
+            val now = clock.now()
+            val current = _entitlement.value?.takeIf { it.grantsProAt(now) } ?: return "none"
+            return if (current.isOnlySponsoredAt(now)) "sponsored" else if (current.renews) "bought" else "granted"
+        }
+
+    /** The user chose something that needs Pro. For what goes on while they play (page turns, sync), which a notice would interrupt, call [onProFeatureInUse]. */
+    fun onProFeatureUsed(feature: ProFeature) {
+        if (!isPlus.value) return
+        _proFeatureUses.tryEmit(Unit)
+        proMetrics.used(feature)
+    }
+
+    /** Something that needs Pro was used, or is in effect, without the user choosing it now: only counts it in the usage metrics */
+    fun onProFeatureInUse(feature: ProFeature) {
+        if (isPlus.value) proMetrics.used(feature)
+    }
+
+    /** The user ran into [feature] without Pro and was told it needs it, for the usage metrics; ignored in an edition that doesn't offer Pro */
+    fun onProPromptShown(feature: ProFeature) {
+        if (proAvailable && !isPlus.value) proMetrics.promptShown(feature)
+    }
+
+    /** The account screen was opened: counts it in the usage metrics if it offers Pro, once it's known whether the account has it */
+    suspend fun onAccountScreenShown() {
+        if (proAvailable && sellsPro && !awaitSignedInAndPro().second) proMetrics.pageShown()
     }
 
     /** Whose entitlement is watched: the signed in user's ID, or null */
@@ -313,6 +341,9 @@ class AccountRepository(
         initialized = true
 
         purchases.start()
+
+        scope.launch { purchases.results.collect { proMetrics.purchaseFinished(it.plan, it.outcome) } }
+        scope.launch { purchases.purchase.collect { if (it != null) proMetrics.purchaseFound() } }
 
         scope.launch {
             auth.currentUser.collect { user ->
@@ -755,7 +786,7 @@ class AccountRepository(
     /** Returns false if it couldn't start (nobody is signed in, or the store isn't available or doesn't sell [plan]) */
     fun launchPurchase(host: UiHost, plan: ProPlan): Boolean {
         val accountId = obfuscatedAccountId() ?: return false
-        return purchases.launchPurchase(host, accountId, plan)
+        return purchases.launchPurchase(host, accountId, plan).also { if (it) proMetrics.checkoutStarted() }
     }
 
     /** Returns false if it couldn't start (nobody is signed in, or the store doesn't sell [plan]) */

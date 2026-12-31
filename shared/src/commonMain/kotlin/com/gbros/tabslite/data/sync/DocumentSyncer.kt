@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.sync
 
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.sync.PlaylistSync.Action
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.AppLog
@@ -272,18 +273,27 @@ abstract class DocumentSyncer<A : Any>(
             }
             is Action.ApplyRemote -> {
                 if (!applyRemote(action.syncId, action.playlist.dateCreated, action.playlist.content, localHash)) skipped(action)
-                else saveState(action.syncId, action.playlist.content)
+                else {
+                    this.account.onProFeatureInUse(ProFeature.Sync)
+                    saveState(action.syncId, action.playlist.content)
+                }
             }
             is Action.Merge -> {
                 if (!write(account, action, planned, documentOf(account, action.dateCreated, action.merged))) return Outcome.CONFLICT
                 // Edited meanwhile: the account has the merged copy, but this device doesn't, so the
                 // sync state stays where both last matched, and the next sync merges the edit in.
                 if (!applyRemote(action.syncId, action.dateCreated, action.merged, localHash)) skipped(action)
-                else saveState(action.syncId, action.merged)
+                else {
+                    this.account.onProFeatureInUse(ProFeature.Sync)
+                    saveState(action.syncId, action.merged)
+                }
             }
             is Action.DeleteLocal -> {
                 if (!deleteLocal(action.syncId, localHash)) skipped(action)
-                else forgetState(action.syncId)
+                else {
+                    this.account.onProFeatureInUse(ProFeature.Sync)
+                    forgetState(action.syncId)
+                }
             }
             is Action.UploadDeletion -> {
                 if (canDelete(action.syncId)) {

@@ -14,6 +14,7 @@ import { getSavedSearches } from './store/savedSearches';
 import { getTags } from './store/tags';
 import { getSavedTabs } from './store/offline';
 import { loadPreferences } from './store/settings';
+import { proSettingsInUse, proSource } from './account/proMetrics';
 
 const LAST_REPORTED_KEY = 'tabslite:usageReportedDay';
 
@@ -61,15 +62,18 @@ function reportUsage(): void {
   }
 
   const account = getAccount();
+  const preferences = loadPreferences();
   const attributes = {
     app_platform: 'web',
     'os.name': osName(navigator.userAgent, navigator.maxTouchPoints),
     signed_in: account.user != null,
     pro: account.isPlus,
+    pro_source: proSource(account),
     installed: matchMedia('(display-mode: standalone)').matches,
-    ...settingsAttributes(loadPreferences()),
+    ...settingsAttributes(preferences),
   };
   for (const period of periods) countMetric('app.active', { ...attributes, period });
+  proSettingsInUse(preferences);
 
   if (periods.includes('month')) {
     const stats = libraryStats(getLibrary(), getTags());

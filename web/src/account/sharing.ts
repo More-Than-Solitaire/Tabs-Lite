@@ -305,7 +305,7 @@ export async function sharePlaylist(id: string): Promise<string> {
     }
     await writeSharedDocument(playlist, uid, VISIBILITY_LINK);
     await refreshShare(uid, id);
-    void onProFeatureUsed();
+    void onProFeatureUsed('share_playlist');
     return shareLink(id);
   } catch (e) {
     throw shareFailure(e, 'playlist.share', "Couldn't share the playlist. Check your internet connection and try again.");
@@ -332,7 +332,7 @@ async function createInvite(target: DocumentReference, uid: string): Promise<{ s
   const secret = newSecret();
   const invite = newInvite(uid, Date.now());
   await setDoc(doc(target, 'invites', secret), { by: invite.by, expiresAt: Timestamp.fromMillis(invite.expiresAt) });
-  void onProFeatureUsed();
+  void onProFeatureUsed('invite');
   return { secret, expiresAt: invite.expiresAt };
 }
 

@@ -308,7 +308,10 @@ private struct TunerSettingsSheet: View {
                 Button(L.s("tuner_settings_a4_reset")) { viewModel.setA4(hz: Note.defaultA4Hz) }
                     .disabled(state.a4Hz == Note.defaultA4Hz)
             } else {
-                Button(L.s("plus_action_get"), action: onGetPro)
+                Button(L.s("plus_action_get")) {
+                    ProReports.promptShown("message_reference_pitch_pro_needed", inTuner: true)
+                    onGetPro()
+                }
             }
         }
     }
@@ -372,7 +375,7 @@ struct TuningPickerScreen: View {
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(L.s("tuner_action_choose_tuning"))
         .navigationBarTitleDisplayMode(.inline)
-        .proNeededAlert($proNeeded) { router.push(.account) }
+        .proNeededAlert($proNeeded, inTuner: true) { router.push(.account) }
         .sheet(item: $editing) { tuning in
             CustomTuningEditor(tuning: tuning, useFlats: state.useFlats) { viewModel.saveCustomTuning(tuning: $0) }
         }

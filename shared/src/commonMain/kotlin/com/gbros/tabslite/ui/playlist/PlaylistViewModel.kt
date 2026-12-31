@@ -18,6 +18,7 @@ import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.PlaylistExportState
 import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
@@ -219,7 +220,7 @@ class PlaylistViewModel(
     fun share() = updateShare(Message.PlaylistShareFailed) {
         val link = playlists.share(playlistId)
         people.send(link)
-        account.onProFeatureUsed()
+        account.onProFeatureUsed(ProFeature.SharePlaylist)
     }
 
     /** The screen sent [PlaylistUiState.linkToSend], so it isn't sent again */
@@ -260,6 +261,9 @@ class PlaylistViewModel(
 
     /** Each tap makes another, so a link can be sent to one person at a time. */
     fun invite() = people.invite()
+
+    /** The share dialog offers Pro, which inviting people needs */
+    fun onProNeeded() = people.onProNeeded()
 
     /** Loads who the playlist is shared with into [PlaylistUiState.people] */
     fun loadPeople() = people.loadPeople()

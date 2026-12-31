@@ -65,6 +65,7 @@ import androidx.navigation.NavGraphBuilder
 import com.gbros.tabslite.ui.common.opaqueScreen
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.ProNeededPrompt
@@ -178,9 +179,9 @@ fun TuningPickerScreen(
     var editorInstrument by rememberSaveable { mutableStateOf<TunerInstrument?>(null) }
     var editingTuningId by rememberSaveable { mutableStateOf<String?>(null) }
     // the message about the Pro option just tapped without Pro
-    var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
+    var proNeeded by rememberSaveable { mutableStateOf<ProFeature?>(null) }
     var onUnlocked by remember { mutableStateOf<() -> Unit>({}) }
-    proNeeded?.let { ProNeededPrompt(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() }) }
+    proNeeded?.let { ProNeededPrompt(feature = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }, onUnlocked = { onUnlocked() }) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val twoPane = maxWidth >= TWO_PANE_MIN_WIDTH
@@ -200,7 +201,7 @@ fun TuningPickerScreen(
                         onSelectTuning(it)
                     } else {
                         onUnlocked = { onSelectTuning(it) }
-                        proNeeded = R.string.message_tuning_pro_needed
+                        proNeeded = ProFeature.TunerTuning
                     }
                 },
                 onCreateCustom = {
@@ -209,7 +210,7 @@ fun TuningPickerScreen(
                         create()
                     } else {
                         onUnlocked = create
-                        proNeeded = R.string.message_custom_tuning_pro_needed
+                        proNeeded = ProFeature.CustomTuning
                     }
                 },
                 onEditCustom = { editingTuningId = it.id; editorInstrument = it.instrument },

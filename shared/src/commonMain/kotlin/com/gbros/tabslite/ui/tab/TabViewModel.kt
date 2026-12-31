@@ -33,6 +33,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SongColumns
@@ -1900,9 +1901,12 @@ class TabViewModel(
 
     /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro]: says it's a Pro feature, unless a message is already showing */
     override fun onPageTurnerNeedsPro() {
+        account.onProPromptShown(ProFeature.PageTurner)
         val message = UserMessage(Message.PageTurnerProNeeded, action = UserMessage.Action.GetPro, secondaryAction = UserMessage.Action.TurnOffPageTurner)
         screen.update { if (it.userMessage == null) it.copy(userMessage = message) else it }
     }
+
+    override fun onPageTurnerUsed() = account.onProFeatureInUse(ProFeature.PageTurner)
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */
     override fun onAutoscrollButtonClick() {
@@ -2250,13 +2254,13 @@ class TabViewModel(
     override fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
         viewModelScope.launch { settings.setInstrument(instrument) }
-        if (instrument.isPlus) account.onProFeatureUsed()
+        if (instrument.isPlus) account.onProFeatureUsed(ProFeature.ChordInstrument)
     }
 
     /** Shows chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs */
     override fun onTuningSelected(tuning: ChordTuning) {
         screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
-        if (tuning.isPlus) account.onProFeatureUsed()
+        if (tuning.isPlus) account.onProFeatureUsed(ProFeature.ChordTuning)
         viewModelScope.launch {
             settings.setInstrument(tuning.instrument)
             settings.setChordTuning(tuning)
@@ -2374,7 +2378,7 @@ class TabViewModel(
     /** Changes what the slider's level keeps, moving the slider to the level the changes amount to; Pro only */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
-        account.onProFeatureUsed()
+        account.onProFeatureUsed(ProFeature.Simplify)
         viewModelScope.launch {
             takeOverPhoneSimplify()
             val current = settings.current()

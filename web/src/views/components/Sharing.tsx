@@ -7,6 +7,7 @@ import { INVITE_LIFETIME_MS, isAuthor, type Access, type InviteTarget } from '..
 import { reportError } from '../../sentry';
 import { askToConfirm } from './ConfirmDialog';
 import { Modal } from './Modal';
+import { proPromptShown } from '../../account/proMetrics';
 
 /** "Shared with 2 people" style text. */
 export function peopleCount(n: number): string {
@@ -93,6 +94,11 @@ export function InviteLink({ title, create, what }: { title: string; create: () 
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const offersPro = account.plusKnown && !account.isPlus;
+  useEffect(() => {
+    if (offersPro) proPromptShown('invite');
+  }, [offersPro]);
 
   if (!account.isPlus) {
     return (

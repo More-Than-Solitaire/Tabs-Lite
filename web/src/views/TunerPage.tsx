@@ -42,6 +42,7 @@ import { ProBadge } from './components/ProBadge';
 import { useLongPress } from './components/useLongPress';
 import { useTitle } from './components/useTitle';
 import { useWakeLock } from './components/useWakeLock';
+import { proFeatureInUse } from '../account/proMetrics';
 
 /** About 3 seconds of readings. */
 const TRAIL_LENGTH = 140;
@@ -50,6 +51,9 @@ const AUTO_ADVANCE_DELAY_MS = 800;
 const FULL_OFF_CENTS = 30;
 
 type MicState = 'idle' | 'starting' | 'listening' | 'interrupted' | 'denied' | 'error' | 'unsupported';
+
+/** The Pro feature that using `tuning` is, or null if it needs none */
+const tuningFeature = (tuning: Tuning) => (isAvailable(tuning, false) ? null : tuning.isCustom ? 'custom_tuning' : 'tuner_tuning');
 
 export function TunerPage() {
   const { isPlus } = useAccount(true);
@@ -105,6 +109,14 @@ export function TunerPage() {
     // a bass tuning needs a longer window: restart if we're listening
     if (listener.current) void start();
   }, [stringsKey]);
+
+  // tuning with something Pro, chosen now or on an earlier visit
+  useEffect(() => {
+    if (mic !== 'listening' || !isPlus) return;
+    const feature = tuningFeature(tuning);
+    if (feature) proFeatureInUse(feature);
+    if (a4Hz !== DEFAULT_A4_HZ) proFeatureInUse('reference_pitch');
+  }, [mic, isPlus, tuning.id, a4Hz]);
 
   // stop the microphone while the tab is hidden, and go on when it's back, like the app does
   const pausedByHiding = useRef(false);
@@ -235,7 +247,8 @@ export function TunerPage() {
               const tuningId = e.currentTarget.value;
               updateTunerSettings((s) => ({ ...s, tuningId }));
               const chosen = [...INSTRUMENT_IDS.flatMap(presetsFor), ...custom].find((t) => t.id === tuningId);
-              if (chosen && !isAvailable(chosen, false)) void onProFeatureUsed();
+              const feature = chosen && tuningFeature(chosen);
+              if (feature) void onProFeatureUsed(feature);
             }}
           >
             {INSTRUMENT_IDS.map((instrument) => (
@@ -342,7 +355,7 @@ export function TunerPage() {
         <summary>Tuner settings</summary>
         <label class="field">
           <span>
-            Reference pitch (A4) <ProBadge isPro={isPlus} />
+            Reference pitch (A4) <ProBadge isPro={isPlus} feature="reference_pitch" />
           </span>
           <span class="a4-row">
             <input
@@ -355,7 +368,7 @@ export function TunerPage() {
               onChange={(e) => {
                 const a4Hz = clampA4(Number(e.currentTarget.value));
                 updateTunerSettings((s) => ({ ...s, a4Hz }));
-                void onProFeatureUsed();
+                void onProFeatureUsed('reference_pitch');
               }}
             />
             Hz
@@ -366,7 +379,7 @@ export function TunerPage() {
         </label>
         <div class="stack">
           <strong>
-            Custom tunings <ProBadge isPro={isPlus} />
+            Custom tunings <ProBadge isPro={isPlus} feature="custom_tuning" />
           </strong>
           {custom.map((t) => (
             <div key={t.id} class="custom-tuning-row">
@@ -398,7 +411,7 @@ export function TunerPage() {
           onSave={(t) => {
             updateTunerSettings((s) => withCustomTuning(s, t));
             setEditing(null);
-            void onProFeatureUsed();
+            void onProFeatureUsed('custom_tuning');
           }}
           onDelete={
             editing.id

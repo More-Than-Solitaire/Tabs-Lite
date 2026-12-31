@@ -46,6 +46,7 @@ fun SharePlaylistDialog(
     onRetryPeople: () -> Unit,
     onGetPro: () -> Unit,
     onDismiss: () -> Unit,
+    onProOffered: () -> Unit = {},
 ) {
     val link = state.shareLink
     val isBusy = state.isUpdatingShare
@@ -87,6 +88,7 @@ fun SharePlaylistDialog(
                     onCreateInvite = onCreateInvite,
                     onSendLink = onSendLink,
                     onGetPro = onGetPro,
+                    onProOffered = onProOffered,
                     enabled = link == null,
                 )
                 // here rather than in the screen's snackbar, which this dialog covers

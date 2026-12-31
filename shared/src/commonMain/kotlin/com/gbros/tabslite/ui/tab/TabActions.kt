@@ -65,6 +65,8 @@ interface TabActions {
     fun onUserMessageAction(action: UserMessage.Action) {}
     /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro] */
     fun onPageTurnerNeedsPro() {}
+    /** A page turner turned the page or started autoscroll, or the keyboard moved to another song in the playlist, which both need Pro */
+    fun onPageTurnerUsed() {}
 }
 
 /** What the user can do with the tab's chords */

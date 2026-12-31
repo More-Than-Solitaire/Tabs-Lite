@@ -4,6 +4,7 @@ import { pageTurnerAction } from '../../model/pageTurner';
 import { TYPING_SELECTOR } from '../../model/shortcuts';
 import { TAB_LINE_HEIGHT } from '../../model/tabLayout';
 import type { Preferences } from '../../store/settings';
+import { proFeatureInUse } from '../../account/proMetrics';
 
 /** Keyboard and Bluetooth page-turner control, following the page turner setting. */
 export function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, article: RefObject<HTMLElement | null>, toggleAutoscroll: () => void) {
@@ -38,6 +39,7 @@ export function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: num
       const action = pageTurnerAction(event.key, event.repeat, mode, readable, lineHeight);
       if (!action) return;
       event.preventDefault();
+      if (!event.repeat) proFeatureInUse('page_turner');
       if (action.kind === 'toggleAutoscroll') toggleRef.current();
       else if (action.by) window.scrollBy({ top: action.by, behavior: 'smooth' });
     };

@@ -185,9 +185,18 @@ data class Preference(
          */
         const val OLD_TABS_TO_CLAIM: String = "OLD_TABS_TO_CLAIM"
 
+        /** Comma-separated `key=day`: when [ProMetrics] last reported each step to Pro and each Pro feature used, as `2026-12-30` */
+        const val PRO_REPORT_DAYS: String = "PRO_REPORT_DAYS"
+
+        /** `feature=day`: the last locked Pro feature the user ran into ([ProFeature.value]) and when, for [ProMetrics] */
+        const val LAST_PRO_PROMPT: String = "LAST_PRO_PROMPT"
+
+        /** `plan=feature` of a Pro purchase that waits for its payment, for [ProMetrics]; blank or missing if there's none */
+        const val PENDING_PRO_PURCHASE: String = "PENDING_PRO_PURCHASE"
+
         /**
          * Preferences that are only true of one device, so they're forgotten when a backup is restored onto another
-         * (its client ID, the address of a sign-in under way and what it was for, a sponsorship bought on it, what it last reported and cleared, and its microphone's calibration).
+         * (its client ID, the address of a sign-in under way and what it was for, a sponsorship bought on it, what led to Pro there, what it last reported and cleared, and its microphone's calibration).
          */
         val DEVICE_SPECIFIC: List<String> = listOf(
             DEVICE_ID,
@@ -198,6 +207,9 @@ data class Preference(
             CHORD_FOLLOW_CALIBRATION,
             SPONSOR_NAME,
             SPONSOR_PURCHASE_LINKED,
+            PRO_REPORT_DAYS,
+            LAST_PRO_PROMPT,
+            PENDING_PRO_PURCHASE,
         )
     }
 }

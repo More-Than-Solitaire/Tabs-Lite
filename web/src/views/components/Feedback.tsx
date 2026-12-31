@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { ProBadge } from './ProBadge';
 import { showSnackbar } from './Snackbar';
+import { proFeatureInUse } from '../../account/proMetrics';
 
 /** What the feedback is about, which the form's title says and its tags tell us */
 interface FeedbackSubject {
@@ -92,6 +93,7 @@ function FeedbackForm({ request: { subject, draft: initial }, onClose }: { reque
     }
     setProblem(null);
     setSending(true);
+    proFeatureInUse('priority_support');
     const result = await sendFeedback({
       message,
       email: email.trim() || undefined,
@@ -173,7 +175,7 @@ function FeedbackForm({ request: { subject, draft: initial }, onClose }: { reque
         )}
         {isPlus && (
           <p>
-            <ProBadge isPro /> Your feedback gets priority support
+            <ProBadge isPro feature="priority_support" /> Your feedback gets priority support
           </p>
         )}
         <p class="hint feedback-disclosure">

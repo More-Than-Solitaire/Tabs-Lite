@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProFeature
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.utilities.AppLog
@@ -87,6 +88,9 @@ internal class PeopleSharing(
         _progress.update { it.copy(linkToSend = null) }
     }
 
+    /** The dialog says that inviting people needs Pro */
+    fun onProNeeded() = account.onProPromptShown(ProFeature.Invite)
+
     /** Each call makes another, so a link can be sent to one person at a time. */
     fun invite() {
         val target = target() ?: return
@@ -97,7 +101,7 @@ internal class PeopleSharing(
             try {
                 val link = target.invite()
                 _progress.update { it.copy(isCreatingInvite = false, inviteLink = link, linkToSend = link) }
-                account.onProFeatureUsed()
+                account.onProFeatureUsed(ProFeature.Invite)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

@@ -119,6 +119,9 @@ class TabSharingViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState(proAvailable = account.proAvailable))
 
+    /** The dialog offers Pro, which inviting people needs */
+    fun onProNeeded() = people.onProNeeded()
+
     /** Each tap makes another, so a link can be sent to one person at a time. */
     fun createInvite() = people.invite()
 

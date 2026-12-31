@@ -160,6 +160,7 @@ struct InviteSection: View {
     var body: some View {
         if !isPro {
             Text(L.s("message_invite_pro_needed")).foregroundStyle(.secondary)
+                .onAppear { ProReports.promptShown("message_invite_pro_needed") }
             HStack {
                 Button(L.s("plus_action_get"), action: onGetPro)
                 Spacer()

@@ -79,5 +79,5 @@ fun createIosAppContainer(
         // the Android app clears cached tabs when storage is low; iOS doesn't (yet)
         compactDatabase = {},
         castTransport = castTransport ?: NoCastTransport,
-    )
+    ).also { ProReports.account = it.account }
 }

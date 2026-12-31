@@ -65,7 +65,7 @@ export function SettingsPage() {
       </fieldset>
       <fieldset>
         <legend>
-          Page turner and keyboard <ProBadge isPro={isPlus} />
+          Page turner and keyboard <ProBadge isPro={isPlus} feature="page_turner" />
         </legend>
         <p class="hint">What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys.</p>
         <Choice
@@ -81,7 +81,7 @@ export function SettingsPage() {
           ]}
           onChange={(pageTurnerMode) => {
             set({ pageTurnerMode });
-            void onProFeatureUsed();
+            void onProFeatureUsed('page_turner');
           }}
         />
       </fieldset>
@@ -244,7 +244,8 @@ function Choice<T extends string>({
         return (
           <label key={v} class={isLocked ? 'check locked' : 'check'}>
             <input type="radio" name={name} value={v} checked={value === v} disabled={isLocked} onChange={() => onChange(v)} /> {label}
-            {isLocked && <ProBadge isPro={false} />}
+            {/* the only options that need Pro are the page turner's */}
+            {isLocked && <ProBadge isPro={false} feature="page_turner" />}
           </label>
         );
       })}

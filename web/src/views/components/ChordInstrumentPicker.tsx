@@ -31,22 +31,22 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
 
   const chooseInstrument = (instrument: ChordInstrument) => {
     if (!isAvailable(instrument, null, isPlus)) {
-      void offerPro(`Chords for ${instrumentInfo(instrument).label.toLowerCase()} need Tabs Lite Pro.`);
+      void offerPro(`Chords for ${instrumentInfo(instrument).label.toLowerCase()} need Tabs Lite Pro.`, 'chord_instrument');
       return;
     }
     onChange({ instrument });
-    if (instrumentInfo(instrument).pro) void onProFeatureUsed();
+    if (instrumentInfo(instrument).pro) void onProFeatureUsed('chord_instrument');
   };
 
   const chooseTuning = (notes: string) => {
     const tuning = tunings.find((t) => t.notes === notes);
     if (!tuning || !isStringInstrument(choice.instrument)) return;
     if (!isAvailable(choice.instrument, tuning, isPlus)) {
-      void offerPro('Alternate tunings need Tabs Lite Pro.');
+      void offerPro('Alternate tunings need Tabs Lite Pro.', 'chord_tuning');
       return;
     }
     onChange({ instrument: choice.instrument, chordTunings: { ...chordTunings, [choice.instrument]: notes } });
-    if (tuning.pro) void onProFeatureUsed();
+    if (tuning.pro) void onProFeatureUsed('chord_tuning');
   };
 
   return (

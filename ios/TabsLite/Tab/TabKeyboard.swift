@@ -22,8 +22,8 @@ extension TabCommands {
             toggleAutoscroll: { viewModel.onAutoscrollButtonClick() },
             stepAutoscrollSpeed: { viewModel.onKeyboardSpeedStep(faster: $0) },
             toggleFavorite: { viewModel.onFavoriteButtonClick() },
-            nextSong: playlist?.nextEntryId.map { id in { router.openPlaylistEntry(entryId: id) } },
-            previousSong: playlist?.previousEntryId.map { id in { router.openPlaylistEntry(entryId: id) } }
+            nextSong: playlist?.nextEntryId.map { id in { ProReports.pageTurnerUsed(); router.openPlaylistEntry(entryId: id) } },
+            previousSong: playlist?.previousEntryId.map { id in { ProReports.pageTurnerUsed(); router.openPlaylistEntry(entryId: id) } }
         )
     }
 }
@@ -102,6 +102,7 @@ struct TabKeyHandling: ViewModifier {
         case .lineDown:
             autoscroll.scroll(by: forward ? state.fontSizeSp * 2.4 : -state.fontSizeSp * 2.4)
         }
+        if press.phase == .down { ProReports.pageTurnerUsed() }
         return .handled
     }
 }

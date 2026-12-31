@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,9 +29,12 @@ fun InviteSection(
     onGetPro: () -> Unit,
     enabled: Boolean = true,
     showProBadge: Boolean = true,
+    /** It offers Pro, as the user doesn't have it */
+    onProOffered: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!isPro) {
+            LaunchedEffect(Unit) { onProOffered() }
             Text(stringResource(R.string.message_invite_pro_needed), style = MaterialTheme.typography.bodyMedium)
             Button(onClick = onGetPro) { Text(stringResource(R.string.plus_action_get)) }
             return@Column
