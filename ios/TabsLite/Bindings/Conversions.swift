@@ -368,7 +368,8 @@ extension SharedStubs.SongFilterUiState {
             (group.sameCase(in: SharedStubs.FilterGroup.self), options.map(SharedStubs.FilterOption.init))
         })
         playlistTitles = Dictionary(uniqueKeysWithValues: state.playlistTitles.map { (Int($0.key.intValue), $0.value) })
-        tags = Dictionary(uniqueKeysWithValues: state.tags.map { (Int($0.key.intValue), SharedStubs.SongTag($0.value)) })
+        // not through the dictionary's own keys: Swift copies one of only objects, which makes its KotlinInts plain numbers, and reading those crashes
+        tags = Dictionary(uniqueKeysWithValues: (state.tags as NSDictionary).allValues.compactMap { $0 as? Shared.SongTag }.map { (Int($0.tagId), SharedStubs.SongTag($0)) })
         shownCount = Int(state.shownCount)
         totalCount = Int(state.totalCount)
         moreInPlaylist = state.moreInPlaylist.map { MoreInPlaylist(playlistId: Int($0.playlistId), title: $0.title, count: Int($0.count)) }

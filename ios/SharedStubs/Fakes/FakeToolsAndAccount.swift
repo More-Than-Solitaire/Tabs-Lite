@@ -114,18 +114,6 @@ public final class FakeAccountViewModel: AccountViewModeling {
 
 // MARK: - Fake platform services
 
-public final class FakeStorageStatus: StorageStatus {
-    public let startedFull: Bool
-    public init(startedFull: Bool = false) { self.startedFull = startedFull }
-    public func isFull() -> Bool { startedFull }
-    public func restartApp() {}
-}
-
-public final class FakeFeedbackSender: FeedbackSender {
-    public init() {}
-    public func send(message: String, email: String?, tags: [String: String]) async {}
-}
-
 public final class FakeGoogleSignIn: GoogleSignInProvider {
     public init() {}
     @MainActor public func signIn() async throws -> SignInCredential { SignInCredential(provider: .google, idToken: "fake-google-token") }
@@ -146,8 +134,7 @@ public final class FakeTabPdfRenderer: TabPdfRenderer {
 
 // MARK: - Factory
 
-/// Builds fake ViewModels over one `FakeStore`. The iPhone app's `SampleViewModelFactory` overrides those that aren't faked in
-/// Swift, whose screens the Apple TV app doesn't have.
+/// Builds fake ViewModels over one `FakeStore`. `SampleViewModelFactory` overrides those that aren't faked in Swift.
 open class FakeViewModelFactory: ViewModelFactory {
     public let store: FakeStore
     public let services: PlatformServices
@@ -158,19 +145,19 @@ open class FakeViewModelFactory: ViewModelFactory {
     }
 
     public static func fakeServices(pdf: TabPdfRenderer = FakeTabPdfRenderer()) -> PlatformServices {
-        PlatformServices(feedback: FakeFeedbackSender(), storage: FakeStorageStatus(), googleSignIn: FakeGoogleSignIn(), billing: FakeStoreBilling(), pdf: pdf)
+        PlatformServices(googleSignIn: FakeGoogleSignIn(), billing: FakeStoreBilling(), pdf: pdf)
     }
 
-    public func home() -> any HomeViewModeling { FakeHomeViewModel(store: store, storage: services.storage, feedback: services.feedback) }
-    public func search(definition: SearchDefinition) -> any SearchViewModeling { FakeSearchViewModel(store: store, definition: definition) }
-    public func savedSearch(id: Int) -> any SearchViewModeling { FakeSearchViewModel(store: store, savedSearchId: id) }
-    public func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, artistId: artistId, artistName: artistName) }
+    open func home() -> any HomeViewModeling { preconditionFailure("The home screen isn't faked in Swift") }
+    open func search(definition: SearchDefinition) -> any SearchViewModeling { preconditionFailure("Search isn't faked in Swift") }
+    open func savedSearch(id: Int) -> any SearchViewModeling { preconditionFailure("Search isn't faked in Swift") }
+    open func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling { preconditionFailure("Search isn't faked in Swift") }
 
-    public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
+    open func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { preconditionFailure("The song's versions aren't faked in Swift") }
     public func tab(tabId: String, openedWithInvite: Bool, openedFromLink: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
-    public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId, loadDelay: .milliseconds(300)) }
-    public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
+    open func playlist(playlistId: Int) -> any PlaylistViewModeling { preconditionFailure("Playlists aren't faked in Swift") }
+    open func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { preconditionFailure("Shared playlists aren't faked in Swift") }
     open func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
         preconditionFailure("The tab editor isn't faked in Swift")
     }

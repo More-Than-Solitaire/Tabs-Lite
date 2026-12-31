@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
+import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.TabsBackend
@@ -69,6 +70,22 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         val content = PlaylistSync.contentOf(id, title, "", entries)
         write(id, RemotePlaylists.document(ownerUid, dateCreated = serverTime, content, songs) + (RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK))
         return id
+    }
+
+    /** Puts [playlist] online as [id], owned by [ownerUid] and shared with [people], or with a link if that's null */
+    @Synchronized
+    fun putOnline(id: String, ownerUid: String, playlist: SharedPlaylist.Snapshot, people: List<SharingRules.Access>?) {
+        val content = PlaylistSync.contentOf(id, playlist.title, playlist.description, playlist.entries.map { PlaylistSync.Entry(it.tabId, it.transpose, it.dateAdded) })
+        val document = RemotePlaylists.document(ownerUid, dateCreated = serverTime, content, playlist.entries.associate { it.tabId to (it.songName to it.artistName) })
+        write(id, document + (RemotePlaylists.VISIBILITY_FIELD to if (people == null) RemotePlaylists.LINK else RemotePlaylists.PRIVATE))
+        people.orEmpty().forEach { addMember(id, it) }
+    }
+
+    /** Shares the playlist [id] with [person], as if they had joined it with an invite */
+    @Synchronized
+    fun addMember(id: String, person: SharingRules.Access) {
+        accessDocuments[id to person.uid] = mapOf("uid" to person.uid, "name" to person.name, "joinedAt" to person.joinedAtMs)
+        write(id, mapOf(SharingRules.MEMBERS_FIELD to (membersOf(id) + person.uid).distinct()), updateTime = false)
     }
 
     /**

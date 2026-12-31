@@ -163,24 +163,6 @@ public struct SongSearchResult: Identifiable, Hashable, Sendable {
         self.song = song
         self.typeCounts = typeCounts
     }
-
-    /// `SongSearchResult.groupBySong`
-    public static func groupBySong(_ tabs: [Tab]) -> [SongSearchResult] {
-        var order: [String] = []
-        var bySong: [String: [Tab]] = [:]
-        var seen = Set<String>()
-        for tab in tabs where tab.tabType != nil && !seen.contains(tab.tabId) {
-            seen.insert(tab.tabId)
-            if bySong[tab.songId] == nil { order.append(tab.songId) }
-            bySong[tab.songId, default: []].append(tab)
-        }
-        return order.map { songId in
-            let versions = bySong[songId]!
-            var counts: [TabType: Int] = [:]
-            for v in versions { counts[v.tabType!, default: 0] += 1 }
-            return SongSearchResult(song: versions[0], typeCounts: counts)
-        }
-    }
 }
 
 /// `com.gbros.tabslite.data.tab.TabDifficulty`
@@ -434,9 +416,6 @@ public enum SharedPlaylist {
             self.isMember = isMember
         }
     }
-
-    /// `SharedPlaylist.link`
-    public static func link(shareId: String) -> String { "https://tabslite.com/playlist/" + shareId }
 }
 
 // MARK: - Settings
@@ -455,11 +434,6 @@ public enum SortBy: String, CaseIterable, Hashable, Sendable {
 
     /// The ways Popular can be sorted
     public static let forPopular: [SortBy] = [.newlyAdded, .name, .artistName, .popularity]
-
-    /// The ways Favorites can be sorted, with the ones that need a play history only while a play history is kept
-    public static func forFavorites(keepsPlayHistory: Bool) -> [SortBy] {
-        [.dateAdded, .name, .artistName, .popularity] + (keepsPlayHistory ? [.notPlayedRecently, .mostPlayed] : [])
-    }
 }
 
 /// `com.gbros.tabslite.ui.common.PlaylistsSortBy`

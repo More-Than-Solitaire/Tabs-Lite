@@ -1,6 +1,8 @@
 package com.gbros.tabslite.testing
 
 import androidx.room.Room
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.gbros.tabslite.AppContainer
 import com.gbros.tabslite.AppPlatform
@@ -15,13 +17,22 @@ import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.history.Play
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.search.SavedSearch
+import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewResponse
@@ -29,6 +40,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.data.tuner.Note
@@ -55,13 +67,19 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.experimental.ExperimentalObjCName
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.native.ObjCName
+import kotlin.time.Clock
 
 /**
- * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with the
- * `update` functions. The callbacks run on the main thread.
+ * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with [seed]
+ * and the `update` functions. The callbacks run on the main thread.
  */
+// without it, Swift would see the class with a prefix, as this module is not one the framework exports
+@OptIn(ExperimentalObjCName::class)
+@ObjCName("SampleApp", exact = true)
 class SampleApp(
     /** The edition the screens are for */
     private val edition: Edition = Edition.FULL,
@@ -73,8 +91,8 @@ class SampleApp(
     onTagsChanged: (List<SongTag>, Map<Int, Set<String>>) -> Unit = { _, _ -> },
     /** Gets the settings when one that [updateSettings] sets changed */
     onSettingsChanged: (Settings) -> Unit = {},
-    /** The play history is empty now */
-    onPlayHistoryCleared: () -> Unit = {},
+    /** Gets the user's playlists, and every entry of those, Favorites and Popular, each playlist's in its order */
+    onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit = { _, _ -> },
 ) {
     /** The tabs online */
     private val backend = FakeTabsBackend()
@@ -82,8 +100,20 @@ class SampleApp(
     /** Who is signed in */
     private val accounts = FakeAccountServer()
 
-    /** The account's playlists online, which nothing shows */
-    private val remotePlaylists = FakeRemotePlaylistStore()
+    /** The playlists online: the account's, and those other people share */
+    private val remotePlaylists = FakeRemotePlaylistStore().also {
+        it.now = { Clock.System.now().toEpochMilliseconds() }
+        it.isEntitled = accounts::hasPro
+        backend.isEntitled = accounts::hasPro
+        backend.playlistMembers = it::membersOf
+        backend.playlistIsLive = it::isLive
+    }
+
+    /** The searches the search bar can suggest */
+    private var searches = emptyList<String>()
+
+    /** The IDs of the tabs [update] was last given */
+    private var tabIds = emptySet<String>()
 
     /** The next load of a song's details fails */
     private var songLoadFails = false
@@ -104,8 +134,47 @@ class SampleApp(
         MainScope().launch { container.tabs.drafts.collect { onDraftsChanged(it) } }
         MainScope().launch { combine(container.tags.tags, container.tags.tabsByTag, ::Pair).collect { (tags, tabsByTag) -> onTagsChanged(tags, tabsByTag) } }
         MainScope().launch { container.settings.settings.distinctUntilChangedBy { it.toPreferences() }.collect { onSettingsChanged(it) } }
-        MainScope().launch { container.playHistory.hasHistory.collect { if (!it) onPlayHistoryCleared() } }
+        MainScope().launch {
+            val dataAccess = database.dataAccess()
+            dataAccess.observePlaylistChanges().collect {
+                val playlists = dataAccess.getPlaylists()
+                val ids = listOf(Playlist.FAVORITES_PLAYLIST_ID, Playlist.TOP_TABS_PLAYLIST_ID) + playlists.map { it.playlistId }
+                onPlaylistsChanged(playlists, ids.flatMap { dataAccess.getOrderedEntriesInPlaylist(it) })
+            }
+        }
     }
+
+    /**
+     * What the app starts with, besides what the `update` functions change: the play history [plays], "Recently played", the IDs of the tabs in
+     * Popular ([topTabIds]) and Newly added, the [searches] to suggest, and [syncedUid], the account the playlists here belong to.
+     * Call once, before making a ViewModel.
+     */
+    fun seed(plays: List<Play>, topTabIds: List<String>, newlyAddedTabIds: List<String>, searches: List<String>, syncedUid: String) {
+        backend.topTabIds = topTabIds
+        backend.newlyAddedTabIds = newlyAddedTabIds
+        this.searches = searches
+        val dataAccess = database.dataAccess()
+        runBlocking {
+            plays.forEach { dataAccess.insert(it) }
+            // the app adds it too, but in the background, and a ViewModel made before that would say it was deleted
+            dataAccess.insertIfNew(SavedSearch.recentlyPlayed(Clock.System.now().toEpochMilliseconds()))
+            dataAccess.upsertPreferences(
+                listOf(
+                    // so signing in doesn't take the playlists for another account's and give them new IDs
+                    Preference(Preference.SYNC_ACCOUNT_UID, syncedUid),
+                    // so screenshots of a saved search don't start with the explanation
+                    Preference(Preference.SAVED_SEARCHES_EXPLAINED, true.toString()),
+                ),
+            )
+        }
+    }
+
+    /** Puts [playlist] online as [id], owned by [ownerUid] and shared with [people], or with a link if that's null */
+    fun putPlaylistOnline(id: String, ownerUid: String, playlist: SharedPlaylist.Snapshot, people: List<SharingRules.Access>?) =
+        remotePlaylists.putOnline(id, ownerUid, playlist, people)
+
+    /** Shares the playlist online as [id] with [person] */
+    fun joinPlaylist(id: String, person: SharingRules.Access) = remotePlaylists.addMember(id, person)
 
     /**
      * Makes [tabs] the ones online and on the device, and [drafts] the unfinished ones (one it doesn't have yet is made up from its summary).
@@ -117,6 +186,9 @@ class SampleApp(
         backend.replaceTabs(tabs)
         val dataAccess = database.dataAccess()
         runBlocking {
+            val online = tabs.map { it.tabId }.toSet()
+            (tabIds - online).forEach { dataAccess.deleteTab(it) }
+            tabIds = online
             dataAccess.upsertAll(tabs)
             val stored = container.tabs.drafts.first().map { it.editor }
             (stored - drafts.map { it.editor }.toSet()).forEach { dataAccess.deleteTabDraft(it) }
@@ -140,6 +212,34 @@ class SampleApp(
             }
         }
     }
+
+    /**
+     * Makes [playlists] the user's playlists, and [entries] everything in those, Favorites and Popular, each playlist's in its order, with the
+     * IDs they have (their links are worked out here). Returns once that's stored.
+     */
+    fun updatePlaylists(playlists: List<Playlist>, entries: List<PlaylistEntry>) {
+        val dataAccess = database.dataAccess()
+        runBlocking {
+            // in one transaction, so that no mix of old and new playlists is told of
+            database.useWriterConnection { transactor ->
+                transactor.immediateTransaction<Unit> {
+                    val stored = dataAccess.getPlaylists().associateBy { it.playlistId }
+                    (stored.keys - playlists.map { it.playlistId }.toSet()).forEach { dataAccess.deletePlaylist(it) }
+                    playlists.filter { it != stored[it.playlistId] }.forEach { dataAccess.upsert(it) }
+                    val ids = listOf(Playlist.FAVORITES_PLAYLIST_ID, Playlist.TOP_TABS_PLAYLIST_ID) + playlists.map { it.playlistId }
+                    val changed = ids.associateWith { id -> entries.filter { it.playlistId == id }.linked() }
+                        .filter { (id, linked) -> linked != dataAccess.getOrderedEntriesInPlaylist(id) }
+                    // all of them first, as an entry's ID can be one that another playlist had
+                    changed.keys.forEach { dataAccess.clearPlaylist(it) }
+                    changed.values.flatten().forEach { dataAccess.insert(it) }
+                }
+            }
+        }
+    }
+
+    /** These entries of one playlist linked in this order */
+    private fun List<PlaylistEntry>.linked(): List<PlaylistEntry> =
+        mapIndexed { index, entry -> entry.copy(prevEntryId = getOrNull(index - 1)?.entryId, nextEntryId = getOrNull(index + 1)?.entryId) }
 
     /** Saves these settings, all at once so that no mix of old and new ones is told of. Returns once they're stored. */
     fun updateSettings(
@@ -185,17 +285,6 @@ class SampleApp(
         Preference(Preference.TUNER_HAPTICS, tunerHaptics.toString()),
         Preference(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(ListSerializer(StoredCustomTuning.serializer()), customTunings.map { it.toStored() })),
     )
-
-    /** Makes the tabs of [plays] the ones in the play history; one that's there already keeps its times. Returns once that's stored. */
-    fun updatePlayHistory(plays: List<Play>) {
-        val dataAccess = database.dataAccess()
-        runBlocking {
-            val stored = dataAccess.observeOpenedTabs().first().map { it.tabId }
-            // added before the others go, so a history that's only replaced is never told of as cleared
-            plays.filter { it.tabId !in stored }.forEach { dataAccess.insert(it) }
-            dataAccess.removeFromPlayHistory(stored - plays.map { it.tabId }.toSet())
-        }
-    }
 
     /** Makes [responses], latest first, everything moderators answered. Returns once that's stored. */
     fun updateReviewResponses(responses: List<ReviewResponse>) {
@@ -263,7 +352,7 @@ class SampleApp(
         return TabDraft(editor, draft.toString(), songId, songName, artistName, firstLine, editedAt)
     }
 
-    /** [backend], which says when a tab was saved, and can fail to load a song */
+    /** [backend], which says when a tab was saved, suggests [searches], and can fail to load a song or find anything */
     private inner class SavingBackend : TabsBackend by backend {
         override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = backend.createTab(tab, isPrivate).also { saved(it.tabId) }
 
@@ -275,6 +364,22 @@ class SampleApp(
         // not found rather than an exception, which would be reported as an error
         override suspend fun fetchSongDetails(songId: String): SongRequestType? =
             if (songLoadFails) null.also { songLoadFails = false } else backend.fetchSongDetails(songId)
+
+        override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType {
+            if (title.equals(OFFLINE, ignoreCase = true)) offline()
+            return backend.search(title, artistId, page, types)
+        }
+
+        override suspend fun fetchTabsBySongId(songId: String): List<Tab> = if (songId == OFFLINE) offline() else backend.fetchTabsBySongId(songId)
+
+        override suspend fun searchSuggest(query: String, scope: SearchScope?): SearchSuggestions? {
+            val key = TabRepository.suggestionKey(query)
+            if (scope != null || key.isBlank()) return backend.searchSuggest(query, scope)
+            return SearchSuggestions(key, searches.filter { key in it && it != key })
+        }
+
+        /** Fails as without internet */
+        private fun offline(): Nothing = throw TabsBackend.NoInternetException("The sample $OFFLINE can't be loaded")
 
         /** Tells [onTabSaved] about the tab [tabId] as it is online */
         private suspend fun saved(tabId: String) {
@@ -299,7 +404,7 @@ class SampleApp(
         remoteSavedSearches = FakeRemoteSavedSearchStore(),
         documents = FakeDocuments(),
         tabPdfWriter = FakeTabPdfWriter(),
-        feedback = FeedbackSender { _, _ -> false },
+        feedback = FeedbackSender { _, _ -> true },
         newAudioInput = { FlatGuitar() },
         newAudioOutput = { FakeSpeaker() },
         compactDatabase = {},
@@ -307,6 +412,11 @@ class SampleApp(
     ) {
         /** Only the repositories' own work, without what else a start of the app fetches and reports */
         fun start() = startRepositories()
+    }
+
+    private companion object {
+        /** The search, and the ID of the song, that can't be loaded, for screenshots of that */
+        const val OFFLINE = "offline"
     }
 }
 

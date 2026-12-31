@@ -1,6 +1,8 @@
 package com.gbros.tabslite
 
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tag.SongTag
@@ -13,5 +15,5 @@ fun createSampleApp(
     onDraftsChanged: (List<DraftSummary>) -> Unit,
     onTagsChanged: (List<SongTag>, Map<Int, Set<String>>) -> Unit,
     onSettingsChanged: (Settings) -> Unit,
-    onPlayHistoryCleared: () -> Unit,
-): SampleApp = SampleApp(edition, onTabSaved, onDraftsChanged, onTagsChanged, onSettingsChanged, onPlayHistoryCleared)
+    onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit,
+): SampleApp = SampleApp(edition, onTabSaved, onDraftsChanged, onTagsChanged, onSettingsChanged, onPlaylistsChanged)

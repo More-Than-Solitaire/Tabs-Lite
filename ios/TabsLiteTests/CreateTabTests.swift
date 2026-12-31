@@ -176,9 +176,48 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("saved the settings") { store.settings.pageTurnerMode == .pageDown && !store.settings.keepPlayHistory }
         XCTAssertEqual(store.settings.appTheme, .forceDark)
         XCTAssertEqual(store.settings.autoscrollButtonOpacity, 0.35)
-        XCTAssertFalse(store.visits.isEmpty)
         settings.clearPlayHistory()
-        try await waitUntil("cleared the history") { store.visits.isEmpty && !settings.state.hasPlayHistory }
+        try await waitUntil("cleared the history") { !settings.state.hasPlayHistory }
+    }
+
+    func testAFavoriteAddedOnATabShowsOnHomeAndBack() async throws {
+        let home = factory.home()
+        try await waitUntil("listed the favorites") { !home.state.favorites.songs.isEmpty && home.state.playlists.count == store.playlists.count }
+        XCTAssertFalse(home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" })
+        let tab = factory.tab(tabId: "sample-susanna", openedWithInvite: false, openedFromLink: false)
+        tab.onFavoriteButtonClick()
+        try await waitUntil("showed the favorite") { home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" } }
+
+        let favorite = try XCTUnwrap(home.state.favorites.songs.first { $0.tab.tabId == "sample-susanna" })
+        home.removeFavorite(entry: favorite.entry)
+        try await waitUntil("removed it from the store") { !store.isFavorite("sample-susanna") }
+        XCTAssertFalse(tab.state.isFavorite)
+    }
+
+    /// Opening the filter crashed, as the tags' IDs couldn't be read
+    func testTheFavoritesFilterHasTheTags() async throws {
+        let home = factory.home()
+        try await waitUntil("listed the favorites") { !home.state.favorites.songs.isEmpty }
+        home.openFavoritesFilter()
+        try await waitUntil("opened the filter") { home.state.favorites.filter?.tags[1]?.name == "Easy" }
+        XCTAssertEqual(home.state.favorites.filter?.playlistTitles[1], "Campfire")
+    }
+
+    func testAPlaylistsOrderIsSavedInTheStore() async throws {
+        let playlist = factory.playlist(playlistId: 1)
+        try await waitUntil("listed the songs") { playlist.state.songs.count == 3 }
+        let entries = playlist.state.songs.map(\.entry.entryId)
+        XCTAssertEqual(entries, store.playlistTabs(1).map(\.entry.entryId))
+        playlist.moveEntry(entryId: entries[0], targetEntryId: entries[2], after: true)
+        try await waitUntil("saved the order") { store.playlistTabs(1).map(\.entry.entryId) == [entries[1], entries[2], entries[0]] }
+    }
+
+    func testAJoinedPlaylistOpens() async throws {
+        let shared = factory.sharedPlaylist(shareId: SampleData.choirPracticeId)
+        try await waitUntil("was closed to others") { shared.state.status == .notFound }
+        factory.join(target: .playlist, id: SampleData.choirPracticeId, secret: SampleData.inviteSecret).join()
+        shared.retry()
+        try await waitUntil("opened") { if case .loaded(let playlist, _, _) = shared.state.status { playlist.title == "Choir practice" && playlist.isMember } else { false } }
     }
 
     /// The trail was empty for a while, as its floats were read as doubles

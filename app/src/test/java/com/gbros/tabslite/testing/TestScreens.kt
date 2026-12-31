@@ -148,6 +148,9 @@ class TestHomeScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions, searchBar.tags)
 
+    /** The message was shown, which iOS says as soon as it appears */
+    fun messageShown() = viewModel.onUserMessageShown()
+
     /** Tap Undo on the message */
     fun tapUndo() = viewModel.onUserMessageAction(UserMessage.Action.UndoDelete).also { viewModel.onUserMessageShown() }
 
@@ -366,6 +369,9 @@ class TestSearchScreen internal constructor(
 
     /** The search bar at the top of the screen */
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
+
+    /** Whether [definition] is the search for the artist whose songs are listed */
+    fun isThisArtist(definition: SearchDefinition): Boolean = viewModel.isThisArtist(definition)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 

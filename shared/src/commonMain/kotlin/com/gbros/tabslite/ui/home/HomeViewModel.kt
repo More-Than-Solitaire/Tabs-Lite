@@ -26,6 +26,7 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.search.LocalSearch
+import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SavedSearchRepository
 import com.gbros.tabslite.data.tag.TagRepository
@@ -298,6 +299,9 @@ class HomeViewModel(
             ImportStatus.Idle -> Progress()
         }
     }
+
+    /** The deleted search whose message was shown, as iOS says it was before its Undo can be tapped */
+    private var undoableSearch: SavedSearch? = null
 
     /** The message that a saved search was deleted, which offers to bring it back */
     private val deletedSearch: Flow<UserMessage?> = savedSearches.lastDeleted.map { deleted ->
@@ -593,6 +597,7 @@ class HomeViewModel(
         } else if (libraryBackup.status.value.let { it is ImportStatus.Finished || it is ImportStatus.Failed }) {
             libraryBackup.onOutcomeShown()
         } else {
+            undoableSearch = savedSearches.lastDeleted.value ?: undoableSearch
             savedSearches.onDeletedShown()
         }
     }
@@ -603,7 +608,8 @@ class HomeViewModel(
     /** Does what the message's button says */
     override fun onUserMessageAction(action: UserMessage.Action) {
         if (action != UserMessage.Action.UndoDelete) return
-        val deleted = savedSearches.lastDeleted.value ?: return
+        val deleted = savedSearches.lastDeleted.value ?: undoableSearch ?: return
+        undoableSearch = null
         savedSearches.edit { restore(deleted) }
     }
 

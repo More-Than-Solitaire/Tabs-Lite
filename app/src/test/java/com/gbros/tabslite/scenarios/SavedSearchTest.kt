@@ -179,6 +179,20 @@ class SavedSearchTest {
         assertEquals(0, searchesIn(newHome()).size)
     }
 
+    /** iOS reports a message shown when it appears, not when it goes away as Android does */
+    @Test
+    fun aDeletedSearchCanBeBroughtBackAfterItsMessageWasShown() = app.scenario {
+        val home = newHome()
+        openSaved().delete()
+        settle()
+        assertEquals(Message.SavedSearchDeleted, home.state.shown().userMessage?.message)
+        home.messageShown()
+        assertNull(home.state.shown().userMessage)
+
+        home.tapUndo()
+        assertEquals(listOf(null to Recent.Played), searchesIn(home).map { it.search.name to it.search.recent })
+    }
+
     @Test
     fun savedSearchesAreSortedAndFoundWithThePlaylists() = app.scenario {
         val home = newHome()

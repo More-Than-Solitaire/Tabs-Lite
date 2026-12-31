@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.search.SearchScreen
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -168,6 +169,21 @@ class SearchTest {
         val screen = newArtistSongs(oasis.artistId, oasis.artistName)
 
         assertEquals("artist:\"Oasis\"", screen.searchBar.query)
+    }
+
+    @Test
+    fun searchingForTheArtistWhoseSongsAreListedIsNotAnotherSearch() = app.scenario {
+        val oasis = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+
+        val screen = newArtistSongs(oasis.artistId, oasis.artistName)
+        assertTrue(screen.isThisArtist(SearchDefinition(screen.searchBar.query)))
+        assertFalse(screen.isThisArtist(SearchDefinition("Oasis")))
+        assertFalse(screen.isThisArtist(SearchDefinition(screen.searchBar.query, tagIds = setOf(1))))
+
+        // from a link, which doesn't say who the artist is
+        val unnamed = newArtistSongs(oasis.artistId)
+        assertEquals("", unnamed.searchBar.query)
+        assertFalse(unnamed.isThisArtist(SearchDefinition("")))
     }
 
     @Test
