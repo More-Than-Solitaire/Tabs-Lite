@@ -4,11 +4,17 @@
  * kept. Kept free of the SDK so it can be tested.
  */
 
-/** [url] without its query string and fragment; anything that isn't a URL is returned as it is. */
+/** [url] without its query string, fragment and any Firebase installation ID; anything that isn't a URL is returned as it is. */
 export function scrubUrl(url: string): string {
   const cut = url.search(/[?#]/);
-  return cut < 0 ? url : url.slice(0, cut);
+  return scrubInstallation(cut < 0 ? url : url.slice(0, cut));
 }
+
+/** The address of this browser at Firebase, up to its installation ID, as the requests that register it for notifications have it */
+const INSTALLATION_PATH = /(\/(?:registrations|installations)\/)[^/\s?#:"']+/g;
+
+/** [text] without the Firebase installation IDs in the addresses in it. */
+const scrubInstallation = (text: string): string => text.replace(INSTALLATION_PATH, '$1[installation]');
 
 /** The parts of a Sentry event, breadcrumb or span that can hold a page URL, as far as this scrubs. */
 interface WithUrls {
@@ -64,7 +70,7 @@ export function scrubBreadcrumb<T extends { data?: Record<string, unknown> }>(br
 
 /** A span description like `GET https://host/path?query`: the URL part without its query string. */
 function scrubDescription(description: string): string {
-  return description.replace(/(https?:\/\/[^\s?#]*)[?#]\S*/g, '$1');
+  return scrubInstallation(description.replace(/(https?:\/\/[^\s?#]*)[?#]\S*/g, '$1'));
 }
 
 /** A span as the SDK streams it, as far as this scrubs */
@@ -95,11 +101,11 @@ function removeUser(attributes: Record<string, unknown> | undefined): void {
 }
 
 /** A Firestore path up to the account ID in it, as Firestore's warnings and errors quote it (the app's `ErrorReports.ACCOUNT_PATH`) */
-const ACCOUNT_PATH = /\b((?:entitlements|users|notes|ratings|reviewPrompts|stripeCustomers|(?:tabs|playlists)\/[^/\s]+\/(?:edits|access))\/)[^/\s,;:)\]'"]+/g;
+const ACCOUNT_PATH = /\b((?:entitlements|users|notificationSettings|notes|ratings|reviewPrompts|stripeCustomers|(?:tabs|playlists)\/[^/\s]+\/(?:edits|access))\/)[^/\s,;:)\]'"]+/g;
 
-/** [text] without the account IDs in Firestore paths, and without any of [accountIds]. */
+/** [text] without the account IDs in Firestore paths, any of [accountIds], and Firebase installation IDs in addresses. */
 export function scrubAccountIds(text: string, accountIds: Iterable<string>): string {
-  let scrubbed = text.replace(ACCOUNT_PATH, '$1[account]');
+  let scrubbed = scrubInstallation(text).replace(ACCOUNT_PATH, '$1[account]');
   for (const id of accountIds) scrubbed = scrubbed.replaceAll(id, '[account]');
   return scrubbed;
 }

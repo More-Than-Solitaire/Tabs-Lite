@@ -19,6 +19,8 @@ export const app = initializeApp({
   projectId,
   // Hosting serves the Auth helper pages (/__/auth/handler) used by Google sign-in.
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'tabslite.firebaseapp.com',
+  // the project's number, which push messages need
+  messagingSenderId: '442430777802',
   appId: import.meta.env.VITE_FIREBASE_APP_ID || undefined,
 });
 

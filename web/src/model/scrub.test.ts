@@ -14,6 +14,15 @@ describe('scrubUrl', () => {
     expect(scrubUrl('https://tabslite.com/?apiKey=k&oobCode=code&mode=signIn')).toBe('https://tabslite.com/');
   });
 
+  it('drops the Firebase installation ID', () => {
+    expect(scrubUrl('https://fcmregistrations.googleapis.com/v1/projects/tabslite/registrations/cFid_1-x')).toBe(
+      'https://fcmregistrations.googleapis.com/v1/projects/tabslite/registrations/[installation]',
+    );
+    expect(scrubUrl('https://firebaseinstallations.googleapis.com/v1/projects/tabslite/installations/cFid_1-x/authTokens:generate')).toBe(
+      'https://firebaseinstallations.googleapis.com/v1/projects/tabslite/installations/[installation]/authTokens:generate',
+    );
+  });
+
   it('leaves a URL without either alone', () => {
     expect(scrubUrl('https://tabslite.com/tab/123')).toBe('https://tabslite.com/tab/123');
     expect(scrubUrl('/tab/123')).toBe('/tab/123');
@@ -54,6 +63,14 @@ describe('scrubSpan', () => {
       attributes: { 'url.full': 'https://tabslite.com/tab/1?invite=s', 'url.query': 'invite=s', 'user.id': 'uid', 'http.request.method': 'GET' },
     });
     expect(span).toEqual({ name: 'GET https://api.example.com/x', attributes: { 'url.full': 'https://tabslite.com/tab/1', 'http.request.method': 'GET' } });
+  });
+});
+
+describe('installation IDs', () => {
+  it('are taken out of span names and messages', () => {
+    const url = 'https://firebaseinstallations.googleapis.com/v1/projects/tabslite/installations/';
+    expect(scrubSpan({ name: `DELETE ${url}cFid` }).name).toBe(`DELETE ${url}[installation]`);
+    expect(scrubAccountIds(`Couldn't reach ${url}cFid: 500`, [])).toBe(`Couldn't reach ${url}[installation]: 500`);
   });
 });
 
