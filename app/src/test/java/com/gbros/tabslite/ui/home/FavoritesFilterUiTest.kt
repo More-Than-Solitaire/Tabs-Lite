@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.utilities.LocalIsTv
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,7 +34,6 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.common.SongFilterUiState
 import com.gbros.tabslite.ui.common.SongFilterActions
 import com.gbros.tabslite.ui.common.SongListUiState
-import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -72,19 +72,30 @@ class FavoritesFilterUiTest {
     private fun openFilter(isTv: Boolean = false) {
         val song = PlaylistTab(Tab(tabId = "1", songName = "Wonderwall", artistName = "Oasis"), PlaylistEntry(1, -1, "1", null, null, 0, 0))
         val chords = FilterOption(FilterValue.OfKind(TabType.Chords), 1, picked = false)
+        val actions = object : HomeActions {
+            override val favoritesFilter = object : SongFilterActions {
+                override fun openFilter() {
+                    filter = SongFilterUiState(options = mapOf(FilterGroup.Kind to listOf(chords)), shownCount = 1, totalCount = 1)
+                }
+
+                override fun closeFilter() {
+                    filter = null
+                }
+
+                override fun setFilterText(text: String) = typed.add(0, text)
+
+                override fun toggleFilter(value: FilterValue) {
+                    toggled += value
+                }
+            }
+        }
         compose.setContent {
             inputMode = LocalInputModeManager.current
             CompositionLocalProvider(LocalIsTv provides isTv) {
                 AppTheme {
                     HomeScreen(
                         HomeUiState(favorites = SongListUiState(listOf(song), filter = filter)), searchBar,
-                        HomeActions(favoritesFilter = SongFilterActions(
-                            onOpen = { filter = SongFilterUiState(options = mapOf(FilterGroup.Kind to listOf(chords)), shownCount = 1, totalCount = 1) },
-                            onClose = { filter = null },
-                            onTextChange = { typed.add(0, it) },
-                            onToggle = { toggled += it },
-                        )),
-                        SongSelectionActions(), HomeNavigation(),
+                        actions, NoHomeActions, HomeNavigation(),
                     )
                 }
             }

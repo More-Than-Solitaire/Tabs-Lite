@@ -100,7 +100,7 @@ class SettingsBackupTest {
     /** A backup of this device, with its settings */
     private fun TestApp.backup(): String {
         val home = newHome()
-        val file = home.exportPlaylists(includeSettings = true)
+        val file = home.exportBackup(includeSettings = true)
         settle()
         assertEquals(Message.PlaylistExportSuccess, home.state.shown().userMessage?.message)
         return documents.text(file).orEmpty()
@@ -109,9 +109,9 @@ class SettingsBackupTest {
     /** Imports [backup], restoring its settings if [restore] */
     private fun TestApp.import(backup: String, restore: Boolean = true): TestHomeScreen {
         val home = newHome()
-        home.importPlaylists(backup)
+        home.importBackup(backup)
         assertTrue("it should ask about the settings", home.state.shown().askToRestoreSettings)
-        home.answerRestoreSettings(restore)
+        home.confirmImport(restore)
         assertFalse(home.state.shown().askToRestoreSettings)
         return home
     }
@@ -201,7 +201,7 @@ class SettingsBackupTest {
             runBlocking { settings.setAppTheme(ThemeSelection.ForceDark) }
             newHome().createPlaylist("Gig")
             settle()
-            val file = newHome().exportPlaylists(includeSettings = false)
+            val file = newHome().exportBackup(includeSettings = false)
             settle()
             documents.text(file).orEmpty()
         }
@@ -209,7 +209,7 @@ class SettingsBackupTest {
 
         onNewDevice {
             val home = newHome()
-            home.importPlaylists(backup)
+            home.importBackup(backup)
 
             assertFalse(home.state.shown().askToRestoreSettings)
             assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
@@ -245,7 +245,7 @@ class SettingsBackupTest {
     @Test
     fun closingTheQuestionImportsNothing() = onNewDevice {
         val home = newHome()
-        home.importPlaylists(backupWith(""""theme":"dark""""))
+        home.importBackup(backupWith(""""theme":"dark""""))
         settle()
 
         home.cancelImport()
@@ -397,7 +397,7 @@ class SettingsBackupTest {
     @Test
     fun aBackupFromANewerVersionSaysSo() = onNewDevice {
         val home = newHome()
-        home.importPlaylists("""{"formatVersion":2,"playlists":[],"settings":{"theme":"dark"}}""")
+        home.importBackup("""{"formatVersion":2,"playlists":[],"settings":{"theme":"dark"}}""")
         assertEquals(Message.BackupNewerVersion, home.state.shown().userMessage?.message)
         assertEquals(Settings(), savedSettings())
     }

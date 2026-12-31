@@ -1,6 +1,8 @@
 package com.gbros.tabslite.ui.home
 
 import androidx.compose.ui.res.pluralStringResource
+import com.gbros.tabslite.ui.common.SongSelectionDialogs
+import com.gbros.tabslite.ui.common.SongSelectionDialog
 import com.gbros.tabslite.ui.common.FilterHeader
 import com.gbros.tabslite.ui.common.FindFieldState
 import com.gbros.tabslite.ui.common.SongFilterActions
@@ -10,15 +12,12 @@ import com.gbros.tabslite.ui.common.SongListHeader
 import com.gbros.tabslite.ui.common.SortByDropdown
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.common.rememberFindFieldState
-import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.search.SearchDefinition
-import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Badge
-import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -100,10 +99,8 @@ import com.gbros.tabslite.ui.common.LIST_PANE_WIDTH
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelectionActions
-import com.gbros.tabslite.ui.common.SongSelectionRemoveDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.TabListDetail
 import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
@@ -115,7 +112,6 @@ import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.search.rememberTabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.data.playlist.PlaylistTab
-import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.utilities.hasMicrophone
 import kotlinx.coroutines.flow.first
@@ -167,59 +163,14 @@ fun NavGraphBuilder.homeScreen(navigation: HomeNavigation, tabPane: TabPane? = n
             viewModel.state.first { !it.favorites.isLoading }
             EditionServices.reportFullyDisplayed()
         }
-        val actions = remember(viewModel) {
-            HomeActions(
-                onSortFavorites = viewModel::sortFavorites,
-                favoritesFilter = SongFilterActions(
-                    onOpen = viewModel::openFavoritesFilter,
-                    onClose = viewModel::closeFavoritesFilter,
-                    onTextChange = viewModel::setFavoritesFilterText,
-                    onToggle = viewModel::toggleFavoritesFilter,
-                    onClear = viewModel::clearFavoritesFilter,
-                ),
-                onSortPopular = viewModel::sortPopular,
-                onLoadMorePopular = viewModel::loadMorePopular,
-                onSortPlaylists = viewModel::sortPlaylists,
-                onSearchPlaylists = viewModel::searchPlaylists,
-                onCreatePlaylist = viewModel::createPlaylist,
-                onExportPlaylists = viewModel::exportPlaylists,
-                onImportPlaylists = viewModel::importPlaylists,
-                folderImport = FolderImportActions(
-                    onScan = viewModel::scanFolder,
-                    onStart = viewModel::importFolder,
-                    onStop = viewModel::cancelFolderImport,
-                    onClose = viewModel::onFolderImportClosed,
-                ),
-                onConfirmImport = viewModel::confirmImport,
-                onCancelImport = viewModel::cancelImport,
-                onSendFeedback = viewModel::sendFeedback,
-                onDismissImportTabFormats = viewModel::dismissImportTabFormats,
-                onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
-                onUserMessageShown = viewModel::onUserMessageShown,
-                onUserMessageAction = viewModel::onUserMessageAction,
-                onPageViewed = viewModel::onPageViewed,
-            )
-        }
-        val selectionActions = remember(viewModel) {
-            SongSelectionActions(
-                onToggleSong = viewModel::toggleSongSelected,
-                onSelectSongs = viewModel::selectSongs,
-                onClear = viewModel::clearSongSelection,
-                onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
-                onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
-                onChangeTags = viewModel::changeSelectedSongsTags,
-                onAddToFavorites = viewModel::addSelectedSongsToFavorites,
-                onRemove = viewModel::removeSelectedSongs,
-            )
-        }
         val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
         // the list pane beside a tab has room for the navigation rail too
         TabListDetail(tabPane, listWidth = LIST_PANE_WIDTH + NAVIGATION_RAIL_WIDTH) { openTab ->
             HomeScreen(
                 state = state,
                 searchBar = searchBar,
-                actions = actions,
-                selectionActions = selectionActions,
+                actions = viewModel,
+                selectionActions = viewModel,
                 navigation = navigation.copy(
                     toTab = { id, source -> openTab(TabTarget.Tab(id, source)) { navigation.toTab(id, source) } },
                     toPlaylistEntry = { id, source -> openTab(TabTarget.PlaylistEntry(id, source)) { navigation.toPlaylistEntry(id, source) } },
@@ -228,46 +179,6 @@ fun NavGraphBuilder.homeScreen(navigation: HomeNavigation, tabPane: TabPane? = n
         }
     }
 }
-
-/** What the home screen tells its [HomeViewModel], apart from picking songs ([SongSelectionActions]) */
-class HomeActions(
-    /** The user picked how to sort Favorites */
-    val onSortFavorites: (SortBy) -> Unit = {},
-    /** Filtering Favorites */
-    val favoritesFilter: SongFilterActions = SongFilterActions(),
-    /** The user picked how to sort Popular */
-    val onSortPopular: (SortBy) -> Unit = {},
-    /** The user got to the end of Popular, or asked for more songs there */
-    val onLoadMorePopular: () -> Unit = {},
-    /** The user picked how to sort the playlists */
-    val onSortPlaylists: (PlaylistsSortBy) -> Unit = {},
-    /** The user changed the text the playlists are filtered by */
-    val onSearchPlaylists: (query: String) -> Unit = {},
-    /** Creates a playlist */
-    val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
-    /** Writes a backup of the playlists, and of the settings if asked to, to the file the user picked (a URI) */
-    val onExportPlaylists: (destinationFile: String, includeSettings: Boolean) -> Unit = { _, _ -> },
-    /** Imports the backup file the user picked (a URI) */
-    val onImportPlaylists: (sourceFile: String) -> Unit = {},
-    /** Importing a folder of tab files */
-    val folderImport: FolderImportActions = FolderImportActions(),
-    /** The user answered [HomeUiState.askToRestoreSettings] */
-    val onConfirmImport: (restoreSettings: Boolean) -> Unit = {},
-    /** The user closed [HomeUiState.askToRestoreSettings]'s question, so nothing is imported */
-    val onCancelImport: () -> Unit = {},
-    /** Sends feedback from the feedback form; the email is null if the user left it out */
-    val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
-    /** The user asked not to be told again which files Import tab reads */
-    val onDismissImportTabFormats: () -> Unit = {},
-    /** The user tapped Try again on the storage full warning */
-    val onStorageFullTryAgain: () -> Unit = {},
-    /** The snackbar finished showing [HomeUiState.userMessage] */
-    val onUserMessageShown: () -> Unit = {},
-    /** The user tapped the message's button */
-    val onUserMessageAction: (UserMessage.Action) -> Unit = {},
-    /** The user settled on a page, or the screen opened on it */
-    val onPageViewed: (HomePage) -> Unit = {},
-)
 
 /** Where the home screen can go, built in `RootNavHost.kt` */
 data class HomeNavigation(
@@ -307,9 +218,7 @@ fun HomeScreen(
     // kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
-    var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
-    var showTagsDialog by rememberSaveable { mutableStateOf(false) }
-    var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
+    var selectionDialog by rememberSaveable { mutableStateOf<SongSelectionDialog?>(null) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone
     val context = LocalContext.current
@@ -325,40 +234,37 @@ fun HomeScreen(
         onNavigateToTuner = onNavigateToTuner,
     )
 
-    if (showPlaylistsDialog) {
-        SongSelectionPlaylistsDialog(state.selection, selectionActions, onDismiss = { showPlaylistsDialog = false })
-    }
-
-    if (showTagsDialog) SongSelectionTagsDialog(state.selection, selectionActions, onDismiss = { showTagsDialog = false })
-
-    if (showRemoveSongsDialog) {
-        SongSelectionRemoveDialog(
-            title = stringResource(R.string.favorites_remove_confirm_title),
-            selection = state.selection,
-            actions = selectionActions,
-            onDismiss = { showRemoveSongsDialog = false },
-        )
-    }
+    SongSelectionDialogs(
+        open = selectionDialog,
+        selection = state.selection,
+        actions = selectionActions,
+        removeTitle = stringResource(R.string.favorites_remove_confirm_title),
+        onDismiss = { selectionDialog = null },
+    )
 
     val find = rememberFindFieldState(actions.favoritesFilter)
     var filteringPlaylists by rememberSaveable { mutableStateOf(false) }
-    val playlistsFilter = SongFilterActions(
-        onOpen = { filteringPlaylists = true },
-        onClose = {
+    val playlistsFilter = object : SongFilterActions {
+        override fun openFilter() {
+            filteringPlaylists = true
+        }
+
+        override fun closeFilter() {
             filteringPlaylists = false
-            actions.onSearchPlaylists("")
-        },
-        onTextChange = actions.onSearchPlaylists,
-    )
+            actions.searchPlaylists("")
+        }
+
+        override fun setFilterText(text: String) = actions.searchPlaylists(text)
+    }
     val playlistsFind = rememberFindFieldState(playlistsFilter)
     // the field's text outlives the app being closed in the background, but the ViewModel's query doesn't
     LaunchedEffect(Unit) {
-        if (filteringPlaylists && playlistsFind.value.text != state.playlistQuery) actions.onSearchPlaylists(playlistsFind.value.text)
+        if (filteringPlaylists && playlistsFind.value.text != state.playlistQuery) actions.searchPlaylists(playlistsFind.value.text)
     }
     val favoritesFilter = state.favorites.filter.takeIf { currentPage == HomePage.Favorites }
     // the search bar and the picked songs close first
-    BackHandler(enabled = favoritesFilter != null && !searchBar.expanded && !state.selection.isSelecting, onBack = actions.favoritesFilter.onClose)
-    BackHandler(enabled = filteringPlaylists && currentPage == HomePage.Playlists && !searchBar.expanded, onBack = playlistsFilter.onClose)
+    BackHandler(enabled = favoritesFilter != null && !searchBar.expanded && !state.selection.isSelecting, onBack = actions.favoritesFilter::closeFilter)
+    BackHandler(enabled = filteringPlaylists && currentPage == HomePage.Playlists && !searchBar.expanded, onBack = playlistsFilter::closeFilter)
 
     val searchBarContent: @Composable ColumnScope.() -> Unit = {
         HomeSearchBar(
@@ -366,11 +272,9 @@ fun HomeScreen(
             searchBar = searchBar,
             selectionActions = selectionActions,
             navigation = navigation,
-            onStorageFullTryAgain = actions.onStorageFullTryAgain,
+            onStorageFullTryAgain = actions::onStorageFullTryAgain,
             onOpenMenu = { showMenu = true },
-            onPlaylistsClick = { showPlaylistsDialog = true },
-            onTagsClick = { showTagsDialog = true },
-            onRemoveSongsClick = { showRemoveSongsDialog = true },
+            onOpenSelectionDialog = { selectionDialog = it },
             shownSongs = when (currentPage) {
                 HomePage.Favorites -> state.favorites.songs
                 HomePage.Popular -> state.popular.songs
@@ -381,17 +285,17 @@ fun HomeScreen(
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> 
         when (page) {
             HomePage.Favorites -> Column {
-                SongListHeader(state.favorites, find, stringResource(R.string.favorites_find_hint), actions.onSortFavorites, actions.favoritesFilter)
-                state.favorites.filter?.takeIf { LocalIsTv.current }?.let { SongFilterRow(it, find, place = "favorites", onToggle = actions.favoritesFilter.onToggle) }
+                SongListHeader(state.favorites, find, stringResource(R.string.favorites_find_hint), actions::sortFavorites, actions.favoritesFilter)
+                state.favorites.filter?.takeIf { LocalIsTv.current }?.let { SongFilterRow(it, find, place = "favorites", onToggle = actions.favoritesFilter::toggleFilter) }
             }
-            HomePage.Popular -> SortByDropdown(state.popular.sortBy, state.popular.sortOptions, { it.label() }, actions.onSortPopular)
+            HomePage.Popular -> SortByDropdown(state.popular.sortBy, state.popular.sortOptions, { it.label() }, actions::sortPopular)
             HomePage.Playlists -> FilterHeader(
                 isOpen = filteringPlaylists,
                 canFilter = state.playlistCount > 0 || state.savedSearchCount > 1,
                 find = playlistsFind,
                 hint = stringResource(R.string.playlist_search_label),
-                onClose = playlistsFilter.onClose,
-            ) { SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions.onSortPlaylists) }
+                onClose = playlistsFilter::closeFilter,
+            ) { SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions::sortPlaylists) }
         }
     }
     val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, find, actions, selectionActions, navigation) }
@@ -410,7 +314,7 @@ fun HomeScreen(
                 HomeTabletLayout(
                     currentPage = currentPage,
                     onPageSelected = { currentPage = it },
-                    onPageViewed = actions.onPageViewed,
+                    onPageViewed = actions::onPageViewed,
                     onNavigateToTuner = onNavigateToTuner,
                     onOpenMenu = { showMenu = true },
                     hasNewResponse = state.newResponses.isNotEmpty(),
@@ -432,14 +336,14 @@ fun HomeScreen(
                 )
             }
         }
-        if (filterRow != null) SongFilterRow(filterRow, find, place = "favorites", onToggle = actions.favoritesFilter.onToggle)
+        if (filterRow != null) SongFilterRow(filterRow, find, place = "favorites", onToggle = actions.favoritesFilter::toggleFilter)
     }
 
     // drawn last so it's on top of the content
     UserMessageSnackbarHost(
         message = state.userMessage,
-        onMessageShown = actions.onUserMessageShown,
-        onAction = actions.onUserMessageAction,
+        onMessageShown = actions::onUserMessageShown,
+        onAction = actions::onUserMessageAction,
     )
 }
 
@@ -474,9 +378,7 @@ private fun ColumnScope.HomeSearchBar(
     navigation: HomeNavigation,
     onStorageFullTryAgain: () -> Unit,
     onOpenMenu: () -> Unit,
-    onPlaylistsClick: () -> Unit,
-    onTagsClick: () -> Unit,
-    onRemoveSongsClick: () -> Unit,
+    onOpenSelectionDialog: (SongSelectionDialog) -> Unit,
     /** The songs of the page that's showing, which can be selected together */
     shownSongs: List<PlaylistTab>,
 ) {
@@ -510,9 +412,7 @@ private fun ColumnScope.HomeSearchBar(
                 selection = state.selection,
                 songs = shownSongs,
                 actions = selectionActions,
-                onPlaylistsClick = onPlaylistsClick,
-                onTagsClick = onTagsClick,
-                onRemoveClick = onRemoveSongsClick,
+                onOpenDialog = onOpenSelectionDialog,
                 removeLabel = stringResource(R.string.action_remove_from_favorites),
                 windowInsets = WindowInsets(0),
                 modifier = Modifier
@@ -552,7 +452,7 @@ private fun HomePageContent(
                     SongFilterSummary(
                         filter = filter,
                         countText = pluralStringResource(R.plurals.favorites_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
-                        onToggle = actions.favoritesFilter.onToggle,
+                        onToggle = actions.favoritesFilter::toggleFilter,
                         onClear = find.onClear,
                     )
                 }
@@ -560,7 +460,7 @@ private fun HomePageContent(
             footer = state.favorites.filter?.moreInPlaylist?.let { more -> { MoreInPlaylist(more, onOpenPlaylist = navigation.toPlaylist) } },
             onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
             selectedEntryIds = state.selection.selectedEntryIds,
-            onToggleSelected = selectionActions.onToggleSong,
+            onToggleSelected = selectionActions::toggleSongSelected,
             newResponseTabIds = state.newResponseTabIds,
             tagsOfTabs = state.tagsOfTabs,
         )
@@ -569,11 +469,11 @@ private fun HomePageContent(
             songs = state.popular.songs,
             isLoading = state.popular.isLoading,
             emptyListText = stringResource(R.string.empty_popular),
-            footer = state.popular.more?.let { more -> { MoreSongs(more, onLoadMore = actions.onLoadMorePopular) } },
-            onNearEnd = actions.onLoadMorePopular.takeIf { state.popular.more?.let { it.loadsAtEnd && it.loadingState is LoadingState.NotStarted } == true },
+            footer = state.popular.more?.let { more -> { MoreSongs(more, onLoadMore = actions::loadMorePopular) } },
+            onNearEnd = (actions::loadMorePopular).takeIf { state.popular.more?.let { it.loadsAtEnd && it.loadingState is LoadingState.NotStarted } == true },
             onNavigateToTab = { navigation.toTab(it, TabSource.POPULAR) },
             selectedEntryIds = state.selection.selectedEntryIds,
-            onToggleSelected = selectionActions.onToggleSong,
+            onToggleSelected = selectionActions::toggleSongSelected,
             newResponseTabIds = state.newResponseTabIds,
             tagsOfTabs = state.tagsOfTabs,
         )
@@ -584,7 +484,7 @@ private fun HomePageContent(
             sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
             playlistCount = state.playlistCount,
             savedSearchCount = state.savedSearchCount,
-            onCreatePlaylist = actions.onCreatePlaylist,
+            onCreatePlaylist = actions::createPlaylist,
             onNavigateToPlaylist = navigation.toPlaylist,
             onNavigateToSavedSearch = navigation.toSavedSearch,
         )
@@ -847,6 +747,9 @@ private fun HomeNavigationRail(
     }
 }
 
+/** Does nothing, for previews and for tests of what the screen shows */
+object NoHomeActions : HomeActions, SongSelectionActions
+
 /** Preview of [HomeScreen] on a phone and tablet, and a phone in landscape */
 @Preview(
     name = "Phone, landscape",
@@ -859,8 +762,8 @@ private fun HomeScreenPreview() {
         HomeScreen(
             state = HomeUiState(importProgress = 0.6f),
             searchBar = TabsSearchBarState(query = ""),
-            actions = HomeActions(),
-            selectionActions = SongSelectionActions(),
+            actions = NoHomeActions,
+            selectionActions = NoHomeActions,
             navigation = HomeNavigation(),
         )
     }

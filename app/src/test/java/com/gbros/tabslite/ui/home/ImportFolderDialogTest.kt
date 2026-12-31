@@ -23,12 +23,27 @@ class ImportFolderDialogTest {
     /** What the user tapped, in order */
     private val taps = mutableListOf<String>()
 
+    /** Records what the user tapped */
+    private val actions = object : FolderImportActions {
+        override fun importFolder() {
+            taps += "start"
+        }
+
+        override fun cancelFolderImport() {
+            taps += "stop"
+        }
+
+        override fun onFolderImportClosed() {
+            taps += "close"
+        }
+    }
+
     /** Shows the dialog for [state], with its progress hidden if [progressHidden] */
     private fun show(state: FolderImportState, progressHidden: Boolean = false) = compose.setContent {
         AppTheme {
             ImportFolderDialog(
                 state,
-                FolderImportActions(onStart = { taps += "start" }, onStop = { taps += "stop" }, onClose = { taps += "close" }),
+                actions,
                 onOpenPlaylist = { taps += "playlist $it" },
                 progressHidden = progressHidden,
                 onHideProgress = { taps += "hide" },

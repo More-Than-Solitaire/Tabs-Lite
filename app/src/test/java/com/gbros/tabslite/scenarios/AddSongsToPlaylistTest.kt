@@ -182,7 +182,7 @@ class AddSongsToPlaylistTest {
         val gigScreen = newPlaylistScreen(gig)
         gigScreen.state.shown()
         gigScreen.pickSong(0)
-        gigScreen.clearPickedSongs()
+        gigScreen.clearSongSelection()
 
         assertFalse(gigScreen.state.shown().selection.isSelecting)
     }
@@ -216,7 +216,7 @@ class AddSongsToPlaylistTest {
         assertTrue(selection.canAddToFavorites)
         assertFalse("Popular's songs can't be removed", selection.canRemove)
 
-        home.addPickedSongsToFavorites()
+        home.addSelectedSongsToFavorites()
         settle()
 
         val shown = home.state.shown()
@@ -237,7 +237,7 @@ class AddSongsToPlaylistTest {
         assertFalse("already a favorite", gigScreen.state.shown().selection.canAddToFavorites)
         gigScreen.pickSong(1)
         assertTrue(gigScreen.state.shown().selection.canAddToFavorites)
-        gigScreen.addPickedSongsToFavorites()
+        gigScreen.addSelectedSongsToFavorites()
         settle()
 
         assertEquals(listOf("Creep", "Hallelujah"), newHome().state.shown().favorites.songs.map { it.tab.songName }.sorted())
@@ -255,7 +255,7 @@ class AddSongsToPlaylistTest {
         gigScreen.pickSong(2)
         assertTrue(gigScreen.state.shown().selection.canRemove)
 
-        gigScreen.removePickedSongs()
+        gigScreen.removeSelectedSongs()
         settle()
 
         assertEquals(listOf("Creep", "Yesterday"), songsIn(gig))
@@ -274,7 +274,7 @@ class AddSongsToPlaylistTest {
         assertTrue(selection.canRemove)
         assertFalse(selection.canAddToFavorites)
 
-        home.removePickedSongs()
+        home.removeSelectedSongs()
         settle()
 
         assertEquals(listOf("Hallelujah"), home.state.shown().favorites.songs.map { it.tab.songName })
