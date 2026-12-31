@@ -482,6 +482,9 @@ class CreateTabViewModel(
         /** Whether the song, kind and privacy must stay as they were sent: updating a tab can't change them, so it'd add another */
         val keepsWhatWasSent: Boolean get() = kept.partlySent || submissionStatus is LoadingState.Loading
 
+        /** Whether it's being sent, or was sent already, so it can't be sent again or replaced */
+        val isSendingOrSent: Boolean get() = submissionStatus is LoadingState.Loading || submissionStatus is LoadingState.Success
+
         /** This with [kept] changed */
         inline fun keeping(change: (KeptFields) -> KeptFields) = copy(kept = change(kept))
     }
@@ -796,7 +799,7 @@ class CreateTabViewModel(
     override fun submitTab() {
         val current = form.value
         // tapped again before the first submission finished, or after it succeeded
-        if (current.submissionStatus is LoadingState.Loading || current.submissionStatus is LoadingState.Success) return
+        if (current.isSendingOrSent) return
         val problem = problemsOf(current, markup.value, details.value).firstOrNull()
         if (problem != null) {
             ErrorReports.problem(TAG, "Missing or invalid data in CreateTabViewModel.submitTab() (${problem.name}); the app shouldn't have let the user click Submit", "create_tab.invalid_submit")
@@ -941,24 +944,13 @@ class CreateTabViewModel(
     /** Deletes the draft saved for this if what was [sent] has all of it: one saved since then may have more */
     private suspend fun deleteSentDraft(sent: Sent) {
         val stored = storedDraft() ?: return
-        try {
-            if (stored == sent.draft || Draft.decode(stored).editing == sent.snapshot) form.value.savedDraftEditor?.let { tabs.deleteDraft(it) }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            ErrorReports.unexpected(TAG, "Couldn't delete the draft of a tab", ex, "create_tab.delete_draft")
+        form.value.savedDraftEditor?.let { editor ->
+            savedDrafts.delete(editor) { stored == sent.draft || Draft.decode(stored).editing == sent.snapshot }
         }
     }
 
     /** The draft the user saved of this as it's stored, or null if there's none or it couldn't be read */
-    private suspend fun storedDraft(): String? = try {
-        form.value.savedDraftEditor?.let { tabs.draft(it) }?.draft
-    } catch (ex: CancellationException) {
-        throw ex
-    } catch (ex: Exception) {
-        ErrorReports.unexpected(TAG, "Couldn't read the saved draft of a tab", ex, "create_tab.read_draft")
-        null
-    }
+    private suspend fun storedDraft(): String? = form.value.savedDraftEditor?.let { savedDrafts.stored(it) }
 
     /** Kept in the saved state, so it outlives the app being closed in the background while it's sent */
     private var unansweredTab: UnansweredTab?
@@ -978,14 +970,7 @@ class CreateTabViewModel(
     /** Adds [unansweredTab] to the draft the user saved, if any: leaving without changes doesn't save it again */
     private suspend fun keepUnansweredTabInSavedDraft() {
         val editor = form.value.savedDraftEditor ?: return
-        try {
-            val saved = tabs.draft(editor)?.let { Draft.decode(it.draft) } ?: return
-            tabs.updateDraft(editor, saved.copy(unansweredTab = unansweredTab).encode())
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            ErrorReports.unexpected(TAG, "Couldn't update the saved draft of a tab", ex, "create_tab.save_draft")
-        }
+        savedDrafts.update(editor) { it.copy(unansweredTab = unansweredTab) }
     }
 
     /** An ID for a new tab, like the ones the server makes up (20 letters and digits) */
@@ -1235,7 +1220,7 @@ class CreateTabViewModel(
 
     /** Whether the content can be replaced: the tab is filled in, and isn't being sent or sent already */
     private fun canImport(): Boolean = form.value.let {
-        it.tabLoad == TabLoad.Done && it.submissionStatus !is LoadingState.Loading && it.submissionStatus !is LoadingState.Success
+        it.tabLoad == TabLoad.Done && !it.isSendingOrSent
     }
 
     /** Fills in the tab being changed or started from, and then the imported file */
@@ -1305,7 +1290,7 @@ class CreateTabViewModel(
 
     override fun loadLatestVersion() {
         val tab = form.value.changedTab ?: return
-        if (form.value.submissionStatus is LoadingState.Loading || form.value.submissionStatus is LoadingState.Success) return
+        if (form.value.isSendingOrSent) return
         viewModelScope.launch {
             deleteSavedDraft()
             documentEditor.forgetDeletedStaff()
@@ -1377,15 +1362,8 @@ class CreateTabViewModel(
         CreateTabMode.EditOwn -> TabDraft.forOwnTab(editTabId)
     }
 
-    /** This draft to save under [editor], with what lists of drafts show about it */
-    private fun Draft.storedUnder(editor: String) = TabDraft(
-        editor = editor,
-        draft = encode(),
-        songId = editing.songId,
-        songName = kept.songName,
-        artistName = kept.artistName,
-        firstLine = TabDraft.firstLineOf(editing.content),
-    )
+    /** The drafts the user saved. Which of them is open here is in [Form.savedDraftEditor] and under [SAVED_DRAFT_KEY], which change together. */
+    private val savedDrafts = SavedDrafts(tabs, draftEditor)
 
     /** So saving twice in a row doesn't save two drafts */
     private val draftLock = Mutex()
@@ -1393,8 +1371,7 @@ class CreateTabViewModel(
     override fun saveDraft() = saveDraft(closes = true)
 
     override fun saveDraftInPlace() {
-        val submission = form.value.submissionStatus
-        if (submission is LoadingState.Loading || submission is LoadingState.Success) return
+        if (form.value.isSendingOrSent) return
         if (isWritten) saveDraft(closes = false, saysSo = true)
     }
 
@@ -1412,7 +1389,7 @@ class CreateTabViewModel(
             try {
                 draftLock.withLock {
                     // a draft this didn't open with is another tab's (an imported file opens without a fix's draft), so both are kept
-                    val editor = form.value.savedDraftEditor?.also { tabs.saveDraft(draft.storedUnder(it)) } ?: tabs.saveAnotherDraft(draft.storedUnder(draftEditor))
+                    val editor = savedDrafts.save(draft, form.value.savedDraftEditor)
                     savedState[SAVED_DRAFT_KEY] = editor
                     form.update { it.copy(savedDraftEditor = editor, draftSaved = closes, saved = draft.editing) }
                     if (saysSo) userMessage.value = UserMessage(Message.TabDraftSaved)
@@ -1432,7 +1409,7 @@ class CreateTabViewModel(
         val songId = current.songId
         if (mode != CreateTabMode.SuggestFix || editTabId == null || original == null || songId == null) return
         // sent already, or being sent, as a fix
-        if (current.submissionStatus is LoadingState.Loading || current.submissionStatus is LoadingState.Success) return
+        if (current.isSendingOrSent) return
         if (!openReview && snapshotOf(current, markup.value, details.value).toOriginal() == original) {
             // a draft of an unchanged tab would open as if the user had written something
             form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId, openReview = false)) }
@@ -1471,7 +1448,7 @@ class CreateTabViewModel(
                 draftLock.withLock {
                     if (form.value.newVersionOf != null) return@launch
                     // beside any draft of a version the user saved before
-                    val editor = tabs.saveAnotherDraft(draft.storedUnder(TabDraft.forNewVersion(editTabId)))
+                    val editor = savedDrafts.saveAnother(draft, TabDraft.forNewVersion(editTabId))
                     deleteSavedDraft()
                     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
                     if (form.value.kept.declinedReason != null) reviews.discardFix(editTabId)
@@ -1495,13 +1472,7 @@ class CreateTabViewModel(
     private suspend fun deleteSavedDraft() {
         val editor = form.value.savedDraftEditor ?: return
         savedState.remove<String>(SAVED_DRAFT_KEY)
-        try {
-            tabs.deleteDraft(editor)
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            ErrorReports.unexpected(TAG, "Couldn't delete the draft of a tab", ex, "create_tab.delete_draft")
-        }
+        savedDrafts.delete(editor)
     }
 
     /**
@@ -1509,17 +1480,12 @@ class CreateTabViewModel(
      * tab's own draft, which only a fix or a change to the user's own tab has. Returns whether there was one.
      */
     private suspend fun restoreSavedDraft(importing: Boolean): Boolean {
-        var editor: String? = savedState.get<String>(SAVED_DRAFT_KEY) ?: draftToOpen
-        val draft = try {
+        val editor = savedState.get<String>(SAVED_DRAFT_KEY)
+            ?: draftToOpen
             // a file picked to import is what the user wants now, rather than what they saved earlier
-            if (editor == null && changesExistingTab && !importing) editor = tabs.latestDraftEditor(draftEditor)
-            editor?.let { tabs.draft(it) }?.let { Draft.decode(it.draft) }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            ErrorReports.unexpected(TAG, "Couldn't read the saved draft of a tab", ex, "create_tab.read_draft")
-            null
-        } ?: return false
+            ?: (if (changesExistingTab && !importing) savedDrafts.latestEditor() else null)
+            ?: return false
+        val draft = savedDrafts.read(editor) ?: return false
         restore(draft)
         form.update { it.copy(saved = draft.editing, savedDraftEditor = editor) }
         unansweredTab = draft.unansweredTab

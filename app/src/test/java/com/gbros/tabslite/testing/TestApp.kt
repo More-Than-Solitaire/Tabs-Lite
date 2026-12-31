@@ -583,6 +583,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** The drafts on this device, as the list of them shows them */
     fun drafts(): List<DraftSummary> = newDrafts().state.shown().drafts
 
+    /** The text of [draft] is damaged on this device, so it can't be opened; lists of drafts still show it */
+    fun damage(draft: DraftSummary) {
+        TestScope(dispatcher).launch { tabs.updateDraft(draft.editor, "not a draft") }
+        settle()
+    }
+
     /** Carry on from [draft], as from the list of drafts or its song's version menu */
     fun openDraft(draft: DraftSummary, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
         val subject = draft.opensFor

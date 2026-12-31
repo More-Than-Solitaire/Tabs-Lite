@@ -608,17 +608,7 @@ class TabRepository(
             val waits = resubmit || status == Tab.STATUS_PENDING
             backend.updateOwnTab(update, resubmit, forgetAnswer = waits)
             if (waits) dataAccess.deleteReviewResponse(update.tab_id)
-            changeStored(update.tab_id) {
-                it.copy(
-                    status = if (resubmit) Tab.STATUS_PENDING else it.status,
-                    content = update.content,
-                    versionDescription = update.version_description,
-                    difficulty = update.difficulty,
-                    // a blank tuning marks a stored tab whose details aren't known (Tab.hasUnknownDetails), as TabRequestType.toTab avoids too
-                    tuning = update.tuning.ifBlank { TabTuning.Standard.notes },
-                    capo = update.capo,
-                )
-            }
+            changeStored(update.tab_id) { it.withEdited(update).copy(status = if (resubmit) Tab.STATUS_PENDING else it.status) }
             (publish && waits && publishTab(update.tab_id)).also { onSent(it) }
         }
 
@@ -758,15 +748,7 @@ class TabRepository(
             dataAccess.deleteReviewResponse(edit.tab_id)
             val published = publish && tryToPublish(edit.tab_id, isFix = true)
             if (published) {
-                changeStored(edit.tab_id) {
-                    it.copy(
-                        content = edit.content,
-                        versionDescription = edit.version_description,
-                        difficulty = edit.difficulty,
-                        tuning = edit.tuning.ifBlank { TabTuning.Standard.notes },
-                        capo = edit.capo,
-                    )
-                }
+                changeStored(edit.tab_id) { it.withEdited(edit) }
                 // only now, so the tab never shows as it was before the fix
                 dataAccess.deleteSuggestedFix(edit.tab_id, uid, edit.content)
             }
@@ -777,6 +759,16 @@ class TabRepository(
         dataAccess.saveSuggestedFix(SuggestedFix(edit, uid))
         throw ex
     }
+
+    /** This stored tab with the fields [edit] changes, once the server has published them or saved them to the user's own tab */
+    private fun Tab.withEdited(edit: TabEditRequestType) = copy(
+        content = edit.content,
+        versionDescription = edit.version_description,
+        difficulty = edit.difficulty,
+        // a blank tuning marks a stored tab whose details aren't known (Tab.hasUnknownDetails), as TabRequestType.toTab avoids too
+        tuning = edit.tuning.ifBlank { TabTuning.Standard.notes },
+        capo = edit.capo,
+    )
 
     /** The fix [uid] suggested to the tab that's waiting for review, as stored here, or null */
     fun observeSuggestedFix(tabId: String, uid: String): Flow<SuggestedFix?> = dataAccess.observeSuggestedFix(tabId, uid)
