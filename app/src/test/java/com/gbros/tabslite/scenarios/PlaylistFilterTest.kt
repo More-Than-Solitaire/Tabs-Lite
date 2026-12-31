@@ -132,7 +132,7 @@ class PlaylistFilterTest {
         assertEquals(listOf("Wonderwall"), shownIn(screen))
         assertTrue(screen.state.shown().selection.canRemove)
 
-        screen.removePickedSongs()
+        screen.removeSelectedSongs()
         settle()
         assertEquals(listOf("Wonderwall"), songsIn(id))
     }

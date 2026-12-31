@@ -14,18 +14,6 @@ import com.gbros.tabslite.ui.common.ProgressDialog
 import com.gbros.tabslite.ui.common.ResultText
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** What the user does about importing a folder of tab files */
-class FolderImportActions(
-    /** Looks for tab files in the folder the user picked (a URI) */
-    val onScan: (folder: String) -> Unit = {},
-    /** Imports the files found */
-    val onStart: () -> Unit = {},
-    /** Ends the import after the file it's on */
-    val onStop: () -> Unit = {},
-    /** The user closed what was found, or how the import went */
-    val onClose: () -> Unit = {},
-)
-
 /**
  * Where importing a folder stands: what was found, to confirm, then the progress unless [progressHidden], and how it went;
  * nothing when there's no import
@@ -48,10 +36,10 @@ fun ImportFolderDialog(
             confirmButton = {},
         )
         Stage.Unreadable -> AlertDialog(
-            onDismissRequest = actions.onClose,
+            onDismissRequest = actions::onFolderImportClosed,
             title = { Text(title) },
             text = { Text(stringResource(R.string.message_import_folder_unreadable)) },
-            confirmButton = { TextButton(onClick = actions.onClose) { Text(stringResource(R.string.generic_action_close)) } },
+            confirmButton = { TextButton(onClick = actions::onFolderImportClosed) { Text(stringResource(R.string.generic_action_close)) } },
         )
         Stage.Ready -> FoundFilesDialog(title, state, actions)
         Stage.Running -> if (!progressHidden) {
@@ -62,11 +50,11 @@ fun ImportFolderDialog(
                 progressText = stringResource(R.string.message_import_folder_progress, state.doneCount, state.fileCount),
                 isStopping = state.isCancelled,
                 onHide = onHideProgress,
-                onStop = actions.onStop,
+                onStop = actions::cancelFolderImport,
             )
         }
         Stage.Finished -> AlertDialog(
-            onDismissRequest = actions.onClose,
+            onDismissRequest = actions::onFolderImportClosed,
             title = { Text(title) },
             text = {
                 ResultText(
@@ -78,10 +66,10 @@ fun ImportFolderDialog(
             confirmButton = {
                 val playlistId = state.playlistId
                 if (playlistId != null) {
-                    TextButton(onClick = { actions.onClose(); onOpenPlaylist(playlistId) }) { Text(stringResource(R.string.action_open_playlist)) }
+                    TextButton(onClick = { actions.onFolderImportClosed(); onOpenPlaylist(playlistId) }) { Text(stringResource(R.string.action_open_playlist)) }
                 }
             },
-            dismissButton = { TextButton(onClick = actions.onClose) { Text(stringResource(R.string.generic_action_close)) } },
+            dismissButton = { TextButton(onClick = actions::onFolderImportClosed) { Text(stringResource(R.string.generic_action_close)) } },
         )
     }
 }
@@ -92,7 +80,7 @@ private fun FoundFilesDialog(title: String, state: FolderImportState, actions: F
     val isEmpty = state.fileCount == 0
     val skipped = if (state.skippedCount > 0) pluralStringResource(R.plurals.import_folder_skipped, state.skippedCount, state.skippedCount) else null
     AlertDialog(
-        onDismissRequest = actions.onClose,
+        onDismissRequest = actions::onFolderImportClosed,
         title = { Text(title) },
         text = {
             ResultText(
@@ -109,13 +97,13 @@ private fun FoundFilesDialog(title: String, state: FolderImportState, actions: F
         },
         confirmButton = {
             if (isEmpty) {
-                TextButton(onClick = actions.onClose) { Text(stringResource(R.string.generic_action_close)) }
+                TextButton(onClick = actions::onFolderImportClosed) { Text(stringResource(R.string.generic_action_close)) }
             } else {
-                TextButton(onClick = actions.onStart) { Text(stringResource(R.string.action_import_folder_start)) }
+                TextButton(onClick = actions::importFolder) { Text(stringResource(R.string.action_import_folder_start)) }
             }
         },
         dismissButton = if (isEmpty) null else {
-            { TextButton(onClick = actions.onClose) { Text(stringResource(R.string.generic_action_cancel)) } }
+            { TextButton(onClick = actions::onFolderImportClosed) { Text(stringResource(R.string.generic_action_cancel)) } }
         },
     )
 }
@@ -137,7 +125,7 @@ private fun resultParagraphs(state: FolderImportState): List<String> = buildList
 @Composable @Preview
 private fun ImportFolderReadyPreview() {
     AppTheme {
-        ImportFolderDialog(FolderImportState(Stage.Ready, "Campfire songs", fileCount = 24, skippedCount = 3), FolderImportActions(), {})
+        ImportFolderDialog(FolderImportState(Stage.Ready, "Campfire songs", fileCount = 24, skippedCount = 3), object : FolderImportActions {}, {})
     }
 }
 
@@ -148,6 +136,6 @@ private fun ImportFolderFinishedPreview() {
         val state = FolderImportState(
             Stage.Finished, "Campfire songs", fileCount = 24, skippedCount = 3, doneCount = 24, importedCount = 23, failedFiles = listOf("Creep.txt"), playlistId = 1,
         )
-        ImportFolderDialog(state, FolderImportActions(), {})
+        ImportFolderDialog(state, object : FolderImportActions {}, {})
     }
 }

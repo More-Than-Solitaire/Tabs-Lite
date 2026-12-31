@@ -25,12 +25,12 @@ import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.utilities.KeyboardFocus
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.After
@@ -70,7 +70,7 @@ class HomeKeyboardFocusTest {
         compose.setContent {
             inputMode = LocalInputModeManager.current
             AppTheme {
-                HomeScreen(HomeUiState(playlists = playlists, playlistItems = playlists.map(PlaylistsItem::OfPlaylist), playlistCount = 30), TabsSearchBarState(query = query, onQueryChange = { query = it }, expanded = searchOpen, onExpandedChange = { searchOpen = it }), HomeActions(), SongSelectionActions(), HomeNavigation())
+                HomeScreen(HomeUiState(playlists = playlists, playlistItems = playlists.map(PlaylistsItem::OfPlaylist), playlistCount = 30), TabsSearchBarState(query = query, onQueryChange = { query = it }, expanded = searchOpen, onExpandedChange = { searchOpen = it }), NoHomeActions, NoHomeActions, HomeNavigation())
             }
         }
     }

@@ -53,20 +53,6 @@ import com.gbros.tabslite.data.filter.SearchTextButton
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.UsageMetrics
 
-/** What the filter of Favorites, Playlists or a playlist does as the user changes it */
-class SongFilterActions(
-    /** Opens the filter, with nothing picked */
-    val onOpen: () -> Unit = {},
-    /** Closes the filter, which shows everything again */
-    val onClose: () -> Unit = {},
-    /** The user changed the text to find */
-    val onTextChange: (text: String) -> Unit = {},
-    /** The user picked a value, or unpicked it */
-    val onToggle: (FilterValue) -> Unit = {},
-    /** Unpicks every value and empties the text */
-    val onClear: () -> Unit = {},
-)
-
 /**
  * What a page's find field shows, kept in the screen so typing never waits on the ViewModel, and shared by the field at the top and
  * the [SongFilterRow] at the bottom
@@ -97,17 +83,17 @@ fun rememberFindFieldState(actions: SongFilterActions): FindFieldState {
         onValueChange = {
             val changed = it.text != value.text
             value = it
-            if (changed) actions.onTextChange(it.text)
+            if (changed) actions.setFilterText(it.text)
         },
         onOpen = {
             value = TextFieldValue()
             takesFocus = true
-            actions.onOpen()
+            actions.openFilter()
         },
         onFocused = { takesFocus = false },
         onClear = {
             value = TextFieldValue()
-            actions.onClear()
+            actions.clearFilter()
         },
     )
 }
@@ -121,7 +107,7 @@ fun SongListHeader(state: SongListUiState, find: FindFieldState, hint: String, o
         showsField = !LocalIsTv.current,
         find = find,
         hint = hint,
-        onClose = actions.onClose,
+        onClose = actions::closeFilter,
     ) { SortByDropdown(state.sortBy, state.sortOptions, { it.label() }, onSort) }
 }
 

@@ -42,7 +42,7 @@ class StorageFullTest {
         val storage = FakeStorage(full = true)
         val home = newHome(storage)
 
-        home.tapStorageFullTryAgain()
+        home.onStorageFullTryAgain()
 
         assertEquals(Message.StorageStillFull, home.state.shown().userMessage?.message)
         assertFalse(storage.restarted)
@@ -54,7 +54,7 @@ class StorageFullTest {
         val home = newHome(storage)
 
         storage.full = false
-        home.tapStorageFullTryAgain()
+        home.onStorageFullTryAgain()
 
         assertTrue(storage.restarted)
     }

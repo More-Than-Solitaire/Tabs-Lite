@@ -124,7 +124,7 @@ class PopularTest {
 
         home.pickSong("Hallelujah")
         settle()
-        home.addPickedSongsToFavorites()
+        home.addSelectedSongsToFavorites()
         settle()
 
         assertEquals(listOf("Hallelujah"), home.state.shown().favorites.songs.map { it.tab.songName })

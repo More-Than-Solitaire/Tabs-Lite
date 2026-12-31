@@ -190,10 +190,10 @@ class SortByPlaysTest {
         val (wonderwall) = addThreeAndPlayTheFirst()
         val home = newHome()
         home.sortFavorites(SortBy.NotPlayedRecently)
-        home.openFavoritesFilter()
+        home.favoritesFilter.openFilter()
         assertEquals(listOf("Supersonic", "Slide Away", "Wonderwall"), favoritesIn(home))
 
-        home.setFavoritesFilterText("s")
+        home.favoritesFilter.setFilterText("s")
 
         assertEquals(listOf("Supersonic", "Slide Away"), favoritesIn(home))
         assertEquals(nowMs, home.state.shown().favorites.lastPlayed?.get(wonderwall))

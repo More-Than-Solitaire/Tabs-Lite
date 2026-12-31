@@ -193,11 +193,11 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
     func onShown() { kotlin.onShown() }
     func sortFavorites(sortBy: SharedStubs.SortBy) { kotlin.sortFavorites(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
-    func openFavoritesFilter() { kotlin.openFavoritesFilter() }
-    func closeFavoritesFilter() { kotlin.closeFavoritesFilter() }
-    func setFavoritesFilterText(text: String) { kotlin.setFavoritesFilterText(text: text) }
-    func toggleFavoritesFilter(value: SharedStubs.FilterValue) { kotlin.toggleFavoritesFilter(value: value.kotlin) }
-    func clearFavoritesFilter() { kotlin.clearFavoritesFilter() }
+    func openFavoritesFilter() { kotlin.favoritesFilter.openFilter() }
+    func closeFavoritesFilter() { kotlin.favoritesFilter.closeFilter() }
+    func setFavoritesFilterText(text: String) { kotlin.favoritesFilter.setFilterText(text: text) }
+    func toggleFavoritesFilter(value: SharedStubs.FilterValue) { kotlin.favoritesFilter.toggleFilter(value: value.kotlin) }
+    func clearFavoritesFilter() { kotlin.favoritesFilter.clearFilter() }
     func onFavoritesTextButtonUsed(button: SharedStubs.SearchTextButton) {
         UsageMetrics.shared.searchTextButtonUsed(place: "favorites", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
     }

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.common
 
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.ui.playlist.SwipeToRemove
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
@@ -22,7 +23,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.gbros.tabslite.R
-import com.gbros.tabslite.ui.home.HomeActions
 import com.gbros.tabslite.ui.home.HomeNavigation
 import com.gbros.tabslite.ui.home.HomeScreen
 import com.gbros.tabslite.ui.home.HomeUiState
@@ -113,7 +113,7 @@ class RotationStateTest {
             }
             CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
                 AppTheme {
-                    HomeScreen(HomeUiState(), TabsSearchBarState(query = ""), HomeActions(), SongSelectionActions(), HomeNavigation())
+                    HomeScreen(HomeUiState(), TabsSearchBarState(query = ""), NoHomeActions, NoHomeActions, HomeNavigation())
                 }
             }
         }

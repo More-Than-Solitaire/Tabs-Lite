@@ -40,14 +40,14 @@ class PlaylistExportTest {
     fun eachSongBecomesANumberedFileInAFolderNamedAfterThePlaylist() = app.scenario {
         val playlist = openPlaylist("Gig", "Wonderwall" to "Oasis", "Back in Black" to "AC/DC")
 
-        playlist.export(PlaylistExportFormat.ChordPro, "Out")
+        playlist.exportTo(PlaylistExportFormat.ChordPro, "Out")
 
         val result = playlist.state.shown().songExport
         assertEquals(Stage.Finished, result.stage)
         assertEquals(2, result.exportedCount)
         assertEquals(listOf("Out/Gig/01 - Wonderwall - Oasis.cho", "Out/Gig/02 - Back in Black - AC_DC.cho"), documents.filesIn("Out"))
         assertTrue(documents.text("Out/Gig/01 - Wonderwall - Oasis.cho")!!.contains("{title: Wonderwall}"))
-        playlist.closeExport()
+        playlist.onExportClosed()
         assertEquals(Stage.Idle, playlist.state.shown().songExport.stage)
     }
 
@@ -56,7 +56,7 @@ class PlaylistExportTest {
         val playlist = openPlaylist("Gig", "Wonderwall" to "Oasis")
 
         for (format in PlaylistExportFormat.entries.filter { it.tabFormat != null }) {
-            playlist.export(format, format.name)
+            playlist.exportTo(format, format.name)
             assertEquals(1, playlist.state.shown().songExport.exportedCount)
             val file = documents.filesIn(format.name).single()
             assertTrue(file, file.endsWith(".${format.tabFormat!!.extension}"))
@@ -79,7 +79,7 @@ class PlaylistExportTest {
         val playlist = openPlaylist("Gig", "Wonderwall" to "Oasis", transpose = 2)
         assertEquals(2, playlist.state.shown().songs.single().entry.transpose)
 
-        playlist.export(PlaylistExportFormat.UltimateGuitar, "Out")
+        playlist.exportTo(PlaylistExportFormat.UltimateGuitar, "Out")
         settle()
 
         val text = documents.text(documents.filesIn("Out").single())!!
@@ -91,7 +91,7 @@ class PlaylistExportTest {
         val playlist = openPlaylist("Gig", "Wonderwall" to "Oasis")
         documents.addFolder("Out/Gig")
 
-        playlist.export(PlaylistExportFormat.Pdf, "Out")
+        playlist.exportTo(PlaylistExportFormat.Pdf, "Out")
         settle()
 
         assertEquals(listOf("Out/Gig (1)/01 - Wonderwall - Oasis.pdf"), documents.filesIn("Out"))
@@ -102,12 +102,12 @@ class PlaylistExportTest {
         val playlist = openPlaylist("Gig", "Wonderwall" to "Oasis")
         documents.lockedFolders += "Out"
 
-        playlist.export(PlaylistExportFormat.PlainText, "Out")
+        playlist.exportTo(PlaylistExportFormat.PlainText, "Out")
 
         val result = playlist.state.shown().songExport
         assertTrue(result.couldNotWrite)
         assertEquals(0, result.exportedCount)
-        playlist.closeExport()
+        playlist.onExportClosed()
 
         documents.unwritable += "List.txt"
         playlist.exportSongList("List.txt")
@@ -121,7 +121,7 @@ class PlaylistExportTest {
         val playlist = openPlaylist("Gig", "Wonderwall" to "Oasis")
         disconnect()
 
-        playlist.export(PlaylistExportFormat.PlainText, "Out")
+        playlist.exportTo(PlaylistExportFormat.PlainText, "Out")
 
         assertEquals(1, playlist.state.shown().songExport.exportedCount)
     }

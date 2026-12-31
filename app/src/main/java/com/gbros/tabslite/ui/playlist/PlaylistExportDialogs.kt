@@ -46,10 +46,10 @@ fun PlaylistExportDialogs(choosing: Boolean, onChoosingDone: () -> Unit, playlis
     // saved, since the app may be stopped while the picker is open
     var format by rememberSaveable { mutableStateOf(PlaylistExportFormat.Pdf) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
-        folder?.let { actions.onExport(format, it.toString()) }
+        folder?.let { actions.export(format, it.toString()) }
     }
     val songListPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { file ->
-        file?.let { actions.onExport(PlaylistExportFormat.SongList, it.toString()) }
+        file?.let { actions.export(PlaylistExportFormat.SongList, it.toString()) }
     }
 
     var progressHidden by rememberSaveable { mutableStateOf(false) }
@@ -84,7 +84,7 @@ fun PlaylistExportDialogs(choosing: Boolean, onChoosingDone: () -> Unit, playlis
                     progressHidden = true
                     onChoosingDone()
                 },
-                onStop = actions.onStopExport,
+                onStop = actions::cancelExport,
             )
         }
         PlaylistExportState.Stage.Finished -> ExportResultDialog(state, onClose = {

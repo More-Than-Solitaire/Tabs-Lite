@@ -41,14 +41,14 @@ class FilesAndMicrophoneTest {
         settle()
         val home = newHome()
 
-        val file = home.exportPlaylists()
+        val file = home.exportBackup()
 
         assertEquals(Message.PlaylistExportSuccess, home.state.shown().userMessage?.message)
         assertTrue(documents.text(file).orEmpty().contains(wonderwall.tabId))
 
         // a fresh import of the same file finds a backup with something in it
         home.dismissMessage()
-        home.importPlaylistsFrom(file)
+        home.importPlaylists(file)
         assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
     }
 
@@ -57,7 +57,7 @@ class FilesAndMicrophoneTest {
         val home = newHome()
         documents.unwritable.add("Tabs Lite backup.json")
 
-        home.exportPlaylists()
+        home.exportBackup()
 
         val message = home.state.shown().userMessage
         assertEquals(Message.PlaylistImportExportUnexpectedError, message?.message)
@@ -68,7 +68,7 @@ class FilesAndMicrophoneTest {
     fun aFileThatCantBeOpenedIsReportedAsEmpty() = app.scenario {
         val home = newHome()
 
-        home.importPlaylistsFrom("missing.json")
+        home.importPlaylists("missing.json")
 
         assertEquals(Message.PlaylistImportEmptyFile, home.state.shown().userMessage?.message)
     }
@@ -77,7 +77,7 @@ class FilesAndMicrophoneTest {
     fun aFileThatIsntABackupSaysSo() = app.scenario {
         val home = newHome()
 
-        home.importPlaylists("Shopping list: milk, eggs")
+        home.importBackup("Shopping list: milk, eggs")
 
         assertEquals(Message.PlaylistImportNotABackup, home.state.shown().userMessage?.message)
     }

@@ -33,9 +33,9 @@ class FolderImportTest {
 
     /** Picks [folder], confirms, and returns how the import went */
     private fun TestApp.importFolder(home: TestHomeScreen, folder: String): FolderImportState {
-        home.pickFolderToImport(folder)
+        home.scanFolder(folder)
         assertEquals(Stage.Ready, home.state.shown().folderImport.stage)
-        home.confirmFolderImport()
+        home.importFolder()
         return home.state.shown().folderImport
     }
 
@@ -64,13 +64,13 @@ class FolderImportTest {
         val folder = addFolder("Campfire", "Creep - Radiohead.txt" to CHORDS, "cover.jpg" to "")
         val home = newHome()
 
-        home.pickFolderToImport(folder)
+        home.scanFolder(folder)
 
         val found = home.state.shown().folderImport
         assertEquals(1, found.fileCount)
         assertEquals(1, found.skippedCount)
-        home.closeFolderImport()
-        home.confirmFolderImport()
+        home.onFolderImportClosed()
+        home.importFolder()
         assertEquals(Stage.Idle, home.state.shown().folderImport.stage)
         assertFalse(backend.hasSong("Creep"))
     }
@@ -133,10 +133,10 @@ class FolderImportTest {
         signIn("me")
         val home = newHome()
 
-        home.pickFolderToImport(addFolder("Photos", "a.jpg" to ""))
+        home.scanFolder(addFolder("Photos", "a.jpg" to ""))
 
         assertEquals(0, home.state.shown().folderImport.fileCount)
-        home.confirmFolderImport()
+        home.importFolder()
         assertEquals(Stage.Ready, home.state.shown().folderImport.stage)
         assertEquals(emptyList<String>(), home.state.shown().playlists.map { it.title })
     }
@@ -147,7 +147,7 @@ class FolderImportTest {
         val home = newHome()
         documents.lockedFolders += "Gig"
 
-        home.pickFolderToImport(addFolder("Gig", "Creep.txt" to CHORDS))
+        home.scanFolder(addFolder("Gig", "Creep.txt" to CHORDS))
 
         assertEquals(Stage.Unreadable, home.state.shown().folderImport.stage)
     }
@@ -170,7 +170,7 @@ class FolderImportTest {
     fun stoppingKeepsWhatIsImported() = app.scenario {
         signIn("me")
         val home = newHome()
-        documents.onRead = { if (it.endsWith("2.txt")) home.stopFolderImport() }
+        documents.onRead = { if (it.endsWith("2.txt")) home.cancelFolderImport() }
 
         val result = importFolder(home, addFolder("Gig", "1.txt" to CHORDS, "2.txt" to CHORDS, "3.txt" to CHORDS))
 
@@ -197,11 +197,11 @@ class FolderImportTest {
     fun withoutInternetTheImportEndsAndLeavesNoPlaylist() = app.scenario {
         signIn("me")
         val home = newHome()
-        home.pickFolderToImport(addFolder("Gig", "1.txt" to CHORDS, "2.txt" to CHORDS))
+        home.scanFolder(addFolder("Gig", "1.txt" to CHORDS, "2.txt" to CHORDS))
         settle()
         disconnect()
 
-        home.confirmFolderImport()
+        home.importFolder()
 
         val result = home.state.shown().folderImport
         assertEquals(Stage.Finished, result.stage)
@@ -214,10 +214,10 @@ class FolderImportTest {
     @Test
     fun signedOutNothingIsImported() = app.scenario {
         val home = newHome()
-        home.pickFolderToImport(addFolder("Gig", "Creep.txt" to CHORDS))
+        home.scanFolder(addFolder("Gig", "Creep.txt" to CHORDS))
         settle()
 
-        home.confirmFolderImport()
+        home.importFolder()
 
         assertFalse(home.state.shown().isSignedIn)
         assertEquals(Stage.Ready, home.state.shown().folderImport.stage)
@@ -229,8 +229,8 @@ class FolderImportTest {
         signIn("me")
         val home = newHome()
         val first = importFolder(home, addFolder("Gig", "1 - Zombie - The Cranberries.txt" to CHORDS, "2 - Creep - Radiohead.txt" to CHORDS))
-        home.closeFolderImport()
-        newPlaylistScreen(first.playlistId!!).export(PlaylistExportFormat.ChordPro, "Out")
+        home.onFolderImportClosed()
+        newPlaylistScreen(first.playlistId!!).exportTo(PlaylistExportFormat.ChordPro, "Out")
         settle()
 
         importFolder(home, "Out/Gig")
