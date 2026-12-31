@@ -178,7 +178,7 @@ class PlaylistEntryTabTest {
         val screen = newPlaylistEntryScreen(creep)
         assertEquals("Gig", screen.state.shown().playlist?.title)
 
-        newPlaylistScreen(gig).delete()
+        newPlaylistScreen(gig).playlistDeleted()
         settle()
 
         assertShows(screen, "Creep")

@@ -67,6 +67,7 @@ class ViewModels(
         storage = storage,
         feedback = app.feedback,
         documents = app.documents,
+        libraryBackup = app.libraryBackup,
         folderImporter = app.folderImporter,
         recentlyPlayedName = recentlyPlayedName,
         clock = clock,

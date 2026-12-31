@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.create.TAB_FILE_MIME_TYPES
 import com.gbros.tabslite.data.FolderImportState
@@ -53,10 +52,10 @@ fun HomeMenu(
     // kept while the file picker is open, which can outlive this activity
     var exportSettings by rememberSaveable { mutableStateOf(true) }
     val exportPlaylistsPicker = rememberLauncherForActivityResult(remember { CreateBackupFile() }) { destination ->
-        destination?.let { actions.onExportPlaylists(it.toString(), exportSettings) }  // null when the user cancelled
+        destination?.let { actions.exportPlaylists(it.toString(), exportSettings) }  // null when the user cancelled
     }
     val importPlaylistsPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { file ->
-        file?.let { actions.onImportPlaylists(it.toString()) }
+        file?.let { actions.importPlaylists(it.toString()) }
     }
     var showExportBackup by rememberSaveable { mutableStateOf(false) }
     if (showExportBackup) {
@@ -70,7 +69,7 @@ fun HomeMenu(
         )
     }
     if (state.askToRestoreSettings) {
-        ImportBackupDialog(onImport = actions.onConfirmImport, onDismiss = actions.onCancelImport)
+        ImportBackupDialog(onImport = actions::confirmImport, onDismiss = actions::cancelImport)
     }
     // the user picks the tab's song next, then the file fills in the editor
     val importTabPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
@@ -78,7 +77,7 @@ fun HomeMenu(
     }
 
     val importFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
-        folder?.let { actions.folderImport.onScan(it.toString()) }
+        folder?.let { actions.scanFolder(it.toString()) }
     }
     var showSignInToImportFolder by rememberSaveable { mutableStateOf(false) }
     if (showSignInToImportFolder) {
@@ -94,7 +93,7 @@ fun HomeMenu(
     LaunchedEffect(state.folderImport.stage) { if (state.folderImport.stage != FolderImportState.Stage.Running) importProgressHidden = false }
     ImportFolderDialog(
         state = state.folderImport,
-        actions = actions.folderImport,
+        actions = actions,
         onOpenPlaylist = navigation.toPlaylist,
         progressHidden = importProgressHidden,
         onHideProgress = { importProgressHidden = true },
@@ -110,7 +109,7 @@ fun HomeMenu(
             },
             onDontShowAgain = {
                 showImportTabFormats = false
-                actions.onDismissImportTabFormats()
+                actions.dismissImportTabFormats()
                 importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
             },
             onDismiss = { showImportTabFormats = false },
@@ -121,7 +120,7 @@ fun HomeMenu(
         defaultEmail = state.accountEmail,
         isPro = state.isPlus,
         byEmail = state.sendsFeedbackByEmail,
-        onSend = actions.onSendFeedback,
+        onSend = actions::sendFeedback,
     )
 
     if (!visible) return

@@ -126,7 +126,7 @@ class SharedPlaylistViewModel(
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time */
     clock: Clock = Clock.System,
-) : ViewModel() {
+) : ViewModel(), SharedPlaylistListActions {
 
     /** Goes up on each [retry], which loads the playlist again */
     private val reloads = MutableStateFlow(0)
@@ -202,7 +202,7 @@ class SharedPlaylistViewModel(
     }
 
     /** Shows the songs in [sortBy]'s order while this screen is open, downloading their tabs if that needs them */
-    fun sort(sortBy: SortBy) {
+    override fun sort(sortBy: SortBy) {
         songList.useLatestPlays()
         this.sortBy.value = sortBy
         updateDetails(retries = true)
@@ -212,29 +212,29 @@ class SharedPlaylistViewModel(
     fun onShown() = songList.onShown()
 
     /** Opens the filter, with nothing picked or typed */
-    fun openFilter() = songList.openFilter()
+    override fun openFilter() = songList.openFilter()
 
     /** Closes the filter, which shows every song again */
-    fun closeFilter() {
+    override fun closeFilter() {
         songList.closeFilter()
         // nothing needs what couldn't be downloaded any more
         if (!needsDetails()) songDetails.compareAndSet(SongDetails.Failed, SongDetails.NotDownloaded)
     }
 
     /** Shows only the songs that match [text] and the picked values, downloading their tabs if [text] needs them */
-    fun setFilterText(text: String) {
+    override fun setFilterText(text: String) {
         songList.setFilterText(text)
         updateDetails()
     }
 
     /** Picks [value] to filter the songs by, or unpicks it */
-    fun toggleFilter(value: FilterValue) = songList.toggleFilter(value)
+    override fun toggleFilter(value: FilterValue) = songList.toggleFilter(value)
 
     /** Unpicks every value and empties the text, leaving the filter open */
-    fun clearFilter() = songList.clearFilter()
+    override fun clearFilter() = songList.clearFilter()
 
     /** Downloads the songs' tabs, for the filters that need them or after it failed; does nothing if they're downloaded or that's under way */
-    fun downloadDetails() {
+    override fun downloadDetails() {
         if (songDetails.value == SongDetails.Downloading || songDetails.value == SongDetails.Downloaded) return
         songDetails.value = SongDetails.Downloading
         downloads.trySend(Unit)

@@ -21,7 +21,7 @@ The JSON file that Export backup writes and Import backup reads, on Android and 
 }
 ```
 
-The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), `SavedSearchBackup` (`data/search/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts`, `tags.ts` and `searchDefinition.ts`.
+The code is `LibraryBackup` (`data/`), `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), `SavedSearchBackup` (`data/search/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts`, `tags.ts` and `searchDefinition.ts`.
 
 ## Rules
 

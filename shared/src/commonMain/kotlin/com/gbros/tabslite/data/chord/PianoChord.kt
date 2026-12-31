@@ -146,28 +146,26 @@ object PianoChord {
             return digits.toIntOrNull() ?: -1
         }
 
-        // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
-        fun atMa() = (at("ma") || at("MA")) && suffix.getOrNull(i + 2)?.isAsciiDigit() == true
+        fun atMajor() = ChordSpellings.majorLength(suffix, i) > 0
+        fun eat(spellings: List<String>): Boolean {
+            val length = ChordSpellings.lengthAt(spellings, suffix, i)
+            i += length
+            return length > 0
+        }
 
-        val majorPrefixes = listOf("major", "Major", "maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
         when {
-            atMa() || majorPrefixes.any { at(it) } -> { /* major extension, handled in the loop */ }
-            at("minor") -> { third = 3; i += 5 }
-            at("min") -> { third = 3; i += 3 }
-            at("mi") -> { third = 3; i += 2 }
-            at("m") || at("-") -> { third = 3; i += 1 }
-            at("dim") -> { third = 3; fifth = 6; diminished = true; i += 3 }
-            at("°") || at("º") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
-            at("ø") -> { third = 3; fifth = 6; seventh = 10; i += 1 }
-            at("aug") || at("Aug") -> { fifth = 8; i += 3 }
+            atMajor() -> { /* major extension, handled in the loop */ }
+            eat(ChordSpellings.MINOR) -> third = 3
+            eat(ChordSpellings.DIMINISHED) -> { third = 3; fifth = 6; diminished = true }
+            eat(ChordSpellings.HALF_DIMINISHED) -> { third = 3; fifth = 6; seventh = 10 }
+            eat(ChordSpellings.AUGMENTED) -> fifth = 8
             // C+7 is Caug7. C+5 is read in the loop.
             at("+") && suffix.drop(i + 1).takeWhile { it.isAsciiDigit() }.let { it.isEmpty() || it in AUGMENTED_EXTENSIONS } -> { fifth = 8; i += 1 }
         }
 
         while (i < suffix.length) {
             when {
-                at("add") || at("Add") -> {
-                    i += 3
+                eat(ChordSpellings.ADDED) -> {
                     val shift = when {
                         at("b") -> -1
                         at("#") -> 1
@@ -191,9 +189,9 @@ object PianoChord {
                 }
                 at("no3") -> { third = null; i += 3 }
                 at("no5") -> { fifth = null; i += 3 }
-                !hasExtension && (atMa() || majorPrefixes.any { at(it) }) -> {
+                !hasExtension && atMajor() -> {
                     val isDelta = at("Δ") || at("^")
-                    i += if (atMa()) 2 else majorPrefixes.first { at(it) }.length
+                    i += ChordSpellings.majorLength(suffix, i)
                     val number = readNumber()
                     if (number != null) {
                         if (!applyExtension(number, major = true)) return null

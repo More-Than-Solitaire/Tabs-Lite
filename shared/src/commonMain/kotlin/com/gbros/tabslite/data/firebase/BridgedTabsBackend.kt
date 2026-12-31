@@ -22,7 +22,6 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.AppLog
-import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
@@ -31,7 +30,6 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
-import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -242,28 +240,12 @@ class BridgedTabsBackend internal constructor(
     }
 
     override suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
-        // piano chords are generated locally (PianoChord), so they have no Firestore id
-        val instrumentPath = tuning.instrument.firestoreId
-        if (chordIds.isEmpty() || instrumentPath == null) return emptyMap()
-        val collection = "chordVariations/$instrumentPath/${tuning.notes}"
-
         // Firestore 'in' queries support at most 30 comparison values, so query in chunks
-        val fetched = mutableSetOf<String>() // found or not
-        val documents = chordIds.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
-            try {
-                // only the server: offline, Firestore's (usually empty) cache would look like it has no such chords
-                val query = FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk), limit = chunk.size)
-                firestore.get(query, serverOnly = true).documents.also { fetched += chunk }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
-                ChordFetchReports.queryFailed(chunk, tuning, tabId, ex)
-                emptyList()
-            }
+        return FetchedDocuments.fetchChordVariations(chordIds, FIRESTORE_MAX_IN_VALUES, tuning, tabId, TAG) { instrumentId, chunk ->
+            // only the server: offline, Firestore's (usually empty) cache would look like it has no such chords
+            val query = FirestoreQuery("chordVariations/$instrumentId/${tuning.notes}", FirestoreFilter.InArray("chord", chunk), limit = chunk.size)
+            firestore.get(query, serverOnly = true).documents
         }
-
-        return FetchedDocuments.chordVariations(documents, fetched, tuning, tabId, TAG)
     }
 
     /**
@@ -481,22 +463,9 @@ class BridgedTabsBackend internal constructor(
         "by song name",
     )
 
-    /**
-     * The tabs [query] finds, leaving out ones that can't be parsed or have blank content; throws [NoInternetException]
-     * offline (Firestore's cache would answer with only some of them, or none) and [TabFetchException] if the query fails
-     */
-    private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> {
-        val documents = try {
-            firestoreCall { firestore.get(query, serverOnly = true) }.documents
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: NoInternetException) {
-            throw ex
-        } catch (ex: Exception) {
-            throw TabFetchException("Error fetching tabs $what from Firestore.", ex)
-        }
-        return FetchedDocuments.tabsWithContent(documents, what, TAG)
-    }
+    /** The tabs [query] finds that can be shown, from the server only: Firestore's cache would answer with only some of them, or none */
+    private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> =
+        FetchedDocuments.fetchTabsWithContent(what, "Firestore", TAG) { firestoreCall { firestore.get(query, serverOnly = true) }.documents }
 
     override suspend fun claimTabs(tabIds: List<String>): List<String> {
         val data = functions.call("claimTabs", mapOf("tabIds" to tabIds)) as? Map<*, *>

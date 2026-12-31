@@ -73,10 +73,10 @@ class TabMarkupTest {
     }
 
     @Test
-    fun roundTripAssetTabRendersSame() {
-        val json = File("../app/src/main/assets/EvenIfFullTab.json").readText()
-        val content = findContent(Json.parseToJsonElement(json)) ?: error("no content in asset")
-        // the asset uses the legacy [ch] syntax; convert it to the syntax the app stores and renders
+    fun roundTripFullTabRendersSame() {
+        val json = File("src/androidHostTest/resources/EvenIfFullTab.json").readText()
+        val content = findContent(Json.parseToJsonElement(json)) ?: error("no content in the sample")
+        // the sample uses the legacy [ch] syntax; convert it to the syntax the app stores and renders
         val converted = content.replace(Regex("\\[ch](.*?)\\[/ch]"), "{ch:$1}")
         assertTrue(converted.contains("{ch:"))
         assertRoundTripRendersSame(converted)

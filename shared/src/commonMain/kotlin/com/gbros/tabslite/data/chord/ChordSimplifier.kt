@@ -179,15 +179,20 @@ object ChordSimplifier {
     /** The basic chord [classify] reads from a suffix ([Power] for a 5 chord) */
     private enum class Triad { Major, Minor, Dim, HalfDim, Aug, Power }
 
+    /** What says that the number after it is a half step up or down */
+    private val ALTERATIONS = setOf('#', 'b', '+', '-')
+
     /** The kind of chord [suffix] describes, and whether it describes nothing more */
     private fun classify(suffix: String): Pair<ChordQuality, Boolean>? {
         val s = suffix.filterNot { it == '(' || it == ')' || it == ' ' || it == ',' }
         var i = 0
-        fun eat(vararg tokens: String): Boolean {
-            val token = tokens.firstOrNull { s.startsWith(it, i) } ?: return false
-            i += token.length
-            return true
+        fun eat(length: Int): Boolean {
+            i += length
+            return length > 0
         }
+        fun eat(spellings: List<String>): Boolean = eat(ChordSpellings.lengthAt(spellings, s, i))
+        fun eat(vararg tokens: String): Boolean = eat(tokens.asList())
+        fun eatMajor(): Boolean = eat(ChordSpellings.majorLength(s, i))
         // a number too long for an Int (e.g. "C99999999999") means this isn't a chord
         var tooLong = false
         fun number(): Int? {
@@ -207,14 +212,14 @@ object ChordSimplifier {
         var extras = false  // anything the chord kind doesn't say
 
         when {
-            eat("maj", "Maj", "MAJ", "Ma", "M", "Δ", "^") -> majorSeventh = true
-            eat("min", "mi", "m", "-") -> triad = Triad.Minor
-            eat("dim", "°", "o") -> triad = Triad.Dim
-            eat("ø") -> triad = Triad.HalfDim
-            eat("aug", "+") -> triad = Triad.Aug
+            eatMajor() -> majorSeventh = true
+            eat(ChordSpellings.MINOR) -> triad = Triad.Minor
+            eat(ChordSpellings.DIMINISHED) -> triad = Triad.Dim
+            eat(ChordSpellings.HALF_DIMINISHED) -> triad = Triad.HalfDim
+            eat(ChordSpellings.AUGMENTED) || eat("+") -> triad = Triad.Aug
         }
         // a minor chord's major seventh: m(maj7), mM7
-        if (triad == Triad.Minor && eat("maj", "Maj", "M", "Δ", "^")) majorSeventh = true
+        if (triad == Triad.Minor && eatMajor()) majorSeventh = true
 
         while (i < s.length) {
             when {
@@ -224,28 +229,33 @@ object ChordSimplifier {
                         if (n != 7) extras = true
                     } else extras = true
                     6 -> six = true
+                    69 -> { six = true; extras = true }
                     5 -> if (triad == Triad.Major && !majorSeventh && extension == null && !six && i == s.length) triad = Triad.Power else extras = true
                     2 -> add9 = true
                     4 -> sus = 4
                     else -> return null
                 }
                 eat("sus") -> sus = number() ?: 4
-                eat("add") -> {
-                    when (number()) {
-                        9, 2 -> add9 = true
-                        null -> return null
-                        else -> extras = true
-                    }
+                eat(ChordSpellings.ADDED) -> {
+                    val altered = eat("b", "#")
+                    val n = number() ?: return null
+                    if (!altered && (n == 9 || n == 2)) add9 = true else extras = true
                 }
                 eat("no", "omit") -> { number() ?: return null; extras = true }
-                eat("alt") -> extras = true
-                eat("maj", "Maj", "M", "Δ", "^") -> { majorSeventh = true; if (s.getOrNull(i)?.isDigit() != true) extension = extension ?: 7 }
+                eat("alt") || eat("aug") -> extras = true
+                eatMajor() -> { majorSeventh = true; if (s.getOrNull(i)?.isDigit() != true) extension = extension ?: 7 }
                 eat("b", "-", "♭") -> {
                     val n = number() ?: return null
                     if (n == 5) flatFive = true else extras = true
                 }
-                eat("#", "+", "♯") -> { number() ?: return null; extras = true }
-                eat("/") -> { number() ?: return null; extras = true }  // 6/9
+                eat("#", "♯") -> { number() ?: return null; extras = true }
+                // without a number it means augmented (C7+)
+                eat("+") -> { number(); extras = true }
+                eat("/") -> when {
+                    s.getOrNull(i)?.isDigit() == true -> { number(); extras = true }  // 6/9
+                    // an altered number (the #11 of Cadd9/#11) is read as it is without the slash
+                    s.getOrNull(i) !in ALTERATIONS || s.getOrNull(i + 1)?.isDigit() != true -> return null
+                }
                 else -> return null
             }
         }

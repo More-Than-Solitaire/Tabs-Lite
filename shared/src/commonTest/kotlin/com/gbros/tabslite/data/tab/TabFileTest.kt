@@ -173,6 +173,12 @@ class TabFileTest {
     }
 
     @Test
+    fun chordProChordsSpelledOutAreChords() {
+        assertEquals("[tab]{ch:Cmajor}Hello {ch:Aminor}there[/tab]", TabFile.read("[Cmajor]Hello [Aminor]there").content)
+        assertEquals("{ch:Aminor}", TabFile.read("{title: Creep}\n[Aminor]").content)
+    }
+
+    @Test
     fun chordProRoundTrips() {
         val imported = TabFile.read(TabFile.toChordPro(sample, "Even If", "Someone", 2))
         assertEquals(ImportedTab(canonical(sample), 2), imported)
@@ -289,16 +295,16 @@ class TabFileTest {
     }
 
     @Test
-    fun chordProTitleAndArtistMakeTheSongSearch() {
-        assertEquals("Even If Someone", TabFile.songSearch(TabFile.write(TabFileFormat.ChordPro, sample, "Even If", "Someone", 0)))
-        assertEquals("Wonderwall Oasis", TabFile.songSearch(Char(0xFEFF) + "{t: Wonderwall}\r\n{artist:Oasis}\r\n[Em]Today"))
-        assertEquals("Wonderwall", TabFile.songSearch("{title: Wonderwall}\n[Em]Today"))
+    fun chordProTitleAndArtistAreTheSong() {
+        assertEquals(TabFile.Song("Even If", "Someone"), TabFile.songOf(TabFile.write(TabFileFormat.ChordPro, sample, "Even If", "Someone", 0)))
+        assertEquals(TabFile.Song("Wonderwall", "Oasis"), TabFile.songOf(Char(0xFEFF) + "{t: Wonderwall}\r\n{artist:Oasis}\r\n[Em]Today"))
+        assertEquals(TabFile.Song("Wonderwall", null), TabFile.songOf("{title: Wonderwall}\n[Em]Today"))
     }
 
     @Test
-    fun fileWithoutATitleHasNoSongSearch() {
-        assertNull(TabFile.songSearch("{artist: Oasis}\n[Em]Today"))
-        assertNull(TabFile.songSearch(TabFile.write(TabFileFormat.UltimateGuitar, sample, "Even If", "Someone", 0)))
+    fun fileWithoutATitleHasNoSong() {
+        assertNull(TabFile.songOf("{artist: Oasis}\n[Em]Today"))
+        assertNull(TabFile.songOf(TabFile.write(TabFileFormat.UltimateGuitar, sample, "Even If", "Someone", 0)))
     }
 
     @Test

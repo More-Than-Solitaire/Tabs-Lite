@@ -284,20 +284,20 @@ class SavedSearchTest {
         newSearch("oasis", setOf(newManageTags().also { settle() }.idOf("Campfire")), Recent.Opened).also { settle() }.save("Mix")
         settle()
         val home = newHome()
-        val backup = home.exportPlaylists()
+        val backup = home.exportBackup()
         settle()
         openSaved("Mix").delete()
         newManageTags().also { settle() }.delete("Campfire")
         settle()
 
-        home.importPlaylistsFrom(backup)
+        home.importPlaylists(backup)
         settle()
         val restored = searchesIn(home).single { it.search.name == "Mix" }
         assertEquals("oasis", restored.definition.query)
         assertEquals(Recent.Opened, restored.definition.recent)
         assertEquals(listOf("Campfire"), restored.tagNames)
         // importing it again, or a file with Recently played in it, adds nothing
-        home.importPlaylistsFrom(backup)
+        home.importPlaylists(backup)
         passHours(1)
         assertEquals(2, searchesIn(home).size)
     }

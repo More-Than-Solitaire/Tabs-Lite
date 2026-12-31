@@ -14,8 +14,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.gbros.tabslite.ui.home.NoHomeActions
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -41,6 +41,13 @@ class PlaylistsFilterUiTest {
     /** The system's Back */
     private lateinit var back: OnBackPressedDispatcher
 
+    /** Finds what's typed in the filter's field */
+    private val actions = object : HomeActions {
+        override fun searchPlaylists(query: String) {
+            this@PlaylistsFilterUiTest.query = query
+        }
+    }
+
     /** Shows the Playlists page with [playlists] */
     private fun showPlaylists(playlists: List<Playlist>) {
         compose.setContent {
@@ -49,7 +56,7 @@ class PlaylistsFilterUiTest {
                 val items = playlists.filter { query in it.title }.map(PlaylistsItem::OfPlaylist)
                 HomeScreen(
                     HomeUiState(playlists = playlists, playlistItems = items, playlistCount = playlists.size, playlistQuery = query),
-                    TabsSearchBarState(query = ""), HomeActions(onSearchPlaylists = { query = it }), SongSelectionActions(), HomeNavigation(),
+                    TabsSearchBarState(query = ""), actions, NoHomeActions, HomeNavigation(),
                 )
             }
         }

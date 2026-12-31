@@ -24,7 +24,7 @@ data class SongPlays(
     private val byTab: Map<String, TabPlays> = plays.associateBy { it.tabId }
 
     /** The plays of all versions of each song, by the song's ID */
-    private val bySong: Map<String, List<TabPlays>> = plays.filter { isKnownSong(it.songId) }.groupBy { it.songId.orEmpty() }
+    private val bySong: Map<String, List<TabPlays>> = plays.filter { Tab.isKnownSong(it.songId) }.groupBy { it.songId.orEmpty() }
 
     /** When [tab]'s song was last played, in ms since the epoch, or null if there's no record of it */
     fun lastPlayed(tab: Tab): Long? = of(tab).maxOfOrNull { it.lastAt }
@@ -36,10 +36,5 @@ data class SongPlays(
     fun isForgottenIn(later: SongPlays): Boolean = !later.byTab.keys.containsAll(byTab.keys)
 
     /** The plays of every version of [tab]'s song, or only its own if its song isn't known */
-    private fun of(tab: Tab): List<TabPlays> = (if (isKnownSong(tab.songId)) bySong[tab.songId] else null) ?: listOfNotNull(byTab[tab.tabId])
-
-    private companion object {
-        /** Whether [songId] says which song a tab is of; "0" is a tab whose song isn't known */
-        fun isKnownSong(songId: String?): Boolean = !songId.isNullOrBlank() && songId != "0"
-    }
+    private fun of(tab: Tab): List<TabPlays> = (if (Tab.isKnownSong(tab.songId)) bySong[tab.songId] else null) ?: listOfNotNull(byTab[tab.tabId])
 }

@@ -54,6 +54,9 @@ class KeyCalculatorTest {
     }
 
     @Test
+    fun spelledOutChordsTellTheKey() = assertEquals(best("G D Em C"), best("Gmajor Dmajor Eminor Cmajor"))
+
+    @Test
     fun aMinorKeyIsToldFromItsRelativeMajor() {
         assertEquals(key("Am"), best("Am G F G Am"))
         // the major fifth chord isn't in C

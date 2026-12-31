@@ -518,7 +518,6 @@ public protocol TunerViewModeling: AnyObject, Observable {
 public protocol TuningPickerViewModeling: AnyObject, Observable {
     var state: TuningPickerUiState { get }
     func showInstrument(instrument: TunerInstrument)
-    func showInstrumentList()
     func selectTuning(tuning: Tuning)
     func saveCustomTuning(tuning: Tuning)
     func deleteCustomTuning(tuning: Tuning)

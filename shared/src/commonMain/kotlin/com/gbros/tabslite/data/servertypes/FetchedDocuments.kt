@@ -7,9 +7,11 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
+import kotlin.coroutines.cancellation.CancellationException
 
-/** So fetched documents are read the same way from Firestore or tabslite.com's API, which serves the same fields. */
+/** So documents are fetched and read the same way from Firestore or tabslite.com's API, which serves the same fields. */
 internal object FetchedDocuments {
     /** A field that's missing or of the wrong type keeps its default. */
     fun song(fields: Map<String, Any?>): SongRequestType {
@@ -42,8 +44,25 @@ internal object FetchedDocuments {
         return tabs
     }
 
+    /**
+     * The tabs [request] returns, leaving out ones that can't be parsed or have blank content; throws [NoInternetException]
+     * offline, and [TabFetchException], naming [what] was fetched from which [source], if the request fails
+     */
+    suspend fun fetchTabsWithContent(what: String, source: String, logTag: String, request: suspend () -> List<FirestoreDocument>): List<Tab> {
+        val documents = try {
+            request()
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: NoInternetException) {
+            throw ex
+        } catch (ex: Exception) {
+            throw TabFetchException("Error fetching tabs $what from $source.", ex)
+        }
+        return tabsWithContent(documents, what, logTag)
+    }
+
     /** Unreadable tabs and tabs with blank content are logged or reported and left out. */
-    fun tabsWithContent(documents: List<FirestoreDocument>, what: String, logTag: String): List<Tab> = documents.mapNotNull { document ->
+    private fun tabsWithContent(documents: List<FirestoreDocument>, what: String, logTag: String): List<Tab> = documents.mapNotNull { document ->
         try {
             TabRequestTypeFields.tab(document.fields).toTab().takeIf { it.content.isNotBlank() }
                 ?: null.also { AppLog.w(logTag, "Fetched tab ${document.id} has blank content. Skipping.") }
@@ -54,10 +73,40 @@ internal object FetchedDocuments {
     }
 
     /**
+     * The shapes of [names], which [request] fetches at most [chunkSize] at a time from an instrument's Firestore ID. A chord
+     * without any has an empty list, as do the [unrequestable] ones; those whose request failed are reported and left out.
+     */
+    suspend fun fetchChordVariations(
+        names: List<String>,
+        chunkSize: Int,
+        tuning: ChordTuning,
+        tabId: String?,
+        logTag: String,
+        unrequestable: Set<String> = emptySet(),
+        request: suspend (instrumentId: String, names: List<String>) -> List<FirestoreDocument>,
+    ): Map<String, List<ChordVariation>> {
+        // piano chords are generated locally (PianoChord), so they have no Firestore id
+        val instrumentId = tuning.instrument.firestoreId ?: return emptyMap()
+        val fetched = unrequestable.toMutableSet() // found or not
+        val documents = names.distinct().chunked(chunkSize).flatMap { chunk ->
+            try {
+                request(instrumentId, chunk).also { fetched += chunk }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(logTag, "Failed to fetch chord variations for $chunk.", ex)
+                ChordFetchReports.queryFailed(chunk, tuning, tabId, ex)
+                emptyList()
+            }
+        }
+        return chordVariations(documents, fetched, tuning, tabId, logTag)
+    }
+
+    /**
      * Each chord in [fetched] (those whose request succeeded, found or not) with no document has an
      * empty list; documents that can't be read are reported and left out.
      */
-    fun chordVariations(
+    private fun chordVariations(
         documents: List<FirestoreDocument>,
         fetched: Set<String>,
         tuning: ChordTuning,

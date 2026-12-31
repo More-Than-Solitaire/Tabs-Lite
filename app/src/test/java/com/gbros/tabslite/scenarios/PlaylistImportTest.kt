@@ -51,7 +51,7 @@ class PlaylistImportTest {
         val backup = backupOf("Gig", "Creep", "Wonderwall")
         val home = newHome()
 
-        home.importPlaylists(backup)
+        home.importBackup(backup)
 
         assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
@@ -63,7 +63,7 @@ class PlaylistImportTest {
         val home = newHome()
 
         blockNetwork()  // the screen turns off, and the system blocks the app's network
-        home.importPlaylists(backup)
+        home.importBackup(backup)
         assertImporting(home)
 
         reconnect()  // the screen turns back on
@@ -78,7 +78,7 @@ class PlaylistImportTest {
         val home = newHome()
 
         blockNetwork()
-        home.importPlaylists(backup)
+        home.importBackup(backup)
         assertImporting(home)
 
         // the first download after the network is back fails, with nothing else to trigger a retry
@@ -96,12 +96,12 @@ class PlaylistImportTest {
         // connected to a Wi-Fi network with no internet behind it, or cut off in the background
         // without the system saying so, until the automatic retries run out
         backend.failure = FakeTabsBackend.Failure.Offline
-        home.importPlaylists(backup)
+        home.importBackup(backup)
 
         assertEquals(Message.PlaylistImportDelayedInternetAccess, home.state.shown().userMessage?.message)
         assertEquals(emptyList<String>(), songsIn("Gig"))
 
-        home.dismissMessage()
+        home.onUserMessageShown()
         backend.failure = null
         bringToForeground()
 
@@ -114,12 +114,12 @@ class PlaylistImportTest {
         val home = newHome()
 
         disconnect()
-        home.importPlaylists(backup)
+        home.importBackup(backup)
 
         assertEquals(Message.PlaylistImportDelayedInternetAccess, home.state.shown().userMessage?.message)
         assertEquals(emptyList<String>(), songsIn("Gig"))
 
-        home.dismissMessage()
+        home.onUserMessageShown()
         reconnect()
 
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
@@ -131,7 +131,7 @@ class PlaylistImportTest {
         val backup = backupOf("Gig", "Creep", "Wonderwall")
 
         blockNetwork()
-        newHome().importPlaylists(backup)
+        newHome().importBackup(backup)
 
         // e.g. the activity was recreated while the screen was off
         val laterHome = newHome()
@@ -147,7 +147,7 @@ class PlaylistImportTest {
         val withMissingTab = backup.replace("\"entries\":[{", "\"entries\":[{\"tabId\":\"7567-999999\",\"transpose\":0},{")
         val home = newHome()
 
-        home.importPlaylists(withMissingTab)
+        home.importBackup(withMissingTab)
 
         assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(listOf("Creep"), songsIn("Gig"))
@@ -159,7 +159,7 @@ class PlaylistImportTest {
         // the first tab no longer exists, so it's never stored
         val backup = backupOf("Gig", "Creep", "Wonderwall")
         val withMissingTab = backup.replace("\"entries\":[{", "\"entries\":[{\"tabId\":\"7567-999999\",\"transpose\":0},{")
-        newHome().importPlaylists(withMissingTab)
+        newHome().importBackup(withMissingTab)
         settle()
         val playlist = newHome().state.shown().playlists.single { it.title == "Gig" }
         newPlaylistScreen(playlist.playlistId).apply {
@@ -180,7 +180,7 @@ class PlaylistImportTest {
         val home = newHome()
         backend.unreachableTabFetches = 1
 
-        home.importPlaylists(backup)
+        home.importBackup(backup)
 
         assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(songs.toSet(), songsIn("Gig").toSet())

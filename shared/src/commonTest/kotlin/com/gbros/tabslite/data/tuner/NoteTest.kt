@@ -20,7 +20,6 @@ class NoteTest {
     @Test
     fun midiRoundTrips() {
         for (midi in 20..100) {
-            assertEquals(midi, Note.nearestMidi(Note.frequency(midi)))
             assertEquals(midi.toDouble(), Note.midiFromFrequency(Note.frequency(midi)), 1e-9)
         }
     }

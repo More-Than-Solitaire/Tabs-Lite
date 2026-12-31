@@ -124,6 +124,12 @@ data class Tab(
         /** The start of the IDs of tabs, songs and artists from ultimate-guitar.com, whose own IDs are plain numbers */
         const val UG_ID_PREFIX = "7567-"
 
+        /** The song ID of a tab whose song isn't known, unless it's blank */
+        private const val NO_SONG = "0"
+
+        /** Whether [songId] says which song a tab is of */
+        fun isKnownSong(songId: String?): Boolean = !songId.isNullOrBlank() && songId != NO_SONG
+
         /** The author of tabs submitted without an account (from version 4.2.0 or older) or whose author deleted theirs, and of imported ones */
         const val NO_AUTHOR = "0"
 

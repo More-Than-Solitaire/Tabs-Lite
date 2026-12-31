@@ -53,7 +53,7 @@ class SongListArrangement(
     private val ioDispatcher: CoroutineDispatcher,
     /** The time */
     private val clock: Clock,
-) {
+) : SongFilterActions {
     /** What the songs are filtered by, or null while the filter is closed */
     private val filter = MutableStateFlow<SongFilter?>(null)
 
@@ -160,27 +160,27 @@ class SongListArrangement(
     }
 
     /** Opens the filter, with nothing picked or typed; does nothing if it's open */
-    fun openFilter() {
+    override fun openFilter() {
         if (filter.value != null) return
         filter.value = SongFilter()
         UsageMetrics.songFilterOpened(page)
     }
 
     /** Closes the filter, which shows every song again */
-    fun closeFilter() {
+    override fun closeFilter() {
         filter.value = null
     }
 
     /** Shows only the songs that match [text] and the picked values */
-    fun setFilterText(text: String) = filter.update { it?.copy(text = text) }
+    override fun setFilterText(text: String) = filter.update { it?.copy(text = text) }
 
     /** Picks [value] to filter by, or unpicks it */
-    fun toggleFilter(value: FilterValue) {
+    override fun toggleFilter(value: FilterValue) {
         val current = filter.value ?: return
         if (value !in current.picked) UsageMetrics.songFilterPicked(page, value.group.metricName)
         filter.value = current.toggled(value)
     }
 
     /** Unpicks every value and empties the text, leaving the filter open */
-    fun clearFilter() = filter.update { it?.let { SongFilter() } }
+    override fun clearFilter() = filter.update { it?.let { SongFilter() } }
 }

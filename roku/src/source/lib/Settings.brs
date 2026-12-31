@@ -80,12 +80,13 @@ function SettingRows(settings as object, pro as boolean) as object
     for each other in Notations()
         if other.id = settings.notation then notation = other.label
     end for
-    level = LevelNames()[settings.simplify]
-    if pro and IsCustomized(Customization(settings)) then level = level + " (custom)"
+    ' the longest level names leave no room after them
+    simplifyLabel = "Simplify chords"
+    if pro and IsCustomized(Customization(settings)) then simplifyLabel = simplifyLabel + " (custom)"
     customize = "Customize..."
     if not pro then customize = "Needs Tabs Lite Pro"
     rows = [
-        { id: "simplify", label: "Simplify chords", value: level },
+        { id: "simplify", label: simplifyLabel, value: LevelNames()[settings.simplify] },
         { id: "useFlats", label: "Sharps or flats", value: spelling },
         { id: "notation", label: "Chord names", value: notation },
         { id: "showChords", label: "Chord diagrams", value: shown },
