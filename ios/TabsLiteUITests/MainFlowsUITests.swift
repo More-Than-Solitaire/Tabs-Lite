@@ -665,9 +665,11 @@ final class MainFlowsUITests: XCTestCase {
 
     // MARK: the tuner
 
-    /// All of a 12-string guitar's strings fit on the screen, and making a tuning from its standard one goes back to the tuner with it
+    /// All of a 12-string guitar's strings fit on the screen, and making a tuning from its standard one goes back to the tuner with it.
+    /// The tuner offers the tuning that was starred, and has everything on the screen with the phone on its side too.
     func testTuningA12StringGuitarThenMakingATuning() {
         launch("-pro", "-tab", "tuner", "-route", "tabslite://tunings/guitar12")
+        tap(app.buttons["Favorite tuning"].firstMatch, "the tunings have no star")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
         let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
         waitFor(lastString, "the tuner has no twelfth string")
@@ -685,15 +687,23 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("new-tuning")
         editor.buttons["Save tuning"].firstMatch.tap()
         waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · My tuning")).firstMatch, "saving didn't go back to the tuner")
+
+        let favorite = app.buttons["12-string guitar · Standard"].firstMatch
+        tap(favorite, "the tuner doesn't offer the starred tuning")
+        XCTAssertTrue(waitUntil { favorite.isSelected }, "the starred tuning wasn't picked")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil { app.frame.width > app.frame.height && lastString.isHittable }, "the strings aren't on the screen sideways")
+        // what plays the tone is the lowest thing on the screen
+        XCTAssertTrue(app.buttons["Play reference tone"].firstMatch.isHittable, "the reference tone's button isn't on the screen sideways")
     }
 
     // MARK: writing tabs
 
     /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for. The review sheet loads the
-    /// song's details again after they failed to load. Then, on a tab: text that wraps draws the dots under its simplified chords itself,
-    /// which mustn't keep them from being tapped. The menu in the chord's sheet that picks the instrument can't show the alert that one needs
-    /// Pro itself, so the sheet does. Last, a draft of a tab that has changed since can be replaced with the tab as it is now, once the
-    /// user says so.
+    /// song's details again after they failed to load. Then, on a tab: leaving the editor with changes asks first. Text that wraps
+    /// draws the dots under its simplified chords itself, which mustn't keep them from being tapped. The menu in the chord's sheet that
+    /// picks the instrument can't show the alert that one needs Pro itself, so the sheet does. Last, a draft of a tab that has changed
+    /// since can be replaced with the tab as it is now, once the user says so.
     func testTypingFretsThenASimplifiedChordThenAnOldDraft() {
         launch(
             "-fretPad", "-songLoadFails", "-simplifyLevel", "0", "-drafts", "-tabChangedSinceDraft",
@@ -723,6 +733,25 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         waitFor(text(containing: "arpeggios"), "the tab didn't open")
         keepScreenshot("18g-simplified-tab")
+
+        // the editor covers the tab, which stops scrolling under it, and is left for the same tab
+        let play = app.buttons["Play"].firstMatch
+        play.tap()
+        waitUntilGone(play, "the tab didn't start scrolling")
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
+        tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
+        let cancel = app.navigationBars.buttons["Cancel"].firstMatch
+        waitFor(cancel, "the editor didn't open")
+        tap(app.steppers.buttons["Increment"].firstMatch, "the editor has no capo")
+        cancel.tap()
+        let discardChanges = app.buttons["Discard"].firstMatch
+        waitFor(discardChanges, "leaving with changes didn't ask first")
+        keepScreenshot("editor-leave")
+        discardChanges.tap()
+        waitUntilGone(cancel, "the editor didn't close")
+        waitFor(play, "the tab went on scrolling under the editor")
+
         // "Fingerpick the A arpeggios" comes after every line of lyrics
         let chords = app.links.matching(NSPredicate(format: "label == 'A'"))
         let count = chords.count
@@ -996,12 +1025,18 @@ final class MainFlowsUITests: XCTestCase {
             // it only listens, and shows a note, once the microphone is allowed, which another test may have done
             let allow = app.buttons["Allow microphone"].firstMatch
             if allow.exists {
+                keepScreenshot("tuner-microphone")
                 allow.tap()
                 allowMicrophoneIfAsked()
                 waitUntilGone(allow, "the tuner still asks for the microphone")
             }
             _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
             keepScreenshot("11-tuner", moves: true)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(waitUntil { app.frame.width > app.frame.height }, "the tuner didn't turn")
+            keepScreenshot("tuner-landscape", moves: true)
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertTrue(waitUntil { app.frame.width < app.frame.height }, "the tuner didn't turn back")
             app.navigationBars["Tuner"].buttons["Tuner settings"].firstMatch.tap()
             let settings = app.navigationBars["Tuner settings"]
             waitFor(settings, "the tuner's settings didn't open")

@@ -16,6 +16,7 @@ screen on one platform, change the other too, or add the difference here.
 | Swipe to dismiss and drag handles in playlists | A swipe, with Undo in a message rather than a question first, and dragging while picking songs; the menu of Android's handle is in the song's long-press menu |
 | Dialogs and bottom sheets | Sheets with detents, confirmation dialogs, alerts |
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
+| The tab editor as a screen, left with Back | A full-screen cover (`EditorCover`), left with Cancel. Whatever opens meanwhile (signing in, drafts, links) opens over it |
 | A vertical slider for autoscroll's speed and two stacked buttons for its mode, over the pause button | A horizontal slider beside the pause button, and a segmented control above them |
 | Cast bar above the navigation | The tab bar's accessory (under each tab's stack before iOS 26.1) |
 | Navigation lambdas wired in `RootNavHost.kt` | `Router` with a typed `Route` per Kotlin route, one `NavigationStack` per tab, wired in `RootView.swift` |

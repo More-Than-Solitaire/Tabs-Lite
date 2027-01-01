@@ -54,6 +54,11 @@ enum L {
         String.localizedStringWithFormat(s(key), count, name)
     }
 
+    /// A plural string that starts with what it's about, e.g. "A2, 2 cents flat"
+    static func plural(_ key: String, of name: String, _ count: Int) -> String {
+        String.localizedStringWithFormat(s(key), name, count)
+    }
+
     static func message(_ message: UserMessage) -> String {
         String(format: s(message.message.rawValue), locale: Locale.current, arguments: message.formatArgs.map { $0 as CVarArg })
     }
@@ -332,6 +337,9 @@ extension TunerInstrument {
 
 extension Tuning {
     var label: String { customName ?? nameKey.map { L.s($0) } ?? "" }
+
+    /// E.g. "Guitar · Drop D"
+    var labelWithInstrument: String { L.s("tuner_tuning_label", instrument.label, label) }
 
     /// The strings' notes as `notation` writes them, e.g. "E A D G B E"
     func notes(useFlats: Bool, notation: ChordNotation) -> String {

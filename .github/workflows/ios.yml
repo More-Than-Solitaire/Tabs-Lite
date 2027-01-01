@@ -19,8 +19,10 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - 'app/src/main/res/values/strings.xml'
+      - 'app/src/main/res/values/plurals.xml'
       # the catalog takes the translations too (ios/scripts/generate-strings.mjs)
       - 'app/src/main/res/values-*/strings.xml'
+      - 'app/src/main/res/values-*/plurals.xml'
       - '.github/workflows/ios.yml'
       - '.github/actions/apple-build-setup/**'
       - '.github/actions/apple-iphone-tests/**'
