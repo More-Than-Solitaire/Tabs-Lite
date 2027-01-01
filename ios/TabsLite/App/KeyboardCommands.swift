@@ -83,7 +83,8 @@ struct AppCommands: Commands {
                     router?.showTab(tab)
                 }
                 .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
-                .disabled(router == nil)
+                // they would switch tabs under the tab editor, which covers them
+                .disabled(router == nil || router?.editor != nil)
             }
             Divider()
         }
