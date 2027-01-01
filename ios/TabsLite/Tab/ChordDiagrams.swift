@@ -30,9 +30,9 @@ struct ChordDiagramView: View {
     /// The fingers' numbers, on the accent color
     #if os(tvOS)
     // tvOS has no systemBackground
-    private static let fingerColor = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
+    fileprivate static let fingerColor = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
     #else
-    private static let fingerColor = Color(uiColor: .systemBackground)
+    fileprivate static let fingerColor = Color(uiColor: .systemBackground)
     #endif
 
     private var stringCount: Int {
@@ -138,6 +138,10 @@ struct ChordDiagramView: View {
 /// Two octaves of piano keys with a voicing's keys pressed (`PianoKeyboard.kt`)
 struct PianoKeyboardView: View {
     let voicing: PianoChordVoicing
+    /// How to write the notes' names
+    var notation = ChordNotation.english
+    /// Whether the pressed keys have their notes' names on them
+    var showNoteNames = false
     private static let whiteKeys = [0, 2, 4, 5, 7, 9, 11]
     private static let blackKeys = [1, 3, 6, 8, 10]
 
@@ -153,6 +157,7 @@ struct PianoKeyboardView: View {
                     let rect = CGRect(x: CGFloat(octave * 7 + i) * whiteWidth, y: 0, width: whiteWidth, height: size.height).insetBy(dx: 0.5, dy: 0)
                     context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(pressed.contains(key) ? .accentColor : .white))
                     context.stroke(Path(roundedRect: rect, cornerRadius: 3), with: .color(.gray), lineWidth: 1)
+                    if pressed.contains(key) { drawName(of: key, in: &context, centerX: rect.midX, bottom: size.height, keyWidth: whiteWidth) }
                 }
             }
             for octave in 0..<octaves {
@@ -162,12 +167,22 @@ struct PianoKeyboardView: View {
                     let centerX = CGFloat(octave * 7 + whiteIndex + 1) * whiteWidth
                     let rect = CGRect(x: centerX - whiteWidth * 0.3, y: 0, width: whiteWidth * 0.6, height: size.height * 0.6)
                     context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(pressed.contains(key) ? .accentColor : .black))
+                    if pressed.contains(key) { drawName(of: key, in: &context, centerX: centerX, bottom: rect.maxY, keyWidth: rect.width) }
                 }
             }
         }
         .aspectRatio(2.4, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel(voicing.inversion == 0 ? L.s("piano_root_position") : L.s("piano_inversion", voicing.inversion))
+        .accessibilityLabel(L.s("piano_chord_description", voicing.allKeys.compactMap { voicing.noteNames[$0].map(notation.display) }.joined(separator: ", ")))
+    }
+
+    /// Writes the note's name near the bottom of a pressed key, if names are shown
+    private func drawName(of key: Int, in context: inout GraphicsContext, centerX: CGFloat, bottom: CGFloat, keyWidth: CGFloat) {
+        guard showNoteNames, let name = voicing.noteNames[key].map(notation.display) else { return }
+        // names longer than two characters (Sol#) are made smaller to fit on the key
+        let size = keyWidth * 0.5 * min(1, 2 / CGFloat(max(name.count, 1)))
+        let text = Text(verbatim: name).font(.system(size: size, weight: .bold)).foregroundColor(ChordDiagramView.fingerColor)
+        context.draw(text, at: CGPoint(x: centerX, y: bottom - keyWidth * 0.25), anchor: .bottom)
     }
 }
 

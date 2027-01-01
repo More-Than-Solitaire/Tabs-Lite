@@ -138,6 +138,7 @@ shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-green
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
 shoot 18g-simplified-tab -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0
 shoot 18h-simplified-chord -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0 -openChord G -openChordOriginal G7
+shoot 18n-key-calculator -fakes -route tabslite://tab/sample-amazing-grace -openSheet keyCalculator
 # a longer title than the others', which has to fit beside the toolbar's buttons
 shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range -openSheet remote
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
@@ -155,6 +156,8 @@ shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search
 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
+shoot 30b-pro-needed-signed-out -fakes -signedOut -route tabslite://settings/advanced -openSheet proNeeded
+shoot 15b-delete-account -fakes -route tabslite://account -openSheet deleteAccount
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start
 xcrun simctl ui "$DEVICE" content_size accessibility-medium

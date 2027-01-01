@@ -292,7 +292,7 @@ struct TVChordDetails: View {
                 // focusable, so the remote can scroll through them
                 if chords.instrument == .piano {
                     ForEach(details.pianoVoicings, id: \.self) { voicing in
-                        PianoKeyboardView(voicing: voicing).frame(width: 500).padding(20).focusable()
+                        PianoKeyboardView(voicing: voicing, notation: chords.chordNotation, showNoteNames: true).frame(width: 500).padding(20).focusable()
                     }
                 } else {
                     LazyVGrid(columns: columns, spacing: 40) {

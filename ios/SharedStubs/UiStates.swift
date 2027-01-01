@@ -469,6 +469,8 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var title: String? = nil
     public var transpose = 0
     public var isSimplified = false
+    /// How far the TV simplifies chords, from 0; nil from a TV app that doesn't say
+    public var simplifyLevel: Int? = nil
     public var isAutoscrolling = false
     /// The speed slider, 0...1; nil from a TV app that doesn't say
     public var autoscrollSpeed: Double? = nil
@@ -633,6 +635,8 @@ public struct TabUiState: Hashable, Sendable {
     public var keyChoices: [KeyChoice] = []
     /// Kotlin's: what to choose from when the keys were rated and none is easier than as written; empty otherwise
     public var keysWithNoneEasier: [KeyChoice] = []
+    /// Works out the key with any capo; nil until the tab's content is known, or if it has neither a key nor chords
+    public var keyCalculator: KeyCalculator? = nil
     public var isFavorite = false
     /// The tab came from the phone casting to this TV and isn't stored, so it can't go in Favorites or a playlist
     public var isCopyFromPhone = false
@@ -712,6 +716,10 @@ public struct TabUiState: Hashable, Sendable {
     public var castAvailable = false
     /// Set while connected to a TV: the screen then is a remote for it (`TabUiState.cast.remote`)
     public var castRemote: TabRemoteUiState? = nil
+    /// Kotlin's: the remote shows Smart Scroll as on: this phone follows the chords, and the TV follows the phone
+    public var castFollowsChords = false
+    /// Kotlin's: the remote shows autoscroll as running, on the TV or as Smart Scroll on this phone
+    public var castAutoscrollRunning = false
     public init() {}
 }
 
@@ -1133,9 +1141,15 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public init() {}
 }
 
-/// `ui.account.SignInPromptUiState`, without what's about Pro
+/// `ui.account.SignInPromptUiState`
 public struct SignInPromptUiState: Hashable, Sendable {
     public var isSignedIn = false
+    /// Whether the signed in account has Pro
+    public var isPlus = false
+    /// Whether it's still unknown if the account that just signed in has Pro
+    public var isCheckingPro = false
+    /// When the Pro someone sponsors for everyone ends, which signing in is enough to get; nil if nobody does
+    public var proSponsoredUntil: Date? = nil
     public var arePasskeysAvailable = false
     /// The address a sign-in link was last emailed to from the popup, or nil
     public var emailLinkSentTo: String? = nil
@@ -1156,6 +1170,12 @@ public struct AccountUiState: Hashable, Sendable {
     public var hasUnavailablePro = false
     public var plusExpiresAt: Date? = nil
     public var plusHasNoEndDate = false
+    /// When sponsored Pro ends, for a user who has it from that or would by signing in; nil for someone with their own, or if nobody sponsors it
+    public var proSponsoredUntil: Date? = nil
+    /// The names of who sponsors it; may be empty
+    public var proSponsors: [String] = []
+    /// Whether it's sponsored for only this account, rather than for everyone
+    public var isProSponsoredForAccount = false
     /// `hasPlaySubscription` on Android: whether the store (App Store here) has an active subscription
     public var hasStoreSubscription = false
     /// What Pro costs a year, or nil if it can't be bought now
