@@ -1,9 +1,9 @@
 name: iOS
 
-# On a PR: one macOS job tests the shared Kotlin code on the iOS simulator (Kotlin/Native iOS targets only build on
-# macOS) and builds the app, then three use that build at the same time: on an iPhone, on an iPad, and for the
-# iPhone screenshots. They're few and large, since GitHub runs at most five macOS jobs at once for the whole organization
-# and PRs queue for them.
+# On a PR: one macOS job builds the app, then three use that build at the same time: for the tests on an iPhone, those on an
+# iPad, and the screenshots. Another tests the shared Kotlin code on the iOS simulator (Kotlin/Native iOS targets only build
+# on macOS), so the three needn't wait for that. No more jobs than that, since GitHub runs at most five macOS jobs at once
+# for the whole organization and PRs queue for them.
 # Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
@@ -28,7 +28,21 @@ on:
   schedule:
     # 08:23 UTC, when few PRs wait for runners. Not on the hour, when GitHub starts schedules late.
     - cron: '23 8 * * *'
+  # By hand it runs everything, or with `screens`, only takes those screenshots
   workflow_dispatch:
+    inputs:
+      screens:
+        description: Only take these screenshots, by their names in ios/scripts/screenshots.sh ("15-account* 18-simplify")
+        default: ''
+      dark:
+        description: Take the screenshots in dark mode too
+        type: boolean
+        default: false
+      device:
+        description: What to take the screenshots on
+        type: choice
+        options: [iphone, ipad, both]
+        default: iphone
 
 permissions:
   contents: read
@@ -51,28 +65,40 @@ jobs:
       actions: read
     outputs:
       build: ${{ steps.plan.outputs.build }}
+      tests: ${{ steps.plan.outputs.tests }}
       screenshots: ${{ steps.plan.outputs.screenshots }}
+      devices: ${{ steps.plan.outputs.devices }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the parent commit too, to see what changed
           fetch-depth: 2
 
-      # The screenshots only run when the iOS app or the shared code it shows changed: when ios/ or shared/ differ from the
-      # base branch (the parent of a PR's merge commit), or on a nightly or manual run.
+      # The screenshots only run on a PR when the iOS app or the shared code it shows changed: when ios/ or shared/ differ from
+      # the base branch (the parent of a PR's merge commit). A nightly run takes none, as the PRs did.
       # The nightly run does nothing when nothing it covers changed since the last one that passed.
       - name: Decide what to run
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          SCREENS: ${{ inputs.screens }}
+          DEVICE: ${{ inputs.device }}
         run: |
           build=true
+          tests=true
           screenshots=true
+          if [ -n "$SCREENS" ]; then tests=false; fi
+          case "$DEVICE" in
+            ipad) devices='["ipad"]' ;;
+            both) devices='["iphone", "ipad"]' ;;
+            *) devices='["iphone"]' ;;
+          esac
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- ios/ shared/; then
             screenshots=false
             echo "Neither ios/ nor shared/ changed, so no screenshots"
           fi
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            screenshots=false
             last=$(gh run list --workflow ios.yml --event schedule --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
             # the same paths as the triggers above
             if [ -n "$last" ] && git fetch --quiet --depth=1 origin "$last" && git diff --quiet "$last" HEAD -- \
@@ -80,11 +106,14 @@ jobs:
               app/src/main/res/values/strings.xml 'app/src/main/res/values-*/strings.xml' \
               .github/workflows/ios.yml .github/actions/apple-build-setup .github/actions/apple-test-setup; then
               build=false
+              tests=false
               echo "Nothing changed since the last nightly run that passed ($last)"
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "screenshots=$screenshots" >> "$GITHUB_OUTPUT"
+          echo "devices=$devices" >> "$GITHUB_OUTPUT"
 
   # Compile the shared Kotlin code on master and save the Gradle, Kotlin/Native and Swift package caches that PRs restore.
   # Only this job saves them: a PR's entries can only be used by that PR, and push master's out of the 10 GB of cache.
@@ -150,13 +179,42 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
+  # In a job of its own, so what waits for the app's build starts sooner
+  shared:
+    name: shared tests
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
+    runs-on: macos-26
+    # about 6 minutes, or 20 without the saved Kotlin/Native
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up the JDK, Gradle and the caches
+        uses: ./.github/actions/apple-build-setup
+        with:
+          swift-packages: false
+
+      # the common tests, and the device target compiled
+      - name: Shared module tests on the iOS simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64 --console=plain
+
+      - name: Upload the shared module's test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shared-ios-test-reports
+          path: shared/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
   build:
-    name: build and shared tests
+    name: build
     needs: plan
     if: needs.plan.outputs.build == 'true'
     # its default Xcode is the newest 26.x
     runs-on: macos-26
-    # about 12 minutes, or 40 without the saved Kotlin/Native and Swift packages
+    # about 9 minutes, or 40 without the saved Kotlin/Native and Swift packages
     timeout-minutes: 60
     defaults:
       run:
@@ -171,24 +229,12 @@ jobs:
       - name: Show Xcode
         run: xcodebuild -version
 
-      # The shared Kotlin code's common tests on the iOS simulator, its device target compiled, and the simulator
-      # framework the app links. Linking it here, alongside the tests' own link, leaves the app's Gradle build
+      # The simulator framework the app links. Linking it here leaves the app's Gradle build
       # phase in Xcode (embedAndSignAppleFrameworkForXcode) nothing to do: it took 4 minutes in Xcode, where
       # nothing else ran while it did.
-      - name: Shared module tests on the iOS simulator
+      - name: Build the shared framework
         working-directory: .
-        run: >-
-          ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64
-          :apple:linkDebugFrameworkIosSimulatorArm64 --console=plain
-
-      - name: Upload the shared module's test reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: shared-ios-test-reports
-          path: shared/build/reports/tests
-          retention-days: 7
-          if-no-files-found: ignore
+        run: ./gradlew :apple:linkDebugFrameworkIosSimulatorArm64 --console=plain
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -297,6 +343,7 @@ jobs:
   iphone:
     name: iPhone tests
     needs: [plan, build]
+    if: needs.plan.outputs.tests == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -352,8 +399,9 @@ jobs:
           if-no-files-found: ignore
 
   ipad:
-    name: iPad tests and screenshots
+    name: iPad tests
     needs: [plan, build]
+    if: needs.plan.outputs.tests == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -377,23 +425,19 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             -retry-tests-on-failure -test-iterations 3
 
-      - name: iPad screenshots
-        if: needs.plan.outputs.screenshots == 'true'
-        run: bash scripts/screenshots.sh "$SIMULATOR" "$APP" screenshots tablet
-
       # the ones the UI tests keep, named after them in manifest.json
       - name: Screenshots from the UI tests
         if: ${{ !cancelled() }}
         run: |
           if [ -d build/TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots/ui-tests
+            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots
           fi
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-screenshots-ipad
+          name: ios-screenshots-ui-tests-ipad
           path: ios/screenshots/
           if-no-files-found: ignore
 
@@ -406,9 +450,14 @@ jobs:
           if-no-files-found: ignore
 
   screenshots:
-    name: iPhone screenshots
+    name: ${{ matrix.device }} screenshots
     needs: [plan, build]
     if: needs.plan.outputs.screenshots == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # just the iPhone, unless a manual run asks for others
+        device: ${{ fromJSON(needs.plan.outputs.devices) }}
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -426,7 +475,7 @@ jobs:
       - name: Set up the app and a simulator
         uses: ./.github/actions/apple-test-setup
         with:
-          simulator: iphone 26.2
+          simulator: ${{ matrix.device == 'iphone' && 'iphone 26.2' || 'ipad' }}
 
       - name: Add the sample data to the Firebase emulators
         working-directory: .
@@ -436,12 +485,15 @@ jobs:
           node ios/scripts/seed-emulator.mjs
 
       - name: Screenshots
+        env:
+          SCREENS: ${{ inputs.screens }}
+          DARK: ${{ inputs.dark || false }}
         run: bash scripts/screenshots.sh "$SIMULATOR" "$APP" screenshots
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-screenshots
+          name: ios-screenshots-${{ matrix.device }}
           path: ios/screenshots/
           if-no-files-found: ignore

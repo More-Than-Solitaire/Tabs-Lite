@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Install the app on a booted simulator and screenshot the main screens in light and dark mode: first the
+# Install the app on a booted simulator and screenshot its main screens, each once and in light mode: first the
 # screens bound to the shared Kotlin code on the real backends (Ultimate Guitar, and Firestore on the local
 # emulator with ios/scripts/seed-emulator.mjs), then
 # screens on the fake ViewModels and sample data (-fakes). Screens the UI tests keep a screenshot of (keepScreenshot in
 # MainFlowsUITests.swift), or that only differ from another one here by a badge, are left out.
-# With `tablet` (on an iPad simulator), it takes a few shots of the main screens on the fakes, to show the
-# tablet layouts without doubling the time CI spends on screenshots.
-#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [tablet]
+# SCREENS, if set, has the names of the only ones to take, which can be patterns ("15-account* 18-simplify").
+# DARK=true takes each in dark mode too.
+#   [SCREENS="..."] [DARK=true] ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder>
 set -euo pipefail
 DEVICE="$1"
 APP="$2"
 OUT="$3"
-LAYOUT="${4:-phone}"
+SCREENS="${SCREENS:-}"
+DARK="${DARK:-false}"
+TAKEN=0
 # the fakes' invite secret (SampleData.inviteSecret)
 INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
 BUNDLE=com.gbros.tabslite
@@ -43,11 +45,29 @@ shoot_settled() {
   done
 }
 
-# Open a screen in light mode and screenshot it, then switch the simulator to dark mode and screenshot it again.
+# Whether SCREENS names $1
+requested() {
+  local name="$1" pattern patterns
+  read -ra patterns <<< "$SCREENS"
+  for pattern in ${patterns[@]+"${patterns[@]}"}; do
+    # shellcheck disable=SC2053 # the right side is a pattern
+    if [[ "$name" == $pattern ]]; then return 0; fi
+  done
+  return 1
+}
+
+# A screen that's only taken when SCREENS names it, as a UI test keeps one of it on the iPhone
+shoot_if_requested() {
+  if requested "$1"; then shoot "$@"; fi
+}
+
+# Open a screen in light mode and screenshot it, then with DARK switch the simulator to dark mode and screenshot it again.
 # The running app follows the change, so each screen is launched and waited for once for both appearances.
 # WAIT is how many seconds to give a screen after it appears, for what the picture doesn't show is still coming.
 shoot() {
   local name="$1" started=$SECONDS; shift
+  if [ -n "$SCREENS" ] && ! requested "$name"; then return 0; fi
+  TAKEN=$((TAKEN + 1))
   xcrun simctl terminate "$DEVICE" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl ui "$DEVICE" appearance light
   rm -f "$TEMP/ready"
@@ -60,26 +80,13 @@ shoot() {
   done
   sleep "${WAIT:-1}"
   shoot_settled "$OUT/light-$name.png"
-  xcrun simctl ui "$DEVICE" appearance dark
-  shoot_settled "$OUT/dark-$name.png" "$OUT/light-$name.png"
+  if [ "$DARK" = true ]; then
+    xcrun simctl ui "$DEVICE" appearance dark
+    shoot_settled "$OUT/dark-$name.png" "$OUT/light-$name.png"
+  fi
   echo "$name ($((SECONDS - started)) s)"
 }
 
-tablet_shots() {
-  shoot tablet-03-playlist -fakes -tab playlists -route tabslite://myplaylist/1
-  shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
-  shoot tablet-06-settings -fakes -tab settings
-  shoot tablet-09-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
-  shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
-  shoot tablet-07b-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
-  shoot tablet-11-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
-  shoot tablet-08-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
-}
-
-if [ "$LAYOUT" = tablet ]; then
-  tablet_shots
-  exit 0
-fi
 # real data: give the network time to answer. Only the screens that load something; the others look the same on the
 # fakes below.
 WAIT=12 shoot live-01-popular -tab popular
@@ -142,3 +149,14 @@ WAIT=3 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-w
 WAIT=3 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 # calibrating chord following: the message offering it while following
 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
+# what the UI tests show on the iPhone, for an iPad or dark mode
+shoot_if_requested 09-search -fakes -route tabslite://search/amazing%20grace
+shoot_if_requested 18j-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
+shoot_if_requested 22-private-tab -fakes -route tabslite://tab/sample-wayfaring-stranger
+shoot_if_requested 25d-versions -fakes -route tabslite://tab/sample-amazing-grace -openSheet versions
+shoot_if_requested 25f-drafts -fakes -drafts -route tabslite://settings/drafts
+shoot_if_requested 25i-tags -fakes -route tabslite://tab/sample-amazing-grace -openSheet tags
+shoot_if_requested 28-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
+shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
+
+if [ "$TAKEN" = 0 ]; then echo "::error::No screen here is called $SCREENS"; exit 1; fi
