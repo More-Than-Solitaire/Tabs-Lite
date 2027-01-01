@@ -117,6 +117,7 @@ final class MainFlowsUITests: XCTestCase {
         phrase.tap()
         field.typeText("fair")
         XCTAssertEqual(field.value as? String, "scarborough \"fair\"", "Exact phrase didn't type quotes around the cursor")
+        waitFor(text(containing: "1 of 5"), "the filter doesn't say one favorite matches")
         keepScreenshot("favorites-filter", moves: true)
         app.buttons["Cancel"].firstMatch.tap()
 
@@ -558,7 +559,7 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons["Connect"].tap()
         waitUntilGone(code, "connecting didn't close the picker")
         waitFor(text(containing: "Showing on TV"), "the remote doesn't say the tab is on the TV")
-        keepScreenshot("18b-cast-remote")
+        keepScreenshot("cast-bar")
 
         XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists, "the toolbar leaves no room for the title")
         app.navigationBars.buttons["More"].firstMatch.tap()
