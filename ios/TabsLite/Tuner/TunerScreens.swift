@@ -16,6 +16,10 @@ struct TunerScreen: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// The height between the bars, or nil before it's known
+    @State private var height: CGFloat?
+    /// The height of the frequency heard, which isn't there in silence
+    @ScaledMetric(relativeTo: .subheadline) private var frequencyHeight: CGFloat = 24
 
     private var state: TunerUiState { viewModel.state }
 
@@ -23,25 +27,28 @@ struct TunerScreen: View {
     private var isShort: Bool { verticalSizeClass == .compact }
     /// Whether there's room for everything to be larger, on an iPad
     private var isLarge: Bool { horizontalSizeClass == .regular && verticalSizeClass == .regular }
+    /// Whether it's upright on a phone as small as an iPhone SE, which only has room for the strings without the recent readings
+    private var isSmall: Bool { !isShort && height.map { $0 < 560 } == true }
 
     var body: some View {
         ScrollView {
+            // the strings and the modes have to be in view while tuning, so the rest gets smaller if they wouldn't be
             if isShort {
-                VStack(spacing: 12) {
-                    favoriteTunings
-                    HStack(alignment: .top, spacing: 0) {
-                        VStack(spacing: 8) { whatIsHeard }.frame(maxWidth: .infinity)
-                        VStack(spacing: 16) {
-                            tuningLink
-                            strings
-                            modes
-                        }
+                HStack(alignment: .top, spacing: 0) {
+                    SqueezingStack(spacing: 8, minSpacing: 4, height: height.map { $0 - 16 }) { whatIsHeard }
                         .frame(maxWidth: .infinity)
+                    SqueezingStack(spacing: 16, minSpacing: 4, height: height.map { $0 - 16 }) {
+                        favoriteTunings
+                        tuningLink
+                        strings
+                        modes
                     }
+                    .frame(maxWidth: .infinity)
                 }
                 .padding(.vertical, 8)
             } else {
-                VStack(spacing: isLarge ? 32 : 20) {
+                let padding: CGFloat = isSmall ? 8 : 16
+                SqueezingStack(spacing: isLarge ? 32 : 20, minSpacing: 8, height: height.map { $0 - 2 * padding }) {
                     tuningLink
                     favoriteTunings
                     whatIsHeard
@@ -50,9 +57,12 @@ struct TunerScreen: View {
                 }
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical)
+                .padding(.vertical, padding)
             }
         }
+        // scrolling would shrink the title, and so change the height to fit in
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.down) } action: { height = $0 }
         .navigationTitle(L.s("tuner_title"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { SettingsButton() }
@@ -108,9 +118,12 @@ struct TunerScreen: View {
                     Image(systemName: "chevron.right").font(.caption)
                 }
                 .font(.subheadline)
-                Text(state.tuning.notes(useFlats: state.useFlats, notation: state.notation))
-                    .font(.footnote)
-                    .foregroundStyle(Color.secondary)
+                // on its side, a phone has no room for them over a second row of strings, which say the same
+                if !isShort || state.favorites.isEmpty || StringChips.rows(of: state.tuning.strings.count).count == 1 {
+                    Text(state.tuning.notes(useFlats: state.useFlats, notation: state.notation))
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondary)
+                }
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal)
@@ -145,17 +158,18 @@ struct TunerScreen: View {
         } else if state.microphoneError {
             MicrophoneCard(title: nil, message: L.s("tuner_microphone_error"), action: L.s("generic_action_try_again"), onAction: listenIfAllowed)
         } else {
-            NoteReadout(state: state, noteSize: isShort ? 48 : isLarge ? 96 : 72)
+            NoteReadout(state: state, noteSize: isShort || isSmall ? 48 : isLarge ? 96 : 72)
+                .keepsFree(state.reading == nil ? frequencyHeight : 0)
 
             CentsGauge(cents: state.reading?.cents, inTune: state.reading?.inTune ?? false)
-                .frame(height: isShort ? 120 : isLarge ? 260 : 160)
                 .padding(.horizontal)
+                .squeezes(isShort ? 80...120 : 100...(isLarge ? 260 : 160))
 
             // on its side, a phone only has room for the gauge
-            if !isShort {
+            if !isShort && !isSmall {
                 PitchTrail(trail: state.trail)
-                    .frame(height: isLarge ? 120 : 70)
                     .padding(.horizontal)
+                    .squeezes(30...(isLarge ? 120 : 70))
             }
         }
     }
@@ -406,9 +420,8 @@ private struct StringChips: View {
     /// Called with the index of the string held
     let onPlayTone: (Int) -> Void
 
-    /// The indices of the strings in each row
-    private var rows: [Range<Int>] {
-        let count = state.tuning.strings.count
+    /// The indices of the strings in each row, for this many strings
+    static func rows(of count: Int) -> [Range<Int>] {
         guard count > 7 else { return [0..<count] }
         let half = (count + 1) / 2
         return [0..<half, half..<count]
@@ -416,7 +429,7 @@ private struct StringChips: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            ForEach(rows, id: \.lowerBound) { row in
+            ForEach(Self.rows(of: state.tuning.strings.count), id: \.lowerBound) { row in
                 HStack(spacing: 8) {
                     ForEach(row, id: \.self) { chip($0, midi: state.tuning.strings[$0]) }
                 }

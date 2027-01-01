@@ -78,6 +78,9 @@ struct RootView: View {
         .onAppear {
             if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
             #if DEBUG
+            if LaunchArguments.current.landscape {
+                KeyWindow.current?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+            }
             if let file = LaunchArguments.current.readyFile {
                 DispatchQueue.main.async { _ = FileManager.default.createFile(atPath: file, contents: nil) }
             }
