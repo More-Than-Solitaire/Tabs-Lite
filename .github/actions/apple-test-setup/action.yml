@@ -5,9 +5,6 @@ inputs:
   simulator:
     description: What to pass to ios/scripts/pick-simulator.py, like "iphone 26.2"
     required: true
-  wait:
-    description: Whether to wait until the simulator has booted. Without it, xcodebuild starts up meanwhile, and waits for it itself.
-    default: 'true'
 
 runs:
   using: composite
@@ -32,9 +29,8 @@ runs:
       shell: bash
       env:
         WANTED: ${{ inputs.simulator }}
-        WAIT: ${{ inputs.wait }}
       run: |
         # WANTED is split into the script's arguments
         UDID=$(xcrun simctl list devices available -j | python3 ios/scripts/pick-simulator.py $WANTED)
         echo "SIMULATOR=$UDID" >> "$GITHUB_ENV"
-        if [ "$WAIT" = true ]; then xcrun simctl bootstatus "$UDID" -b > /dev/null; else xcrun simctl boot "$UDID"; fi
+        xcrun simctl bootstatus "$UDID" -b > /dev/null
