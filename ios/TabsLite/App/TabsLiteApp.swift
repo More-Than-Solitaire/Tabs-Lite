@@ -15,7 +15,11 @@ struct TabsLiteApp: App {
         LaterRoutes.listen()
         #endif
         KeyWindow.startTracking()
-        // the current page's dot is white by default, which can't be seen on a light sheet. SwiftUI has no setting for it.
+    }
+
+    /// Makes the current page's dot readable on a light sheet, where it's white by default. SwiftUI has no setting for it.
+    /// Not in `init`: before UIKit has started, this makes the whole app's accent color the system's blue.
+    private static func colorPageDots() {
         UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(named: "AccentColor")
         UIPageControl.appearance().pageIndicatorTintColor = .tertiaryLabel
     }
@@ -61,6 +65,7 @@ struct TabsLiteApp: App {
         // a window's value is the link it was opened with ("Open in New Window"), nil for the others
         WindowGroup(for: URL.self) { $link in
             WindowRoot(factory: factory, link: link)
+                .onAppear { Self.colorPageDots() }
         }
         .commands { AppCommands() }
         .onChange(of: scenePhase) { _, phase in
