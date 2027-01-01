@@ -21,7 +21,7 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 | editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 merged; PR 2 open (876); PR 3: dragging chords (1.8; fix written in ab290bb87 and reviewed, unproven: if its run fails, drop dragging, keep the menu open after Move, and take it out of the iOS hint), 2.18–2.23, 3.12, R2 3.2 |
 | tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 merged; PR 3 merged (875); PR 4 merged (879). Done |
 | lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 and 2 merged; PR 3 merged (877); PR 4 merged (880). Done |
-| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 and 2 merged; PR 3 merged (882); PR 4 (R2 2.6) next |
+| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 and 2 merged; PR 3 merged (882); PR 4 open (883), the last one |
 | review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | done |
 
 Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`, `strings.xml` and the generated `Localizable.xcstrings`
@@ -35,6 +35,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 - Left alone: the needle tuner stays, with cents and flat or sharp added.
 
 - Approving a TV's sign-in (R2 2.6) gets its own account PR, after account's third. `/tv` (exactly, not `/tv/cast`) goes in the association file with it: the iOS app has never been released, so no version lacks the screen. A link only fills in the code and never approves by itself.
+- On the TV approval screen the keyboard's Done only closes the keyboard, unlike Android's, so nothing but the button lets a TV into the account (883).
 - Returning to the last screen (3.1) leaves out routes with codes or secrets, signing in and file imports, and the editor unless its draft is restored too.
 
 ## Before merging a PR
@@ -66,6 +67,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [880](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/880) | lists | questions before deleting point at what was tapped, `onUnlocked` for sharing a playlist | **merged** (aeb73857c) |
 | [881](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/881) | tab | `onUnlocked` in the chord settings, readable page dots, a test that keeps a picture of an exported PDF | fix for the blue accent reviewed at 2ec7ae98c. Conflicts with 882 in `TabsLiteTests.swift` (keep both test classes); its session merges `master`. Then merge when green, `04-tab` is brown and the dot visible. The exported PDF is right |
 | [882](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/882) | account | 2.29, 2.36, 2.38, 2.40, 3.13, 3.16–3.19 (own files), Appearance (3.22), R2 1.5, 3.1, the delete account question at its button | **merged** (0b5a8cba0). Recent searches get a screenshot in PR 4. Still small: tag chips, and the artist, Details, versions and copy link on the tab and playlist screens (3.19), which nobody has |
+| [883](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/883) | account | signing a TV in from a link (R2 2.6), a screenshot of recent searches | reviewed at 6cf8289d0, nothing to change; needs CI and the `15c-tv-approval` and `29b-recent-searches` screenshots |
 
 None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
 
@@ -75,7 +77,7 @@ None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in 
 
 **Confirmation dialogs point at the wrong place** (seen in 872's delete-account screenshot): on iOS 26 they're popovers that point at the view they're attached to, and some are attached to a whole screen. They belong on the button that opens them. Account has fixed its one for PR 3. Lists has the five in `HomeScreens.swift` and `PlaylistScreens.swift` (PR 4, with its `onUnlocked` change, after 872), and editor the one in `ReviewResponseViews.swift` (PR 3).
 
-**In the full run on `master`**, these have not run since they changed, so look at them first: `testTuningA12StringGuitarThenMakingATuning`, `testTypingFretsThenASimplifiedChordThenAnOldDraft` (its last step, the prefill alert, never ran), `testFavoritesAreFoundPickedAndPlayed`, filtering, Undo and picking in a playlist, swiping to delete on the Playlists page (880), `testNoteSignedOutThenChangingHowATabIsShown`, `testTheAppOpensOnTheScreenItWasLeftOn`, the feedback steps of `testTabBarAndSearchLeadToATabAndItsArtist`, `RecentSearchesTests` (882), `testTheListBesideTheTab` and the editor covering the window on an iPad, and the free edition.
+**In the full run on `master`**, these have not run since they changed, so look at them first: `testTuningA12StringGuitarThenMakingATuning`, `testTypingFretsThenASimplifiedChordThenAnOldDraft` (its last step, the prefill alert, never ran), `testFavoritesAreFoundPickedAndPlayed`, filtering, Undo and picking in a playlist, swiping to delete on the Playlists page (880), `testNoteSignedOutThenChangingHowATabIsShown`, `testTheAppOpensOnTheScreenItWasLeftOn`, the feedback steps of `testTabBarAndSearchLeadToATabAndItsArtist`, `RecentSearchesTests` (882), the TV code at the end of `testNoteSignedOutThenChangingHowATabIsShown` (883), `testTheListBesideTheTab` and the editor covering the window on an iPad, and the free edition.
 
 **After the batch, besides the full run on `master`:** a screenshot run that starts in dark mode on an iPad (`-f device=ipad -f dark=true`), to see whether the key and version popovers are really light there (3.21); tell tab if so. On an upright iPad with the song list showing, a chord stays in a sheet (3.20): decided, since a chord in a `Text` has no frame for a popover to point at.
 
@@ -90,6 +92,7 @@ None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in 
 - The tab: VoiceOver reading a line at a time with its chords as actions, AirDrop and printing of an exported tab, and Smart Scroll while casting (878).
 - Opening again after iOS ends the app by itself, and several windows on an iPad (877).
 - On an iPad in dark mode, whether the key and version popovers are dark; they came out light in CI's screenshots (878).
+- Signing in a real TV from its QR code, which also needs the team ID (883).
 - The cast picker after refusing access to the local network (882).
 - The tuner: other apps' music keeps playing, plugging in another microphone doesn't stop it, and how VoiceOver's readings sound (871).
 - Following chords after scrolling by hand, and the microphone alert and coming back from Settings (869).
