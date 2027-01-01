@@ -218,16 +218,21 @@ The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only com
 `macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
 `TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit
-or Google Cast in it, and neither app a WebRTC library. Only then does it boot the simulators, one at a time (xcodebuild stalls for
-minutes while one boots): `xcodebuild test-without-building` runs the unit and UI tests (`TabsLiteUITests`, on the
-fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's test sessions don't work on 26.3 to 26.5), then the UI
-tests on an iPad with the newest iOS, and `ios/scripts/screenshots.sh` opens each main screen
-with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the `ios-screenshots`
-artifact: a few on the iPad, then on the iPhone the screens that load data on the real backends, every screen on the
-fakes, and the free app's (`screenshots.sh ... free`) in `free/`. On `master`, a second job compiles the Kotlin and
-saves the Gradle cache PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
-(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up. The
-screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
+or Google Cast in it, and neither app a WebRTC library. It uploads the full app and its tests, and three jobs run them at the
+same time with `xcodebuild test-without-building`, each with one simulator (`.github/actions/apple-test-setup`):
+
+- the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone (with iOS 26.2, since StoreKit's test sessions
+  don't work on 26.3 to 26.5);
+- the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`), and a few
+  screenshots;
+- the iPhone screenshots: `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch
+  arguments and saves it in light and dark, first the screens that load data on the real backends, then those on the fakes.
+
+The screenshots are in the `ios-screenshots`, `ios-screenshots-ipad` and `ios-screenshots-ui-tests` artifacts
+(`gh run download <run> -p 'ios-screenshots*'`), and only taken when `ios/` or `shared/` changed, or when the workflow runs
+nightly or by hand. All this runs on PRs, and nightly on `master` if something changed; a push to `master` only compiles the
+Kotlin and saves the caches PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
+(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up.
 
 On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.

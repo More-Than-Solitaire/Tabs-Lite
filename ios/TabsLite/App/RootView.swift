@@ -73,6 +73,11 @@ struct RootView: View {
         }
         .onAppear {
             if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
+            #if DEBUG
+            if let file = LaunchArguments.current.readyFile {
+                DispatchQueue.main.async { _ = FileManager.default.createFile(atPath: file, contents: nil) }
+            }
+            #endif
         }
         // last, so the settings sheet has it too
         .environment(\.makeSignInPrompt, { factory.signInPrompt() })
