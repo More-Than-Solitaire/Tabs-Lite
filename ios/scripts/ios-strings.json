@@ -1,4 +1,24 @@
 {
+  "ios_select": {
+    "value": "Select",
+    "comment": "Menu item above a list of songs that lets the user pick several, to add them to a playlist for example"
+  },
+  "ios_select_or_move_songs": {
+    "value": "Select or move songs",
+    "comment": "Menu item of a playlist that lets the user pick several of its songs, or drag them into another order"
+  },
+  "ios_edit_playlist_details": {
+    "value": "Edit title and description",
+    "comment": "Menu item of a playlist, and the title of the sheet it opens"
+  },
+  "ios_save_to_files": {
+    "value": "Save to Files",
+    "comment": "Option for an exported playlist, beside Share: saves it in Apple's Files app"
+  },
+  "ios_export_playlist_files": {
+    "value": "Each song becomes a file. In Files, they go in a new folder named after the playlist.",
+    "comment": "Under the formats a playlist's songs can be exported in, each with the options Share and Save to Files"
+  },
   "ios_favorites_filter_count": {
     "value": "%1$@ of %2$@",
     "comment": "Beside what Favorites or a playlist is filtered by: %1$@ is how many songs match and %2$@ how many there are, e.g. 11 of 52"
@@ -101,10 +121,6 @@
   "ios_account_and_pro_title": {
     "value": "Account & Pro",
     "comment": "Title of the screen for signing in and subscribing to Tabs Lite Pro, and of its entry in the settings"
-  },
-  "ios_create_section": {
-    "value": "Create",
-    "comment": "Heading in the settings above the buttons that create a tab or import one from a file"
   },
   "ios_hide_list": {
     "value": "Hide the list",
