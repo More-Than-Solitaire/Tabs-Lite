@@ -1079,6 +1079,9 @@
     <string name="tuner_permission_action" translation_description="Button that asks Android for microphone permission">Allow microphone</string>
     <string name="tuner_permission_denied_body" translation_description="Shown after the user denied microphone permission">The tuner needs microphone access to hear your instrument. You can still play reference tones and tune by ear.</string>
     <string name="tuner_permission_open_settings" translation_description="Button that opens the app's Android settings page so the user can grant microphone permission">Open settings</string>
+    <string name="permission_microphone" translation_description="Shown under iOS's own question whether the app may use the microphone (iOS)">Tabs Lite listens to your instrument to tune it and to follow the chords you play.</string>
+    <string name="permission_local_network" translation_description="Shown under iOS's own question whether the app may find devices on the local network, when the user first looks for a TV to show a song on (iOS)">Tabs Lite looks for TVs on your Wi-Fi to show tabs on them.</string>
+    <string name="permission_local_network_tv" translation_description="Shown on an Apple TV, under its own question whether the app may find devices on the local network (Apple TV)">Tabs Lite lets phones on your Wi-Fi show tabs on this TV.</string>
     <string name="tuner_microphone_error" translation_description="Shown when the tuner couldn't start listening">Couldn\'t open the microphone. Another app might be using it.</string>
     <string name="tuner_group_guitars" translation_description="Heading above the guitars (6, 7 and 12-string, and baritone) in the tuner's list of instruments">Guitars</string>
     <string name="tuner_group_basses" translation_description="Heading above the bass guitars in the tuner's list of instruments">Basses</string>

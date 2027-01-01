@@ -4,6 +4,9 @@
 //
 //   node ios/scripts/generate-strings.mjs
 //
+// It also builds the InfoPlist.xcstrings of the iPhone and Apple TV apps, with what iOS says when it asks for the
+// microphone and the local network.
+//
 // Sources:
 //   app/src/main/res/values/strings.xml            English, the source language (and plurals.xml beside each)
 //   app/src/main/res/values-<lang>/strings.xml     translations Crowdin syncs (added to the catalog too)
@@ -114,8 +117,26 @@ for (const [key, { value, comment, translations = {} }] of Object.entries(iosOnl
   strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', localizations: Object.fromEntries(Object.entries({ en: value, ...translations }).map(([lang, text]) => [lang, localization({ value: text })])) };
 }
 
-const sorted = Object.fromEntries(Object.keys(strings).sort().map((k) => [k, strings[k]]));
-const catalog = { sourceLanguage: 'en', strings: sorted, version: '1.0' };
-const target = join(root, 'ios', 'TabsLite', 'Resources', 'Localizable.xcstrings');
-writeFileSync(target, JSON.stringify(catalog, null, 2) + '\n');
-console.log(`Wrote ${Object.keys(sorted).length} strings (${translations.length} translations) to ${target}`);
+/// Writes a String Catalog of `strings`, a map by key, to this path in ios/
+function writeCatalog(strings, ...path) {
+  const sorted = Object.fromEntries(Object.keys(strings).sort().map((k) => [k, strings[k]]));
+  const target = join(root, 'ios', ...path);
+  writeFileSync(target, JSON.stringify({ sourceLanguage: 'en', strings: sorted, version: '1.0' }, null, 2) + '\n');
+  console.log(`Wrote ${Object.keys(sorted).length} strings (${translations.length} translations) to ${target}`);
+}
+
+/// Takes the string with this key out of the ones for Localizable.xcstrings
+function take(key) {
+  const string = strings[key];
+  if (!string) throw new Error(`${key} isn't an Android string`);
+  delete strings[key];
+  return string;
+}
+
+// iOS looks for its own questions' texts in a catalog with this name, by their Info.plist keys
+writeCatalog({
+  NSMicrophoneUsageDescription: take('permission_microphone'),
+  NSLocalNetworkUsageDescription: take('permission_local_network'),
+}, 'TabsLite', 'Resources', 'InfoPlist.xcstrings');
+writeCatalog({ NSLocalNetworkUsageDescription: take('permission_local_network_tv') }, 'TabsLiteTV', 'InfoPlist.xcstrings');
+writeCatalog(strings, 'TabsLite', 'Resources', 'Localizable.xcstrings');
