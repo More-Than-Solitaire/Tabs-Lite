@@ -464,8 +464,8 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: xcrun simctl shutdown all || true
 
+      # A wait always runs, even when the UI tests failed, and can't have an `if`
       - name: Wait for the JDK, Gradle and the caches
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         wait: kotlin-setup
 
       - name: Shared module's Apple-only tests
