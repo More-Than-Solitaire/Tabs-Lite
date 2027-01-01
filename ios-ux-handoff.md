@@ -87,6 +87,8 @@ Run 1's iPhone tests: 146 unit tests passed; four UI tests failed in all three t
 
 iPad dark mode pictures: the screens and the key calculator are dark as they should be. None of them shows the key or version popover open, so 3.21 is still unchecked: look at it on a real iPad.
 
+**Full run 3**, on `task/ios-editor-ipad-test` at 55d030a83 (`master` plus the test fixes): [53214604432](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53214604432). If the tuner's landscape check fails, it may be a real layout problem: the reference tone button may sit between the tab bar and the search button. Once it and run 2 are dealt with, the session opens one PR.
+
 **Full run 2** at 33b0ba057 (everything): [53211814932](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53211814932), queued behind run 1. The iPad test fails there too until it's fixed. First run of the editor test's last steps.
 
 **In the full run on `master`**, these have not run since they changed, so look at them first: `testTuningA12StringGuitarThenMakingATuning`, `testTypingFretsThenASimplifiedChordThenAnOldDraft` (nothing after the chord menu has run: the prefill alert, the landscape fret pad, the details, the review and submitting), `testFavoritesAreFoundPickedAndPlayed`, filtering, Undo and picking in a playlist, swiping to delete on the Playlists page (880), `testNoteSignedOutThenChangingHowATabIsShown`, `testTheAppOpensOnTheScreenItWasLeftOn`, the feedback steps of `testTabBarAndSearchLeadToATabAndItsArtist`, the TV code at the end of `testNoteSignedOutThenChangingHowATabIsShown` (883), `testTheListBesideTheTab` and the editor covering the window on an iPad, and the free edition.
