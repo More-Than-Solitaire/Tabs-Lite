@@ -414,6 +414,13 @@ jobs:
           simulator: iphone 26.2
           wait: false
 
+      # For the Kotlin tests at the end. In the background, as it's mostly downloads, and the UI tests take longer than it does.
+      - name: Set up the JDK, Gradle and the caches
+        id: kotlin-setup
+        if: github.event_name == 'pull_request'
+        background: true
+        uses: ./.github/actions/apple-build-setup
+
       - name: Test
         run: |
           # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
@@ -457,9 +464,9 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: xcrun simctl shutdown all || true
 
-      - name: Set up the JDK, Gradle and the caches
+      - name: Wait for the JDK, Gradle and the caches
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: ./.github/actions/apple-build-setup
+        wait: kotlin-setup
 
       - name: Shared module's Apple-only tests
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
