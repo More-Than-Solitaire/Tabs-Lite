@@ -756,12 +756,12 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
         let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
         waitFor(lastString, "the tuner has no twelfth string")
-        let window = app.windows.firstMatch.frame
-        for number in 1...12 {
-            let string = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String \(number),")).firstMatch
-            XCTAssertTrue(string.frame.minX >= window.minX && string.frame.maxX <= window.maxX, "string \(number) is off the screen")
-        }
         keepScreenshot("tuner-12-string", moves: true)
+        for number in 1...12 {
+            expectAboveTabBar(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String \(number),")).firstMatch, "string \(number)")
+        }
+        let tone = app.buttons["Play reference tone"].firstMatch
+        expectAboveTabBar(tone, "the reference tone's button")
 
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "12-string guitar · Standard,")).firstMatch, "the tuner doesn't say its tuning")
         tap(app.buttons["Create custom tuning"].firstMatch, "the tunings have no button to make one")
@@ -775,9 +775,23 @@ final class MainFlowsUITests: XCTestCase {
         tap(favorite, "the tuner doesn't offer the starred tuning")
         XCTAssertTrue(waitUntil { favorite.isSelected }, "the starred tuning wasn't picked")
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitUntil { app.frame.width > app.frame.height && lastString.isHittable }, "the strings aren't on the screen sideways")
-        // what plays the tone is the lowest thing on the screen
-        XCTAssertTrue(app.buttons["Play reference tone"].firstMatch.isHittable, "the reference tone's button isn't on the screen sideways")
+        // the frames change until the screen has finished turning
+        var last = CGRect.null
+        XCTAssertTrue(waitUntil {
+            defer { last = tone.frame }
+            return app.frame.width > app.frame.height && tone.frame == last
+        }, "the screen didn't turn")
+        keepScreenshot("tuner-12-string-landscape", moves: true)
+        expectAboveTabBar(lastString, "string 12, sideways,")
+        expectAboveTabBar(tone, "the reference tone's button, sideways,")
+    }
+
+    /// Fails unless all of the element is between the window's sides and above the tab bar; `isHittable` is true of one that's partly covered
+    private func expectAboveTabBar(_ element: XCUIElement, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let frame = element.frame
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(frame.minX >= window.minX && frame.maxX <= window.maxX, "\(name) is off the side of the screen", file: file, line: line)
+        XCTAssertLessThanOrEqual(frame.maxY, app.tabBars.firstMatch.frame.minY, "\(name) is under the tab bar", file: file, line: line)
     }
 
     // MARK: writing tabs
