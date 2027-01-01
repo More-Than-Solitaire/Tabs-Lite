@@ -379,6 +379,8 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/tv?code=BCDFGHJK")!), .tvApproval(code: "BCDFGHJK"))
         XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/tv")!), .tvApproval(code: nil))
         XCTAssertNil(Router.route(for: URL(string: "https://tabslite.com/tv/cast")!))
+        // a code that signs a TV in isn't written to disk
+        XCTAssertNil(SavedRoute(.tvApproval(code: "BCDFGHJK")))
     }
 
     /// Only a tab opened from a link says the link may be wrong; one from a list is reported as missing

@@ -44,7 +44,7 @@ enum SavedRoute: Codable, Equatable {
     /// `instrument` is a `TunerInstrument`'s raw value
     case tuningPicker(instrument: String?)
 
-    /// nil for a route that isn't opened again: one with an invite's secret, which mustn't be on disk, signing in, and the tab editor,
+    /// nil for a route that isn't opened again: one with an invite's secret or a TV's sign-in code, which mustn't be on disk, signing in, and the tab editor,
     /// whose file or unsaved text would be missing
     init?(_ route: Route) {
         switch route {
