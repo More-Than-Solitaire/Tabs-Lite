@@ -51,7 +51,7 @@ screen on one platform, change the other too, or add the difference here.
 - **Tuning picker.** The instrument is a menu, so there's no list of instruments (`showInstrumentList`).
 - **Immersive mode** is called Full screen, and hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and
   the menu) only while it autoscrolls. A tap on the tab shows them, and autoscroll's controls (otherwise only a faded pause
-  button), for a moment.
+  button), until they've been left alone for a few seconds with nothing open from them.
 - **Signing in.** Sign in with Apple is added, as App Store rules require alongside Google sign-in. An email link is a Universal Link
   to the Firebase auth domain, which `SignInLinks` finishes signing in with before opening the account screen.
 - **Searching.** The Search tab lists the searches made last (`RecentSearches`), unless the play history is off. Clearing that clears them too.
