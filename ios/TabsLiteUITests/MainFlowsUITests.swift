@@ -470,7 +470,7 @@ final class MainFlowsUITests: XCTestCase {
     func testTheAppOpensOnTheScreenItWasLeftOn() {
         launch("-restoreScreens", "-route", "tabslite://myplaylist/1")
         tap(text(containing: "Amazing Grace"), "the playlist didn't open")
-        waitFor(app.buttons["Next"].firstMatch, "the song didn't open")
+        waitFor(app.buttons["Next song in playlist"].firstMatch, "the song didn't open")
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.wait) || app.state == .runningBackgroundSuspended, "the app is still in front")
         // iOS saves the window's state a moment after the app leaves the front
@@ -478,7 +478,7 @@ final class MainFlowsUITests: XCTestCase {
         app.terminate()
 
         launch("-restoreScreens")
-        waitFor(app.buttons["Next"].firstMatch, "the song didn't open again")
+        waitFor(app.buttons["Next song in playlist"].firstMatch, "the song didn't open again")
         keepScreenshot("restored-song")
         app.navigationBars.buttons.firstMatch.tap()
         waitFor(text(containing: "Oh! Susanna"), "the playlist isn't under the song")
@@ -535,7 +535,12 @@ final class MainFlowsUITests: XCTestCase {
         field.typeText("Capo 2")
         // what was written isn't lost without asking
         app.navigationBars.buttons["Close"].firstMatch.tap()
-        tap(app.buttons["Keep editing"].firstMatch, "closing the note didn't ask first")
+        let discardNote = app.buttons["Discard"].firstMatch
+        waitFor(discardNote, "closing the note didn't ask first")
+        // it's a popover, which has no Cancel button: tapping outside it keeps editing
+        app.descendants(matching: .any)["PopoverDismissRegion"].firstMatch.tap()
+        waitUntilGone(discardNote, "tapping outside the question didn't close it")
+        XCTAssertEqual(field.value as? String, "Capo 2", "what was written is gone")
         app.buttons["Save"].firstMatch.tap()
         let onDevice = app.buttons["Save only on this device"].firstMatch
         waitFor(onDevice, "nothing offers to save the note on this device")
@@ -696,7 +701,7 @@ final class MainFlowsUITests: XCTestCase {
         // the keyboard has a Done of its own, which leaves the sheet open
         app.navigationBars.buttons["Done"].firstMatch.tap()
         waitUntilGone(field, "the tags didn't close")
-        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch, "the tag isn't on the song")
+        waitFor(app.buttons["Campfire"].firstMatch, "the tag isn't on the song")
     }
 
     /// The message offering to calibrate chord following opens the calibration panel. While following, a tap on a chord goes
@@ -743,7 +748,9 @@ final class MainFlowsUITests: XCTestCase {
     /// The tuner offers the tuning that was starred, and has everything on the screen with the phone on its side too.
     func testTuningA12StringGuitarThenMakingATuning() {
         launch("-pro", "-tab", "tuner", "-route", "tabslite://tunings/guitar12")
-        tap(app.buttons["Favorite tuning"].firstMatch, "the tunings have no star")
+        let star = app.switches["Favorite tuning"].firstMatch
+        tap(star, "the tunings have no star")
+        XCTAssertTrue(waitUntil { star.isSelected || star.value as? String == "1" }, "the tuning wasn't starred")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
         let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
         waitFor(lastString, "the tuner has no twelfth string")
@@ -754,7 +761,7 @@ final class MainFlowsUITests: XCTestCase {
         }
         keepScreenshot("tuner-12-string", moves: true)
 
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · Standard")).firstMatch, "the tuner doesn't say its tuning")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "12-string guitar · Standard,")).firstMatch, "the tuner doesn't say its tuning")
         tap(app.buttons["Create custom tuning"].firstMatch, "the tunings have no button to make one")
         let editor = app.navigationBars["New tuning"]
         waitFor(editor, "the new tuning didn't open")
@@ -810,9 +817,14 @@ final class MainFlowsUITests: XCTestCase {
 
         // the editor covers the tab, which stops scrolling under it, and is left for the same tab
         let play = app.buttons["Play"].firstMatch
+        let moreFrame = app.navigationBars.buttons["More"].firstMatch.frame
+        let more = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: moreFrame.midX, dy: moreFrame.midY))
         play.tap()
         waitUntilGone(play, "the tab didn't start scrolling")
-        app.navigationBars.buttons["More"].firstMatch.tap()
+        // the bars hide while it scrolls, and a tap shows them for a few seconds: in the margin, where there's no chord to open
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 8, dy: 0)).tap()
+        // by its place, as looking for it can take CI's simulator longer than it stays
+        more.tap()
         tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
         tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
