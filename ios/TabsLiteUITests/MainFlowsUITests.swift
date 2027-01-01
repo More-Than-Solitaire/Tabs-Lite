@@ -116,6 +116,10 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sunday practice")).firstMatch, "it isn't on the Playlists page")
         waitFor(text(containing: "Greensleeves"), "it didn't open, or shows no songs")
         keepScreenshot("playlist-long-title")
+        tap(listMenu, "it has no menu")
+        tap(app.buttons["Delete"].firstMatch, "the menu has no Delete")
+        confirmDelete("Delete playlist?", screenshot: "playlist-delete-question")
+        XCTAssertTrue(waitUntil { self.campfireRow().exists }, "deleting the playlist didn't go back to the others")
 
         screen = "the tuner"
         tap(tabs.element(boundBy: 3), "the tab bar has no button for it")
@@ -447,6 +451,13 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(recent, "it wasn't deleted")
         undo.tap()
         waitFor(recent, "Undo didn't bring it back")
+
+        let sunday = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sunday practice")).firstMatch
+        waitFor(sunday, "Sunday practice isn't on the Playlists page")
+        sunday.swipeLeft()
+        tap(app.buttons["Delete"].firstMatch, "swiping a playlist doesn't offer to delete it")
+        confirmDelete("Delete playlist?", screenshot: "playlist-row-delete-question")
+        waitUntilGone(sunday, "the playlist wasn't deleted")
 
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch, "Wedding set isn't on the Playlists page")
         tap(app.navigationBars.buttons["Share playlist"].firstMatch, "the playlist has no Share button")
@@ -927,6 +938,16 @@ final class MainFlowsUITests: XCTestCase {
     private func openNextRoute() {
         let asked = CFNotificationName("com.gbros.tabslite.openNextRoute" as CFString)
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), asked, nil, nil, true)
+    }
+
+    /// Says yes to the `question` that a Delete button asked
+    private func confirmDelete(_ question: String, screenshot: String) {
+        waitFor(text(containing: question), "deleting doesn't ask first")
+        // the button that asked can still be closing
+        let delete = app.buttons.matching(NSPredicate(format: "label == %@", "Delete"))
+        XCTAssertTrue(waitUntil { delete.count == 1 }, "the question has no Delete button, or what asked it is still open")
+        keepScreenshot(screenshot)
+        delete.firstMatch.tap()
     }
 
     /// The first text with `fragment` in it, in any case
