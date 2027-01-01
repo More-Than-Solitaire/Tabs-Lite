@@ -64,6 +64,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [878](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/878) | tab | the rest of the tab items (key calculator, chord panel beside the tab, exports to the share sheet, PDF layout, cast remote, VoiceOver lines, piano note names, iPad text size, links to other tabs), the gray key list, `goOnAsPlaylistEntry` in the editor | **merged** (3826d4eae). Two Apple TV files changed, which no CI builds. Nobody has seen an exported PDF yet: its picture comes with tab's PR 4 |
 | [879](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/879) | tuner | `onUnlocked` in the tuning picker | reviewed, nothing to change; needs CI, no screenshots |
 | [880](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/880) | lists | questions before deleting point at what was tapped, `onUnlocked` for sharing a playlist | reviewed, nothing to change; needs CI and the `playlist-delete-question` screenshot. In the run on `master`, look at the swipe-to-delete in the Playlists page test |
+| [881](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/881) | tab | `onUnlocked` in the chord settings, readable page dots, a test that keeps a picture of an exported PDF | reviewed, nothing to change; needs CI and pictures of the PDF and the page dots, light and dark |
 
 876 conflicts with nothing on `master`.
 
