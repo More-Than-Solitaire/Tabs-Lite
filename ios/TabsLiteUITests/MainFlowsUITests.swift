@@ -753,7 +753,9 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
         waitFor(cancel, "the editor didn't open")
-        tap(app.steppers.buttons["Increment"].firstMatch, "the editor has no capo")
+        // not the first Increment, which is the covered tab's
+        let raiseCapo = NSPredicate(format: "label BEGINSWITH 'Capo' AND label ENDSWITH 'Increment'")
+        tap(app.buttons.matching(raiseCapo).firstMatch, "the editor has no capo")
         cancel.tap()
         let saveDraft = app.buttons["Save draft"].firstMatch
         waitFor(saveDraft, "leaving with changes didn't ask first")
