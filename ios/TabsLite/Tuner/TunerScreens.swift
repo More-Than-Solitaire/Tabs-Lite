@@ -521,6 +521,8 @@ struct TuningPickerScreen: View {
     @State private var savedTuning = false
     /// What was just tapped that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
+    /// Does what was just tapped, once the user signs in to an account with Pro
+    @State private var onUnlocked: () -> Void = {}
 
     private var state: TuningPickerUiState { viewModel.state }
     private var instrument: TunerInstrument { state.instrument ?? state.selected.instrument }
@@ -571,7 +573,7 @@ struct TuningPickerScreen: View {
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(L.s("tuner_action_choose_tuning"))
         .navigationBarTitleDisplayMode(.inline)
-        .proNeededAlert($proNeeded, inTuner: true) { router.push(.account) }
+        .proNeededAlert($proNeeded, inTuner: true, onGetPro: { router.push(.account) }, onUnlocked: { onUnlocked() })
         // saving a tuning also chooses it, so go back to the tuner as after choosing one, once the sheet has closed
         .sheet(item: $editing, onDismiss: {
             if savedTuning { router.pop() }
@@ -582,6 +584,18 @@ struct TuningPickerScreen: View {
                 savedTuning = true
             }
         }
+    }
+
+    /// Says that what was tapped needs Pro (`message`, the key of a string), and does `action` if the user signs in to an account that has it
+    private func askForPro(_ message: String, then action: @escaping () -> Void) {
+        onUnlocked = action
+        proNeeded = message
+    }
+
+    /// Chooses `tuning` and goes back to the tuner
+    private func choose(_ tuning: Tuning) {
+        viewModel.selectTuning(tuning: tuning)
+        router.pop()
     }
 
     private var customTuningsSection: some View {
@@ -600,7 +614,7 @@ struct TuningPickerScreen: View {
                 if state.isPlus {
                     editing = newCustomTuning()
                 } else {
-                    proNeeded = "message_custom_tuning_pro_needed"
+                    askForPro("message_custom_tuning_pro_needed") { editing = newCustomTuning() }
                 }
             } label: {
                 Label(L.s("tuner_action_create_custom"), systemImage: "plus")
@@ -629,10 +643,9 @@ struct TuningPickerScreen: View {
         return HStack {
             Button {
                 if locked {
-                    proNeeded = "message_tuning_pro_needed"
+                    askForPro("message_tuning_pro_needed") { choose(tuning) }
                 } else {
-                    viewModel.selectTuning(tuning: tuning)
-                    router.pop()
+                    choose(tuning)
                 }
             } label: {
                 HStack {
