@@ -22,6 +22,8 @@ mkdir -p "$OUT"
 xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" "$APP"
 xcrun simctl privacy "$DEVICE" grant microphone "$BUNDLE" || true
+# or the keyboard's tip about sliding to type covers it the first time it opens
+xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
 xcrun simctl status_bar "$DEVICE" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
 
 # Screenshot to $1 once the screen has stopped changing: three in a row that are the same, and differ from $2 if given.
