@@ -64,7 +64,7 @@ final class EditorStack: Identifiable {
 }
 
 /// The tab bar's sections
-enum AppTab: String, CaseIterable, Hashable {
+enum AppTab: String, CaseIterable, Hashable, Codable {
     case favorites, popular, playlists, tuner, search
 }
 
@@ -121,7 +121,40 @@ final class Router {
                 paths[tab, default: []].append(detail)
             }
         }
-        listHidden = false
+        // a window that gets wide may have just been restored with its list hidden
+        if !split { listHidden = false }
+    }
+
+    /// The screens to open again after iOS ends the app (`restore`). The tab editor isn't one of them, nor what's open over it: its
+    /// text may not be saved. What's under it is.
+    var savedScreens: SavedScreens {
+        var saved: [AppTab: [SavedRoute]] = [:]
+        for tab in AppTab.allCases {
+            let routes = SavedScreens.kept(of: paths[tab] ?? []) + SavedScreens.kept(of: details[tab].map { [$0] } ?? [])
+            if !routes.isEmpty { saved[tab] = routes }
+        }
+        return SavedScreens(
+            selectedTab: selectedTab, paths: saved, listHidden: listHidden && details[selectedTab] != nil,
+            settingsPath: showingSettings ? SavedScreens.kept(of: settingsPath) : nil
+        )
+    }
+
+    /// Opens the screens the window had when `saved` was taken, in place of the ones it has
+    func restore(_ saved: SavedScreens) {
+        closeEverything()
+        linkRoute = nil
+        selectedTab = saved.selectedTab
+        paths = saved.paths.mapValues { $0.map(\.route) }
+        listHidden = saved.listHidden
+        if let settings = saved.settingsPath {
+            settingsPath = settings.map(\.route)
+            showingSettings = true
+        }
+        if isSplit {
+            // the tabs on top of their lists go beside them
+            isSplit = false
+            setSplit(true)
+        }
     }
 
     /// Whether a window has already taken the launch arguments, which only open a screen in the first one

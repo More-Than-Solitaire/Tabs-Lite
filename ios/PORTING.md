@@ -20,6 +20,7 @@ screen on one platform, change the other too, or add the difference here.
 | A vertical slider for autoscroll's speed and two stacked buttons for its mode, over the pause button | A horizontal slider beside the pause button, and a segmented control above them |
 | Cast bar above the navigation | The tab bar's accessory (under each tab's stack before iOS 26.1) |
 | Navigation lambdas wired in `RootNavHost.kt` | `Router` with a typed `Route` per Kotlin route, one `NavigationStack` per tab, wired in `RootView.swift` |
+| The back stack Navigation restores after Android ends the app | `SavedScreens` in each window's `@SceneStorage`. Only the routes `SavedRoute` lists are kept, so not ones with an invite's secret, signing in or the tab editor |
 
 ## Done another way
 

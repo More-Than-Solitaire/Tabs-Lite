@@ -25,6 +25,9 @@ struct LaunchArguments {
     /// files); does nothing in a release build
     var readyFile: String? { value(after: "-readyFile") }
 
+    /// `-restoreScreens`: keep the open screens on the fakes too, and open on them unless `-route` or `-tab` says where to start
+    var restoresScreens: Bool { has("-restoreScreens") }
+
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
