@@ -35,6 +35,9 @@ screen on one platform, change the other too, or add the difference here.
 - **PDFs** are laid out as Android's, but on US Letter where that's the usual paper (`UIKitTabPdfRenderer.paper`), and A4 elsewhere.
 - **VoiceOver** reads a line of the tab as one element, with its chords as actions (`readsAsOneLine`), where each chord is an element of
   its own without it.
+- **A tapped chord** opens in a panel beside the tab, as on Android, but in a sheet on an iPad held upright with the list beside the tab,
+  which leaves no room for the panel (`docksChords`). Hiding the list makes room. It isn't a popover, since a chord in a `Text` has no
+  frame to point at.
 - **Chord following.** A long press on a line lists its chords to open, where Android's opens the chord pressed: a chord in a
   `Text` can't have a gesture of its own. Plain text outside `[tab]` moves a block at a time, since it wraps as one `Text`.
 - **The user's own tab.** Editing and deleting it are in the menu's Edit tab submenu, rather than in `EditTabChoiceDialog` and the

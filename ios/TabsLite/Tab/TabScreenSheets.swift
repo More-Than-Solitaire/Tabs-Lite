@@ -19,6 +19,8 @@ struct TabScreenSheets {
     var feedback = false
     /// What was just picked that needs Pro (the key of a string), or nil
     var proNeeded: String?
+    /// Picks it, once the user signs in to an account with Pro
+    var onUnlocked: () -> Void = {}
     var keyCalculator = false
     /// The file the tab is being exported to, to open the share sheet with once it's written
     var exporting: URL?
@@ -73,7 +75,7 @@ struct TabScreenSheetsModifier: ViewModifier {
                 )
             }
         }
-        .proNeededAlert($sheets.proNeeded) { router.push(.account) }
+        .proNeededAlert($sheets.proNeeded, onGetPro: { router.push(.account) }, onUnlocked: { sheets.onUnlocked() })
         .signInPrompt(Binding(get: { noteSheetIsUp ? nil : state.signInPrompt }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }), alternative: noteAlternative)
         .sheet(isPresented: $sheets.playlists, onDismiss: { sheets.playlistsAreUp = false }) {
             PlaylistChecklistSheet(
