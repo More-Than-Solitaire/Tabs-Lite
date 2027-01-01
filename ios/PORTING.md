@@ -30,8 +30,9 @@ screen on one platform, change the other too, or add the difference here.
 - **The user's own tab.** Editing and deleting it are in the menu's Edit tab submenu, rather than in `EditTabChoiceDialog` and the
   dialog about private tabs.
 - **Tab editor.** A segmented control picks the editor or the preview (a button on Android). Chords are added at the cursor from
-  the bar, and holding one opens its menu. Shaking the phone, the three-finger swipe and ⌘Z use the editor's undo
-  (`EditorUndoManager`).
+  the bar, and holding one opens its menu or, as the finger moves, drags it. Shaking the phone, the three-finger swipe and ⌘Z use the editor's undo
+  (`EditorUndoManager`). When the app goes to the background, what's written is saved as a draft (`keepDraftInBackground`), where
+  Android keeps it in the screen's saved state; leaving still asks about it.
 - **Tuner.** A needle on a gauge, with the recent readings under it, rather than a bubble at the top of the pitch trail.
 - **Tuning picker.** The instrument is a menu, so there's no list of instruments (`showInstrumentList`).
 - **Immersive mode** hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and

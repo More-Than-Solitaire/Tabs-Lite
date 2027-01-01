@@ -5374,6 +5374,18 @@
         }
       }
     },
+    "ios_save_draft_message": {
+      "comment": "Text of the question asked when leaving the tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A draft stays on this device. To go on with it, open Drafts in Settings."
+          }
+        }
+      }
+    },
     "ios_search_description": {
       "comment": "Under the title in the middle of the Search tab, above a Create tab button",
       "extractionState": "manual",

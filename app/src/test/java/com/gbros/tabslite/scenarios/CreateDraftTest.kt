@@ -413,6 +413,27 @@ class CreateDraftTest {
     }
 
     @Test
+    fun aDraftKeptInTheBackgroundIsStillAskedAbout() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val editor = newCreateTab(wonderwall.songId)
+        editor.keepDraftInBackground()
+        settle()
+        assertEquals("nothing is written yet", emptyList<DraftSummary>(), drafts())
+
+        editor.typeContent("[Verse]\nToday")
+        editor.keepDraftInBackground()
+        settle()
+        assertEquals("[Verse]\nToday", openDraft(drafts().single()).also { it.state.shown() }.content)
+        assertEquals(null, editor.state.shown().userMessage)
+        assertFalse(editor.state.shown().draftSaved)
+        assertTrue("the user hasn't said to keep it", editor.state.shown().hasUnsavedChanges)
+
+        editor.discardDraft()
+        settle()
+        assertEquals(emptyList<DraftSummary>(), drafts())
+    }
+
+    @Test
     fun aDiscardedDraftIsForgotten() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", difficulty = "novice")
         val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)

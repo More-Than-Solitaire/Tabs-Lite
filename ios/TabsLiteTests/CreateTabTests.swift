@@ -174,6 +174,57 @@ final class ChordTextTouchTests: XCTestCase {
     }
 }
 
+/// Where a dragged chord goes when it's dropped
+@MainActor
+final class ChordDropTests: XCTestCase {
+    /// `text` laid out `width` points wide
+    private func laidOut(_ text: String, width: CGFloat = 360) -> ChordTextUIView {
+        let view = ChordTextUIView()
+        view.frame = CGRect(x: 0, y: 0, width: width, height: 400)
+        view.setStyledText(text)
+        view.layoutIfNeeded()
+        return view
+    }
+
+    /// The caret shows where the chord goes, so dropping it at a caret goes to the same place
+    func testAChordGoesAboveTheNearestCharacter() {
+        let view = laidOut("first line\n\nlast")
+        let char = EditorFont.charWidth(view.monoFont)
+        let row = view.dropTarget(at: .zero).caret.height
+        func target(_ column: CGFloat, _ line: CGFloat) -> [Int] {
+            let target = view.dropTarget(at: CGPoint(x: column * char, y: (line + 0.5) * row))
+            let again = view.dropTarget(at: CGPoint(x: target.caret.midX, y: target.caret.midY))
+            XCTAssertEqual(again, target)
+            return [target.line, target.column]
+        }
+        XCTAssertEqual(target(0, 0), [0, 0])
+        XCTAssertEqual(target(3.4, 0), [0, 3])
+        XCTAssertEqual(target(3.6, 0), [0, 4])
+        XCTAssertEqual(target(-2, 0), [0, 0])
+        // after the last word
+        XCTAssertEqual(target(10, 0), [0, 10])
+        XCTAssertEqual(target(13, 0), [0, 13])
+        XCTAssertEqual(target(0, 1), [1, 0])
+        XCTAssertEqual(target(5, 1), [1, 5])
+        XCTAssertEqual(target(2, 2), [2, 2])
+        // below the text
+        XCTAssertEqual(target(1, 9), [2, 1])
+    }
+
+    func testAChordGoesOnAnEmptyLastLineAndTheSecondRowOfALongOne() {
+        let empty = laidOut("one\n")
+        let row = empty.dropTarget(at: .zero).caret.height
+        let last = empty.dropTarget(at: CGPoint(x: 0, y: row * 1.5))
+        XCTAssertEqual([last.line, last.column], [1, 0])
+        let nothing = laidOut("").dropTarget(at: CGPoint(x: 0, y: 5))
+        XCTAssertEqual([nothing.line, nothing.column], [0, 0])
+
+        let wrapped = laidOut("one\naaaa bbbb", width: EditorFont.charWidth(empty.monoFont) * 6.5)
+        let second = wrapped.dropTarget(at: CGPoint(x: 0, y: row * 2.5))
+        XCTAssertEqual([second.line, second.column], [1, 5])
+    }
+}
+
 /// Shaking the phone, the three-finger swipe and ⌘Z, which the system sends to the undo manager of the text view
 @MainActor
 final class EditorUndoManagerTests: XCTestCase {

@@ -439,6 +439,8 @@ public protocol DocumentEditorActions: AnyObject {
     func deselectChord()
     func renameChord(line: Int, chordIndex: Int, name: String)
     func moveChord(line: Int, chordIndex: Int, delta: Int)
+    /// Move a chord above the character at `position`, which can be on another line; nothing moves if that isn't a line of text
+    func moveChordTo(line: Int, chordIndex: Int, to position: DocPosition)
     func removeChord(line: Int, chordIndex: Int)
     /// Start a new section such as `[Chorus]` at the cursor
     func insertSectionHeader(name: String)
@@ -494,6 +496,10 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
     func newSongPicked()
     func submitTab()
+    /// Save what's written as a draft; `draftSaved` then says the screen can close
+    func saveDraft()
+    /// Save changes as a draft in case iOS ends the app in the background; leaving still asks about them
+    func keepDraftInBackground()
     /// Save what's written, if anything is, without closing the screen: called before leaving to sign in
     func keepDraftForSignIn()
     /// Save what's written as a draft, if anything is, and say so, leaving the screen open

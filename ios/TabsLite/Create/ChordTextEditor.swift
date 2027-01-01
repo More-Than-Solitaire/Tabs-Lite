@@ -39,7 +39,8 @@ struct ChordMark: Hashable {
 }
 
 /// A section of text with its chords drawn in the room above each line. A tap only ever moves the cursor, on a chord
-/// to the letter it's above, which selects it; holding a chord, or just beside it, opens its menu.
+/// to the letter it's above, which selects it; holding a chord, or just beside it, opens its menu, and dragging it from
+/// there moves it, also to another section's text.
 struct ChordTextEditor: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
@@ -56,6 +57,8 @@ struct ChordTextEditor: UIViewRepresentable {
     let onCopy: () -> Void
     let onChangeChord: (ChordMark) -> Void
     let onMoveChord: (ChordMark, Int) -> Void
+    /// A chord, maybe another section's, was dropped on this section's `line`th line, above its `column`th character
+    let onDropChord: (_ mark: ChordMark, _ line: Int, _ column: Int) -> Void
     let onDeleteChord: (ChordMark) -> Void
     /// A chord was tapped, and the cursor is at it
     let onSelectChord: (ChordMark) -> Void
@@ -75,6 +78,7 @@ struct ChordTextEditor: UIViewRepresentable {
         coordinator.onFocus = onFocused
         view.onCopy = onCopy
         view.onSelectChord = onSelectChord
+        view.onDropChord = onDropChord
         view.editorUndoManager.history = history
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
         coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
@@ -109,6 +113,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     var onCopy: (() -> Void)?
     /// A chord was tapped, and the cursor is at it
     var onSelectChord: ((ChordMark) -> Void)?
+    /// A chord was dropped on a line of this text, above the character at a column of it
+    var onDropChord: ((_ mark: ChordMark, _ line: Int, _ column: Int) -> Void)?
     var placeholder: String? {
         didSet {
             placeholderLabel.text = placeholder
@@ -118,6 +124,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     let editorUndoManager = EditorUndoManager()
     override var undoManager: UndoManager? { editorUndoManager }
     private let placeholderLabel = UILabel()
+    /// Where a chord being dragged would go, hidden while none is over the text
+    private let dropCaret = UIView()
     private var marks: [ChordMark] = []
     private var buttons: [ChordButton] = []
     private(set) var monoFont = EditorFont.mono()
@@ -146,6 +154,11 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         placeholderLabel.isUserInteractionEnabled = false
         placeholderLabel.isAccessibilityElement = false
         addSubview(placeholderLabel)
+        dropCaret.backgroundColor = .tintColor
+        dropCaret.isUserInteractionEnabled = false
+        dropCaret.isHidden = true
+        addSubview(dropCaret)
+        addInteraction(UIDropInteraction(delegate: self))
     }
 
     @available(*, unavailable)
@@ -206,6 +219,10 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             let button = ChordButton(configuration: configuration)
             // a tap moves the cursor, so the menu opens when the chord is held
             button.addTarget(self, action: #selector(chordTapped(_:event:)), for: .touchUpInside)
+            let drag = UIDragInteraction(delegate: self)
+            // off by default on an iPhone
+            drag.isEnabled = true
+            button.addInteraction(drag)
             addSubview(button)
             buttons.append(button)
         }
@@ -282,6 +299,58 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         return Place(lineTop: line.minY, baseline: line.minY + layoutManager.location(forGlyphAt: glyph).y, x: glyphRect.maxX + extra)
     }
 
+    /// Where a chord goes: above the `column`th character of the `line`th line of the text
+    struct DropTarget: Equatable {
+        let line: Int
+        /// In UTF-16; past the end of the line for a chord after its last word
+        let column: Int
+        /// The caret to show there
+        let caret: CGRect
+    }
+
+    /// Where a chord whose left edge is dropped at `point` goes: the nearest character of the nearest line
+    func dropTarget(at point: CGPoint) -> DropTarget {
+        layoutManager.ensureLayout(for: textContainer)
+        let x = point.x - textContainerInset.left
+        let y = point.y - textContainerInset.top
+        let text = textStorage.string as NSString
+        func target(line: Int, column: Int, x: CGFloat, in rect: CGRect) -> DropTarget {
+            DropTarget(line: line, column: column, caret: CGRect(x: x - 1, y: rect.minY, width: 2, height: lineHeight).offsetBy(dx: textContainerInset.left, dy: textContainerInset.top))
+        }
+        let extraLine = layoutManager.extraLineFragmentRect
+        if text.length == 0 || (!extraLine.isEmpty && y >= extraLine.minY) {
+            // an empty last line
+            let column = max(Int((x / charWidth).rounded()), 0)
+            return target(line: text.components(separatedBy: "\n").count - 1, column: column, x: CGFloat(column) * charWidth, in: CGRect(x: 0, y: extraLine.minY, width: 0, height: lineHeight))
+        }
+
+        // the row it's on, which is part of a line that wraps
+        var glyphs = NSRange()
+        let rect = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndex(for: CGPoint(x: 0, y: max(y, 0)), in: textContainer), effectiveRange: &glyphs)
+        let row = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        var lineStart = 0, lineEnd = 0
+        text.getLineStart(&lineStart, end: nil, contentsEnd: &lineEnd, for: NSRange(location: row.location, length: 0))
+        let line = text.substring(to: lineStart).components(separatedBy: "\n").count - 1
+        let rowEnd = min(NSMaxRange(row), lineEnd)
+
+        var nearest = (column: 0, x: rect.minX)
+        var index = row.location
+        while index < rowEnd {
+            let left = rect.minX + layoutManager.location(forGlyphAt: layoutManager.glyphIndexForCharacter(at: index)).x
+            if index == row.location || abs(left - x) < abs(nearest.x - x) { nearest = (index - lineStart, left) }
+            index = NSMaxRange(text.rangeOfComposedCharacterSequence(at: index))
+        }
+        // past the last word; the end of any other row is the start of the next one
+        if rowEnd == lineEnd {
+            let end = rowEnd > row.location ? layoutManager.boundingRect(forGlyphRange: layoutManager.glyphRange(forCharacterRange: NSRange(location: row.location, length: rowEnd - row.location), actualCharacterRange: nil), in: textContainer).maxX : rect.minX
+            if abs(end - x) < abs(nearest.x - x) || x > end {
+                let extra = max(Int(((x - end) / charWidth).rounded()), 0)
+                nearest = (lineEnd - lineStart + extra, end + CGFloat(extra) * charWidth)
+            }
+        }
+        return target(line: line, column: nearest.column, x: nearest.x, in: rect)
+    }
+
     /// Put the cursor before the letter the tapped chord is above. A tap beside the chord is the text's own.
     @objc private func chordTapped(_ button: ChordButton, event: UIEvent?) {
         if let touch = event?.touches(for: button)?.first, !button.bounds.contains(touch.location(in: button)) { return }
@@ -317,6 +386,54 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             }
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+}
+
+/// What dragging a chord carries, only within the app
+private struct DraggedChord {
+    let mark: ChordMark
+    /// How far right of the chord's left edge the finger holds it
+    let grabX: CGFloat
+}
+
+extension ChordTextUIView: UIDragInteractionDelegate, UIDropInteractionDelegate {
+    func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
+        guard let button = interaction.view as? ChordButton, let index = buttons.firstIndex(of: button), marks.indices.contains(index) else { return [] }
+        // nothing in it for other apps, or for a text view's own drops
+        let item = UIDragItem(itemProvider: NSItemProvider())
+        item.localObject = DraggedChord(mark: marks[index], grabX: session.location(in: button).x)
+        return [item]
+    }
+
+    func dragInteraction(_ interaction: UIDragInteraction, sessionIsRestrictedToDraggingApplication session: any UIDragSession) -> Bool { true }
+
+    private func draggedChord(_ session: any UIDropSession) -> DraggedChord? {
+        session.localDragSession?.items.first?.localObject as? DraggedChord
+    }
+
+    private func dropTarget(of chord: DraggedChord, _ session: any UIDropSession) -> DropTarget {
+        let finger = session.location(in: self)
+        return dropTarget(at: CGPoint(x: finger.x - chord.grabX, y: finger.y))
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, canHandle session: any UIDropSession) -> Bool { draggedChord(session) != nil }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: any UIDropSession) -> UIDropProposal {
+        guard let chord = draggedChord(session) else { return UIDropProposal(operation: .cancel) }
+        dropCaret.frame = dropTarget(of: chord, session).caret
+        dropCaret.isHidden = false
+        return UIDropProposal(operation: .move)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit session: any UIDropSession) { dropCaret.isHidden = true }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession) { dropCaret.isHidden = true }
+
+    func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) {
+        dropCaret.isHidden = true
+        guard let chord = draggedChord(session) else { return }
+        let target = dropTarget(of: chord, session)
+        onDropChord?(chord.mark, target.line, target.column)
     }
 }
 

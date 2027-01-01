@@ -684,6 +684,9 @@ class TestCreateTabScreen internal constructor(
     /** Pick a tab file, which [readFile] reads, with the menu's Import from a file */
     fun importFile(readFile: suspend () -> String) = viewModel.importFile(readFile)
 
+    /** The app goes to the background, on a platform that keeps no saved state for it */
+    fun keepDraftInBackground() = viewModel.keepDraftInBackground()
+
     /**
      * Write [text] in the visual editor, replacing what's there, and leave the cursor at [cursor]
      */

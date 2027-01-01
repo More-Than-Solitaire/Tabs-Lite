@@ -1408,11 +1408,24 @@ class CreateTabViewModel(
         if (isWritten) saveDraft(closes = false)
     }
 
+    /**
+     * Saves changes as a draft in case the system stops the app in the background, for a platform without a [savedState]
+     * that outlives it. Leaving the screen still asks about them, as the user didn't choose to save.
+     */
+    fun keepDraftInBackground() {
+        val current = form.value
+        if (current.submissionStatus is LoadingState.Success) return
+        if (isWritten && snapshotOf(current, markup.value, details.value) != current.saved) saveDraft(closes = false, chosen = false)
+    }
+
     /** Whether anything differs from what the screen opened with */
     private val isWritten: Boolean get() = snapshotOf(form.value, markup.value, details.value) != baseline.value
 
-    /** Saves what's written as a draft, and then closes the screen if it [closes], or shows that it's saved if it [saysSo] */
-    private fun saveDraft(closes: Boolean, saysSo: Boolean = false) {
+    /**
+     * Saves what's written as a draft, and then closes the screen if it [closes], or shows that it's saved if it [saysSo].
+     * Unless the user has [chosen] to, what's written still counts as unsaved.
+     */
+    private fun saveDraft(closes: Boolean, saysSo: Boolean = false, chosen: Boolean = true) {
         val draft = draftOf(form.value, markup.value, details.value, baseline.value).copy(isSavedDraft = true)
         viewModelScope.launch {
             try {
@@ -1420,7 +1433,7 @@ class CreateTabViewModel(
                     // a draft this didn't open with is another tab's (an imported file opens without a fix's draft), so both are kept
                     val editor = savedDrafts.save(draft, form.value.savedDraftEditor)
                     savedState[SAVED_DRAFT_KEY] = editor
-                    form.update { it.copy(savedDraftEditor = editor, draftSaved = closes, saved = draft.editing) }
+                    form.update { it.copy(savedDraftEditor = editor, draftSaved = closes, saved = if (chosen) draft.editing else it.saved) }
                     if (saysSo) userMessage.value = UserMessage(Message.TabDraftSaved)
                 }
             } catch (ex: CancellationException) {
