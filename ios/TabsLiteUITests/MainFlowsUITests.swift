@@ -643,7 +643,6 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(waitUntil { app.frame.width > app.frame.height && lastString.isHittable }, "the strings aren't on the screen sideways")
         // what plays the tone is the lowest thing on the screen
         XCTAssertTrue(app.buttons["Play reference tone"].firstMatch.isHittable, "the reference tone's button isn't on the screen sideways")
-        keepScreenshot("tuner-sideways", moves: true)
     }
 
     // MARK: writing tabs
@@ -929,12 +928,18 @@ final class MainFlowsUITests: XCTestCase {
             // it only listens, and shows a note, once the microphone is allowed, which another test may have done
             let allow = app.buttons["Allow microphone"].firstMatch
             if allow.exists {
+                keepScreenshot("tuner-microphone")
                 allow.tap()
                 allowMicrophoneIfAsked()
                 waitUntilGone(allow, "the tuner still asks for the microphone")
             }
             _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
             keepScreenshot("11-tuner", moves: true)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(waitUntil { app.frame.width > app.frame.height }, "the tuner didn't turn")
+            keepScreenshot("tuner-landscape", moves: true)
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertTrue(waitUntil { app.frame.width < app.frame.height }, "the tuner didn't turn back")
             app.navigationBars["Tuner"].buttons["Tuner settings"].firstMatch.tap()
             let settings = app.navigationBars["Tuner settings"]
             waitFor(settings, "the tuner's settings didn't open")
