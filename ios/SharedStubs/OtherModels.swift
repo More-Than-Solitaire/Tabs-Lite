@@ -49,6 +49,10 @@ public struct Tuning: Identifiable, Hashable, Sendable {
     public var isCustom: Bool { customName != nil }
     /// `Tuning.isAvailable`: whether it can be used, with or without Pro (custom tunings always need Pro)
     public func isAvailable(isPlus: Bool) -> Bool { isPlus || (!self.isPlus && !instrument.isPlus) }
+    /// `Tuning.CUSTOM_STRING_NOTES`: the MIDI notes a string of a custom tuning can have (a test checks the two are the same)
+    public static let customStringNotes = 21...88
+    /// `Tuning.MAX_CUSTOM_NAME_LENGTH`: the longest name a custom tuning can have (a test checks the two are the same)
+    public static let maxCustomNameLength = 40
 
     public init(id: String, instrument: TunerInstrument, strings: [Int], isPlus: Bool = false, nameKey: String? = nil, customName: String? = nil) {
         self.id = id
@@ -62,7 +66,10 @@ public struct Tuning: Identifiable, Hashable, Sendable {
 
 /// `com.gbros.tabslite.data.tuner.Note`: naming MIDI notes
 public enum Note {
+    /// The reference pitch of A4, in Hz, unless the tuner's setting changes it
     public static let defaultA4Hz = 440.0
+    /// `Note.MIN_A4_HZ` to `MAX_A4_HZ`: the reference pitches the tuner's setting allows, in Hz (a test checks they're the same)
+    public static let a4Range = 415.0...466.0
     static let sharps = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
     static let flats = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 
