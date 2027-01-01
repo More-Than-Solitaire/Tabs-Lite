@@ -527,3 +527,30 @@ final class SponsorNoticeTests: XCTestCase {
         XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites, playlists, tags and saved searches\n• "))
     }
 }
+
+final class TunerAnnouncementsTests: XCTestCase {
+    private func reading(_ cents: Double, midi: Int = 45, inTune: Bool = false) -> SharedStubs.TunerReading {
+        SharedStubs.TunerReading(hz: 110, targetMidi: midi, cents: cents, stringIndex: nil, inTune: inTune)
+    }
+
+    func testOnlyClearChangesAreAnnounced() {
+        var announcements = TunerAnnouncements()
+        XCTAssertFalse(announcements.announces(nil))
+        XCTAssertTrue(announcements.announces(reading(-20)))
+        XCTAssertFalse(announcements.announces(reading(-17)))
+        XCTAssertTrue(announcements.announces(reading(-14)))
+        XCTAssertTrue(announcements.announces(reading(-2, inTune: true)))
+        XCTAssertFalse(announcements.announces(reading(2, inTune: true)))
+        XCTAssertTrue(announcements.announces(reading(2, midi: 50, inTune: true)))
+        // the string played again after silence
+        XCTAssertFalse(announcements.announces(nil))
+        XCTAssertTrue(announcements.announces(reading(2, midi: 50, inTune: true)))
+    }
+
+    /// The plural's number comes second, after the note
+    func testReadingsAreSpokenInWords() {
+        XCTAssertEqual(reading(-12.4).spoken(useFlats: false, notation: .english), "A2, 12 cents flat")
+        XCTAssertEqual(reading(1.2).spoken(useFlats: false, notation: .english), "A2, 1 cent sharp")
+        XCTAssertEqual(reading(3, inTune: true).spoken(useFlats: false, notation: .solfege), "La2, in tune")
+    }
+}

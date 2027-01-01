@@ -11851,6 +11851,54 @@
         }
       }
     },
+    "song_selection_count": {
+      "comment": "Title of the bar shown while the user picks songs from a list to add to a playlist. %lld is the number of songs picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld selected"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld selected"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "song_selection_remove_confirm_message": {
+      "comment": "Text of the dialog that asks whether to remove the songs the user picked from a playlist or Favorites. %lld is the number of songs picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld song will be removed. You'll have to find it again if you want to add it back."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld songs will be removed. You'll have to find them again if you want to add them back."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "song_tags_description": {
       "comment": "Read by screen readers for the labels the user put on a song (NOT guitar tabs). %1$@ is their names, with commas between them",
       "extractionState": "manual",
@@ -14849,6 +14897,30 @@
         }
       }
     },
+    "tuner_a11y_flat": {
+      "comment": "Screen reader announcement on the tuner. %1$@ is the note, %2$lld the number of cents the note is too low",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld cent flat"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld cents flat"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "tuner_a11y_in_tune": {
       "comment": "Screen reader announcement. %1$@ is the note",
       "extractionState": "manual",
@@ -14857,6 +14929,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, in tune"
+          }
+        }
+      }
+    },
+    "tuner_a11y_sharp": {
+      "comment": "Screen reader announcement on the tuner. %1$@ is the note, %2$lld the number of cents the note is too high",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld cent sharp"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld cents sharp"
+                }
+              }
+            }
           }
         }
       }
@@ -15589,6 +15685,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "C Standard"
+          }
+        }
+      }
+    },
+    "tuner_tuning_count": {
+      "comment": "Shown under an instrument in the tuner's list of instruments: how many tunings it has",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tuning"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tunings"
+                }
+              }
+            }
           }
         }
       }

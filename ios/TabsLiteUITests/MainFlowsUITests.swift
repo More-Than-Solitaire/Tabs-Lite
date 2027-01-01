@@ -613,9 +613,11 @@ final class MainFlowsUITests: XCTestCase {
 
     // MARK: the tuner
 
-    /// All of a 12-string guitar's strings fit on the screen, and making a tuning from its standard one goes back to the tuner with it
+    /// All of a 12-string guitar's strings fit on the screen, and making a tuning from its standard one goes back to the tuner with it.
+    /// The tuner offers the tuning that was starred, and has everything on the screen with the phone on its side too.
     func testTuningA12StringGuitarThenMakingATuning() {
         launch("-pro", "-tab", "tuner", "-route", "tabslite://tunings/guitar12")
+        tap(app.buttons["Favorite tuning"].firstMatch, "the tunings have no star")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
         let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
         waitFor(lastString, "the tuner has no twelfth string")
@@ -633,6 +635,15 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("new-tuning")
         editor.buttons["Save tuning"].firstMatch.tap()
         waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · My tuning")).firstMatch, "saving didn't go back to the tuner")
+
+        let favorite = app.buttons["12-string guitar · Standard"].firstMatch
+        tap(favorite, "the tuner doesn't offer the starred tuning")
+        XCTAssertTrue(waitUntil { favorite.isSelected }, "the starred tuning wasn't picked")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil { app.frame.width > app.frame.height && lastString.isHittable }, "the strings aren't on the screen sideways")
+        // what plays the tone is the lowest thing on the screen
+        XCTAssertTrue(app.buttons["Play reference tone"].firstMatch.isHittable, "the reference tone's button isn't on the screen sideways")
+        keepScreenshot("tuner-sideways", moves: true)
     }
 
     // MARK: writing tabs
