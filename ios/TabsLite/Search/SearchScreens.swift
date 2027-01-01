@@ -5,8 +5,8 @@ import SwiftUI
 enum SearchPurpose: Hashable {
     /// `SearchRoute`: opening a song's versions
     case search
-    /// `ArtistSongsRoute`: every song by an artist
-    case artist
+    /// `ArtistSongsRoute`: every song by an artist, whose `name` is empty if a link opened it
+    case artist(name: String)
 }
 
 /// The Search tab's first screen: the search field, with its suggestions while the user types
@@ -260,7 +260,7 @@ struct SearchResultsScreen: View {
         if let saved = state.saved { return L.savedSearchName(saved.name) }
         return switch purpose {
         case .search: state.query.isEmpty ? (state.recent?.label ?? L.s("app_action_description_search")) : state.query
-        case .artist: state.results.first?.song.artistName ?? ""
+        case .artist(let name): state.results.first?.song.artistName ?? (name.isEmpty ? L.s("search_text_artist") : name)
         }
     }
 

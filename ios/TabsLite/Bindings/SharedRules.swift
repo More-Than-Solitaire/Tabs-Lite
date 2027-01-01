@@ -60,6 +60,18 @@ extension SharedStubs.ChordNotation {
     }
 }
 
+extension SharedStubs.Note {
+    /// The note's name without its octave as `notation` writes it, e.g. "A" (or "La")
+    static func name(midi: Int, useFlats: Bool, notation: SharedStubs.ChordNotation) -> String {
+        notation.display(name(midi: midi, useFlats: useFlats))
+    }
+
+    /// The note's name with its octave as `notation` writes it, e.g. "E2" (or "Mi2")
+    static func nameWithOctave(midi: Int, useFlats: Bool, notation: SharedStubs.ChordNotation) -> String {
+        "\(name(midi: midi, useFlats: useFlats, notation: notation))\(octave(midi: midi))"
+    }
+}
+
 /// What a tag's chip is drawn with, as 0xRRGGBB, readable on a light or dark screen
 struct TagChipColors {
     /// What the chip is filled with

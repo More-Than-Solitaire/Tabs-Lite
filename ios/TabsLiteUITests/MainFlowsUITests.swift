@@ -148,6 +148,8 @@ final class MainFlowsUITests: XCTestCase {
         app.navigationBars.buttons["More"].firstMatch.tap()
         let layout = app.buttons["Text and layout"].firstMatch
         waitFor(layout, "its menu didn't open")
+        // it came up a second after the menu did, and only once something had been typed
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "the keyboard opened under its menu")
         keepScreenshot("tab-menu")
         layout.tap()
         let layoutBar = app.navigationBars["Text and layout"]
@@ -225,6 +227,7 @@ final class MainFlowsUITests: XCTestCase {
             keepScreenshot("14-advanced-settings")
             advancedBar.buttons.firstMatch.tap()
             waitUntilGone(advancedBar, "the advanced settings didn't close")
+            checkFeedbackAsksBeforeDiscarding()
         }
         app.buttons["Done"].firstMatch.tap()
         waitUntilGone(advanced, "the settings didn't close")
@@ -270,6 +273,23 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("artist-songs")
     }
 
+    /// Writes feedback from the settings, which neither a swipe nor Cancel throws away without asking
+    private func checkFeedbackAsksBeforeDiscarding() {
+        tap(app.buttons["Send feedback"].firstMatch, "the settings have no row for feedback")
+        let bar = app.navigationBars["Send feedback"]
+        waitFor(bar, "the feedback form didn't open")
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What happened?")).firstMatch
+        tap(field, "the feedback form has no field")
+        field.typeText("A chord is wrong")
+        bar.swipeDown(velocity: .fast)
+        bar.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard"].firstMatch
+        waitFor(discard, "closing the feedback form didn't ask first")
+        keepScreenshot("feedback-discard")
+        discard.tap()
+        waitUntilGone(bar, "the feedback form didn't close")
+    }
+
     /// The buttons above the keyboard type in the field that finds favorites too. Songs are picked, all of them with ⌘A, until
     /// Esc. Then one opens, and Esc closes it, though its page turner has the keyboard.
     func testFavoritesAreFoundPickedAndPlayed() {
@@ -303,6 +323,19 @@ final class MainFlowsUITests: XCTestCase {
         tap(text(containing: "Amazing Grace"), "Amazing Grace isn't in Favorites")
         let description = text(containing: "Simple open chords")
         waitFor(description, "the song didn't open")
+        // a page turner's key, and then Esc, after a sheet had the screen
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Text and layout"].firstMatch, "the tab's menu didn't open")
+        let layoutBar = app.navigationBars["Text and layout"]
+        waitFor(layoutBar, "the text and layout sheet didn't open")
+        layoutBar.buttons["Done"].tap()
+        waitUntilGone(layoutBar, "the text and layout sheet didn't close")
+        let needsPro = text(containing: "Page turner support is a Pro feature")
+        // the tab looks once a second whether the sheet is gone
+        XCTAssertTrue(waitUntil {
+            app.typeKey(.downArrow, modifierFlags: [])
+            return needsPro.waitForExistence(timeout: 1)
+        }, "a page turner's key didn't reach the tab")
         pressEscape()
         waitUntilGone(description, "Esc didn't close the tab")
         waitFor(listMenu, "Esc didn't go back to Favorites")
@@ -621,6 +654,30 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "Now: G"), "Next chord didn't move the position")
     }
 
+    // MARK: the tuner
+
+    /// All of a 12-string guitar's strings fit on the screen, and making a tuning from its standard one goes back to the tuner with it
+    func testTuningA12StringGuitarThenMakingATuning() {
+        launch("-pro", "-tab", "tuner", "-route", "tabslite://tunings/guitar12")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
+        let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
+        waitFor(lastString, "the tuner has no twelfth string")
+        let window = app.windows.firstMatch.frame
+        for number in 1...12 {
+            let string = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String \(number),")).firstMatch
+            XCTAssertTrue(string.frame.minX >= window.minX && string.frame.maxX <= window.maxX, "string \(number) is off the screen")
+        }
+        keepScreenshot("tuner-12-string", moves: true)
+
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · Standard")).firstMatch, "the tuner doesn't say its tuning")
+        tap(app.buttons["Create custom tuning"].firstMatch, "the tunings have no button to make one")
+        let editor = app.navigationBars["New tuning"]
+        waitFor(editor, "the new tuning didn't open")
+        keepScreenshot("new-tuning")
+        editor.buttons["Save tuning"].firstMatch.tap()
+        waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · My tuning")).firstMatch, "saving didn't go back to the tuner")
+    }
+
     // MARK: writing tabs
 
     /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for. The review sheet loads the
@@ -921,9 +978,6 @@ final class MainFlowsUITests: XCTestCase {
                 allow.tap()
                 allowMicrophoneIfAsked()
                 waitUntilGone(allow, "the tuner still asks for the microphone")
-                // the button is under what fits on the screen, so tapping it scrolled the tuner down
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
             }
             _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
             keepScreenshot("11-tuner", moves: true)

@@ -103,10 +103,17 @@ struct SignInSection: View {
                 appleNonce = nonce.raw
                 request.nonce = nonce.hashed
             } onCompletion: { result in
-                if case .success(let authorization) = result,
-                   let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                   let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) {
-                    viewModel.signInWithApple(idToken: token, rawNonce: appleNonce)
+                switch result {
+                case .success(let authorization):
+                    if let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                       let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) {
+                        viewModel.signInWithApple(idToken: token, rawNonce: appleNonce)
+                    } else {
+                        viewModel.onAppleSignInFailed(code: "NO_TOKEN")
+                    }
+                case .failure(let error):
+                    let isCancelled = (error as? ASAuthorizationError)?.code == .canceled
+                    viewModel.onAppleSignInFailed(code: isCancelled ? nil : "APPLE_\((error as NSError).code)")
                 }
             }
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)

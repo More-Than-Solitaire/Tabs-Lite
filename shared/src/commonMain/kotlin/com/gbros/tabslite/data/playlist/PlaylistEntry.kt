@@ -145,4 +145,7 @@ data class TabSuggestion(
     @ColumnInfo(name = "entry_id") val entryId: Int?,
     /** The playlist of [entryId], or null if the tab isn't in a playlist */
     @ColumnInfo(name = "playlist_id") val playlistId: Int?,
-)
+) {
+    /** Whether it's a song in a playlist the user made, which opens with the playlist's other songs; not one in Favorites or Popular, whose IDs are negative */
+    val isInUserPlaylist: Boolean get() = (entryId ?: 0) > 0 && (playlistId ?: 0) > 0
+}

@@ -367,6 +367,9 @@ class AccountViewModel(
         account.signInWithApple(idToken, rawNonce)
     }
 
+    /** Apple's sheet closed without signing in, with its error [code], or null if the user cancelled */
+    fun onAppleSignInFailed(code: String?) = runSignIn { account.onAppleSignInFailed(code) }
+
     /** Emails a sign-in link to [email], and records the address if it was sent */
     fun sendEmailLink(email: String) = runBusy {
         val error = account.sendEmailSignInLink(email)

@@ -79,9 +79,17 @@
     "value": "Your account has Tabs Lite Pro, but this version of the app doesn't include Pro features. Your playlists here stay on this device. Pro still works everywhere else you're signed in.",
     "comment": "Shown on the account screen to a Tabs Lite Pro subscriber, in the version of the app without Tabs Lite Pro"
   },
-  "ios_account_delete_confirm_message_free": {
-    "value": "This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it.",
-    "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro"
+  "ios_account_delete_confirm_message": {
+    "value": "This permanently deletes your account, the playlists, tags and saved searches synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it.",
+    "comment": "Body of the dialog that confirms deleting the account, unless it has an App Store subscription. Tags are the user's own labels for songs, NOT guitar tabs."
+  },
+  "ios_account_delete_confirm_message_app_store": {
+    "value": "This permanently deletes your account, the playlists, tags and saved searches synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your App Store subscription isn't cancelled automatically; cancel it under Manage subscription.",
+    "comment": "Body of the dialog that confirms deleting an account with an App Store subscription. Manage subscription is a button in the dialog. Tags are the user's own labels for songs, NOT guitar tabs."
+  },
+  "ios_account_link_other_account": {
+    "value": "This App Store subscription is already used by a different Tabs Lite account. Sign out and sign in with that account instead.",
+    "comment": "Shown when this device's App Store subscription is already attached to a different Tabs Lite account"
   },
   "ios_search_prompt": {
     "value": "Songs and artists",

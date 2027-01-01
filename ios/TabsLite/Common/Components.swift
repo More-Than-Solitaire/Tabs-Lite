@@ -786,7 +786,7 @@ private struct SongSelectionShortcuts: ViewModifier {
                     case .escape: router.escape()
                     case .selectAll: onSelectAll()
                     case .delete where canRemove: onRemove()
-                    case .delete: return false
+                    default: return false
                     }
                     return true
                 }

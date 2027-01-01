@@ -100,7 +100,7 @@ struct FretKeyCatcher: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: CatcherView, coordinator: ()) {
-        view.stopRepeating()
+        view.repeater.stop()
         NotificationCenter.default.post(name: .keyHolderLeft, object: nil)
     }
 
@@ -108,13 +108,13 @@ struct FretKeyCatcher: UIViewRepresentable {
         var onKey: (FretPadKey) -> Void = { _ in }
         var onEscape: () -> Void = {}
         var cursor: AnyHashable?
-        /// Presses the key held down again and again, as the system only does for text fields
-        private var repeating: Timer?
-
-        /// How long a key is held before it repeats, and how often it then does, in seconds
-        private static let repeatDelay = 0.4, repeatInterval = 0.07
+        let repeater = KeyRepeater()
 
         override var canBecomeFirstResponder: Bool { true }
+
+        private let noKeyboard = UIView()
+        /// Empty, so a menu doesn't open the keyboard (see `KeyHolder`)
+        override var inputView: UIView? { noKeyboard }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -130,7 +130,7 @@ struct FretKeyCatcher: UIViewRepresentable {
         }
 
         override func resignFirstResponder() -> Bool {
-            stopRepeating()
+            repeater.stop()
             return super.resignFirstResponder()
         }
 
@@ -144,31 +144,17 @@ struct FretKeyCatcher: UIViewRepresentable {
                 return
             }
             onKey(key)
-            stopRepeating()
-            repeating = Timer.scheduledTimer(withTimeInterval: Self.repeatDelay, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.startRepeating(key) }
-            }
-        }
-
-        private func startRepeating(_ key: FretPadKey) {
-            repeating = Timer.scheduledTimer(withTimeInterval: Self.repeatInterval, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.onKey(key) }
-            }
+            repeater.start { [weak self] in self?.onKey(key) }
         }
 
         override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            stopRepeating()
+            repeater.stop()
             super.pressesEnded(presses, with: event)
         }
 
         override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            stopRepeating()
+            repeater.stop()
             super.pressesCancelled(presses, with: event)
-        }
-
-        func stopRepeating() {
-            repeating?.invalidate()
-            repeating = nil
         }
     }
 }
