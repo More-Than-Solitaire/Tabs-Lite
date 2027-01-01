@@ -360,6 +360,10 @@ Android names, so a string means the same on both platforms and is translated on
 `ios/scripts/ios-strings.json`, with keys starting `ios_`. Crowdin shouldn't sync the catalog itself, or the same strings would be
 translated twice.
 
+What iOS says when it asks for the microphone or the local network is translated in the same way: the script also writes the
+`InfoPlist.xcstrings` of the iPhone and Apple TV apps, from the `permission_*` strings. `project.yml` has the same texts in English,
+which iOS requires, so change both.
+
 Swift code reads strings with `L.s("key")` / `L.s("key", args...)` (`App/Strings.swift`), not `Text("literal")`,
 so Xcode doesn't extract English text as keys.
 

@@ -120,6 +120,7 @@ targetTemplates:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # iOS requires this here, but shows the translatable text in InfoPlist.xcstrings (permission_* in strings.xml)
         NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
         ITSAppUsesNonExemptEncryption: false
         # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
@@ -219,7 +220,7 @@ targetTemplates:
         UILaunchScreen: {}
         UIUserInterfaceStyle: Automatic
         ITSAppUsesNonExemptEncryption: false
-        # casting: the server BonjourLineServer advertises for phones
+        # casting: the server BonjourLineServer advertises for phones. The text shown is in InfoPlist.xcstrings.
         NSLocalNetworkUsageDescription: Tabs Lite lets phones on your Wi-Fi show tabs on this TV.
         NSBonjourServices:
           - _tabslite._tcp
@@ -279,7 +280,7 @@ targets:
       path: TabsLite/Info.plist
       properties:
         # Google Cast looks for TVs on the Wi-Fi, by its app ID (GoogleCastSetup.applicationID); iOS asks the user
-        # the first time they open the picker of TVs
+        # the first time they open the picker of TVs, with the text in InfoPlist.xcstrings
         NSLocalNetworkUsageDescription: Tabs Lite looks for TVs on your Wi-Fi to show tabs on them.
         NSBonjourServices:
           - _googlecast._tcp

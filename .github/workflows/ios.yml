@@ -270,7 +270,7 @@ jobs:
       - name: Check the string catalog matches strings.xml
         run: |
           node scripts/generate-strings.mjs
-          git diff --exit-code -- TabsLite/Resources/Localizable.xcstrings
+          git diff --exit-code -- TabsLite/Resources/Localizable.xcstrings TabsLite/Resources/InfoPlist.xcstrings TabsLiteTV/InfoPlist.xcstrings
 
       - name: Wait for Kotlin/Native
         wait: konan
