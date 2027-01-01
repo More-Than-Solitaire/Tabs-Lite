@@ -107,13 +107,19 @@ struct PlaylistScreen: View {
                     SongSelectionButtons(
                         selection: state.selection,
                         removeLabel: L.s("playlist_song_remove"),
+                        removeQuestion: L.s("playlist_entry_remove_confirm_title"),
+                        removedCount: state.selection.selectedEntryIds.count,
+                        confirmingRemove: $confirmingRemove,
                         onAddToFavorites: {
                             viewModel.addSelectedSongsToFavorites()
                             editMode = .inactive
                         },
                         onPlaylists: { choosingPlaylists = true },
                         onTags: { choosingTags = true },
-                        onRemove: { confirmingRemove = true }
+                        onRemove: {
+                            viewModel.removeSelectedSongs()
+                            editMode = .inactive
+                        }
                     )
                 }
             }
@@ -136,6 +142,15 @@ struct PlaylistScreen: View {
             Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { confirmingDelete = true }
         } label: {
             Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
+        }
+        // on the menu's button, which iOS 26 and iPads point the question at; nothing inside the menu can show it
+        .confirmationDialog(L.s("playlist_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button(L.s("generic_action_delete"), role: .destructive) {
+                viewModel.playlistDeleted()
+                router.pop()
+            }
+        } message: {
+            Text(L.s("playlist_delete_confirm_message"))
         }
     }
 
@@ -162,14 +177,6 @@ struct PlaylistScreen: View {
                 if description != state.description { viewModel.descriptionChanged(newDescription: description) }
             }
         }
-        .confirmationDialog(L.s("playlist_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button(L.s("generic_action_delete"), role: .destructive) {
-                viewModel.playlistDeleted()
-                router.pop()
-            }
-        } message: {
-            Text(L.s("playlist_delete_confirm_message"))
-        }
         .proNeededAlert($proNeeded) { router.push(.account) }
         // the sheet shows sharing errors while it's open; one it showed is gone when it's opened again
         .sheet(isPresented: $showingShare, onDismiss: { if state.shareError != nil { viewModel.dismissShareError() } }) {
@@ -187,14 +194,6 @@ struct PlaylistScreen: View {
             Button(L.s("generic_action_close")) { viewModel.dismissShareError() }
         } message: { (error: MessageKey) in
             Text(L.s(error.rawValue))
-        }
-        .confirmationDialog(L.s("playlist_entry_remove_confirm_title"), isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button(L.s("generic_action_delete"), role: .destructive) {
-                viewModel.removeSelectedSongs()
-                editMode = .inactive
-            }
-        } message: {
-            Text(L.plural("song_selection_remove_confirm_message", state.selection.selectedEntryIds.count))
         }
         .sheet(isPresented: $choosingPlaylists, onDismiss: clearMenuSelection) {
             PlaylistChecklistSheet(
