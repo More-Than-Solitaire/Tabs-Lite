@@ -778,6 +778,8 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
         waitFor(cancel, "the editor didn't open")
+        // which moves the details down as it appears
+        waitFor(app.buttons["Read the guide"].firstMatch, "the editor doesn't offer the guide")
         tap(app.buttons["Difficulty, Set difficulty"].firstMatch, "the editor has no difficulty")
         tap(app.buttons["Intermediate"].firstMatch, "the difficulties didn't open")
         waitFor(app.buttons["Difficulty, Intermediate"].firstMatch, "the difficulty didn't change")
@@ -808,10 +810,12 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(draft, "the drafts didn't open")
         keepScreenshot("25f-drafts")
         // the one just saved
-        let version = text(containing: "New version")
+        let version = text(containing: "Scarborough Fair · Traditional")
         waitFor(version, "leaving didn't save a draft")
-        version.swipeLeft(velocity: .slow)
-        tap(app.buttons["Delete"].firstMatch, "a swipe doesn't offer to delete the draft")
+        version.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        // a long enough swipe deletes it by itself
+        if delete.waitForExistence(timeout: 3) { delete.tap() }
         waitUntilGone(version, "the draft wasn't deleted")
         draft.tap()
         let load = app.buttons["Load latest version"].firstMatch
@@ -825,7 +829,8 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(load, "the latest version didn't load")
         keepScreenshot("16-visual-editor")
 
-        // a held chord is dragged along its line
+        // a held chord is dragged along its line, with room for the text
+        app.buttons["Tab details"].firstMatch.tap()
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertFalse(undo.isEnabled, "there's something to undo already")
         let chord = app.textViews.buttons.firstMatch
