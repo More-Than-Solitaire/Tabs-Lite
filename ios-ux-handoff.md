@@ -44,7 +44,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 1. Read the whole diff against the review's items and CLAUDE.md (doc comments, no attribution lines, `PORTING.md` updated).
 2. CI is green on the latest commit, including the iOS job, and it has no conflicts with `master`.
 3. Look at its screenshots.
-4. The full iOS workflow (iPad, free edition, all UI tests) runs once on `master` after each batch, started by the coordinating session, not on each branch: GitHub runs five Mac jobs at once, and six full runs held up every PR. Only 868 (the editor on iPad) needs it before merging.
+4. The full iOS workflow (iPad, free edition, all UI tests) runs once on `master` after each batch, started by the coordinating session, not on each branch: GitHub runs five Mac jobs at once, and six full runs held up every PR. 868 instead needs an iPad screenshot of the editor before merging, as no iPad test opens the editor (its session adds one in its second PR).
 5. Merge, then update this table and tell the session to go on.
 
 ## PRs
