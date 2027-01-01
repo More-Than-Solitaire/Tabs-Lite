@@ -15,6 +15,9 @@ struct TabsLiteApp: App {
         LaterRoutes.listen()
         #endif
         KeyWindow.startTracking()
+        // the current page's dot is white by default, which can't be seen on a light sheet. SwiftUI has no setting for it.
+        UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(named: "AccentColor")
+        UIPageControl.appearance().pageIndicatorTintColor = .tertiaryLabel
     }
 
     #if DEBUG
