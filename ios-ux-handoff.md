@@ -1,0 +1,53 @@
+# iOS UX fixes: handoff
+
+Kept up to date by the coordinating session, on the branch `task/ios-ux-review` (not meant for `master`). Last updated 2027-01-01.
+
+## Goal
+
+The user asked for a review of the iOS app against Android ("more native is good, different is bad"), then for sessions to fix what it
+found, another to look for more, and for the coordinating session to **review and merge** their PRs itself. That permission covers only
+these PRs, and replaces CLAUDE.md's "never merge it yourself" for them.
+
+- Findings: [ios-ux-review.md](ios-ux-review.md), cited as section.number (1.2 is section 1, item 2).
+- Second review: `ios-ux-review-2.md`, once that session has written it.
+
+## Streams
+
+Each owns its files, so no two sessions edit the same ones. A session opens one PR at a time and starts its next once that is merged.
+
+| Stream | Owns (`ios/TabsLite/`) | Items | Session | State |
+| --- | --- | --- | --- | --- |
+| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21 | | not started |
+| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12 | | not started |
+| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27 | | not started |
+| lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15 | | not started |
+| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22 | | not started |
+| review | nothing; writes only `ios-ux-review-2.md` | looks for more | | not started |
+
+Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`, `strings.xml` and the generated `Localizable.xcstrings`
+(regenerate it rather than merging by hand), and `MainFlowsUITests.swift`.
+
+## Decisions
+
+- Match Android's behavior, built from iOS's own controls. Section 4 of the review stays as it is.
+- The tab toolbar gets Share; Playlists moves to the menu, as on Android.
+- Push notifications about reviews (part of 2.38) are left out: they need an APNs key, which only the user can make. The review emails switch is in.
+- Left alone: the needle tuner stays, with cents and flat or sharp added.
+
+## Before merging a PR
+
+1. Read the whole diff against the review's items and CLAUDE.md (doc comments, no attribution lines, `PORTING.md` updated).
+2. CI is green on the latest commit, including the iOS job, and it has no conflicts with `master`.
+3. Look at its screenshots.
+4. For iPad layout, StoreKit, `#if FREE` or Kotlin/Native behavior: the full iOS workflow passed on the branch.
+5. Merge, then update this table and tell the session to go on.
+
+## PRs
+
+| PR | Stream | Items | State |
+| --- | --- | --- | --- |
+
+## Needs the user or a real device
+
+- A real iPhone: the tuner's vibration (1.10), drafts after iOS ends the app (1.3), and everything marked 📱 in the review.
+- An APNs key, if review notifications are wanted on iOS.
