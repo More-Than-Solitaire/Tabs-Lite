@@ -157,6 +157,24 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         XCTAssertEqual(SharedStubs.CommonChords.kinds, Shared.CommonChords.shared.KINDS)
     }
 
+    func testTheTunersLimitsAreKotlins() {
+        let notes = Shared.Tuning.companion.CUSTOM_STRING_NOTES
+        XCTAssertEqual(SharedStubs.Tuning.customStringNotes, Int(notes.first)...Int(notes.last))
+        XCTAssertEqual(SharedStubs.Tuning.maxCustomNameLength, Int(Shared.Tuning.companion.MAX_CUSTOM_NAME_LENGTH))
+        XCTAssertEqual(SharedStubs.Note.a4Range, Shared.Note.shared.MIN_A4_HZ...Shared.Note.shared.MAX_A4_HZ)
+    }
+
+    func testNotesAreNamedAsInKotlin() {
+        for notation in SharedStubs.ChordNotation.allCases {
+            for useFlats in [false, true] {
+                for midi in SharedStubs.Tuning.customStringNotes {
+                    let kotlin = Shared.Note.shared.nameWithOctave(midi: Int32(midi), useFlats: useFlats, notation: notation.sameCase(in: Shared.ChordNotation.self))
+                    XCTAssertEqual(SharedStubs.Note.nameWithOctave(midi: midi, useFlats: useFlats, notation: notation), kotlin)
+                }
+            }
+        }
+    }
+
     func testAlmostInTuneIsKotlins() {
         XCTAssertEqual(SharedStubs.TunerReading.almostInTuneCents, Shared.TunerReading.companion.ALMOST_IN_TUNE_CENTS)
         for cents in [0.0, 4.9, 5.0, 5.1, 9.0, -5.0, -5.1, -20.0] {

@@ -221,6 +221,7 @@ class AddSongsToPlaylistTest {
 
         val shown = home.state.shown()
         assertEquals(setOf("Creep", "Hallelujah"), shown.favorites.songs.map { it.tab.songName }.toSet())
+        assertEquals(shown.popular.songs.map { it.tab.tabId }.toSet(), shown.favoriteTabIds)
         assertFalse(shown.selection.isSelecting)
         assertEquals(Message.SongsAddedToFavorites, shown.userMessage?.message)
     }
@@ -233,6 +234,7 @@ class AddSongsToPlaylistTest {
         newTabScreen(creep.tabId).onFavoriteButtonClick()
         settle()
 
+        assertEquals(setOf(creep.tabId), gigScreen.state.shown().favoriteTabIds)
         gigScreen.pickSong(0)
         assertFalse("already a favorite", gigScreen.state.shown().selection.canAddToFavorites)
         gigScreen.pickSong(1)

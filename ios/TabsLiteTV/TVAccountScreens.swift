@@ -49,7 +49,7 @@ struct TVAccountScreen: View {
             Button(L.s("account_action_delete"), role: .destructive) { model.account.deleteAccount() }
             Button(L.s("generic_action_cancel"), role: .cancel) {}
         } message: {
-            Text(L.s("ios_account_delete_confirm_message_free"))
+            Text(L.s("ios_account_delete_confirm_message"))
         }
     }
 

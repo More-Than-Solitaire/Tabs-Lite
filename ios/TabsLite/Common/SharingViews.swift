@@ -6,11 +6,24 @@ import SwiftUI
 
 // MARK: - Joining with an invite
 
-/// Joins a private tab or playlist opened from an invite link (`JoinSheet.kt`): asks the user to sign in, then
-/// for the name its owner sees
+/// Joins a private tab or playlist opened from an invite link (`JoinSheet.kt`): asks the user to sign in, right there,
+/// then for the name its owner sees
 struct JoinSheet: View {
     let viewModel: any JoinViewModeling
-    let onSignIn: () -> Void
+    @Environment(\.makeSignInPrompt) private var makeSignInPrompt
+
+    var body: some View {
+        if let makeSignInPrompt {
+            WithViewModel(make: makeSignInPrompt) { JoinForm(viewModel: viewModel, signIn: $0) }
+        }
+    }
+}
+
+/// What `JoinSheet` shows
+private struct JoinForm: View {
+    let viewModel: any JoinViewModeling
+    /// The ways to sign in, for someone who isn't
+    let signIn: any SignInPromptViewModeling
     @Environment(\.dismiss) private var dismiss
     /// What the field shows, taking the ViewModel's name when it changes it (the account's name)
     @State private var name = ""
@@ -18,6 +31,8 @@ struct JoinSheet: View {
     @FocusState private var nameFocused: Bool
 
     private var state: JoinUiState { viewModel.state }
+    /// Whether to show the ways to sign in, also until signing in has ended, which the account does a little after there's a user
+    private var isSigningIn: Bool { !state.isSignedIn || signIn.state.isBusy }
 
     var body: some View {
         NavigationStack {
@@ -28,11 +43,12 @@ struct JoinSheet: View {
                         Text(L.s(state.target == .tab ? "join_shared_by_pro_tab" : "join_shared_by_pro_playlist"))
                     }
                 }
-                if !state.isSignedIn {
-                    Section {
-                        Text(L.s("join_sign_in_description"))
-                        Button(L.s("action_sign_in"), action: onSignIn)
+                if isSigningIn {
+                    Section { Text(L.s("join_sign_in_description")) }
+                    if let error = signIn.state.errorMessage {
+                        Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                     }
+                    SignInSection(viewModel: signIn, arePasskeysAvailable: signIn.state.arePasskeysAvailable, emailLinkSentTo: signIn.state.emailLinkSentTo)
                 } else if state.status == .checking {
                     Section {
                         ProgressView().frame(maxWidth: .infinity)
@@ -71,6 +87,8 @@ struct JoinSheet: View {
                     }
                 }
             }
+            .disabled(signIn.state.isBusy)
+            .overlay { if signIn.state.isBusy { ProgressView() } }
             .navigationTitle(L.s(state.target == .tab ? "join_title_tab" : "join_title_playlist"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,6 +98,13 @@ struct JoinSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // closing it would cancel the end of signing in
+        .interactiveDismissDisabled(signIn.state.isBusy)
+        .onChange(of: isSigningIn, initial: true) { _, isSigningIn in SignInLinks.isSigningInToJoin = isSigningIn }
+        .onDisappear {
+            SignInLinks.isSigningInToJoin = false
+            signIn.onDismiss()
+        }
         .onChange(of: state.nameRevision, initial: true) { _, revision in
             guard revision != nameRevision else { return }
             nameRevision = revision
@@ -90,30 +115,19 @@ struct JoinSheet: View {
 
 /// Shows the join sheet over a screen opened from an invite link (`JoinWithInvite` on Android): open at first,
 /// reopened by the screen's Join button after the user closes it, and gone once the user can open what was
-/// shared. Signing in leaves for the account screen and reopens the sheet on the way back, or once signed in if the
-/// account screen opened beside this one (a wide window).
+/// shared
 private struct JoinWithInviteModifier: ViewModifier {
     let viewModel: (any JoinViewModeling)?
     @Binding var isPresented: Bool
     let onJoined: () -> Void
-    @Environment(Router.self) private var router
     @State private var reported = false
-    @State private var reopenOnReturn = false
-    /// Whether this screen is showing, so signing in on a screen that covers it doesn't open the sheet over that one
-    @State private var showing = false
 
     private var joined: Bool { viewModel?.state.status == .joined }
 
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: Binding(get: { isPresented && viewModel != nil && !joined }, set: { isPresented = $0 })) {
-                if let viewModel {
-                    JoinSheet(viewModel: viewModel) {
-                        isPresented = false
-                        reopenOnReturn = true
-                        router.push(.signIn)
-                    }
-                }
+                if let viewModel { JoinSheet(viewModel: viewModel) }
             }
             .onChange(of: joined, initial: true) { _, joined in
                 if joined && !reported {
@@ -121,20 +135,6 @@ private struct JoinWithInviteModifier: ViewModifier {
                     onJoined()
                 }
             }
-            .onAppear {
-                showing = true
-                reopen()
-            }
-            .onDisappear { showing = false }
-            .onChange(of: viewModel?.state.isSignedIn) { _, isSignedIn in
-                if showing && isSignedIn == true { reopen() }
-            }
-    }
-
-    private func reopen() {
-        guard reopenOnReturn else { return }
-        reopenOnReturn = false
-        isPresented = true
     }
 }
 
@@ -377,7 +377,8 @@ struct TabShareSheet: View {
 
 #if DEBUG
 #Preview("Join") {
-    JoinSheet(viewModel: SampleViewModelFactory.shared.join(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)) {}
+    JoinSheet(viewModel: SampleViewModelFactory.shared.join(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret))
+        .environment(\.makeSignInPrompt, { SampleViewModelFactory.shared.signInPrompt() })
 }
 
 #Preview("Share private tab") {

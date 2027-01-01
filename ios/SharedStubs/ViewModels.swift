@@ -275,6 +275,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// Loads the user's note again, after it failed to load
     func onRetryNote()
     func onPlaylistsChanged(add: [Playlist], remove: [Playlist])
+    /// The screen goes on as the playlist entry `TabUiState.openPlaylistEntry`
+    func onPlaylistEntryOpened()
     func onTagsChanged(change: TagChange)
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)
@@ -410,6 +412,7 @@ public protocol SharedPlaylistViewModeling: PlaylistSongsViewModeling {
     /// Download the songs' tabs, for the filters that need them or after it failed
     func downloadDetails()
     func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void)
+    func onUserMessageShown()
 }
 
 /// `ui.create.FretPadKey`: a key on the fret pad
@@ -560,6 +563,8 @@ public protocol DraftsViewModeling: AnyObject, Observable {
 /// The ways to sign in, which the account screen and the popup that asks to sign in share
 public protocol SigningIn: AnyObject, Observable {
     func signInWithApple(idToken: String, rawNonce: String)
+    /// Apple's sheet closed without signing in, with its error `code`, or nil if the user cancelled
+    func onAppleSignInFailed(code: String?)
     func signInWithGoogle()
     func signInWithPasskey()
     /// Emails a sign-in link

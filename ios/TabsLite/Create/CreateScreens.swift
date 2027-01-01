@@ -125,7 +125,8 @@ struct CreateTabContentScreen: View {
         // opened from the drafts or a link over another editor, it's left with Cancel too, which the swipe back would go around
         .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
+            // not `.cancellationAction`, which iOS puts after the details button
+            ToolbarItem(placement: .topBarLeading) {
                 Button(L.s("generic_action_cancel")) { leave() }
                     // here, as iPads (and iPhones since iOS 26) point at what asks
                     .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {

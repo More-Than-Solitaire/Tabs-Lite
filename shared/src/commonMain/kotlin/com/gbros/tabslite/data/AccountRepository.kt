@@ -539,6 +539,14 @@ class AccountRepository(
         }
     }
 
+    /** Apple's sheet closed without signing in, with its error [code], or null if the user cancelled. Returns what to say about it, or null. */
+    fun onAppleSignInFailed(code: String?): Message? {
+        UsageMetrics.signInFinished("apple", if (code == null) UsageMetrics.Outcome.CANCELLED else UsageMetrics.Outcome.ERROR)
+        if (code == null) return null
+        ErrorReports.problem(TAG, "Sign in with Apple failed ($code)", "account.sign_in.apple.sheet", mapOf("code" to code))
+        return Message.SignInFailed
+    }
+
     /** Signs in to the account of the passkey the user picks. Returns null on success or if they cancelled, otherwise what went wrong. */
     suspend fun signInWithPasskey(host: UiHost): Message? = try {
         val outcome = when (val result = passkeys.get(host, functions.startPasskeySignIn())) {

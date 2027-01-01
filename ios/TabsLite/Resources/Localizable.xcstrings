@@ -5098,14 +5098,26 @@
         }
       }
     },
-    "ios_account_delete_confirm_message_free": {
-      "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro",
+    "ios_account_delete_confirm_message": {
+      "comment": "Body of the dialog that confirms deleting the account, unless it has an App Store subscription. Tags are the user's own labels for songs, NOT guitar tabs.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it."
+            "value": "This permanently deletes your account, the playlists, tags and saved searches synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it."
+          }
+        }
+      }
+    },
+    "ios_account_delete_confirm_message_app_store": {
+      "comment": "Body of the dialog that confirms deleting an account with an App Store subscription. Manage subscription is a button in the dialog. Tags are the user's own labels for songs, NOT guitar tabs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This permanently deletes your account, the playlists, tags and saved searches synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your App Store subscription isn't cancelled automatically; cancel it under Manage subscription."
           }
         }
       }
@@ -5118,6 +5130,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign in with a free Tabs Lite account to rate tabs, keep notes, write your own tabs, use Smart Scroll and open what others share with you."
+          }
+        }
+      }
+    },
+    "ios_account_link_other_account": {
+      "comment": "Shown when this device's App Store subscription is already attached to a different Tabs Lite account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This App Store subscription is already used by a different Tabs Lite account. Sign out and sign in with that account instead."
           }
         }
       }
@@ -5190,6 +5214,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favorites and playlists only"
+          }
+        }
+      }
+    },
+    "ios_chord_follow_permission_settings": {
+      "comment": "Shown when the user turns on Smart Scroll after refusing the microphone, as iOS only asks once; a button opens the app's page in Settings. Smart Scroll is the name of a feature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Scroll listens through the microphone to follow the chords you play. To use it, allow the microphone in Settings."
           }
         }
       }

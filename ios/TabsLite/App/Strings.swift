@@ -333,7 +333,10 @@ extension TunerInstrument {
 extension Tuning {
     var label: String { customName ?? nameKey.map { L.s($0) } ?? "" }
 
-    func notes(useFlats: Bool) -> String { strings.map { Note.name(midi: $0, useFlats: useFlats) }.joined(separator: " ") }
+    /// The strings' notes as `notation` writes them, e.g. "E A D G B E"
+    func notes(useFlats: Bool, notation: ChordNotation) -> String {
+        strings.map { Note.name(midi: $0, useFlats: useFlats, notation: notation) }.joined(separator: " ")
+    }
 }
 
 extension ChordTuning {

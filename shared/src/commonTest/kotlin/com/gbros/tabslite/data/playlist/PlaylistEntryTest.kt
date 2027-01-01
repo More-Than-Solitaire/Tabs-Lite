@@ -1,10 +1,13 @@
 package com.gbros.tabslite.data.playlist
 
+import com.gbros.tabslite.data.tab.Tab
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.test.Test
 
-/** Tests of [PlaylistEntry.sortLinkedList] */
+/** Tests of [PlaylistEntry.sortLinkedList] and [TabSuggestion] */
 class PlaylistEntryTest {
     /** Entry [id] of playlist 1, for tab `tab<id>`, linked to [prev] and [next] */
     private fun entry(id: Int, prev: Int?, next: Int?) =
@@ -19,6 +22,15 @@ class PlaylistEntryTest {
         }
         fail("expected a BrokenLinkedListException")
         return emptyList()
+    }
+
+    @Test
+    fun onlySongsInAPlaylistTheUserMadeOpenInTheirPlaylist() {
+        fun isInUserPlaylist(entryId: Int?, playlistId: Int?) = TabSuggestion(Tab("1"), entryId, playlistId).isInUserPlaylist
+        assertTrue(isInUserPlaylist(entryId = 5, playlistId = 1))
+        assertFalse(isInUserPlaylist(entryId = 5, playlistId = Playlist.FAVORITES_PLAYLIST_ID))
+        assertFalse(isInUserPlaylist(entryId = 5, playlistId = Playlist.TOP_TABS_PLAYLIST_ID))
+        assertFalse(isInUserPlaylist(entryId = null, playlistId = null))
     }
 
     @Test

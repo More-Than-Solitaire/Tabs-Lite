@@ -7,6 +7,9 @@ import UIKit
 /// Links that open the app to finish signing in, before `Router` gets the rest: Google's sign-in redirect, and
 /// Firebase email sign-in links (`AccountRepository.completeEmailSignIn`, as `HomeActivity` handles them)
 enum SignInLinks {
+    /// Whether the sheet to join with an invite is asking to sign in, and goes on by itself once someone has
+    @MainActor static var isSigningInToJoin = false
+
     /// - Returns: whether `url` was a sign-in link
     @MainActor
     static func handle(_ url: URL, router: Router) -> Bool {
@@ -16,7 +19,7 @@ enum SignInLinks {
         let link = url.absoluteString
         guard account.isEmailSignInLink(link: link) else { return false }
         // asked first, since the account screen may go back by itself before this hears that it worked
-        let isSigningIn = router.isSigningIn
+        let isSigningIn = router.isSigningIn || isSigningInToJoin
         Task { @MainActor in
             let notice: SignInNotice?
             do {

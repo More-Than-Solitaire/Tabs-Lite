@@ -184,6 +184,20 @@ class AccountTest {
     }
 
     @Test
+    fun aFailedSignInWithAppleSaysSoUnlessItWasCancelled() = app.scenario {
+        val screen = newAccountScreen()
+
+        screen.failAppleSignIn(code = null)
+        assertNull(screen.state.shown().error)
+
+        screen.failAppleSignIn(code = "APPLE_1000")
+        val state = screen.state.shown()
+        assertEquals(Message.SignInFailed, state.error)
+        assertFalse(state.isBusy)
+        assertFalse(state.signedInHere)
+    }
+
+    @Test
     fun signingOutShowsSigningInAgain() = app.scenario {
         val screen = newAccountScreen()
         screen.signInWithGoogle()

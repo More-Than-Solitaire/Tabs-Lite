@@ -20,24 +20,34 @@ struct TunerScreen: View {
         ScrollView {
             VStack(spacing: 20) {
                 NavigationLink(value: Route.tuningPicker(instrument: state.tuning.instrument)) {
-                    HStack {
-                        Text(L.s("tuner_current_tuning", state.tuning.instrument.label, state.tuning.label))
-                        Text(state.tuning.notes(useFlats: state.useFlats)).foregroundStyle(Color.secondary)
-                        Image(systemName: "chevron.right").font(.caption)
+                    VStack(spacing: 2) {
+                        HStack {
+                            Text(L.s("tuner_tuning_label", state.tuning.instrument.label, state.tuning.label))
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                        .font(.subheadline)
+                        Text(state.tuning.notes(useFlats: state.useFlats, notation: state.notation))
+                            .font(.footnote)
+                            .foregroundStyle(Color.secondary)
                     }
-                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
                 }
                 .accessibilityHint(L.s("tuner_action_choose_tuning"))
 
-                NoteReadout(state: state)
+                if permission == .granted {
+                    NoteReadout(state: state)
 
-                CentsGauge(cents: state.reading?.cents, inTune: state.reading?.inTune ?? false)
-                    .frame(height: 140)
-                    .padding(.horizontal)
+                    CentsGauge(cents: state.reading?.cents, inTune: state.reading?.inTune ?? false)
+                        .frame(height: 140)
+                        .padding(.horizontal)
 
-                PitchTrail(trail: state.trail)
-                    .frame(height: 70)
-                    .padding(.horizontal)
+                    PitchTrail(trail: state.trail)
+                        .frame(height: 70)
+                        .padding(.horizontal)
+                } else {
+                    permissionCard
+                }
 
                 StringChips(state: state) { viewModel.selectString(index: $0) }
 
@@ -53,8 +63,6 @@ struct TunerScreen: View {
                     }
                     .buttonStyle(.bordered)
                 }
-
-                if permission != .granted { permissionCard }
             }
             .padding(.vertical)
         }
@@ -71,9 +79,9 @@ struct TunerScreen: View {
                 router.push(.account)
             }
         }
-        // only on becoming in tune, not on drifting out of it
-        .sensoryFeedback(.success, trigger: state.reading?.inTune == true) { wasInTune, inTune in
-            !wasInTune && inTune && state.hapticsEnabled
+        // once for each string: a string wavers in and out of tune while it's tuned, which would vibrate again and again
+        .sensoryFeedback(.success, trigger: state.tunedStrings.count) { before, now in
+            now > before && state.hapticsEnabled
         }
         // Listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
         // does. Tuning is hands-free, so the screen stays on (`KeepScreenOn()` in TunerScreen.kt).
@@ -103,8 +111,10 @@ struct TunerScreen: View {
         if permission == .granted { viewModel.startListening() } else { viewModel.stopListening() }
     }
 
-    @ViewBuilder private var permissionCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    /// Shown instead of the gauge while the microphone isn't allowed: asks for it, or opens Settings if it was refused
+    private var permissionCard: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "mic.fill").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
             Text(L.s("tuner_permission_title")).font(.headline)
             Text(permission == .denied ? L.s("tuner_permission_denied_body") : L.s("tuner_permission_body")).font(.subheadline)
             if permission == .denied {
@@ -124,8 +134,9 @@ struct TunerScreen: View {
                 .buttonStyle(.tintProminent)
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal)
     }
@@ -139,7 +150,7 @@ private struct NoteReadout: View {
         VStack(spacing: 4) {
             if let reading = state.reading {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(state.notation.display(Note.name(midi: reading.targetMidi, useFlats: state.useFlats)))
+                    Text(Note.name(midi: reading.targetMidi, useFlats: state.useFlats, notation: state.notation))
                         .font(.system(size: 72, weight: .bold, design: .rounded))
                     Text("\(Note.octave(midi: reading.targetMidi))")
                         .font(.title2)
@@ -232,35 +243,55 @@ private struct PitchTrail: View {
     }
 }
 
-/// The tuning's strings: tap one to tune it in manual mode; tuned strings get a check (`StringChips.kt`)
+/// The tuning's strings, in two rows past 7: tap one to tune it in manual mode; tuned strings get a check (`StringChips.kt`)
 private struct StringChips: View {
     let state: TunerUiState
     let onSelect: (Int) -> Void
 
+    /// The indices of the strings in each row
+    private var rows: [Range<Int>] {
+        let count = state.tuning.strings.count
+        guard count > 7 else { return [0..<count] }
+        let half = (count + 1) / 2
+        return [0..<half, half..<count]
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(Array(state.tuning.strings.enumerated()), id: \.offset) { index, midi in
-                let name = state.notation.display(Note.name(midi: midi, useFlats: state.useFlats))
-                let tuned = state.tunedStrings.contains(index)
-                let current = state.reading?.stringIndex == index || (state.mode == .manual && state.selectedString == index)
-                Button { onSelect(index) } label: {
-                    VStack(spacing: 2) {
-                        Text(name).font(.headline)
-                        Image(systemName: tuned ? "checkmark.circle.fill" : "circle")
-                            .font(.caption)
-                            .foregroundStyle(tuned ? .green : .secondary)
-                    }
-                    .frame(minWidth: 40, minHeight: 52)
-                    .background(current ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 10))
+        VStack(spacing: 8) {
+            ForEach(rows, id: \.lowerBound) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.self) { chip($0, midi: state.tuning.strings[$0]) }
                 }
-                .buttonStyle(.plain)
-                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10))
-                .hoverEffect()
-                .accessibilityLabel(tuned ? L.s("tuner_a11y_string_tuned", index + 1, name) : L.s("tuner_a11y_string", index + 1, name))
-                .accessibilityAddTraits(current ? .isSelected : [])
             }
         }
         .padding(.horizontal)
+    }
+
+    /// The button of the string at `index`, tuned to the note `midi`
+    private func chip(_ index: Int, midi: Int) -> some View {
+        let tuned = state.tunedStrings.contains(index)
+        let current = state.reading?.stringIndex == index || (state.mode == .manual && state.selectedString == index)
+        // with the octave, which is all that tells a 12-string guitar's pairs apart
+        let spokenName = Note.nameWithOctave(midi: midi, useFlats: state.useFlats, notation: state.notation)
+        return Button { onSelect(index) } label: {
+            VStack(spacing: 2) {
+                // names like Sol# are wider than a seventh of a small iPhone
+                Text(Note.name(midi: midi, useFlats: state.useFlats, notation: state.notation))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                Image(systemName: tuned ? "checkmark.circle.fill" : "circle")
+                    .font(.caption)
+                    .foregroundStyle(tuned ? .green : .secondary)
+            }
+            .frame(maxWidth: 64, minHeight: 52)
+            .background(current ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10))
+        .hoverEffect()
+        .accessibilityLabel(tuned ? L.s("tuner_a11y_string_tuned", index + 1, spokenName) : L.s("tuner_a11y_string", index + 1, spokenName))
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 }
 
@@ -293,7 +324,7 @@ private struct TunerSettingsSheet: View {
     /// The reference pitch (Pro)
     private var a4Section: some View {
         Section {
-            Stepper(value: Binding(get: { state.a4Hz }, set: { viewModel.setA4(hz: $0) }), in: 430...450, step: 1) {
+            Stepper(value: Binding(get: { state.a4Hz }, set: { viewModel.setA4(hz: $0) }), in: Note.a4Range, step: 1) {
                 LabeledContent {
                     Text(L.s("tuner_hz", state.a4Hz.formatted(.number.precision(.fractionLength(0)))))
                 } label: {
@@ -322,7 +353,10 @@ private struct TunerSettingsSheet: View {
 struct TuningPickerScreen: View {
     let viewModel: any TuningPickerViewModeling
     @Environment(Router.self) private var router
+    /// The custom tuning open in the editor, with an empty ID if it's new, or nil
     @State private var editing: Tuning?
+    /// Whether the editor was closed by saving
+    @State private var savedTuning = false
     /// What was just tapped that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
 
@@ -376,8 +410,15 @@ struct TuningPickerScreen: View {
         .navigationTitle(L.s("tuner_action_choose_tuning"))
         .navigationBarTitleDisplayMode(.inline)
         .proNeededAlert($proNeeded, inTuner: true) { router.push(.account) }
-        .sheet(item: $editing) { tuning in
-            CustomTuningEditor(tuning: tuning, useFlats: state.useFlats) { viewModel.saveCustomTuning(tuning: $0) }
+        // saving a tuning also chooses it, so go back to the tuner as after choosing one, once the sheet has closed
+        .sheet(item: $editing, onDismiss: {
+            if savedTuning { router.pop() }
+            savedTuning = false
+        }) { tuning in
+            CustomTuningEditor(tuning: tuning, useFlats: state.useFlats, notation: state.notation) {
+                viewModel.saveCustomTuning(tuning: $0)
+                savedTuning = true
+            }
         }
     }
 
@@ -408,10 +449,11 @@ struct TuningPickerScreen: View {
         }
     }
 
-    /// A custom tuning to edit, starting from the instrument's standard tuning (its first preset)
+    /// A new custom tuning to edit, starting from the instrument's standard tuning (its first preset)
     private func newCustomTuning() -> Tuning {
         Tuning(
-            id: UUID().uuidString,
+            // the ViewModel takes an empty ID for a new tuning, and gives it one
+            id: "",
             instrument: instrument,
             strings: state.presetsFor(instrument).first?.strings ?? TuningPresets.guitarStandard.strings,
             isPlus: true,
@@ -432,7 +474,7 @@ struct TuningPickerScreen: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(tuning.label).foregroundStyle(Color.primary)
-                    Text(tuning.notes(useFlats: state.useFlats)).font(.caption.monospaced()).foregroundStyle(Color.secondary)
+                    Text(tuning.notes(useFlats: state.useFlats, notation: state.notation)).font(.caption.monospaced()).foregroundStyle(Color.secondary)
                 }
                 Spacer()
                 if locked { ProLock() }
@@ -443,17 +485,19 @@ struct TuningPickerScreen: View {
     }
 }
 
-/// A custom tuning's name and the note of each string
+/// A custom tuning's name and the note of each string; a new tuning has an empty ID
 private struct CustomTuningEditor: View {
     let onSave: (Tuning) -> Void
     let useFlats: Bool
+    let notation: ChordNotation
     @Environment(\.dismiss) private var dismiss
     @State private var tuning: Tuning
     @State private var name: String
 
-    init(tuning: Tuning, useFlats: Bool, onSave: @escaping (Tuning) -> Void) {
+    init(tuning: Tuning, useFlats: Bool, notation: ChordNotation, onSave: @escaping (Tuning) -> Void) {
         self.onSave = onSave
         self.useFlats = useFlats
+        self.notation = notation
         _tuning = State(initialValue: tuning)
         _name = State(initialValue: tuning.customName ?? "")
     }
@@ -461,27 +505,27 @@ private struct CustomTuningEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField(L.s("tuner_custom_name_label"), text: $name)
+                TextField(L.s("tuner_custom_name_label"), text: Binding(get: { name }, set: { name = String($0.prefix(Tuning.maxCustomNameLength)) }))
                 Section {
                     ForEach(tuning.strings.indices, id: \.self) { index in
-                        Stepper {
-                            LabeledContent(L.s("ios_tuner_string_number", index + 1), value: Note.name(midi: tuning.strings[index], useFlats: useFlats) + "\(Note.octave(midi: tuning.strings[index]))")
-                        } onIncrement: {
-                            tuning.strings[index] += 1
-                        } onDecrement: {
-                            tuning.strings[index] -= 1
+                        Stepper(value: $tuning.strings[index], in: Tuning.customStringNotes) {
+                            LabeledContent(
+                                L.s("ios_tuner_string_number", index + 1),
+                                value: Note.nameWithOctave(midi: tuning.strings[index], useFlats: useFlats, notation: notation)
+                            )
                         }
                     }
                 }
             }
-            .navigationTitle(L.s("tuner_custom_title_edit"))
+            .navigationTitle(L.s(tuning.id.isEmpty ? "tuner_custom_title_new" : "tuner_custom_title_edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("tuner_action_save_tuning")) {
                         var saved = tuning
-                        saved.customName = name.isEmpty ? L.s("tuner_custom_default_name") : name
+                        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        saved.customName = trimmed.isEmpty ? L.s("tuner_custom_default_name") : trimmed
                         onSave(saved)
                         dismiss()
                     }
