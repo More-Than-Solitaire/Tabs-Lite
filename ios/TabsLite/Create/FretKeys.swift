@@ -112,6 +112,10 @@ struct FretKeyCatcher: UIViewRepresentable {
 
         override var canBecomeFirstResponder: Bool { true }
 
+        private let noKeyboard = UIView()
+        /// Empty, so a menu doesn't open the keyboard (see `KeyHolder`)
+        override var inputView: UIView? { noKeyboard }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if window != nil { takeKeyboard() }

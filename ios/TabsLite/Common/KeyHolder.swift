@@ -67,8 +67,7 @@ enum HeldKey {
 }
 
 /// Holds a hardware keyboard for a screen with nothing to type in. Without something that does, iOS often doesn't pass keys on at
-/// all, not even to a button's `keyboardShortcut`. It can't be typed in, so it doesn't open the keyboard on the screen, as SwiftUI's
-/// `focusable` can when a menu opens.
+/// all, not even to a button's `keyboardShortcut`. It never opens the keyboard on the screen.
 struct KeyHolder: UIViewRepresentable {
     /// When to try to take the keyboard, in seconds after a screen appears: the one before may hold it until it's gone
     static let retryDelays = [0, 0.7, 2]
@@ -129,6 +128,10 @@ struct KeyHolder: UIViewRepresentable {
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used from a storyboard") }
 
         override var canBecomeFirstResponder: Bool { isActive }
+
+        private let noKeyboard = UIView()
+        /// Empty, as iOS otherwise opens the keyboard for this when a menu opens after a search, though nothing can be typed here
+        override var inputView: UIView? { noKeyboard }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
