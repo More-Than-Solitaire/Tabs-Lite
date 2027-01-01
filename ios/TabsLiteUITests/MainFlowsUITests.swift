@@ -753,14 +753,15 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
         waitFor(cancel, "the editor didn't open")
-        // not the first Increment, which is the covered tab's
-        let raiseCapo = NSPredicate(format: "label BEGINSWITH 'Capo' AND label ENDSWITH 'Increment'")
-        tap(app.buttons.matching(raiseCapo).firstMatch, "the editor has no capo")
+        tap(app.buttons["Difficulty, Set difficulty"].firstMatch, "the editor has no difficulty")
+        tap(app.buttons["Intermediate"].firstMatch, "the difficulties didn't open")
+        waitFor(app.buttons["Difficulty, Intermediate"].firstMatch, "the difficulty didn't change")
         cancel.tap()
-        let saveDraft = app.buttons["Save draft"].firstMatch
-        waitFor(saveDraft, "leaving with changes didn't ask first")
+        waitFor(text(containing: "Save as a draft?"), "leaving with changes didn't ask first")
         keepScreenshot("editor-leave")
-        saveDraft.tap()
+        // the first is the editor's own, which only ⌘S presses
+        let saveDraft = app.buttons.matching(identifier: "Save draft")
+        saveDraft.element(boundBy: saveDraft.count - 1).tap()
         waitUntilGone(cancel, "the editor didn't close")
         waitFor(play, "the tab went on scrolling under the editor")
 
