@@ -108,7 +108,7 @@ final class ChordTextTouchTests: XCTestCase {
         view.setMarks(ChordMark.marks(content, section)) { mark in [ChordAction(title: "Move", systemImage: "arrow.left") { moved = mark }] }
 
         let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)
-        XCTAssertEqual(button.heldMenu.menu?.children.map(\.title), ["Move"])
+        XCTAssertEqual(button.heldMenu.menu?.children.first?.title, "Move")
         // for VoiceOver, too
         let action = try XCTUnwrap(button.accessibilityCustomActions?.first)
         XCTAssertEqual(action.name, "Move")

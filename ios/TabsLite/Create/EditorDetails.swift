@@ -43,7 +43,7 @@ struct TabDetailChips: View {
                 if state.songName.isEmpty {
                     DetailChipLabel(text: L.s("action_pick_song"), needsAttention: true)
                 } else {
-                    DetailChipLabel(text: state.songName, systemImage: "music.note").frame(maxWidth: 180)
+                    DetailChipLabel(text: state.songName, systemImage: "music.note")
                 }
             }
         }

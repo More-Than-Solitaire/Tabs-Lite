@@ -882,8 +882,8 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         waitFor(clearNote, "the fret pad didn't open")
         XCUIDevice.shared.orientation = .landscapeLeft
-        let firstFret = app.buttons["1"].firstMatch
-        XCTAssertTrue(waitUntil { firstFret.exists && firstFret.frame.minX > app.windows.firstMatch.frame.width * 0.45 }, "the fret pad isn't beside the staff")
+        let firstKey = app.buttons["Previous column"].firstMatch
+        XCTAssertTrue(waitUntil { firstKey.exists && firstKey.frame.minX > app.windows.firstMatch.frame.width * 0.45 }, "the fret pad isn't beside the staff")
         keepScreenshot("17-fret-pad-landscape")
         XCUIDevice.shared.orientation = .portrait
 
