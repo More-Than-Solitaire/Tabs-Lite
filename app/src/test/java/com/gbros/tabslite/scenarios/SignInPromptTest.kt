@@ -72,6 +72,17 @@ class SignInPromptTest {
     }
 
     @Test
+    fun aFailedSignInWithAppleSaysSoInThePopup() = app.scenario {
+        val prompt = newSignInPrompt()
+
+        prompt.failAppleSignIn(code = null)
+        assertNull(prompt.state.shown().error)
+
+        prompt.failAppleSignIn(code = "APPLE_1000")
+        assertEquals(Message.SignInFailed, prompt.state.shown().error)
+    }
+
+    @Test
     fun aRatingSurvivesTheProcessThatAskedToSignIn() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
         newTabScreen(wonderwall.tabId).onRate(5)

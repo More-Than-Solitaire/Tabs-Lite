@@ -68,7 +68,7 @@ struct AppCommands: Commands {
                 .disabled(router == nil)
         }
         CommandGroup(replacing: .appSettings) {
-            Button(L.s("generic_action_menu")) { router?.showingSettings = true }
+            Button(L.s("menu_section_settings")) { router?.showingSettings = true }
                 .keyboardShortcut(",", modifiers: .command)
                 .disabled(router == nil)
         }

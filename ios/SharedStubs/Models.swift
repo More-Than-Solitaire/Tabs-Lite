@@ -380,11 +380,14 @@ public struct TabSuggestion: Identifiable, Hashable, Sendable {
     public var tab: Tab
     public var entryId: Int?
     public var playlistId: Int?
+    /// Whether it's a song in a playlist the user made, which opens with the playlist's other songs; not one in Favorites or Popular
+    public var isInUserPlaylist: Bool
     public var id: String { tab.tabId }
-    public init(tab: Tab, entryId: Int? = nil, playlistId: Int? = nil) {
+    public init(tab: Tab, entryId: Int? = nil, playlistId: Int? = nil, isInUserPlaylist: Bool = false) {
         self.tab = tab
         self.entryId = entryId
         self.playlistId = playlistId
+        self.isInUserPlaylist = isInUserPlaylist
     }
 }
 
