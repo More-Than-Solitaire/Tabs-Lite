@@ -9,9 +9,9 @@ struct CastButton: View {
 
     var body: some View {
         Button { router.castPickerOpen = true } label: {
-            Label(L.s("cast_button"), systemImage: "tv.badge.wifi")
+            // the icon every app casts with, which SF Symbols doesn't have
+            Label(L.s("cast_button"), image: isCasting ? "CastConnected" : "Cast")
                 .labelStyle(.iconOnly)
-                .symbolVariant(isCasting ? .fill : .none)
         }
         .accessibilityIdentifier("castButton")
     }
@@ -26,6 +26,10 @@ struct CastPickerSheet: View {
     @State private var code = ""
     /// Whether a TV was picked from the list, so only that one's failure is shown under it
     @State private var pickedTv = false
+
+    /// Whether no TV was found for so long that something may keep them from being found
+    @State private var findsNoTvs = false
+    @Environment(\.openURL) private var openURL
 
     /// Where a TV without Google Cast opens the page that shows its code
     private static let tvPage = "tabslite.com/cast"
@@ -74,6 +78,12 @@ struct CastPickerSheet: View {
         .presentationDetents([.medium, .large])
         .onAppear { viewModel.opened() }
         .onDisappear { viewModel.closed() }
+        .task(id: state.devices.isEmpty) {
+            findsNoTvs = false
+            // iOS can't say whether the user refused access to the local network, which finds nothing just like having no TV
+            guard state.devices.isEmpty, (try? await Task.sleep(for: .seconds(10))) != nil else { return }
+            findsNoTvs = true
+        }
         .onChange(of: state.codeRevision) { code = state.code }
         .onChange(of: connectedTo) { old, new in
             // a session that connects while the picker is open is the one just picked
@@ -101,6 +111,16 @@ struct CastPickerSheet: View {
                 HStack(spacing: 12) {
                     ProgressView()
                     Text(L.s("cast_picker_searching")).foregroundStyle(.secondary)
+                }
+                if findsNoTvs {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.s("ios_cast_no_tvs_title")).font(.headline)
+                        Text(L.s("ios_cast_no_tvs_message")).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Button(L.s("tuner_permission_open_settings")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
                 }
             }
         } footer: {
