@@ -55,7 +55,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | 1.4, 1.9, 1.11 (note), 2.1, 2.2, 2.5, 2.8, 2.9, 2.14, R2 1.1, 2.2 | **merged** (6bc60def9). Look at `autoscroll-controls` and `added-to-playlist` in the run on `master` |
 | [870](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/870) | lists | 1.6 (save a copy), 1.7, 1.12, 1.15, 2.28, 2.30–2.33, 2.39 | **merged** (03e067743). Not yet run: the long-press menus, the Share button and the join sheet in the other UI tests: check them in the run on `master` |
 | [871](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/871) | tuner | 2.25, 2.27, R2 1.2, 1.3, 3.2 (tuner), 3.3, `plurals.xml` in the catalog | **merged** (68414b6ac). Look at `testTuningA12StringGuitarThenMakingATuning` (starred tunings, sideways) in the run on `master` |
-| [872](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/872) | account | 2.34, 2.35, 2.37, 3.6, 3.9 (passkeys), part of 3.22 | reviewed, green and screenshots looked at, but 878 left a conflict in `LaunchArguments.swift` (keep both sides' sheet names); merge once that push is green, before anything else that touches its files |
+| [872](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/872) | account | 2.34, 2.35, 2.37, 3.6, 3.9 (passkeys), part of 3.22 | **merged** (26e3c4651). In the run on `master`, look at the free edition, the iPad and `testNoteSignedOutThenChangingHowATabIsShown` (join sheet, then a Pro setting applied after signing in) |
 | [873](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/873) | lists | 3.2, 3.3, 3.5, 3.7, 3.8, 3.9 (tags), 3.10, 3.15, R2 2.1, 2.4, 2.5, 3.4 | **merged** (e3af5e868). In the run on `master`, look at Undo after a swipe, the title sheet, the search fields and picking songs in a playlist |
 | [874](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/874) | tab | 2.4, 2.6, 2.7, 2.10, 2.12, 2.13, 2.15 (progress only), 3.4, 3.10 (key and version lists), 3.14, R2 1.5 (Simplify button) | **merged** (83e024097). Pull to refresh left out: Reload also resets zoom, speed and transposition |
 | [875](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/875) | tuner | R2 3.5 | **merged** (8195ae4c0) |
@@ -63,9 +63,9 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [877](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/877) | lists | 3.1, and the title sheet compares with what it opened with | **merged** (ece4ff6c7). In the run on `master`, look at `testTheAppOpensOnTheScreenItWasLeftOn` |
 | [878](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/878) | tab | the rest of the tab items (key calculator, chord panel beside the tab, exports to the share sheet, PDF layout, cast remote, VoiceOver lines, piano note names, iPad text size, links to other tabs), the gray key list, `goOnAsPlaylistEntry` in the editor | **merged** (3826d4eae). Two Apple TV files changed, which no CI builds. Nobody has seen an exported PDF yet: its picture comes with tab's PR 4 |
 
-Order: 872 and 876 can merge in either order now that 873 is in.
+876 conflicts with nothing on `master`.
 
-**To hand out once account's PR 2 is merged:** `proNeededAlert` gets an optional `onUnlocked`, which the tab (chords), tuner and playlist screens pass so that what was tapped is applied after signing in. Their owners make that change; the description of 872 lists the call sites.
+**Applying what was tapped after signing in with Pro** (`onUnlocked`, added by 872): told tab (PR 4), lists (PR 4) and tuner (PR 4) to open theirs now that 872 is in. Account was told to open its PR 3. Someone who signs in without Pro and then buys it still has to tap again.
 
 **No CI builds the Apple TV app.** PRs that change files it shares (`project.yml`, the `TabsLiteTV` sources) are checked by reading; build it on a Mac before its next release.
 
