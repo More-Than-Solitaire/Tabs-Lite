@@ -156,18 +156,13 @@ final class MainFlowsUITests: XCTestCase {
         layoutBar.buttons["Done"].tap()
         waitUntilGone(layoutBar, "the text and layout sheet didn't close")
 
-        // only landscape has them at the side, where a sheet opening over them laid the tab out forever
+        // where the chords are pinned at the side, unless the user unpins them
         screen = "a tab in landscape"
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitUntil { app.frame.width > app.frame.height }, "it didn't turn")
-        tap(chord, "its chords can't be tapped")
-        waitFor(chart, "the chord's chart didn't open")
-        chart.buttons["Chord settings"].tap()
-        tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Pin chords")).firstMatch, "the chord settings can't pin the chords")
-        chart.buttons["Done"].tap()
         let side = app.descendants(matching: .any).matching(identifier: "pinned-chords-width").firstMatch
-        waitFor(side, "the chords weren't pinned")
+        waitFor(side, "its chords aren't pinned at the side")
         keepScreenshot("pinned-chords-landscape")
+        // opening a sheet lays the tab out again, which went on forever beside the pinned chords
         simplify.tap()
         let slider = app.sliders.firstMatch
         waitFor(slider, "the simplify sheet didn't open")
