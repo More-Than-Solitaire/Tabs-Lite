@@ -448,6 +448,24 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("15-account")
     }
 
+    /// iOS ending the app in the background, which the simulator only does when asked
+    func testTheAppOpensOnTheScreenItWasLeftOn() {
+        launch("-restoreScreens", "-route", "tabslite://myplaylist/1")
+        tap(text(containing: "Amazing Grace"), "the playlist didn't open")
+        waitFor(app.buttons["Next"].firstMatch, "the song didn't open")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.wait) || app.state == .runningBackgroundSuspended, "the app is still in front")
+        // iOS saves the window's state a moment after the app leaves the front
+        Thread.sleep(forTimeInterval: 3)
+        app.terminate()
+
+        launch("-restoreScreens")
+        waitFor(app.buttons["Next"].firstMatch, "the song didn't open again")
+        keepScreenshot("restored-song")
+        app.navigationBars.buttons.firstMatch.tap()
+        waitFor(text(containing: "Oh! Susanna"), "the playlist isn't under the song")
+    }
+
     /// On an iPad in landscape: the tab beside the list, then with the list hidden, which leaves room for two columns. The next
     /// song replaces the one showing, in the same place in the navigation stack.
     func testTheListBesideTheTab() throws {

@@ -445,6 +445,79 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(router.editor?.root, .createTab(importUri: nil))
     }
 
+    /// The router of a window opened with the screens `router` keeps, after they were written to disk
+    private func reopened(_ router: Router, isSplit: Bool = false) throws -> Router {
+        let reopened = Router()
+        reopened.setSplit(isSplit)
+        reopened.restore(try XCTUnwrap(SavedScreens.decode(router.savedScreens.encoded)))
+        return reopened
+    }
+
+    func testAWindowOpensOnTheScreensItHad() throws {
+        let router = Router()
+        let routes: [Route] = [
+            .playlist(playlistId: 1), .playlistEntry(entryId: 2), .tab(tabId: "a"), .sharedPlaylist(shareId: "b"),
+            .search(query: "c", tagIds: [3, 4], recent: .played), .search(query: "", recent: .opened), .search(query: "d"), .savedSearch(id: 5),
+            .artistSongs(artistId: "e", artistName: "f"), .songVersion(songId: "g", type: .bass), .songVersion(songId: "g", type: nil),
+        ]
+        router.paths = [.playlists: routes, .tuner: [.tuningPicker(instrument: .ukulele), .tuningPicker(instrument: nil)]]
+        router.selectedTab = .playlists
+        router.settingsPath = [.account, .advancedSettings, .reviewResponses, .drafts]
+        router.showingSettings = true
+
+        let after = try reopened(router)
+        XCTAssertEqual(after.paths, router.paths)
+        XCTAssertEqual(after.selectedTab, .playlists)
+        XCTAssertEqual(after.settingsPath, router.settingsPath)
+        XCTAssertTrue(after.showingSettings)
+    }
+
+    func testSecretsSigningInAndTheEditorArentKept() throws {
+        let router = Router()
+        router.paths = [
+            .favorites: [.tab(tabId: "a"), .tab(tabId: "b", invite: "s3cret"), .tab(tabId: "c")],
+            .popular: [.sharedPlaylist(shareId: "d", invite: "s3cret")],
+            .playlists: [.playlist(playlistId: 1), .signIn],
+        ]
+        router.settingsPath = [.signIn]
+        router.showingSettings = true
+        XCTAssertFalse(String(decoding: try XCTUnwrap(router.savedScreens.encoded), as: UTF8.self).contains("s3cret"))
+
+        router.showingSettings = false
+        router.push(.createTab(importUri: URL(fileURLWithPath: "/tmp/song.txt")))
+        router.push(.tab(tabId: "over the editor"))
+        let after = try reopened(router)
+        XCTAssertNil(after.editor)
+        XCTAssertFalse(after.showingSettings)
+        XCTAssertEqual(after.paths, [.favorites: [.tab(tabId: "a")], .playlists: [.playlist(playlistId: 1)]])
+    }
+
+    func testTheTabBesideTheListIsKeptInAWindowOfAnyWidth() throws {
+        let router = Router()
+        router.setSplit(true)
+        router.push(.search(query: "a"))
+        router.push(.tab(tabId: "b"))
+        router.listHidden = true
+
+        XCTAssertEqual(try reopened(router).paths[.favorites], [.search(query: "a"), .tab(tabId: "b")])
+
+        let wide = try reopened(router, isSplit: true)
+        XCTAssertEqual(wide.paths[.favorites], [.search(query: "a")])
+        XCTAssertEqual(wide.detail(.favorites), .tab(tabId: "b"))
+        XCTAssertTrue(wide.listHidden)
+
+        // the window's width can also come after its screens
+        let widened = try reopened(router)
+        widened.setSplit(true)
+        XCTAssertEqual(widened.detail(.favorites), .tab(tabId: "b"))
+        XCTAssertTrue(widened.listHidden)
+    }
+
+    func testScreensThatCantBeReadArentRestored() {
+        XCTAssertNil(SavedScreens.decode(nil))
+        XCTAssertNil(SavedScreens.decode(Data(#"{"selectedTab":"gone"}"#.utf8)))
+    }
+
     func testTheEditorCoversTheWindowWithItsOwnScreens() {
         let router = Router()
         router.setSplit(true)
