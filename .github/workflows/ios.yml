@@ -1,9 +1,10 @@
 name: iOS
 
-# On a PR: one macOS job builds the app, then three use that build at the same time: for the tests on an iPhone, those on an
-# iPad, and the screenshots. No more jobs than that, since GitHub runs at most five macOS jobs at once for the whole
-# organization and PRs queue for them. The iPad's, a short one, also runs the shared module's Apple-only tests.
-# The rest of the shared tests run on Linux in ci.yml, and nightly here too, as Kotlin/Native can behave differently.
+# On a PR: one macOS job builds the app, then two use that build at the same time: for the tests on an iPhone, followed by the
+# shared module's Apple-only tests, and the screenshots. No more jobs than that, since GitHub runs at most five macOS jobs at once
+# for the whole organization and PRs queue for them.
+# Nightly, and when this is run by hand, it also runs what PRs leave out: the tests on an iPad, the free edition's build, and the rest
+# of the shared tests, which PRs only run on Linux (ci.yml), as Kotlin/Native can behave differently.
 # Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
@@ -21,6 +22,7 @@ on:
       - 'app/src/main/res/values-*/strings.xml'
       - '.github/workflows/ios.yml'
       - '.github/actions/apple-build-setup/**'
+      - '.github/actions/apple-swift-packages/**'
       - '.github/actions/apple-test-setup/**'
   push:
     branches: [master]
@@ -28,7 +30,7 @@ on:
   schedule:
     # 08:23 UTC, when few PRs wait for runners. Not on the hour, when GitHub starts schedules late.
     - cron: '23 8 * * *'
-  # By hand it runs everything, or with `screens`, only takes those screenshots
+  # By hand it runs everything, what PRs leave out too, or with `screens`, only takes those screenshots
   workflow_dispatch:
     inputs:
       screens:
@@ -65,6 +67,7 @@ jobs:
       actions: read
     outputs:
       build: ${{ steps.plan.outputs.build }}
+      full: ${{ steps.plan.outputs.full }}
       tests: ${{ steps.plan.outputs.tests }}
       screenshots: ${{ steps.plan.outputs.screenshots }}
       devices: ${{ steps.plan.outputs.devices }}
@@ -76,6 +79,7 @@ jobs:
 
       # The screenshots only run on a PR when the iOS app or the shared code it shows changed: when ios/ or shared/ differ from
       # the base branch (the parent of a PR's merge commit). A nightly run takes none, as the PRs did.
+      # `full` is whether to run what PRs leave out: the free edition and the iPad, which few changes break by themselves.
       # The nightly run does nothing when nothing it covers changed since the last one that passed.
       - name: Decide what to run
         id: plan
@@ -85,9 +89,11 @@ jobs:
           DEVICE: ${{ inputs.device }}
         run: |
           build=true
+          full=true
           tests=true
           screenshots=true
           if [ -n "$SCREENS" ]; then tests=false; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ -n "$SCREENS" ]; then full=false; fi
           case "$DEVICE" in
             ipad) devices='["ipad"]' ;;
             both) devices='["iphone", "ipad"]' ;;
@@ -104,13 +110,15 @@ jobs:
             if [ -n "$last" ] && git fetch --quiet --depth=1 origin "$last" && git diff --quiet "$last" HEAD -- \
               ios shared testing apple gradle '*.gradle.kts' gradle.properties \
               app/src/main/res/values/strings.xml 'app/src/main/res/values-*/strings.xml' \
-              .github/workflows/ios.yml .github/actions/apple-build-setup .github/actions/apple-test-setup; then
+              .github/workflows/ios.yml .github/actions/apple-build-setup .github/actions/apple-swift-packages \
+              .github/actions/apple-test-setup; then
               build=false
               tests=false
               echo "Nothing changed since the last nightly run that passed ($last)"
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "screenshots=$screenshots" >> "$GITHUB_OUTPUT"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
@@ -122,7 +130,8 @@ jobs:
     if: github.event_name == 'push'
     # the same Xcode as the jobs below, which use these caches
     runs-on: macos-26
-    timeout-minutes: 30
+    # about 10 minutes, or 25 when Kotlin/Native is downloaded again
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -132,15 +141,33 @@ jobs:
           echo "JAVA_HOME=${JAVA_HOME_25_arm64:?}" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_25_arm64/bin" >> "$GITHUB_PATH"
 
+      # Without the JDKs Gradle downloaded: the image has the one it needs, and one in the cache is never removed by itself
+      # (JDK 21 stayed after the move to 25, at 0.35 GB)
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-home-cache-excludes: jdks
 
       - name: Restore Kotlin/Native
         id: konan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+          key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-v2-${{ runner.os }}-${{ runner.arch }}-
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
+      # A new Kotlin version would otherwise be saved next to the old one, which every job would then restore too (0.27 GB).
+      # Everything goes, as each version has its own LLVM and compiled libraries; the next step downloads what it needs.
+      - name: Leave out other versions of Kotlin/Native
+        run: |
+          kotlin=$(sed -nE 's/^kotlin = "(.+)"/\1/p' gradle/libs.versions.toml)
+          test -n "$kotlin" || { echo "::error::No Kotlin version in gradle/libs.versions.toml"; exit 1; }
+          ls ~/.konan || true
+          if [ -n "$(find ~/.konan -maxdepth 1 -name 'kotlin-native-prebuilt-*' ! -name "*-$kotlin" 2>/dev/null)" ]; then
+            echo "Starting again with only Kotlin $kotlin"
+            rm -rf ~/.konan
+          fi
 
       # what the jobs below build with Gradle, without running the tests. The framework is only compiled, not linked: Gradle
       # doesn't cache its link (SKIE changes it), so linking it here saved PRs nothing.
@@ -179,7 +206,7 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPad job runs those that Linux can't.
+  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPhone job runs those that Linux can't.
   shared:
     name: shared tests
     needs: plan
@@ -192,8 +219,6 @@ jobs:
 
       - name: Set up the JDK, Gradle and the caches
         uses: ./.github/actions/apple-build-setup
-        with:
-          swift-packages: false
 
       # the common tests, and the device target compiled
       - name: Shared module tests on the iOS simulator
@@ -214,49 +239,65 @@ jobs:
     if: needs.plan.outputs.build == 'true'
     # its default Xcode is the newest 26.x
     runs-on: macos-26
-    # about 9 minutes, or 40 without the saved Kotlin/Native and Swift packages
+    # about 7 minutes, or 40 without the saved Kotlin/Native and Swift packages
     timeout-minutes: 60
+    env:
+      # whether to build and check the free edition too
+      FREE: ${{ needs.plan.outputs.full }}
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # the app's Xcode build runs Gradle to build the shared Kotlin framework
-      - name: Set up the JDK, Gradle and the caches
+      # In the background, as the framework's build below doesn't need it. Steps inside an action can't run in the background,
+      # only a whole action can, so what depends on each other here is one.
+      - name: Get the Xcode project and its Swift packages
+        id: swift-packages
+        background: true
+        uses: ./.github/actions/apple-swift-packages
+
+      # the same as apple-build-setup's step, at the same time as the rest of that action
+      - name: Restore Kotlin/Native
+        id: konan
+        background: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-v2-${{ runner.os }}-${{ runner.arch }}-
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Set up the JDK and Gradle
         uses: ./.github/actions/apple-build-setup
+        with:
+          kotlin-native: false
 
       - name: Show Xcode
         run: xcodebuild -version
-
-      # The simulator framework the app links. Linking it here leaves the app's Gradle build
-      # phase in Xcode (embedAndSignAppleFrameworkForXcode) nothing to do: it took 4 minutes in Xcode, where
-      # nothing else ran while it did.
-      - name: Build the shared framework
-        working-directory: .
-        run: ./gradlew :apple:linkDebugFrameworkIosSimulatorArm64 --console=plain
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
 
       - name: Check the string catalog matches strings.xml
         run: |
           node scripts/generate-strings.mjs
           git diff --exit-code -- TabsLite/Resources/Localizable.xcstrings
 
-      - name: Generate the Xcode project
-        run: xcodegen generate
+      - name: Wait for Kotlin/Native
+        wait: konan
 
-      # Download the Swift packages that aren't in the cache. This
-      # writes the project's Package.resolved, and the xcodebuild calls below use it as it is
-      # (-disableAutomaticPackageResolution): otherwise each one looked for newer versions online again, up to
-      # 3.5 minutes each.
-      - name: Resolve the Swift packages
-        run: xcodebuild -resolvePackageDependencies -project TabsLite.xcodeproj -scheme TabsLite -derivedDataPath build
+      # The simulator framework the app links. It took 4 minutes in the app's Gradle build phase in Xcode, where nothing
+      # else ran while it did, and nothing but the Swift packages can be built without it.
+      - name: Build the shared framework
+        working-directory: .
+        run: ./gradlew :apple:linkDebugFrameworkIosSimulatorArm64 --console=plain
 
-      # Both editions in one call (the TabsLite CI scheme), since each xcodebuild spends about a minute on the
-      # package graph and the build plan before it compiles anything. The free edition (the TabsLiteFree target) is
-      # the same sources without StoreKit or casting.
+      - name: Wait for the Xcode project and its Swift packages
+        wait: swift-packages
+
+      # With the free edition, both in one call (the TabsLite CI scheme), since each xcodebuild spends about a minute on
+      # the package graph and the build plan before it compiles anything. The free edition (the TabsLiteFree target) is
+      # the same sources without StoreKit or casting. That build also runs the app's own Gradle build phase, which a PR's
+      # skips (TABSLITE_BUILT_FRAMEWORK, see build-shared-framework.sh), so that it's tested nightly.
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
@@ -264,13 +305,14 @@ jobs:
           # and each line of the log gets the time, so the pauses longer than 20 s are printed too.
           # Built for any simulator (arm64 only, like the Kotlin framework): the jobs below run it on an iPhone and an iPad.
           set -o pipefail
+          if [ "$FREE" = true ]; then scheme="TabsLite CI"; built=; else scheme=TabsLite; built=Debug-iphonesimulator; fi
           xcodebuild build-for-testing \
-            -project TabsLite.xcodeproj -scheme "TabsLite CI" \
+            -project TabsLite.xcodeproj -scheme "$scheme" \
             -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath build -disableAutomaticPackageResolution \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
+            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= TABSLITE_BUILT_FRAMEWORK="$built" \
             2>&1 | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' > build.log \
             || { grep -E "error:| e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
@@ -280,7 +322,7 @@ jobs:
           # what the tests run from
           XCTESTRUN=$(ls build/Build/Products/*.xctestrun)
           test -f "$XCTESTRUN" || { echo "::error::Expected one .xctestrun file, found: $XCTESTRUN"; exit 1; }
-          python3 scripts/only-test-full-app.py "$XCTESTRUN"
+          if [ "$FREE" = true ]; then python3 scripts/only-test-full-app.py "$XCTESTRUN"; fi
 
       - name: Upload the build log
         if: always()
@@ -291,13 +333,26 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: Check the free edition has no StoreKit or Google Cast, and neither has a WebRTC library
+      - name: Check what's in the apps
+        run: |
+          PRODUCTS=build/Build/Products/Debug-iphonesimulator
+          FULL=$PRODUCTS/TabsLite.app
+          test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
+          # each edition's own privacy manifest (ios/PrivacyManifests): the free one declares no purchases
+          plutil -lint "$FULL/PrivacyInfo.xcprivacy"
+          grep -q NSPrivacyCollectedDataTypePurchaseHistory "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
+          # it would add megabytes for what the web view has (tiny-webrtc)
+          if grep -rla RTCPeerConnectionFactory "$FULL"; then
+            echo "::error::The full app contains a WebRTC library"; exit 1
+          fi
+
+      - name: Check the free edition has no StoreKit, Google Cast or WebRTC library
+        if: needs.plan.outputs.full == 'true'
         run: |
           PRODUCTS=build/Build/Products/Debug-iphonesimulator
           APP=$PRODUCTS/TabsLiteFree.app
           FULL=$PRODUCTS/TabsLite.app
           test -d "$APP" || { echo "::error::$APP wasn't built"; exit 1; }
-          test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
           # The full app must match both checks, which shows they find what they look for.
           links_storekit() {
             # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
@@ -305,9 +360,7 @@ jobs:
           }
           grep -rlaq GCKCastContext "$FULL" || { echo "::error::The check found no Google Cast in the full app"; exit 1; }
           links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
-          # each edition's own privacy manifest (ios/PrivacyManifests): the free one declares no purchases
-          plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
-          grep -q NSPrivacyCollectedDataTypePurchaseHistory "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
           grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy" || { echo "::error::The free app has the wrong privacy manifest"; exit 1; }
           if grep -q NSPrivacyCollectedDataTypePurchaseHistory "$APP/PrivacyInfo.xcprivacy"; then
             echo "::error::The free app has the full edition's privacy manifest"; exit 1
@@ -315,9 +368,8 @@ jobs:
           if grep -rla GCKCastContext "$APP"; then
             echo "::error::The free app contains Google Cast"; exit 1
           fi
-          # it would add megabytes for what the web view has (tiny-webrtc)
-          if grep -rla RTCPeerConnectionFactory "$APP" "$FULL"; then
-            echo "::error::An app contains a WebRTC library"; exit 1
+          if grep -rla RTCPeerConnectionFactory "$APP"; then
+            echo "::error::The free app contains a WebRTC library"; exit 1
           fi
           if links_storekit "$APP" TabsLiteFree; then
             echo "::error::The free app links StoreKit"; exit 1
@@ -398,10 +450,42 @@ jobs:
           path: ios/build/TestResults.xcresult
           if-no-files-found: ignore
 
+      # The shared module's Apple-only tests, which the rest of this job doesn't need to have passed. The runner has 7 GB of memory,
+      # which Gradle and the simulator it starts need.
+      - name: Stop the simulator
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: xcrun simctl shutdown all || true
+
+      # Not while the UI tests run: getting the caches then took 5 minutes instead of 1.5, and the tests started later
+      - name: Set up the JDK, Gradle and the caches
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: ./.github/actions/apple-build-setup
+
+      - name: Shared module's Apple-only tests
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        working-directory: .
+        run: |
+          # every test class in appleTest (and iosTest, if there is one), by its file's name
+          tests=()
+          for class in $(find shared/src/appleTest shared/src/iosTest -name '*Test.kt' 2>/dev/null | sed -e 's#.*/kotlin/##' -e 's#\.kt$##' | tr / .); do
+            tests+=(--tests "$class")
+          done
+          ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
+
+      - name: Upload the shared module's test reports
+        if: ${{ failure() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shared-ios-test-reports
+          path: shared/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
   ipad:
     name: iPad tests
     needs: [plan, build]
-    if: needs.plan.outputs.tests == 'true'
+    # not on PRs: a PR that changes an iPad's layout should run this by hand
+    if: needs.plan.outputs.full == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -447,33 +531,6 @@ jobs:
         with:
           name: ios-test-results-ipad
           path: ios/build/TestResults.xcresult
-          if-no-files-found: ignore
-
-      # The shared module's Apple-only tests, here rather than in the build job, which three others wait for
-      - name: Set up the JDK, Gradle and the caches
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: ./.github/actions/apple-build-setup
-        with:
-          swift-packages: false
-
-      - name: Shared module's Apple-only tests
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        working-directory: .
-        run: |
-          # every test class in appleTest (and iosTest, if there is one), by its file's name
-          tests=()
-          for class in $(find shared/src/appleTest shared/src/iosTest -name '*Test.kt' 2>/dev/null | sed -e 's#.*/kotlin/##' -e 's#\.kt$##' | tr / .); do
-            tests+=(--tests "$class")
-          done
-          ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
-
-      - name: Upload the shared module's test reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: shared-ios-test-reports
-          path: shared/build/reports/tests
-          retention-days: 7
           if-no-files-found: ignore
 
   screenshots:
