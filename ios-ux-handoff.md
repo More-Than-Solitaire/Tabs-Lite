@@ -19,13 +19,13 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 | --- | --- | --- | --- | --- |
 | [866](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/866) | tuner | 1.10, 1.15 (tuner), 2.24, 2.26 | **merged** (03be22f3e). Its UI test `testTuningA12StringGuitarThenMakingATuning` has never run: check it in the run on `master` |
 | [867](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/867) | account | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,) | **merged** (933e15f1c). Not yet run: the feedback steps in `testTabBarAndSearchLeadToATabAndItsArtist`, the free edition and iPad: check them in the run on `master` |
-| [868](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/868) | editor | 1.16, 1.14, 3.11 | reviewed, CI green; needs the iPad screenshot (run 53185102491), then merge |
-| [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | 1.4, 1.9, 1.11 (note), 2.1, 2.2, 2.5, 2.8, 2.9, 2.14, R2 1.1, 2.2 | reviewed, CI green, screenshots checked; merge after 868. Look at `autoscroll-controls` and `added-to-playlist` in the run on `master` |
+| [868](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/868) | editor | 1.16, 1.14, 3.11 | reviewed; needs the iPad screenshot (run 53185102491), one more push (a row in `PORTING.md`, Cancel left of the details button) and green CI |
+| [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | 1.4, 1.9, 1.11 (note), 2.1, 2.2, 2.5, 2.8, 2.9, 2.14, R2 1.1, 2.2 | **merged** (6bc60def9). Look at `autoscroll-controls` and `added-to-playlist` in the run on `master` |
 | [870](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/870) | lists | 1.6 (save a copy), 1.7, 1.12, 1.15, 2.28, 2.30–2.33, 2.39 | **merged** (03e067743). Not yet run: the long-press menus, the Share button and the join sheet in the other UI tests: check them in the run on `master` |
 | [871](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/871) | tuner | 2.25, 2.27, R2 1.2, 1.3, 3.2 (tuner), 3.3, `plurals.xml` in the catalog | reviewed; needs CI and screenshots |
 | [872](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/872) | account | 2.34, 2.35, 2.37, 3.6, 3.9 (passkeys), part of 3.22 | reviewed; after 868 merges it must turn off ⌘1–⌘5 while the editor is open, resolve the UI test conflict with 870, and keep the popup open when signing in by emailed link; then needs CI and screenshots |
-| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 open (869), not reported ready |
-| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, Cancel left of the details button (from 868), 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 open (868), not reported ready |
+| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 merged; PR 2 (header, toolbar, menus) being written |
+| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 open (868) |
 | tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 open (871); PR 3 (R2 3.5) written |
 | lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 merged; PR 2 (3.2, 3.3, 3.5, 3.7, 3.8, 3.9, 3.10, 3.15, R2 2.1, 2.4, 2.5, 3.4) about to open; then 3.1, after 868 |
 | account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 merged; PR 2 open (872); PR 3 (settings and search, R2 1.5, 3.1) and PR 4 (R2 2.6) written |
@@ -57,9 +57,11 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | PR | Stream | Items | State |
 | --- | --- | --- | --- |
 
-Order: 868 before 872 (see its row) and before 869 (both add a row to the same table in `PORTING.md`); the others don't conflict.
+Order: 868 before 872 (see its row) and before the lists session's 3.1 (`Router.swift`).
 
 **To hand out once account's PR 2 is merged:** `proNeededAlert` gets an optional `onUnlocked`, which the tab (chords), tuner and playlist screens pass so that what was tapped is applied after signing in. Their owners make that change; the description of 872 lists the call sites.
+
+**No CI builds the Apple TV app.** PRs that change files it shares (`project.yml`, the `TabsLiteTV` sources) are checked by reading; build it on a Mac before its next release.
 
 ## Needs the user or a real device
 
@@ -68,6 +70,7 @@ Order: 868 before 872 (see its row) and before 869 (both add a row to the same t
 - The ideas in R2 section 4 (Shortcuts, Spotlight, Handoff and so on) are not handed out: the user decides.
 - Not checked by either review: iPhone in dark mode, the largest text sizes, small iPhones, iPad split view.
 - Signing in inside the join sheet with Apple, Google or an emailed link (870).
+- Following chords after scrolling by hand, and the microphone alert and coming back from Settings (869).
 - A failing Sign in with Apple, and the delete account dialog with a real App Store subscription (867).
 - The Apple team ID: until it replaces `TEAMID` in `web/public/.well-known/apple-app-site-association` (`ios/RELEASING.md`), no tabslite.com link opens the iOS app.
 - An APNs key, if review notifications are wanted on iOS.
