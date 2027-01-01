@@ -410,6 +410,7 @@ public protocol SharedPlaylistViewModeling: PlaylistSongsViewModeling {
     /// Download the songs' tabs, for the filters that need them or after it failed
     func downloadDetails()
     func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void)
+    func onUserMessageShown()
 }
 
 /// `ui.create.FretPadKey`: a key on the fret pad

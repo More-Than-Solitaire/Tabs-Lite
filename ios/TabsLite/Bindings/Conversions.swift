@@ -349,7 +349,8 @@ extension SharedStubs.SongListUiState {
             lastPlayed: state.lastPlayed.map { played in played.mapValues { Date(timeIntervalSince1970: Double($0.int64Value) / 1000) } },
             timesPlayed: state.timesPlayed.map { times in times.mapValues { $0.intValue } },
             filter: state.filter.map(SharedStubs.SongFilterUiState.init),
-            more: state.more.map(SharedStubs.MoreSongsUiState.init)
+            more: state.more.map(SharedStubs.MoreSongsUiState.init),
+            isLoading: state.isLoading
         )
     }
 }
@@ -426,6 +427,7 @@ extension SharedStubs.HomeUiState {
         askToRestoreSettings = state.askToRestoreSettings
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         selection = SharedStubs.SongSelectionUiState(state.selection)
+        favoriteTabIds = state.favoriteTabIds
         storageFull = state.storageFull
         proAvailable = state.proAvailable
         newResponses = state.newResponses.map(SharedStubs.ReviewResponse.init)
@@ -782,6 +784,7 @@ extension SharedStubs.PlaylistUiState {
         list = SharedStubs.SongListUiState(state.list)
         newResponseTabIds = state.newResponseTabIds
         tagsOfTabs = state.tagsOfTabs.mapValues { $0.map(SharedStubs.SongTag.init) }
+        favoriteTabIds = state.favoriteTabIds
         isPlus = state.isPlus
         isCheckingPro = state.isCheckingPro
         shareLink = state.shareLink
