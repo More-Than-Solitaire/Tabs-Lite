@@ -83,6 +83,7 @@ fun SharePlaylistDialog(
                 Text(text = stringResource(R.string.playlist_share_option_people_description), style = MaterialTheme.typography.bodyMedium)
                 InviteSection(
                     isPro = state.isPlus,
+                    isCheckingPro = state.isCheckingPro,
                     inviteLink = state.inviteLink,
                     isCreatingInvite = state.isCreatingInvite,
                     onCreateInvite = onCreateInvite,

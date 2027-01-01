@@ -99,10 +99,13 @@ public enum InviteLinksChoice: String, CaseIterable, Hashable, Sendable {
 
 /// `ui.common.TabSharingUiState`
 public struct TabSharingUiState: Hashable, Sendable {
-    /// Whether the signed-in user wrote the tab, so sees who has access and can remove them
-    public var isAuthor = false
+    /// Whether the signed-in user wrote the tab, so sees who has access and can remove them, rather than it being shared
+    /// with them; nil until that's known, or if nobody is signed in
+    public var isAuthor: Bool? = nil
     /// Whether the signed-in user has Tabs Lite Pro, which inviting people needs
     public var isPro = false
+    /// Whether it's still unknown if the user has Pro, so `isPro` being false means nothing yet
+    public var isCheckingPro = false
     public var readerCount = 0
     /// The invite link made in this sheet, once it's made
     public var inviteLink: String? = nil
@@ -126,6 +129,8 @@ public struct TabSharingUiState: Hashable, Sendable {
     /// Whether the author has no Pro, so nobody they shared the tab with can open it until they have it again
     public var isPaused = false
     /// Whether to show who has access, and let the author remove them
-    public var showsPeople: Bool { isAuthor && !isPaused }
+    public var showsPeople: Bool { isAuthor == true && !isPaused }
+    /// Whether to offer leaving the tab, to someone it's shared with
+    public var showsLeave: Bool { isAuthor == false }
     public init() {}
 }

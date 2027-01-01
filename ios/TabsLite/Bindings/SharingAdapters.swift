@@ -90,8 +90,9 @@ extension SharedStubs.JoinUiState {
 extension SharedStubs.TabSharingUiState {
     init(_ state: Shared.TabSharingUiState) {
         self.init()
-        isAuthor = state.isAuthor
+        isAuthor = state.isAuthor?.boolValue
         isPro = state.isPro
+        isCheckingPro = state.isCheckingPro
         readerCount = Int(state.readerCount)
         inviteLink = state.inviteLink
         isCreatingInvite = state.isCreatingInvite

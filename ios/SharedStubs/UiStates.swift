@@ -721,6 +721,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     /// The names of each tagged song's tags, by tab ID
     public var tagsOfTabs: [String: [SongTag]] = [:]
     public var isPlus = false
+    /// Whether it's still unknown if the account has Pro, so `isPlus` being false means nothing yet
+    public var isCheckingPro = false
     public var shareLink: String? = nil
     public var isUpdatingShare = false
     public var shareError: MessageKey? = nil

@@ -21,10 +21,12 @@ import kotlinx.coroutines.launch
 
 /** What sharing a private tab with people shows */
 data class TabSharingUiState(
-    /** Whether the signed in user wrote the tab */
-    val isAuthor: Boolean = false,
+    /** Whether the signed in user wrote the tab, rather than it being shared with them; null until that's known, or if nobody is signed in */
+    val isAuthor: Boolean? = null,
     /** Whether the signed in user has Pro, which making an invite link needs */
     val isPro: Boolean = false,
+    /** Whether it's still unknown if the user has Pro, so [isPro] being false means nothing yet */
+    val isCheckingPro: Boolean = false,
     /** Whether Pro features are shown at all in this edition, locked or not */
     val proAvailable: Boolean = true,
     /** The number of uids in the tab's readers, or 0 before the tab loads */
@@ -56,7 +58,9 @@ data class TabSharingUiState(
     val isPaused: Boolean = false,
 ) {
     /** Whether to show who has access, and let the author remove them */
-    val showsPeople: Boolean get() = isAuthor && !isPaused
+    val showsPeople: Boolean get() = isAuthor == true && !isPaused
+    /** Whether to offer leaving the tab, to someone it's shared with */
+    val showsLeave: Boolean get() = isAuthor == false
     /** Whether making an invite link is marked as a Pro feature */
     val showProBadge: Boolean get() = proAvailable
 }
@@ -98,10 +102,18 @@ class TabSharingViewModel(
     )
 
     /** What the screen shows */
-    val state: StateFlow<TabSharingUiState> = combine(tab, account.signedInUid, account.isPlus, account.isSharingOn, combine(progress, people.progress, ::Pair)) { tab, uid, isPro, isSharingOn, (progress, people) ->
+    val state: StateFlow<TabSharingUiState> = combine(
+        tab,
+        account.signedInUid,
+        combine(account.isPlus, account.isCheckingPro, ::Pair),
+        account.isSharingOn,
+        combine(progress, people.progress, ::Pair),
+    ) { tab, uid, (isPro, isCheckingPro), isSharingOn, (progress, people) ->
         TabSharingUiState(
-            isAuthor = tab?.isWrittenBy(uid) == true,
+            isAuthor = if (uid == null) null else tab?.isWrittenBy(uid),
             isPro = isPro,
+            // without the tab yet, the account may not have been restored either
+            isCheckingPro = isCheckingPro || tab == null,
             proAvailable = account.proAvailable,
             readerCount = tab?.readers?.size ?: 0,
             inviteLink = people.inviteLink,
@@ -117,7 +129,7 @@ class TabSharingViewModel(
             message = progress.message,
             isPaused = !isSharingOn,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState(proAvailable = account.proAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState(isCheckingPro = true, proAvailable = account.proAvailable))
 
     /** The dialog offers Pro, which inviting people needs */
     fun onProNeeded() = people.onProNeeded()
