@@ -1,10 +1,11 @@
 name: iOS
 
-# On a PR: one macOS job builds the app, then two use that build at the same time: for the tests on an iPhone, followed by the
-# shared module's Apple-only tests, and the screenshots. No more jobs than that, since GitHub runs at most five macOS jobs at once
-# for the whole organization and PRs queue for them.
-# Nightly, and when this is run by hand, it also runs what PRs leave out: the tests on an iPad, the free edition's build, and the rest
-# of the shared tests, which PRs only run on Linux (ci.yml), as Kotlin/Native can behave differently.
+# On a PR: one macOS job builds the app, then another tests it on an iPhone, taking screenshots on the way, and runs the shared
+# module's Apple-only tests. No more jobs than that, since GitHub runs at most five macOS jobs at once for the whole organization
+# and PRs queue for them.
+# Nightly, and when this is run by hand, it also runs what PRs leave out: the tests on an iPad, the screenshots of every main screen,
+# the free edition's build, and the rest of the shared tests, which PRs only run on Linux (ci.yml), as Kotlin/Native can behave
+# differently.
 # Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
@@ -73,12 +74,8 @@ jobs:
       devices: ${{ steps.plan.outputs.devices }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # the parent commit too, to see what changed
-          fetch-depth: 2
 
-      # The screenshots only run on a PR when the iOS app or the shared code it shows changed: when ios/ or shared/ differ from
-      # the base branch (the parent of a PR's merge commit). A nightly run takes none, as the PRs did.
+      # A PR's screenshots are the ones its UI tests keep, so it doesn't run the job that takes them all.
       # `full` is whether to run what PRs leave out: the free edition and the iPad, which few changes break by themselves.
       # The nightly run does nothing when nothing it covers changed since the last one that passed.
       - name: Decide what to run
@@ -99,12 +96,8 @@ jobs:
             both) devices='["iphone", "ipad"]' ;;
             *) devices='["iphone"]' ;;
           esac
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- ios/ shared/; then
-            screenshots=false
-            echo "Neither ios/ nor shared/ changed, so no screenshots"
-          fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then screenshots=false; fi
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            screenshots=false
             last=$(gh run list --workflow ios.yml --event schedule --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
             # the same paths as the triggers above
             if [ -n "$last" ] && git fetch --quiet --depth=1 origin "$last" && git diff --quiet "$last" HEAD -- \
@@ -114,6 +107,7 @@ jobs:
               .github/actions/apple-test-setup; then
               build=false
               tests=false
+              screenshots=false
               echo "Nothing changed since the last nightly run that passed ($last)"
             fi
           fi
@@ -413,6 +407,12 @@ jobs:
         with:
           simulator: iphone 26.2
 
+      # As screenshots.sh does, so the two's pictures can be compared, and without the keyboard's tip about sliding to type over them
+      - name: Set up the simulator for screenshots
+        run: |
+          xcrun simctl spawn "$SIMULATOR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl status_bar "$SIMULATOR" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+
       - name: Test
         run: |
           # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
@@ -426,12 +426,13 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             -retry-tests-on-failure -test-iterations 3
 
-      # the ones the UI tests keep, named after them in manifest.json
+      # the ones the UI tests keep (`keepScreenshot`), by name, also when a test failed
       - name: Screenshots from the UI tests
         if: ${{ !cancelled() }}
         run: |
           if [ -d build/TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots
+            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/attachments
+            node scripts/ui-test-screenshots.mjs build/attachments screenshots
           fi
 
       - name: Upload screenshots
@@ -509,12 +510,13 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             -retry-tests-on-failure -test-iterations 3
 
-      # the ones the UI tests keep, named after them in manifest.json
+      # the ones the UI tests keep (`keepScreenshot`), by name, also when a test failed
       - name: Screenshots from the UI tests
         if: ${{ !cancelled() }}
         run: |
           if [ -d build/TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots
+            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/attachments
+            node scripts/ui-test-screenshots.mjs build/attachments screenshots
           fi
 
       - name: Upload screenshots

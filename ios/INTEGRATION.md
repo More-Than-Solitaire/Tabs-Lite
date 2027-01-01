@@ -221,19 +221,22 @@ WebRTC library in it. It uploads the full app and its tests, and other jobs run 
 - the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone (with iOS 26.2, since StoreKit's test sessions
   don't work on 26.3 to 26.5);
 - the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`);
-- the screenshots: `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch
+- the screenshots of every main screen: `ios/scripts/screenshots.sh` opens each with `-tab`/`-route tabslite://...` launch
   arguments, first those on the fakes, then those that load data on the real backends.
 
-Each screen is taken once, on an iPhone in light mode, and only when `ios/` or `shared/` changed. A manual run can take just some
-of them, in dark mode too or on an iPad (the inputs of `ios.yml`). They're in the `ios-screenshots-iphone` and
-`ios-screenshots-ipad` artifacts, and the ones the UI tests keep in `ios-screenshots-ui-tests` and `ios-screenshots-ui-tests-ipad`
-(`gh run download <run> -p 'ios-screenshots*'`). On PRs the iPhone's job
+PRs don't run that last job. Their screenshots are the ones the iPhone's UI tests keep of the screens they pass
+(`keepScreenshot`), about half of the main screens and some that only a test gets to, with the same names where
+`screenshots.sh` takes the screen too. They're in the `ios-screenshots-ui-tests` artifact (`-ipad` for the iPad's), also when a test
+failed, with what Xcode recorded of failed tries in `failed-tries`. The job's are of each screen once, on an iPhone in light mode, in
+`ios-screenshots-iphone`. A manual run can take just some of them, in dark mode too or on an iPad (the inputs of `ios.yml`; then
+`ios-screenshots-ipad`). Download any of them with `gh run download <run> -p 'ios-screenshots*'`. On PRs the iPhone's job
 then runs the shared module's tests in `appleTest`, which Linux can't run. A push to `master` only compiles the Kotlin and saves the caches PRs restore.
 
 PRs leave out what few changes break by themselves, which runs nightly on `master` if something changed:
 
 - building the free edition (the `TabsLite CI` scheme has both) and checking that it has no StoreKit or Google Cast;
 - the iPad's tests;
+- the screenshots of every main screen;
 - all of the shared module's tests on the iOS simulator, and compiling it for devices.
 
 If a change could break one of these (`#if FREE`, code that uses `StoreKitService` or `GoogleCast`, or an iPad's layout), run
