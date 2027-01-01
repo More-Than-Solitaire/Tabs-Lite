@@ -1143,9 +1143,15 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public init() {}
 }
 
-/// `ui.account.SignInPromptUiState`, without what's about Pro
+/// `ui.account.SignInPromptUiState`
 public struct SignInPromptUiState: Hashable, Sendable {
     public var isSignedIn = false
+    /// Whether the signed in account has Pro
+    public var isPlus = false
+    /// Whether it's still unknown if the account that just signed in has Pro
+    public var isCheckingPro = false
+    /// When the Pro someone sponsors for everyone ends, which signing in is enough to get; nil if nobody does
+    public var proSponsoredUntil: Date? = nil
     public var arePasskeysAvailable = false
     /// The address a sign-in link was last emailed to from the popup, or nil
     public var emailLinkSentTo: String? = nil
@@ -1166,6 +1172,12 @@ public struct AccountUiState: Hashable, Sendable {
     public var hasUnavailablePro = false
     public var plusExpiresAt: Date? = nil
     public var plusHasNoEndDate = false
+    /// When sponsored Pro ends, for a user who has it from that or would by signing in; nil for someone with their own, or if nobody sponsors it
+    public var proSponsoredUntil: Date? = nil
+    /// The names of who sponsors it; may be empty
+    public var proSponsors: [String] = []
+    /// Whether it's sponsored for only this account, rather than for everyone
+    public var isProSponsoredForAccount = false
     /// `hasPlaySubscription` on Android: whether the store (App Store here) has an active subscription
     public var hasStoreSubscription = false
     /// What Pro costs a year, or nil if it can't be bought now

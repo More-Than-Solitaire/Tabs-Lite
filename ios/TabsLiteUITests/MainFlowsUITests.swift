@@ -510,9 +510,10 @@ final class MainFlowsUITests: XCTestCase {
 
     /// Signed out, the popup that offers to sync a note opens once the note's sheet has closed, and can keep it on the device. On another
     /// tab, picking an easier key transposes it, its song is fitted on the page from the sheet, and the menu's view modes leave out the chords.
+    /// An invite link asks to sign in on its join sheet. Last, a Pro setting signs in to an account with Pro in its popup, and is then applied.
     func testNoteSignedOutThenChangingHowATabIsShown() {
         let invite = "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)"
-        launch("-signedOut", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints \(invite)")
+        launch("-signedOut", "-pro", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints \(invite) tabslite://settings/advanced")
         tap(app.buttons["Add note"].firstMatch, "the tab has no button to add a note")
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
         tap(field, "the note didn't open")
@@ -570,6 +571,20 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         waitFor(app.buttons["Sign in with Google"].firstMatch, "the join sheet has no way to sign in")
         keepScreenshot("join-signed-out")
+        app.buttons["Close"].firstMatch.tap()
+        waitUntilGone(app.buttons["Sign in with Google"].firstMatch, "the join sheet didn't close")
+
+        // a Pro setting, for someone whose account has Pro but who is signed out
+        openNextRoute()
+        let immersive = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Immersive mode")).firstMatch
+        tap(immersive, "the advanced settings didn't open")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Always")).firstMatch, "the setting has no choices")
+        let google = app.buttons["Sign in with Google"].firstMatch
+        waitFor(google, "nothing offers to sign in")
+        keepScreenshot("pro-needed-signed-out")
+        google.tap()
+        waitUntilGone(google, "signing in didn't close the popup")
+        XCTAssertTrue(waitUntil { "\(immersive.label) \(immersive.value ?? "")".contains("Always") }, "what was picked wasn't applied after signing in")
     }
 
     /// Dragging the edge of the pinned chords shows more of them: above the tab, and in landscape down its side, where a sheet
@@ -1065,11 +1080,11 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Campfire", fragment)).firstMatch
     }
 
-    /// Checks for the alert that says `message`, and that Get Pro in it opens the account screen
+    /// Checks for the popup that says `message`, and that Get Pro in it opens the account screen
     private func expectProNeeded(_ message: String, screenshot: String) {
-        waitFor(app.alerts.staticTexts[message], "nothing says it needs Pro")
+        waitFor(app.staticTexts[message].firstMatch, "nothing says it needs Pro")
         keepScreenshot(screenshot)
-        app.alerts.buttons["Get Pro"].tap()
+        tap(app.buttons["Get Pro"].firstMatch, "the popup has no button to get Pro")
         waitFor(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Account")).firstMatch, "Get Pro didn't open the account screen")
     }
 

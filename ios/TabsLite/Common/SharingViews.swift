@@ -100,11 +100,8 @@ private struct JoinForm: View {
         .presentationDetents([.medium, .large])
         // closing it would cancel the end of signing in
         .interactiveDismissDisabled(signIn.state.isBusy)
-        .onChange(of: isSigningIn, initial: true) { _, isSigningIn in SignInLinks.isSigningInToJoin = isSigningIn }
-        .onDisappear {
-            SignInLinks.isSigningInToJoin = false
-            signIn.onDismiss()
-        }
+        .goesOnAfterSignIn(while: isSigningIn)
+        .onDisappear { signIn.onDismiss() }
         .onChange(of: state.nameRevision, initial: true) { _, revision in
             guard revision != nameRevision else { return }
             nameRevision = revision
