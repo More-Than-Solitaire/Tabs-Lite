@@ -57,6 +57,8 @@ screen on one platform, change the other too, or add the difference here.
   it, as there are none on iOS.
 - **Casting.** After 10 seconds without a TV, the picker says what to check, since iOS doesn't tell the app that it isn't allowed to use
   the local network.
+- **Signing a TV in** (`TvApprovalScreen`): signed out, the sign-in screen opens over the code and closes again, so nothing has to be typed twice. The keyboard's Done only
+  closes it: just the button approves, since that lets the TV into the account.
 - **Managing the subscription** is the App Store's own sheet over the account screen, and passkeys are removed with a swipe.
 
 ## Not on iOS

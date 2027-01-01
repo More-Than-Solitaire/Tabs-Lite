@@ -155,8 +155,11 @@ shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet 
 shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search
+# launch arguments override what the app has saved under the same name, here the searches made last, one on each line
+shoot 29b-recent-searches -fakes -tab search -recentSearches $'amazing grace\ngreensleeves'
 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
 shoot 30b-pro-needed-signed-out -fakes -signedOut -route tabslite://settings/advanced -openSheet proNeeded
+shoot 15c-tv-approval -fakes -route "tabslite://tv?code=BCDFGHJK"
 shoot 15b-delete-account -fakes -route tabslite://account -openSheet deleteAccount
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start

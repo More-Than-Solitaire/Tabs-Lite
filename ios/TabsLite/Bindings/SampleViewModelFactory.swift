@@ -184,6 +184,10 @@ final class SampleViewModelFactory: ViewModelFactory {
         SignInPromptAdapter(app.viewModels.signInPrompt())
     }
 
+    func tvApproval(linkCode: String?) -> any TvApprovalViewModeling {
+        TvApprovalAdapter(app.viewModels.tvApproval(linkCode: linkCode))
+    }
+
     func account() -> any AccountViewModeling {
         AccountAdapter(app.viewModels.account())
     }

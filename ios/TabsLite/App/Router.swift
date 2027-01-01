@@ -37,6 +37,8 @@ enum Route: Hashable {
     /// `AccountRoute(closeOnSignIn = true)`: the account screen, opened to sign in for something on the screen under
     /// it, which it goes back to afterwards
     case signIn
+    /// `TvApprovalRoute(code)`, opened by `https://tabslite.com/tv`, whose `code` is nil if the link had none
+    case tvApproval(code: String?)
     /// `AdvancedSettingsRoute`
     case advancedSettings
     /// `ReviewResponsesRoute`
@@ -176,7 +178,7 @@ final class Router {
     static func isTabRoute(_ route: Route) -> Bool {
         switch route {
         case .tab, .playlistEntry: return true
-        case .playlist, .sharedPlaylist, .search, .savedSearch, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn,
+        case .playlist, .sharedPlaylist, .search, .savedSearch, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn, .tvApproval,
              .advancedSettings, .reviewResponses, .drafts, .tuningPicker:
             return false
         }
@@ -381,7 +383,7 @@ final class Router {
         showingSettings = false
         switch current.last {
         case .search, .savedSearch, .artistSongs, .songVersion: break
-        case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .signIn,
+        case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .signIn, .tvApproval,
              .advancedSettings, .reviewResponses, .drafts, .tuningPicker:
             selectedTab = .search
             popToRoot()
@@ -462,6 +464,8 @@ final class Router {
         case ("create", nil): return .createTab(importUri: nil, songQuery: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value)
         case ("create", let songId?): return .createTabContent(songId: songId, tabId: segments.count > 2 ? segments[2] : nil, editTabId: nil, importUri: nil)
         case ("createsong", _): return .createTab(importUri: nil, songQuery: arg)
+        // only this address: tabslite.com/tv/cast is the page a TV's browser shows
+        case ("tv", nil): return .tvApproval(code: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "code" }?.value)
         case ("account", _): return .account
         case ("settings", "advanced"): return .advancedSettings
         case ("settings", "responses"): return .reviewResponses
