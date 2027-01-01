@@ -788,10 +788,14 @@ final class MainFlowsUITests: XCTestCase {
         let done = app.buttons["Done"]
         XCTAssertFalse(done.isEnabled, "Done is enabled before there's enough to calibrate from")
         // the fakes start two chord changes in, and need six
-        for _ in 0..<4 { next.tap() }
-        XCTAssertTrue(text(containing: "Tap Done").waitForExistence(timeout: Self.wait))
-        // it also needs to have listened for a while
-        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: Self.wait)
+        for _ in 0..<4 {
+            next.tap()
+            // or too little is heard of each chord to calibrate from
+            Thread.sleep(forTimeInterval: 1)
+        }
+        // it also needs 20 seconds of sound, which a debug build doesn't hear much faster
+        XCTAssertTrue(text(containing: "Tap Done").waitForExistence(timeout: 2 * Self.wait))
+        XCTAssertTrue(done.isEnabled)
         done.tap()
         // the fakes' microphone only hears noise
         XCTAssertTrue(text(containing: "improve chord following").waitForExistence(timeout: Self.wait))

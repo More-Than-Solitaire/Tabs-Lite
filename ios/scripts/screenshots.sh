@@ -166,5 +166,6 @@ WAIT=7 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-w
 WAIT=7 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 WAIT=7 shoot 26-private-tab-share-free -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
 # calibrating chord following: the message offering it while following, and the panel
-WAIT=7 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
+# it takes some seconds of following before the message, which goes after 10
+WAIT=12 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
 WAIT=7 shoot 28-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace

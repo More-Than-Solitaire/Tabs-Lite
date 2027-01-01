@@ -10,6 +10,7 @@ import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.IosViewModels
 import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.AppDatabase
@@ -58,6 +59,7 @@ import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
@@ -77,6 +79,7 @@ import kotlin.experimental.ExperimentalObjCName
 import kotlin.native.ObjCName
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with [seed]
@@ -202,8 +205,13 @@ class SampleApp(
     /** Connects to a TV, on which somebody picked the tab [tvTabId] and does again when the phone opens another there, or nobody if it's null */
     fun startCasting(tvTabId: String?) = tv.start(tvTabId)
 
-    /** Makes [tab], once it has its chords, offer to calibrate chord following, as it can't tell where the player is */
-    fun offerToCalibrate(tab: TabViewModel) = hearNoise(tab) { tab.startListening() }
+    /** Makes [tab] offer to calibrate chord following some seconds after it has its chords, as the player puts the position right again and again */
+    fun offerToCalibrate(tab: TabViewModel) = hearNoise(tab) {
+        tab.startListening()
+        // moves in the first 5 seconds don't count; hearing nothing but noise would also do, but takes much longer
+        delay(6.seconds)
+        repeat(3) { tab.onFollowPositionTapped(0, SeekPrecision.Near) }
+    }
 
     /** Starts calibrating chord following in [tab] once it has its chords, two chord changes in */
     fun startCalibrating(tab: TabViewModel) = hearNoise(tab) {
@@ -212,7 +220,7 @@ class SampleApp(
     }
 
     /** Makes the microphone hear noise from now on, and does [start] once [tab] has its chords */
-    private fun hearNoise(tab: TabViewModel, start: () -> Unit) {
+    private fun hearNoise(tab: TabViewModel, start: suspend () -> Unit) {
         isNoisy = true
         tab.viewModelScope.launch {
             tab.state.first { it.chordSequence.events.isNotEmpty() }

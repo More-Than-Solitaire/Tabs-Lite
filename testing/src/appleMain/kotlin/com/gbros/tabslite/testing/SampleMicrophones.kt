@@ -31,8 +31,8 @@ internal class FlatGuitar : AudioInput {
 }
 
 /**
- * A microphone that hears only noise, in which chord following can't tell where the player is, and hears it [SPEED] times as fast as it sounds
- * so that it takes seconds rather than half a minute to hear enough to offer calibrating, or to finish it.
+ * A microphone that hears only noise, in which chord following can't tell where the player is, and hears it up to [SPEED] times as fast as it
+ * sounds (a debug build can't keep up), so that there's sooner enough to finish calibrating.
  */
 internal class NoisyRoom : AudioInput {
     override val sampleRate: Int = 48_000

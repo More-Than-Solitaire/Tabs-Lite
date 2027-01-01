@@ -478,8 +478,8 @@ class SampleAppTest {
         val started = viewModel.await { it.calibration?.chordChanges == 2 }.calibration
         assertEquals("G" to false, started?.let { it.chord to it.canFinish })
         repeat(4) {
-            // so that each chord is heard
-            delay(500)
+            // or too little is heard of each chord, as a debug build hears it no faster than it sounds
+            delay(2_000)
             viewModel.onCalibrationNext()
         }
         withTimeout(60_000) { viewModel.state.first { it.calibration?.canFinish == true } }
