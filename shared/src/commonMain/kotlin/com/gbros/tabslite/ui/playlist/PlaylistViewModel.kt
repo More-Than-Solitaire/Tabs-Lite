@@ -98,6 +98,8 @@ data class PlaylistUiState(
     val confirmingRemoval: RemovePersonUiState? = null,
     /** The songs picked from the playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+    /** The IDs of the tabs in Favorites, for the menu on a song that adds it there (iOS) */
+    val favoriteTabIds: Set<String> = emptySet(),
     /** The user's tags on each song, by its tab's ID */
     val tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
@@ -217,7 +219,7 @@ class PlaylistViewModel(
         reviews.unreadTabIds,
     ) { playlist, (picks, favoriteTabIds, tagsOfTabs), (message, export), user, newResponses ->
         val selection = picks.uiState(playlist.list.allSongs, removable = playlist.list.allSongs, favoriteTabIds)
-        playlist.copy(newResponseTabIds = newResponses, tagsOfTabs = tagsOfTabs, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
+        playlist.copy(newResponseTabIds = newResponses, favoriteTabIds = favoriteTabIds, tagsOfTabs = tagsOfTabs, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(list = SongListUiState(sortBy = SortBy.PlaylistOrder, isLoading = true), isCheckingPro = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */

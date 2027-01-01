@@ -12,7 +12,7 @@ screen on one platform, change the other too, or add the difference here.
 | Home screen pager (Favorites, Popular, Playlists) and its menu (`AboutDialog`) | A tab bar: Favorites, Popular, Playlists, Tuner, Search; the menu is the settings, in a sheet from the gear on each |
 | `TabsSearchBar` at the top of several screens, with the filter row above the keyboard | `.searchable` with `.searchSuggestions` on the Search tab, search results and song versions, with the filter row above the suggestions |
 | Long press to pick songs, then a top bar to add them to a playlist | Edit mode with multiple selection, and a bottom toolbar (in place of the tab bar, except beside a tab on an iPad) |
-| Swipe to dismiss and drag handles in playlists | `onDelete` swipe actions and `EditButton` drag to reorder |
+| Swipe to dismiss and drag handles in playlists | `onDelete` swipe actions and `EditButton` drag to reorder; the menu of Android's handle is in the song's long-press menu |
 | Dialogs and bottom sheets | Sheets with detents, confirmation dialogs, alerts |
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
 | Cast bar above the navigation | The tab bar's accessory (under each tab's stack before iOS 26.1) |

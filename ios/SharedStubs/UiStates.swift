@@ -68,9 +68,11 @@ public struct SongListUiState: Hashable, Sendable {
     public var filter: SongFilterUiState?
     /// What can still be fetched, which only Popular has, or nil if that's nothing
     public var more: MoreSongsUiState?
+    /// The list hasn't been read yet, so the screen shows nothing rather than an empty list
+    public var isLoading = false
     public init(
         songs: [PlaylistTab] = [], sortBy: SortBy = .dateAdded, sortOptions: [SortBy] = SortBy.forPopular, lastPlayed: [String: Date]? = nil,
-        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil
+        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil, isLoading: Bool = false
     ) {
         self.songs = songs
         self.sortBy = sortBy
@@ -79,6 +81,7 @@ public struct SongListUiState: Hashable, Sendable {
         self.timesPlayed = timesPlayed
         self.filter = filter
         self.more = more
+        self.isLoading = isLoading
     }
 }
 
@@ -108,6 +111,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var askToRestoreSettings = false
     public var userMessage: UserMessage? = nil
     public var selection = SongSelectionUiState()
+    /// The IDs of the tabs in Favorites
+    public var favoriteTabIds: Set<String> = []
     public var storageFull = false
     /// Whether this edition has Pro (false in the `TabsLiteFree` target), which the account entry is then named after
     public var proAvailable = true
@@ -720,6 +725,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var newResponseTabIds: Set<String> = []
     /// The names of each tagged song's tags, by tab ID
     public var tagsOfTabs: [String: [SongTag]] = [:]
+    /// The IDs of the tabs in Favorites
+    public var favoriteTabIds: Set<String> = []
     public var isPlus = false
     /// Whether it's still unknown if the account has Pro, so `isPlus` being false means nothing yet
     public var isCheckingPro = false
@@ -808,15 +815,18 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
     public var songDetails = SongDetails.notDownloaded
     /// Kotlin's: whether to offer the filters that need the songs' tabs downloaded
     public var hasMoreFilters: Bool { songDetails != .downloaded }
+    /// That a copy couldn't be saved
+    public var userMessage: UserMessage?
     public init(
         status: Status = .loading, isSaving: Bool = false, showSharedByPro: Bool = true,
-        list: SongListUiState = SongListUiState(sortBy: .playlistOrder), songDetails: SongDetails = .notDownloaded
+        list: SongListUiState = SongListUiState(sortBy: .playlistOrder), songDetails: SongDetails = .notDownloaded, userMessage: UserMessage? = nil
     ) {
         self.status = status
         self.isSaving = isSaving
         self.showSharedByPro = showSharedByPro
         self.list = list
         self.songDetails = songDetails
+        self.userMessage = userMessage
     }
 }
 

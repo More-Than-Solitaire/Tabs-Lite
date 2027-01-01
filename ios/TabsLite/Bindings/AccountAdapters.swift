@@ -161,6 +161,8 @@ final class SharedPlaylistAdapter: ViewModelAdapter<Shared.SharedPlaylistViewMod
         onSavedCopy.wait(onSaved)
         kotlin.saveCopy()
     }
+
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
 
 extension SharedStubs.SharedPlaylistUiState {
@@ -188,7 +190,8 @@ extension SharedStubs.SharedPlaylistUiState {
             isSaving: state.isSaving,
             showSharedByPro: state.showSharedByPro,
             list: SharedStubs.SongListUiState(state.list),
-            songDetails: state.songDetails.sameCase(in: SharedStubs.SongDetails.self)
+            songDetails: state.songDetails.sameCase(in: SharedStubs.SongDetails.self),
+            userMessage: state.userMessage.map(SharedStubs.UserMessage.init)
         )
     }
 }
