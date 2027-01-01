@@ -13,58 +13,45 @@ struct TunerScreen: View {
     /// Whether the screen is showing (between `onAppear` and `onDisappear`)
     @State private var visible = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var state: TunerUiState { viewModel.state }
 
+    /// Whether the screen is as low as a phone's on its side, where what's heard goes beside the strings
+    private var isShort: Bool { verticalSizeClass == .compact }
+    /// Whether there's room for everything to be larger, on an iPad
+    private var isLarge: Bool { horizontalSizeClass == .regular && verticalSizeClass == .regular }
+
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                NavigationLink(value: Route.tuningPicker(instrument: state.tuning.instrument)) {
-                    VStack(spacing: 2) {
-                        HStack {
-                            Text(L.s("tuner_tuning_label", state.tuning.instrument.label, state.tuning.label))
-                            Image(systemName: "chevron.right").font(.caption)
+            if isShort {
+                VStack(spacing: 12) {
+                    favoriteTunings
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(spacing: 8) { whatIsHeard }.frame(maxWidth: .infinity)
+                        VStack(spacing: 16) {
+                            tuningLink
+                            strings
+                            modes
                         }
-                        .font(.subheadline)
-                        Text(state.tuning.notes(useFlats: state.useFlats, notation: state.notation))
-                            .font(.footnote)
-                            .foregroundStyle(Color.secondary)
+                        .frame(maxWidth: .infinity)
                     }
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
                 }
-                .accessibilityHint(L.s("tuner_action_choose_tuning"))
-
-                if permission == .granted {
-                    NoteReadout(state: state)
-
-                    CentsGauge(cents: state.reading?.cents, inTune: state.reading?.inTune ?? false)
-                        .frame(height: 140)
-                        .padding(.horizontal)
-
-                    PitchTrail(trail: state.trail)
-                        .frame(height: 70)
-                        .padding(.horizontal)
-                } else {
-                    permissionCard
+                .padding(.vertical, 8)
+            } else {
+                VStack(spacing: isLarge ? 32 : 20) {
+                    tuningLink
+                    favoriteTunings
+                    whatIsHeard
+                    strings
+                    modes
                 }
-
-                StringChips(state: state) { viewModel.selectString(index: $0) }
-
-                Picker(L.s("tuner_title"), selection: Binding(get: { state.mode }, set: { viewModel.setMode(newMode: $0) })) {
-                    ForEach(TunerMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-
-                if state.mode == .manual {
-                    Button { viewModel.playReferenceTone(stringIndex: state.selectedString) } label: {
-                        Label(L.s("tuner_action_play_tone"), systemImage: "speaker.wave.2")
-                    }
-                    .buttonStyle(.bordered)
-                }
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical)
             }
-            .padding(.vertical)
         }
         .navigationTitle(L.s("tuner_title"))
         .toolbar {
@@ -86,6 +73,7 @@ struct TunerScreen: View {
         // Listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
         // does. Tuning is hands-free, so the screen stays on (`KeepScreenOn()` in TunerScreen.kt).
         .keepsScreenOn()
+        .task(id: voiceOverEnabled) { if voiceOverEnabled { await announceReadings() } }
         .onAppear {
             visible = true
             listenIfAllowed()
@@ -111,28 +99,135 @@ struct TunerScreen: View {
         if permission == .granted { viewModel.startListening() } else { viewModel.stopListening() }
     }
 
-    /// Shown instead of the gauge while the microphone isn't allowed: asks for it, or opens Settings if it was refused
-    private var permissionCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "mic.fill").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
-            Text(L.s("tuner_permission_title")).font(.headline)
-            Text(permission == .denied ? L.s("tuner_permission_denied_body") : L.s("tuner_permission_body")).font(.subheadline)
-            if permission == .denied {
-                Button(L.s("tuner_permission_open_settings")) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    /// The tuning in use, which opens the tuning picker
+    private var tuningLink: some View {
+        NavigationLink(value: Route.tuningPicker(instrument: state.tuning.instrument)) {
+            VStack(spacing: 2) {
+                HStack {
+                    Text(state.tuning.labelWithInstrument)
+                    Image(systemName: "chevron.right").font(.caption)
                 }
-                .buttonStyle(.tintProminent)
-            } else {
-                Button(L.s("tuner_permission_action")) {
-                    AVAudioApplication.requestRecordPermission { granted in
-                        DispatchQueue.main.async {
-                            viewModel.onPermissionResult(granted: granted)
-                            if visible { listenIfAllowed() } else { permission = AVAudioApplication.shared.recordPermission }
+                .font(.subheadline)
+                Text(state.tuning.notes(useFlats: state.useFlats, notation: state.notation))
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal)
+        }
+        .accessibilityHint(L.s("tuner_action_choose_tuning"))
+    }
+
+    /// The starred tunings to switch between, the one in use marked; nothing without any
+    @ViewBuilder private var favoriteTunings: some View {
+        if !state.favorites.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(state.favorites) { tuning in
+                        let selected = tuning.id == state.tuning.id
+                        Button { viewModel.selectFavorite(tuning: tuning) } label: {
+                            FilterRowLabel(text: tuning.labelWithInstrument, isActive: selected)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
-                .buttonStyle(.tintProminent)
+                .padding(.horizontal)
             }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    /// The note heard, the gauge and the recent readings, or what's wrong with the microphone
+    @ViewBuilder private var whatIsHeard: some View {
+        if permission != .granted {
+            permissionCard
+        } else if state.microphoneError {
+            MicrophoneCard(title: nil, message: L.s("tuner_microphone_error"), action: L.s("generic_action_try_again"), onAction: listenIfAllowed)
+        } else {
+            NoteReadout(state: state, noteSize: isShort ? 48 : isLarge ? 96 : 72)
+
+            CentsGauge(cents: state.reading?.cents, inTune: state.reading?.inTune ?? false)
+                .frame(height: isShort ? 120 : isLarge ? 260 : 160)
+                .padding(.horizontal)
+
+            // on its side, a phone only has room for the gauge
+            if !isShort {
+                PitchTrail(trail: state.trail)
+                    .frame(height: isLarge ? 120 : 70)
+                    .padding(.horizontal)
+            }
+        }
+    }
+
+    /// The buttons of the tuning's strings
+    private var strings: some View {
+        StringChips(state: state, onSelect: { viewModel.selectString(index: $0) }, onPlayTone: { viewModel.playReferenceTone(stringIndex: $0) })
+    }
+
+    /// Auto, manual or chromatic, and the button that plays the current string's or note's reference tone
+    private var modes: some View {
+        HStack(spacing: 12) {
+            Picker(L.s("tuner_title"), selection: Binding(get: { state.mode }, set: { viewModel.setMode(newMode: $0) })) {
+                ForEach(TunerMode.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Button { viewModel.playReferenceTone(stringIndex: nil) } label: {
+                Label(L.s("tuner_action_play_tone"), systemImage: "speaker.wave.2").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(.horizontal)
+    }
+
+    /// Asks for the microphone, or opens Settings if it was refused
+    @ViewBuilder private var permissionCard: some View {
+        if permission == .denied {
+            MicrophoneCard(title: L.s("tuner_permission_title"), message: L.s("tuner_permission_denied_body"), action: L.s("tuner_permission_open_settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        } else {
+            MicrophoneCard(title: L.s("tuner_permission_title"), message: L.s("tuner_permission_body"), action: L.s("tuner_permission_action")) {
+                AVAudioApplication.requestRecordPermission { granted in
+                    DispatchQueue.main.async {
+                        viewModel.onPermissionResult(granted: granted)
+                        if visible { listenIfAllowed() } else { permission = AVAudioApplication.shared.recordPermission }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Tells VoiceOver what's heard, until it's cancelled
+    private func announceReadings() async {
+        var announcements = TunerAnnouncements()
+        while !Task.isCancelled {
+            if announcements.announces(state.reading), let reading = state.reading {
+                UIAccessibility.post(notification: .announcement, argument: reading.spoken(useFlats: state.useFlats, notation: state.notation))
+            }
+            // long enough to hear one before the next, and to hear the string over it
+            try? await Task.sleep(for: .seconds(2.5))
+        }
+    }
+}
+
+/// Shown instead of the gauge without the microphone: what's wrong, and the button that may fix it
+private struct MicrophoneCard: View {
+    /// The headline, or nil for none
+    let title: String?
+    /// What's wrong, or what the microphone is for
+    let message: String
+    /// The button's text
+    let action: String
+    /// Called when the button is tapped
+    let onAction: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "mic.fill").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+            if let title { Text(title).font(.headline) }
+            Text(message).font(.subheadline)
+            Button(action, action: onAction).buttonStyle(.tintProminent)
         }
         .multilineTextAlignment(.center)
         .padding(24)
@@ -142,35 +237,75 @@ struct TunerScreen: View {
     }
 }
 
+/// Which readings VoiceOver is told of: the note and how far off it is change many times a second while a string is tuned, and would
+/// never stop being read out
+struct TunerAnnouncements {
+    /// How many cents a note moves before that's worth saying
+    private static let centsToAnnounce = 5.0
+    /// The reading announced last, or nil if nothing has been heard since
+    private var last: TunerReading?
+
+    /// Whether to announce `reading`: another note, in tune or no longer, or clearly closer or further off than the last one announced
+    mutating func announces(_ reading: TunerReading?) -> Bool {
+        if let reading, let last, reading.targetMidi == last.targetMidi, reading.inTune == last.inTune,
+           reading.inTune || abs(reading.cents - last.cents) < Self.centsToAnnounce { return false }
+        last = reading
+        return reading != nil
+    }
+}
+
+extension TunerReading {
+    /// What VoiceOver says: the note, and how many cents sharp or flat it is, e.g. "A2, 12 cents flat"
+    func spoken(useFlats: Bool, notation: ChordNotation) -> String {
+        let note = Note.nameWithOctave(midi: targetMidi, useFlats: useFlats, notation: notation)
+        let cents = Int(self.cents.rounded())
+        if inTune || cents == 0 { return L.s("tuner_a11y_in_tune", note) }
+        return L.plural(cents > 0 ? "tuner_a11y_sharp" : "tuner_a11y_flat", of: note, abs(cents))
+    }
+}
+
 /// The note heard, its frequency, and which way to tune
 private struct NoteReadout: View {
     let state: TunerUiState
+    /// The size of the note's name, in points
+    let noteSize: CGFloat
+
+    /// The frequency heard, e.g. "110.3 Hz"
+    private func hz(_ reading: TunerReading) -> String { L.s("tuner_hz", reading.hz.formatted(.number.precision(.fractionLength(1)))) }
+
+    /// What to do while nothing is heard
+    private var silentStatus: String {
+        let allTuned = state.tunedStrings.count == state.tuning.strings.count && state.mode != .chromatic
+        return L.s(allTuned ? "tuner_all_strings_tuned" : "tuner_status_listening")
+    }
 
     var body: some View {
         VStack(spacing: 4) {
             if let reading = state.reading {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(Note.name(midi: reading.targetMidi, useFlats: state.useFlats, notation: state.notation))
-                        .font(.system(size: 72, weight: .bold, design: .rounded))
+                        .font(.system(size: noteSize, weight: .bold, design: .rounded))
                     Text("\(Note.octave(midi: reading.targetMidi))")
                         .font(.title2)
                         .foregroundStyle(.secondary)
                 }
-                Text(L.s("tuner_hz", reading.hz.formatted(.number.precision(.fractionLength(1)))))
+                Text(hz(reading))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(status(reading))
-                    .font(.headline)
-                    .foregroundStyle(reading.inTune ? .green : .orange)
+                // only the icon is colored: green and orange text is too faint on white
+                HStack(spacing: 6) {
+                    Image(systemName: reading.inTune ? "checkmark.circle.fill" : reading.cents < 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                        .foregroundStyle(reading.inTune ? .green : .orange)
+                    Text(status(reading))
+                }
+                .font(.headline)
             } else {
-                Text("–").font(.system(size: 72, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
-                Text(L.s("tuner_status_listening")).font(.headline).foregroundStyle(.secondary)
-            }
-            if state.microphoneError {
-                Text(L.s("tuner_microphone_error")).font(.footnote).foregroundStyle(.red)
+                Text("–").font(.system(size: noteSize, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
+                Text(silentStatus).font(.headline).foregroundStyle(.secondary)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.reading.map { $0.spoken(useFlats: state.useFlats, notation: state.notation) + ", " + hz($0) } ?? silentStatus)
     }
 
     private func status(_ reading: TunerReading) -> String {
@@ -180,12 +315,30 @@ private struct NoteReadout: View {
     }
 }
 
-/// How many cents sharp or flat, as a needle on an arc from -50 to +50
+/// How many cents sharp or flat, as a needle on an arc from -50 (♭) to +50 (♯) and the number under it
 private struct CentsGauge: View {
     let cents: Double?
     let inTune: Bool
 
+    /// E.g. "+4¢", or nil with nothing heard
+    private var centsText: String? {
+        guard let cents else { return nil }
+        let rounded = Int(cents.rounded())
+        return rounded < 0 ? "−\(-rounded)¢" : rounded > 0 ? "+\(rounded)¢" : "0¢"
+    }
+
     var body: some View {
+        VStack(spacing: 0) {
+            needle
+            Text(centsText ?? " ")
+                .font(.headline.monospacedDigit())
+        }
+        // the note's label says it too, in words
+        .accessibilityHidden(true)
+    }
+
+    /// The arc, its marks and the needle
+    private var needle: some View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height - 8)
             let radius = min(size.width / 2, size.height) - 12
@@ -205,6 +358,9 @@ private struct CentsGauge: View {
                 tick.addLine(to: point(c, radius + 2))
                 context.stroke(tick, with: .color(.secondary), lineWidth: c == 0 ? 2 : 1)
             }
+            // under the ends of the arc
+            context.draw(Text("♭").font(.title3).foregroundStyle(.secondary), at: point(-64, radius - 4))
+            context.draw(Text("♯").font(.title3).foregroundStyle(.secondary), at: point(64, radius - 4))
             if let cents {
                 var needle = Path()
                 needle.move(to: center)
@@ -213,8 +369,6 @@ private struct CentsGauge: View {
                 context.fill(Path(ellipseIn: CGRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12)), with: .color(inTune ? .green : .accentColor))
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(cents.map { "\(Int($0.rounded())) cents" } ?? L.s("tuner_status_listening"))
         .animation(.easeOut(duration: 0.1), value: cents)
     }
 }
@@ -243,10 +397,14 @@ private struct PitchTrail: View {
     }
 }
 
-/// The tuning's strings, in two rows past 7: tap one to tune it in manual mode; tuned strings get a check (`StringChips.kt`)
+/// The tuning's strings, in two rows past 7: tap one to tune it in manual mode, or hold it to hear its reference tone. Tuned
+/// strings get a check (`StringChips.kt`).
 private struct StringChips: View {
     let state: TunerUiState
+    /// Called with the index of the string tapped
     let onSelect: (Int) -> Void
+    /// Called with the index of the string held
+    let onPlayTone: (Int) -> Void
 
     /// The indices of the strings in each row
     private var rows: [Range<Int>] {
@@ -273,25 +431,29 @@ private struct StringChips: View {
         let current = state.reading?.stringIndex == index || (state.mode == .manual && state.selectedString == index)
         // with the octave, which is all that tells a 12-string guitar's pairs apart
         let spokenName = Note.nameWithOctave(midi: midi, useFlats: state.useFlats, notation: state.notation)
-        return Button { onSelect(index) } label: {
-            VStack(spacing: 2) {
-                // names like Sol# are wider than a seventh of a small iPhone
-                Text(Note.name(midi: midi, useFlats: state.useFlats, notation: state.notation))
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Image(systemName: tuned ? "checkmark.circle.fill" : "circle")
-                    .font(.caption)
-                    .foregroundStyle(tuned ? .green : .secondary)
-            }
-            .frame(maxWidth: 64, minHeight: 52)
-            .background(current ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 10))
+        return VStack(spacing: 2) {
+            // names like Sol# are wider than a seventh of a small iPhone
+            Text(Note.name(midi: midi, useFlats: state.useFlats, notation: state.notation))
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Image(systemName: tuned ? "checkmark.circle.fill" : "circle")
+                .font(.caption)
+                .foregroundStyle(tuned ? .green : .secondary)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: 64, minHeight: 52)
+        .background(current ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
+        // not a Button, which would also select the string when the hold ends
+        .onTapGesture { onSelect(index) }
+        .onLongPressGesture { onPlayTone(index) }
         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10))
         .hoverEffect()
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(tuned ? L.s("tuner_a11y_string_tuned", index + 1, spokenName) : L.s("tuner_a11y_string", index + 1, spokenName))
-        .accessibilityAddTraits(current ? .isSelected : [])
+        .accessibilityAddTraits(current ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onSelect(index) }
+        .accessibilityAction(named: L.s("tuner_action_play_tone")) { onPlayTone(index) }
     }
 }
 
@@ -463,25 +625,44 @@ struct TuningPickerScreen: View {
 
     private func tuningRow(_ tuning: Tuning) -> some View {
         let locked = !tuning.isAvailable(isPlus: state.isPlus)
-        return Button {
-            if locked {
-                proNeeded = "message_tuning_pro_needed"
-            } else {
-                viewModel.selectTuning(tuning: tuning)
-                router.pop()
-            }
-        } label: {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text(tuning.label).foregroundStyle(Color.primary)
-                    Text(tuning.notes(useFlats: state.useFlats, notation: state.notation)).font(.caption.monospaced()).foregroundStyle(Color.secondary)
+        let selected = tuning.id == state.selected.id
+        return HStack {
+            Button {
+                if locked {
+                    proNeeded = "message_tuning_pro_needed"
+                } else {
+                    viewModel.selectTuning(tuning: tuning)
+                    router.pop()
                 }
-                Spacer()
-                if locked { ProLock() }
-                if tuning.id == state.selected.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(tuning.label).foregroundStyle(Color.primary)
+                        Text(tuning.notes(useFlats: state.useFlats, notation: state.notation)).font(.caption.monospaced()).foregroundStyle(Color.secondary)
+                    }
+                    Spacer()
+                    if locked { ProLock() }
+                    if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                }
+                .contentShape(Rectangle())
             }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            if state.canFavorite(tuning) { favoriteStar(tuning) }
         }
-        .accessibilityAddTraits(tuning.id == state.selected.id ? .isSelected : [])
+        // each button only takes its own taps; otherwise a tap anywhere in a list's row does what all its buttons do
+        .buttonStyle(.borderless)
+    }
+
+    /// The star that has the tuner offer `tuning`
+    private func favoriteStar(_ tuning: Tuning) -> some View {
+        let favorite = state.favoriteIds.contains(tuning.id)
+        return Button { viewModel.toggleFavorite(tuning: tuning) } label: {
+            Image(systemName: favorite ? "star.fill" : "star")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(L.s("tuner_action_favorite"))
+        .accessibilityAddTraits(favorite ? [.isToggle, .isSelected] : .isToggle)
     }
 }
 
