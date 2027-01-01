@@ -15,6 +15,7 @@ screen on one platform, change the other too, or add the difference here.
 | Swipe to dismiss and drag handles in playlists | `onDelete` swipe actions and `EditButton` drag to reorder |
 | Dialogs and bottom sheets | Sheets with detents, confirmation dialogs, alerts |
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
+| The tab editor as a screen, left with Back | A full-screen cover (`EditorCover`), left with Cancel. Whatever opens meanwhile (signing in, drafts, links) opens over it |
 | Cast bar above the navigation | The tab bar's accessory (under each tab's stack before iOS 26.1) |
 | Navigation lambdas wired in `RootNavHost.kt` | `Router` with a typed `Route` per Kotlin route, one `NavigationStack` per tab, wired in `RootView.swift` |
 

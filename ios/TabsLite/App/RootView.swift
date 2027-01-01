@@ -3,13 +3,15 @@ import SwiftUI
 
 /// The tab bar: Favorites, Popular and Playlists (the Android home screen's three pages), the tuner, and search, each
 /// with its own navigation stack of `Route`s. The settings (the Android home menu) open in a sheet from the gear on
-/// each tab's first screen.
+/// each tab's first screen, and the tab editor over the whole window (`EditorCover`).
 struct RootView: View {
     let factory: any ViewModelFactory
     @Environment(Router.self) private var router
     @State private var homeBox = LazyBox<any HomeViewModeling>()
     @State private var castBarBox = LazyBox<any CastBarViewModeling>()
     @State private var sponsorNoticeBox = LazyBox<any SponsorNoticeViewModeling>()
+    /// The editor on the screen: the router's, once what it was opened from has closed (`showEditor`)
+    @State private var shownEditor: EditorStack?
 
     var body: some View {
         let home = homeBox.get { factory.home() }
@@ -57,6 +59,8 @@ struct RootView: View {
             }
             .accessibilityHidden(true)
         }
+        .fullScreenCover(item: $shownEditor) { EditorCover(editor: $0, home: home, factory: factory) }
+        .onChange(of: router.editor.map(ObjectIdentifier.init), initial: true) { showEditor() }
         .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
         .environment(\.makeManageTags, { factory.manageTags() })
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
@@ -68,9 +72,7 @@ struct RootView: View {
             router.setSplit(isWide)
         }
         // here rather than on the Cast button, whose toolbar changes as casting starts
-        .sheet(isPresented: Binding(get: { router.castPickerOpen }, set: { router.castPickerOpen = $0 })) {
-            WithViewModel(make: { factory.castPicker() }) { CastPickerSheet(viewModel: $0) }
-        }
+        .castPicker(isOpen: Binding(get: { router.castPickerOpen && router.editor == nil }, set: { router.castPickerOpen = $0 }), factory: factory)
         .onAppear {
             if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
             #if DEBUG
@@ -81,6 +83,20 @@ struct RootView: View {
         }
         // last, so the settings sheet has it too
         .environment(\.makeSignInPrompt, { factory.signInPrompt() })
+    }
+
+    /// Opens the router's editor in place of the one on the screen, or closes that if the router has none
+    private func showEditor() {
+        shownEditor = nil
+        guard let editor = router.editor else { return }
+        Task { @MainActor in
+            // iOS can't open it while the sheet or dialog it was opened from (the settings, Make it your own) is still closing
+            let deadline = Date().addingTimeInterval(3)
+            while KeyWindow.current?.rootViewController?.presentedViewController != nil && Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            if router.editor === editor { shownEditor = editor }
+        }
     }
 
     /// Each tab's root screen, with what the TV shows under it while casting on an iOS whose tab bar has no accessory
@@ -223,6 +239,15 @@ private struct SettingsSheet: View {
         .modifier(SignInNoticeModifier(inSettings: true))
         // a sheet doesn't follow the window when the theme changes while it's open
         .preferredColorScheme(home.state.appTheme.colorScheme)
+    }
+}
+
+extension View {
+    /// Opens the picker of TVs over this
+    func castPicker(isOpen: Binding<Bool>, factory: any ViewModelFactory) -> some View {
+        sheet(isPresented: isOpen) {
+            WithViewModel(make: { factory.castPicker() }) { CastPickerSheet(viewModel: $0) }
+        }
     }
 }
 
