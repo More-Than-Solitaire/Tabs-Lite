@@ -22,6 +22,7 @@ import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.TestCreateTabScreen
 import com.gbros.tabslite.testing.withRecordedReports
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabContentScreen
@@ -431,6 +432,59 @@ class CreateDraftTest {
         editor.discardDraft()
         settle()
         assertEquals(emptyList<DraftSummary>(), drafts())
+    }
+
+    @Test
+    fun aDraftKeptInTheBackgroundGoesWhenItsChangesAreUndone() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val editor = newCreateTab(wonderwall.songId)
+        editor.typeContent("Today")
+        editor.keepDraftInBackground()
+        settle()
+        assertEquals(1, drafts().size)
+
+        editor.writeInEditor("")
+        settle()
+        assertFalse(editor.state.shown().hasUnsavedChanges)
+        assertFalse(editor.state.shown().isSavedDraft)
+        assertEquals(emptyList<DraftSummary>(), drafts())
+
+        // and again for what's written next, which the user then saves
+        editor.typeContent("Today is")
+        editor.keepDraftInBackground()
+        editor.saveDraftInPlace()
+        editor.writeInEditor("")
+        settle()
+        assertEquals("Today is", drafts().single().firstLine)
+    }
+
+    @Test
+    fun undoingWhatWasKeptInTheBackgroundPutsBackTheUsersOwnDraft() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val first = newCreateTab(wonderwall.songId)
+        first.typeContent("Mine")
+        first.saveDraft()
+        first.state.shown()
+        close(first)
+
+        // back to the draft as the user saved it, and to nothing written at all
+        for (undo in listOf<(TestCreateTabScreen) -> Unit>({ while (it.state.shown().editor.canUndo) it.undo() }, { it.writeInEditor("") })) {
+            val editor = openDraft(drafts().single())
+            editor.state.shown()
+            editor.typeContent("Changed")
+            editor.keepDraftInBackground()
+            settle()
+            editor.typeContent("Changed again")
+            editor.keepDraftInBackground()
+            settle()
+            assertEquals("Changed again", drafts().single().firstLine)
+
+            undo(editor)
+            settle()
+            assertFalse(editor.state.shown().hasUnsavedChanges)
+            assertEquals("Mine", drafts().single().firstLine)
+            close(editor)
+        }
     }
 
     @Test
