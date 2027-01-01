@@ -169,12 +169,15 @@ public struct PianoChordVoicing: Hashable, Sendable {
     public var keys: [Int]
     public var bassKey: Int?
     public var inversion: Int
+    /// The English name of each of `allKeys`' notes, by key
+    public var noteNames: [Int: String]
     public var allKeys: [Int] { (bassKey.map { [$0] } ?? []) + keys }
-    public init(chordId: String, keys: [Int], bassKey: Int? = nil, inversion: Int = 0) {
+    public init(chordId: String, keys: [Int], bassKey: Int? = nil, inversion: Int = 0, noteNames: [Int: String] = [:]) {
         self.chordId = chordId
         self.keys = keys
         self.bassKey = bassKey
         self.inversion = inversion
+        self.noteNames = noteNames
     }
 }
 

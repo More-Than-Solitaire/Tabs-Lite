@@ -64,7 +64,7 @@ final class EditorStack: Identifiable {
 }
 
 /// The tab bar's sections
-enum AppTab: String, CaseIterable, Hashable {
+enum AppTab: String, CaseIterable, Hashable, Codable {
     case favorites, popular, playlists, tuner, search
 }
 
@@ -121,7 +121,40 @@ final class Router {
                 paths[tab, default: []].append(detail)
             }
         }
-        listHidden = false
+        // a window that gets wide may have just been restored with its list hidden
+        if !split { listHidden = false }
+    }
+
+    /// The screens to open again after iOS ends the app (`restore`). The tab editor isn't one of them, nor what's open over it: its
+    /// text may not be saved. What's under it is.
+    var savedScreens: SavedScreens {
+        var saved: [AppTab: [SavedRoute]] = [:]
+        for tab in AppTab.allCases {
+            let routes = SavedScreens.kept(of: paths[tab] ?? []) + SavedScreens.kept(of: details[tab].map { [$0] } ?? [])
+            if !routes.isEmpty { saved[tab] = routes }
+        }
+        return SavedScreens(
+            selectedTab: selectedTab, paths: saved, listHidden: listHidden && details[selectedTab] != nil,
+            settingsPath: showingSettings ? SavedScreens.kept(of: settingsPath) : nil
+        )
+    }
+
+    /// Opens the screens the window had when `saved` was taken, in place of the ones it has
+    func restore(_ saved: SavedScreens) {
+        closeEverything()
+        linkRoute = nil
+        selectedTab = saved.selectedTab
+        paths = saved.paths.mapValues { $0.map(\.route) }
+        listHidden = saved.listHidden
+        if let settings = saved.settingsPath {
+            settingsPath = settings.map(\.route)
+            showingSettings = true
+        }
+        if isSplit {
+            // the tabs on top of their lists go beside them
+            isSplit = false
+            setSplit(true)
+        }
     }
 
     /// Whether a window has already taken the launch arguments, which only open a screen in the first one
@@ -282,6 +315,19 @@ final class Router {
         // beside a list, `push` replaces the tab there
         if !opensBeside(.tab(tabId: tabId), in: selectedTab), case .tab = current.last { current.removeLast() }
         push(.tab(tabId: tabId))
+    }
+
+    /// Opens a link in a tab: another tab in place of this one, and anything else of Tabs Lite as a link from outside. Returns false for
+    /// any other link. Left to the system, one to tabslite.com opens in Safari, as it comes from this app.
+    func openFromTab(_ url: URL) -> Bool {
+        guard let route = Router.route(for: url) else { return false }
+        if case .tab(let tabId, nil) = route {
+            swapToTab(tabId: tabId)
+            linkRoute = route
+        } else {
+            open(url)
+        }
+        return true
     }
 
     /// `navigateToPlaylistEntry`: the next or previous song in a playlist replaces the current one

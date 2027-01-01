@@ -2,21 +2,63 @@ import SharedStubs
 import SwiftUI
 
 /// The chord sheet (`ChordModalBottomSheet.kt`): every shape of the tapped chord, a page each, with the
-/// instrument and tuning to show them for
+/// instrument and tuning to show them for. `docked`, it's a panel beside the tab instead (`ChordDetailsPanel`).
 struct ChordSheet: View {
     let details: ChordDetailsUiState
     let chords: TabChordsUiState
     /// Whether the tab behind the sheet is landscape, whose chords are pinned or not apart from portrait
     let landscape: Bool
     let viewModel: any TabViewModeling
+    var docked = false
     /// Close the sheet and open the Tabs Lite Pro screen, to get Pro for an instrument or tuning that needs it
     let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
+    /// Whether VoiceOver is on the panel's title, where it goes when the panel opens, as it does for a sheet by itself
+    @AccessibilityFocusState private var titleFocused: Bool
     @State private var showsMissingNote = false
     /// What was just picked that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
 
+    /// How wide the docked panel is where the tab has `width`: enough for the instrument and tuning's names, if that leaves the tab most of it
+    static func panelWidth(beside width: CGFloat) -> CGFloat { min(max((width * 0.36).rounded(), 264), 320) }
+
     var body: some View {
+        Group {
+            if docked { panel } else { sheet }
+        }
+        .proNeededAlert($proNeeded, onGetPro: onGetPro)
+    }
+
+    private var settingsMenu: some View {
+        ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet) { proNeeded = $0 }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 4) {
+                settingsMenu.frame(width: 44, height: 44)
+                titleView.frame(maxWidth: .infinity).accessibilityFocused($titleFocused)
+                Button { viewModel.onChordDetailsDismiss() } label: {
+                    Label(L.s("generic_action_close"), systemImage: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+            }
+            .labelStyle(.iconOnly)
+            if let simplified = details.simplified { chordSwitch(simplified) }
+            // starts at the first shape of each chord
+            content.frame(maxHeight: 440).id(details.chord)
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 4)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(.bar)
+        .overlay(alignment: .leading) { Rectangle().fill(Color(.separator)).frame(width: 1).ignoresSafeArea() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chord-panel")
+        .accessibilityAction(.escape) { viewModel.onChordDetailsDismiss() }
+        .task(id: details.chord) { titleFocused = true }
+    }
+
+    private var sheet: some View {
         NavigationStack {
             VStack(spacing: 12) {
                 if let simplified = details.simplified { chordSwitch(simplified) }
@@ -27,16 +69,13 @@ struct ChordSheet: View {
             .navigationTitle(shownChord)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet) { proNeeded = $0 }
-                }
+                ToolbarItem(placement: .topBarLeading) { settingsMenu }
                 ToolbarItem(placement: .principal) { titleView }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_done")) { dismiss() }
                 }
             }
         }
-        .proNeededAlert($proNeeded, onGetPro: onGetPro)
         .presentationDetents([.medium, .large])
     }
 
@@ -99,7 +138,7 @@ struct ChordSheet: View {
                 TabView {
                     ForEach(details.pianoVoicings, id: \.self) { voicing in
                         VStack(spacing: 8) {
-                            PianoKeyboardView(voicing: voicing).padding(.horizontal)
+                            PianoKeyboardView(voicing: voicing, notation: chords.chordNotation, showNoteNames: true).padding(.horizontal)
                             Text(voicing.inversion == 0 ? L.s("piano_root_position") : L.s("piano_inversion", voicing.inversion))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -120,7 +159,7 @@ struct ChordSheet: View {
                 TabView {
                     ForEach(details.variations) { variation in
                         ChordDiagramView(variation: variation, stringLabels: chords.tuning?.stringLabels)
-                            .padding(.horizontal, 48)
+                            .padding(.horizontal, docked ? 24 : 48)
                             .padding(.bottom, 36)
                     }
                 }
@@ -361,7 +400,7 @@ private struct PinnedChordButtons: View {
     var body: some View {
         if chords.instrument == .piano {
             ForEach(chords.pinnedPianoChords, id: \.self) { voicing in
-                button(voicing.chordId) { PianoKeyboardView(voicing: voicing) }
+                button(voicing.chordId) { PianoKeyboardView(voicing: voicing, notation: chords.chordNotation) }
             }
         } else {
             ForEach(chords.pinnedVariations) { variation in

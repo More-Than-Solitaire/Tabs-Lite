@@ -329,6 +329,8 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onCastScrolledTo(position: Double, percent: Double) { kotlin.onCastScrolledTo(position: Float(position), percent: Float(percent)) }
     func onCastTranspose(halfSteps: Int) { kotlin.onCastTranspose(halfSteps: Int32(halfSteps)) }
     func onCastSimplify(enabled: Bool) { kotlin.onCastSimplify(enabled: enabled) }
+    func onCastSimplifyLevel(level: Int) { kotlin.onCastSimplifyLevel(level: Int32(level)) }
+    func onCastAutoscrollModeChange(mode: SharedStubs.AutoscrollMode) { kotlin.onCastAutoscrollModeChange(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func onCastZoom(bigger: Bool) { kotlin.onCastZoom(bigger: bigger) }
     func onAutoscrollModeChange(mode: SharedStubs.AutoscrollMode) { kotlin.onAutoscrollModeChange(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func onMicrophonePermissionResult(granted: Bool) { kotlin.onMicrophonePermissionResult(granted: granted) }
