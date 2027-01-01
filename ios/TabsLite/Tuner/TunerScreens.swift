@@ -290,9 +290,13 @@ private struct NoteReadout: View {
                 Text(hz(reading))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(status(reading))
-                    .font(.headline)
-                    .foregroundStyle(reading.inTune ? .green : .orange)
+                // only the icon is colored: green and orange text is too faint on white
+                HStack(spacing: 6) {
+                    Image(systemName: reading.inTune ? "checkmark.circle.fill" : reading.cents < 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                        .foregroundStyle(reading.inTune ? .green : .orange)
+                    Text(status(reading))
+                }
+                .font(.headline)
             } else {
                 Text("–").font(.system(size: noteSize, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
                 Text(silentStatus).font(.headline).foregroundStyle(.secondary)
@@ -326,7 +330,6 @@ private struct CentsGauge: View {
             needle
             Text(centsText ?? " ")
                 .font(.headline.monospacedDigit())
-                .foregroundStyle(inTune ? .green : .primary)
         }
         // the note's label says it too, in words
         .accessibilityHidden(true)
