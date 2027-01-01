@@ -74,10 +74,11 @@ shoot() {
   if [ "$DARK" = true ]; then xcrun simctl ui "$DEVICE" appearance light; fi
   rm -f "$TEMP/ready"
   xcrun simctl launch --terminate-running-process "$DEVICE" "$BUNDLE" "$@" -noAnimations -readyFile "$TEMP/ready" >/dev/null
-  # the launch screen doesn't change either, so wait for the app to say its own has appeared
-  local deadline=$((SECONDS + 30))
+  # the launch screen doesn't change either, so wait for the app to say its own has appeared. The first launch after
+  # installing can take over 30 seconds on a slow runner.
+  local deadline=$((SECONDS + 120))
   while [ ! -e "$TEMP/ready" ]; do
-    if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::$name didn't appear in 30 s"; exit 1; fi
+    if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::$name didn't appear in 120 s"; exit 1; fi
     sleep 0.2
   done
   local appeared=$((SECONDS - started))
