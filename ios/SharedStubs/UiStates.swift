@@ -1151,6 +1151,31 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public init() {}
 }
 
+/// `data.TvApproval`: what came of approving a TV's code
+public enum TvApproval: CaseIterable, Hashable, Sendable {
+    case approved
+    /// No TV is waiting with this code: it's wrong, expired or already used
+    case wrongCode
+    /// It was approved already; the TV signs in by itself in a few seconds
+    case alreadyApproved
+    case failed
+}
+
+/// `ui.account.TvApprovalUiState`: what the screen that signs a TV in to this account shows
+public struct TvApprovalUiState: Hashable, Sendable {
+    /// The TV's code in two halves, as the TV shows it (`TvSignIn.formatCode`)
+    public var formattedCode = ""
+    public var isSignedIn = false
+    public var signedInEmail: String? = nil
+    /// Whether the code is being approved, when it can't be changed
+    public var isBusy = false
+    /// What came of it, or nil before that and once the code was changed
+    public var result: TvApproval? = nil
+    /// Whether the code is complete and someone is signed in to approve it
+    public var canApprove = false
+    public init() {}
+}
+
 /// `ui.account.SignInPromptUiState`
 public struct SignInPromptUiState: Hashable, Sendable {
     public var isSignedIn = false

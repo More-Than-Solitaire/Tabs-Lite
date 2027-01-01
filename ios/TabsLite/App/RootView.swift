@@ -308,6 +308,8 @@ struct RouteDestination: View {
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0) }
         case .signIn:
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0, onSignedIn: { router.finishSignIn() }) }
+        case .tvApproval(let code):
+            WithViewModel(make: { factory.tvApproval(linkCode: code) }) { TvApprovalScreen(viewModel: $0) }
         case .advancedSettings:
             WithViewModel(make: { factory.advancedSettings() }) { AdvancedSettingsScreen(viewModel: $0) }
         case .reviewResponses:

@@ -617,6 +617,14 @@ public protocol AccountViewModeling: SigningIn {
     func dismissError()
 }
 
+/// `ui.account.TvApprovalViewModel`: signing a TV in to this account by the code it shows. A link only fills the code in.
+public protocol TvApprovalViewModeling: AnyObject, Observable {
+    var state: TvApprovalUiState { get }
+    func onCodeChange(code: String)
+    /// Signs the TV with the code in; does nothing if the code is incomplete
+    func approve()
+}
+
 /// `ui.tags.ManageTagsViewModel`: changing and deleting the user's tags
 public protocol ManageTagsViewModeling: AnyObject, Observable {
     var state: ManageTagsUiState { get }
@@ -656,6 +664,8 @@ public protocol ViewModelFactory: AnyObject {
     func account() -> any AccountViewModeling
     /// The popup that asks to sign in for what was just tapped
     func signInPrompt() -> any SignInPromptViewModeling
+    /// Signing a TV in to this account; `linkCode` is the code in the link that opened it, if it had one
+    func tvApproval(linkCode: String?) -> any TvApprovalViewModeling
     /// Joining `target` `id` with the invite `secret` from its link
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling
     /// The share sheet of the private tab `tabId`

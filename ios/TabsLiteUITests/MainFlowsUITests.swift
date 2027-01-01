@@ -524,7 +524,7 @@ final class MainFlowsUITests: XCTestCase {
     /// An invite link asks to sign in on its join sheet. Last, a Pro setting signs in to an account with Pro in its popup, and is then applied.
     func testNoteSignedOutThenChangingHowATabIsShown() {
         let invite = "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)"
-        launch("-signedOut", "-pro", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints \(invite) tabslite://settings/advanced")
+        launch("-signedOut", "-pro", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints \(invite) tabslite://settings/advanced tabslite://tv?code=BCDFGHJK")
         tap(app.buttons["Add note"].firstMatch, "the tab has no button to add a note")
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
         tap(field, "the note didn't open")
@@ -596,6 +596,15 @@ final class MainFlowsUITests: XCTestCase {
         google.tap()
         waitUntilGone(google, "signing in didn't close the popup")
         XCTAssertTrue(waitUntil { "\(immersive.label) \(immersive.value ?? "")".contains("Always") }, "what was picked wasn't applied after signing in")
+
+        // a TV's code from its link, which nothing approves until the user does; no TV is waiting with this one
+        openNextRoute()
+        let approve = app.buttons["Sign in on the TV"].firstMatch
+        waitFor(approve, "the link to sign a TV in didn't open its screen")
+        XCTAssertFalse(text(containing: "No TV is waiting").exists, "the link approved the code by itself")
+        keepScreenshot("tv-approval")
+        approve.tap()
+        waitFor(text(containing: "No TV is waiting"), "approving didn't say that no TV has the code")
     }
 
     /// Dragging the edge of the pinned chords shows more of them: above the tab, and in landscape down its side, where a sheet
