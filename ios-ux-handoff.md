@@ -71,6 +71,8 @@ Order: 872 and 876 can merge in either order now that 873 is in.
 
 **Confirmation dialogs point at the wrong place** (seen in 872's delete-account screenshot): on iOS 26 they're popovers that point at the view they're attached to, and some are attached to a whole screen. They belong on the button that opens them. Account has fixed its one for PR 3. Lists has the five in `HomeScreens.swift` and `PlaylistScreens.swift` (PR 4, with its `onUnlocked` change, after 872), and editor the one in `ReviewResponseViews.swift` (PR 3).
 
+**After the batch, besides the full run on `master`:** a screenshot run that starts in dark mode on an iPad (`-f device=ipad -f dark=true`), to see whether the key and version popovers are really light there (3.21); tell tab if so. On an upright iPad with the song list showing, a chord stays in a sheet (3.20): decided, since a chord in a `Text` has no frame for a popover to point at.
+
 ## Needs the user or a real device
 
 - A real iPhone: the tuner's vibration (1.10), drafts after iOS ends the app (1.3), and everything marked 📱 in the review.
