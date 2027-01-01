@@ -717,6 +717,34 @@ final class RouterTests: XCTestCase {
     }
 }
 
+final class ControlsHidingTests: XCTestCase {
+    /// How many seconds the controls stay shown if they're in use at the times that `isInUse` says
+    @MainActor private func secondsShown(isInUse: (Double) -> Bool) async throws -> Double {
+        var now = Duration.zero
+        func seconds() -> Double { now / .seconds(1) }
+        try await ControlsHiding.waitUntilUnused(isInUse: { isInUse(seconds()) }, sleep: { now += $0 })
+        return seconds()
+    }
+
+    @MainActor func testTheControlsHideWhenLeftAlone() async throws {
+        let shown = try await secondsShown { _ in false }
+        XCTAssertEqual(shown, 4)
+    }
+
+    /// The wait starts again once a menu closes, however long it was open
+    @MainActor func testTheControlsStayWhileAMenuIsOpen() async throws {
+        let shown = try await secondsShown { (3...60).contains($0) }
+        XCTAssertEqual(shown, 64)
+    }
+
+    @MainActor func testPausingEndsTheWaitWithAMenuOpen() async {
+        let waiting = Task { @MainActor in try await ControlsHiding.waitUntilUnused(isInUse: { true }) }
+        waiting.cancel()
+        let result = await waiting.result
+        XCTAssertThrowsError(try result.get())
+    }
+}
+
 /// The app these tests run in
 final class AppColorTests: XCTestCase {
     /// Using a UIKit appearance before the app has started (in `TabsLiteApp.init`) made every link, chord and button the system's blue
