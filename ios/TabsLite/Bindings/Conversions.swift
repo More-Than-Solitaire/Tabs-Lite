@@ -768,6 +768,7 @@ extension SharedStubs.TabUiState {
         tagChecklist = SharedStubs.TagChecklistUiState(state.tagChecklist)
         chordSequence = SharedStubs.ChordSequence(state.chordSequence)
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
+        openPlaylistEntry = state.openPlaylistEntry.map { Int($0.int32Value) }
         calibration = state.calibration.map(SharedStubs.ChordCalibrationUiState.init)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         wantsMicrophone = state.wantsMicrophone

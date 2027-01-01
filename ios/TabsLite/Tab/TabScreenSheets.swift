@@ -10,6 +10,8 @@ struct TabScreenSheets {
     var simplify = false
     var textAndLayout = false
     var playlists = false
+    /// Whether the playlists sheet is still on screen, also while it closes: the screen under it can't be replaced until then
+    var playlistsAreUp = false
     var tags = false
     var note = false
     /// The choice between a new version and a fix
@@ -61,12 +63,13 @@ struct TabScreenSheetsModifier: ViewModifier {
         }
         .proNeededAlert($sheets.proNeeded) { router.push(.account) }
         .signInPrompt(Binding(get: { noteSheetIsUp ? nil : state.signInPrompt }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }), alternative: noteAlternative)
-        .sheet(isPresented: $sheets.playlists) {
+        .sheet(isPresented: $sheets.playlists, onDismiss: { sheets.playlistsAreUp = false }) {
             PlaylistChecklistSheet(
                 checklist: state.playlistChecklist,
                 onCreate: { viewModel.onCreatePlaylist(title: $0, description: $1) },
                 onDone: { viewModel.onPlaylistsChanged(add: $0, remove: $1) }
             )
+            .onAppear { sheets.playlistsAreUp = true }
         }
         .sheet(isPresented: $sheets.tags) {
             TagsSheet(checklist: state.tagChecklist) { viewModel.onTagsChanged(change: $0) }
