@@ -430,6 +430,10 @@ final class PlaylistAdapter: ViewModelAdapter<Shared.PlaylistViewModel, Shared.P
     }
     func moveEntry(entryId: Int, targetEntryId: Int, after: Bool) { kotlin.moveEntry(entryId: Int32(entryId), targetEntryId: Int32(targetEntryId), after: after) }
     func entryRemoved(entry: SharedStubs.PlaylistEntry) { kotlin.entryRemoved(entry: entry.kotlin) }
+    func removeSong(entry: SharedStubs.PlaylistEntry) { kotlin.removeSong(entry: entry.kotlin) }
+    func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
+        kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
+    }
     func playlistDeleted() { kotlin.playlistDeleted() }
     func descriptionChanged(newDescription: String) { kotlin.descriptionChanged(newDescription: newDescription) }
     func titleChanged(newTitle: String) { kotlin.titleChanged(newTitle: newTitle) }

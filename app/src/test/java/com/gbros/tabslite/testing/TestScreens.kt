@@ -252,6 +252,12 @@ class TestPlaylistScreen internal constructor(
      */
     fun remove(index: Int) = viewModel.entryRemoved(state.value.songs[index].entry)
 
+    /** Swipe the song at [index] out of the playlist (iOS), which a message then offers to undo */
+    fun swipeAway(index: Int) = viewModel.removeSong(state.value.songs[index].entry)
+
+    /** Tap Undo on the message */
+    fun tapUndo() = viewModel.onUserMessageAction(UserMessage.Action.UndoDelete)
+
     /** Export the playlist's songs as [format] into [folder], which is made if there's none */
     fun exportTo(format: PlaylistExportFormat, folder: String = "Documents") = viewModel.export(format, documents.addFolder(folder))
 
