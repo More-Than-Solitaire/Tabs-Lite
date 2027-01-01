@@ -49,7 +49,7 @@
   },
   "ios_tab_details": {
     "value": "Tab details",
-    "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab"
+    "comment": "Title of the sheet with the difficulty, tuning, capo and description of the tab being written"
   },
   "ios_tuner_instrument": {
     "value": "Instrument",

@@ -184,6 +184,12 @@ extension ChordNotation {
 
 extension TabType {
     var label: String { L.s("tab_type_" + rawValue) }
+
+    /// What a tab of this type is, with its `instrument`'s ID if that has no type of its own (`tabKindLabel`)
+    func kindLabel(instrument: String) -> String {
+        let kind = NewTabKind.of(self, instrumentId: instrument)
+        return self == .tabs && kind != .guitarTabs ? kind.label : label
+    }
 }
 
 extension NewTabKind {
@@ -207,11 +213,7 @@ extension NewTabKind {
 
 extension Tab {
     /// The tab's kind, with its instrument if that has no type of its own (`tabKindLabel`); empty if the app can't show it
-    var kindLabel: String {
-        guard let tabType else { return "" }
-        let kind = NewTabKind.of(tabType, instrumentId: instrument)
-        return tabType == .tabs && kind != .guitarTabs ? kind.label : tabType.label
-    }
+    var kindLabel: String { tabType?.kindLabel(instrument: instrument) ?? "" }
 
     /// The version's number in the version menu, with the instrument of chords that aren't for guitar, which are numbered separately
     var versionMenuTitle: String {

@@ -104,10 +104,16 @@ final class ChordTextTouchTests: XCTestCase {
         let section = content.sections[0]
         let view = ChordTextUIView()
         view.setStyledText(content.textOf(section))
-        view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
+        var moved: ChordMark?
+        view.setMarks(ChordMark.marks(content, section)) { mark in [ChordAction(title: "Move", systemImage: "arrow.left") { moved = mark }] }
 
         let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)
-        XCTAssertNotNil(button.heldMenu.menu)
+        XCTAssertEqual(button.heldMenu.menu?.children.map(\.title), ["Move"])
+        // for VoiceOver, too
+        let action = try XCTUnwrap(button.accessibilityCustomActions?.first)
+        XCTAssertEqual(action.name, "Move")
+        XCTAssertEqual(action.actionHandler?(action), true)
+        XCTAssertEqual(moved?.name, "Am")
         XCTAssertNil(button.menu, "it would keep the chord from being dragged")
         var selected: ChordMark?
         view.onSelectChord = { selected = $0 }
@@ -124,7 +130,7 @@ final class ChordTextTouchTests: XCTestCase {
         let view = ChordTextUIView()
         view.frame = CGRect(x: 0, y: 0, width: 360, height: 200)
         view.setStyledText(content.textOf(section))
-        view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
+        view.setMarks(ChordMark.marks(content, section)) { _ in [] }
         view.layoutIfNeeded()
 
         let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)

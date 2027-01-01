@@ -36,9 +36,6 @@ import com.gbros.tabslite.data.tab.editor.CommonChords
 import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** The most chords suggested at once */
-private const val MAX_SUGGESTIONS = 18
-
 /**
  * Dialog for choosing a chord name: a text field plus suggestions (chords already in the tab first, then common
  * chords) filtered by what has been typed.
@@ -55,11 +52,7 @@ fun ChordPickerDialog(
     var chord by remember { mutableStateOf(TextFieldValue(initialChord, TextRange(0, initialChord.length))) }
     val focusRequester = remember { FocusRequester() }
     val cleanChord = sanitizeChordName(chord.text)
-    val suggestions = remember(chord.text, usedChords) {
-        (usedChords + CommonChords.ALL).distinct()
-            .filter { it.startsWith(chord.text.trim(), ignoreCase = true) }
-            .take(MAX_SUGGESTIONS)
-    }
+    val suggestions = remember(chord.text, usedChords) { CommonChords.suggestions(chord.text, usedChords) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 

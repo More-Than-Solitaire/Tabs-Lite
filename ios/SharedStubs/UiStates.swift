@@ -968,6 +968,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var songPicker = SongPickerState()
     /// The type the tab is saved as: `kind`'s for a new tab or version, the tab's own for a fix or a change to it
     public var type: TabType = .chords
+    /// The ID of the instrument the tab is for
+    public var instrumentId = "guitar"
     /// What the user picked a new tab or version to be, when `canChangeType`
     public var kind: NewTabKind = .chords
     /// Whether `kind` can be changed: a new tab or version, not a fix or a change to the user's own tab

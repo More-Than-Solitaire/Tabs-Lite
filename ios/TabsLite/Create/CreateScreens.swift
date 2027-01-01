@@ -24,20 +24,21 @@ struct CreateTabContentScreen: View {
     @State private var openedReview = false
     /// What to do once the review sheet has closed (`closeReview`)
     @State private var afterReview: (() -> Void)?
-    @State private var detailsExpanded = true
-    @State private var showingDifficulties = false
-    // what the details' text fields show is kept here, so typing shows at once; taken from the state again when
-    // the ViewModel fills them in (a new `detailsRevision`)
-    @State private var versionDescription = ""
-    @State private var summary = ""
-    @FocusState private var detailsFocus: DetailsField?
-
-    private enum DetailsField: Hashable { case versionDescription, summary }
+    /// What the details sheet was opened for, nil while it's closed
+    @State private var openDetail: TabDetail?
+    /// The keyboard is writing the content
+    @State private var typingContent = false
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var state: CreateTabUiState { viewModel.state }
 
     /// Whether something about this tab or draft shows above the editor, which the guide's and the fix's cards leave the room to
     private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.tabChangedSinceDraft || state.declinedReason != nil }
+
+    private var isWriting: Bool { typingContent || state.editor.fretPadOpen }
+
+    /// Whether there's room for the guide's and the fix's cards
+    private var hasRoomForCard: Bool { !isWriting && !showingPreview && !hasNotice }
 
     /// The section of the tab's first staff of tablature, or nil if it has none or is still loading
     private var loadedStaff: Int? {
@@ -46,62 +47,8 @@ struct CreateTabContentScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !state.isSignedIn {
-                SignInToSubmitCard { signIn() }.padding(.horizontal)
-            }
-            if state.hasPendingFix {
-                Label(L.s("message_pending_fix"), systemImage: "info.circle")
-                    .font(.footnote)
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-            }
-            if state.replacesEarlierFix {
-                Label(L.s("message_replaces_earlier_fix"), systemImage: "info.circle")
-                    .font(.footnote)
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-            }
-            draftNotice
-            if let reason = state.declinedReason {
-                Label(reason.isEmpty ? L.s("label_tab_not_approved") : L.s("message_declined_reason", reason), systemImage: "info.circle")
-                    .font(.footnote)
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-            }
-            // hidden with the details while writing, which needs the room, and while another notice shows
-            if let limit = state.fixLimit, detailsExpanded && !showingPreview && !hasNotice {
-                FixReminderCard(limit: limit) { viewModel.makeNewVersion(openReview: false) }
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-            }
-            // only while nothing is written, for someone who came to go on with one
-            if state.draftsToOffer > 0 && detailsExpanded && !showingPreview {
-                Button { router.push(.drafts) } label: {
-                    HStack {
-                        Label(L.plural("message_you_have_drafts", state.draftsToOffer), systemImage: DraftSummary.systemImage)
-                        Spacer()
-                        Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .font(.subheadline)
-                .padding(.horizontal)
-                .padding(.vertical, 6)
-                .accessibilityIdentifier("create-drafts")
-            }
-            if state.showTabGuideCard && detailsExpanded && !showingPreview && !hasNotice {
-                TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-            }
-            if detailsExpanded { details }
-            Picker(L.s("label_create_tab_content"), selection: previewBinding) {
-                Text(L.s("action_edit_tab_content")).tag(false)
-                Text(L.s("generic_action_preview")).tag(true)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
+            // the keyboard or the fret pad leaves a phone held sideways no room for the text under everything else
+            if !(isWriting && verticalSizeClass == .compact) { header }
 
             if showingPreview {
                 ScrollView {
@@ -127,8 +74,7 @@ struct CreateTabContentScreen: View {
         // opened from the drafts or a link over another editor, it's left with Cancel too, which the swipe back would go around
         .navigationBarBackButtonHidden()
         .toolbar {
-            // not `.cancellationAction`, which iOS puts after the details button
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .cancellationAction) {
                 Button(L.s("generic_action_cancel")) { leave() }
                     // here, as iPads (and iPhones since iOS 26) point at what asks
                     .confirmationDialog(L.s("title_save_tab_draft"), isPresented: $askToSaveDraft, titleVisibility: .visible) {
@@ -139,41 +85,34 @@ struct CreateTabContentScreen: View {
                         Text(L.s("ios_save_draft_message"))
                     }
             }
-            ToolbarItem(placement: .topBarLeading) {
-                Button { withAnimation { detailsExpanded.toggle() } } label: {
-                    Label(L.s("ios_tab_details"), systemImage: detailsExpanded ? "chevron.up.circle" : "info.circle")
-                }
-            }
             ToolbarItem(placement: .confirmationAction) {
                 Button(state.mode == .editOwn && !state.isResubmission && !state.publishes ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
             }
         }
-        // the keyboard and the fret pad need the room while writing the content, but not while typing in the details
-        // (whose fields would go with them)
         .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { note in
-            if note.object is ContentTextInput { withAnimation { detailsExpanded = false } }
+            if note.object is ContentTextInput { withAnimation { typingContent = true } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification)) { note in
+            if note.object is ContentTextInput { withAnimation { typingContent = false } }
         }
         .onAppear {
-            takeDetailsFromState()
             // here rather than on signing in, when the account screen still covers this one and no sheet can open
             if reviewAfterSignIn && state.isSignedIn { reviewing = true }
             reviewAfterSignIn = false
         }
-        .onChange(of: state.detailsRevision) { takeDetailsFromState() }
-        // every change goes to the ViewModel, as on Android: `state` comes back a moment later, so comparing with it
-        // would skip an edit that undoes one it hasn't shown yet. Taking the state's text in sends it back unchanged.
-        .onChange(of: versionDescription) { _, text in viewModel.versionDescriptionUpdated(versionDescription: text) }
-        .onChange(of: summary) { _, text in viewModel.summaryUpdated(summary: text) }
         .onChange(of: state.submissionStatus) {
             // the user's own tab shows the changes as soon as they're saved (`CreateTabContentScreen.kt`)
-            if state.submissionStatus == .success && state.mode == .editOwn { closeReview { router.pop() } }
+            guard state.submissionStatus == .success else { return }
+            if state.mode == .editOwn {
+                closeReview { router.pop() }
+            } else {
+                // it says that it was submitted, even if it was closed meanwhile
+                reviewing = true
+            }
         }
         .onChange(of: state.draftSaved) { if state.draftSaved { router.pop() } }
         .modifier(EditorErrorAlert(state: state, reviewing: reviewing))
         .modifier(BackgroundDraft(viewModel: viewModel))
-        .onChange(of: state.editor.fretPadOpen) {
-            if state.editor.fretPadOpen { withAnimation { detailsExpanded = false } }
-        }
         .task {
             if LaunchArguments.current.sheet == .tabGuide { showingGuide = true }
         }
@@ -211,10 +150,16 @@ struct CreateTabContentScreen: View {
         .sheet(isPresented: $pickingSong) {
             SongPickerSheet(state: state, viewModel: viewModel)
         }
+        .sheet(item: $openDetail) { TabDetailsSheet(state: state, viewModel: viewModel, detail: $0) }
         .sheet(isPresented: $reviewing, onDismiss: {
             let next = afterReview
             afterReview = nil
-            next?()
+            if let next {
+                next()
+            } else if state.submissionStatus == .success && state.mode != .editOwn {
+                // what's in the editor was sent
+                router.pop()
+            }
         }) {
             ReviewSheet(state: state, viewModel: viewModel, onOpenTab: { tabId in
                 closeReview { router.replaceTop(with: .tab(tabId: tabId)) }
@@ -224,6 +169,72 @@ struct CreateTabContentScreen: View {
                 closeReview { fix(problem) }
             })
         }
+    }
+
+    /// What's above the editor: notices, the tab's song and details, and the switch to the preview
+    @ViewBuilder
+    private var header: some View {
+        if state.hasPendingFix {
+            Label(L.s("message_pending_fix"), systemImage: "info.circle")
+                .font(.footnote)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+        }
+        if state.replacesEarlierFix {
+            Label(L.s("message_replaces_earlier_fix"), systemImage: "info.circle")
+                .font(.footnote)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+        }
+        draftNotice
+        if let reason = state.declinedReason {
+            Label(reason.isEmpty ? L.s("label_tab_not_approved") : L.s("message_declined_reason", reason), systemImage: "info.circle")
+                .font(.footnote)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+        }
+        if let limit = state.fixLimit, hasRoomForCard {
+            FixReminderCard(limit: limit) { viewModel.makeNewVersion(openReview: false) }
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+        }
+        // only while nothing is written, for someone who came to go on with one
+        if state.draftsToOffer > 0 && !isWriting && !showingPreview {
+            Button { router.push(.drafts) } label: {
+                HStack {
+                    Label(L.plural("message_you_have_drafts", state.draftsToOffer), systemImage: DraftSummary.systemImage)
+                    Spacer()
+                    Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .font(.subheadline)
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .accessibilityIdentifier("create-drafts")
+        }
+        if state.showTabGuideCard && hasRoomForCard {
+            TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+        }
+        if !state.canChangeSong && !state.songName.isEmpty {
+            Text("\(state.songName) · \(state.artistName)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.top, 8)
+        }
+        TabDetailChips(state: state, viewModel: viewModel, onPickSong: { pickingSong = true }, onOpen: { openDetail = $0 })
+        Picker(L.s("label_create_tab_content"), selection: previewBinding) {
+            Text(L.s("action_edit_tab_content")).tag(false)
+            Text(L.s("generic_action_preview")).tag(true)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal)
+        .padding(.bottom, 8)
     }
 
     /// Says that a saved draft is open, or that its tab has changed since, which says it's a draft too
@@ -285,27 +296,20 @@ struct CreateTabContentScreen: View {
         router.push(.signIn)
     }
 
-    /// Show where to fix `problem` (`SubmitProblem.detail()`): the song picker, or the field in the details
+    /// Show where to fix `problem` (`SubmitProblem.detail()`): the song picker, or the details
     private func fix(_ problem: SubmitProblem) {
         switch problem {
         case .noSong:
             if state.canChangeSong { pickingSong = true }
         case .noDifficulty, .noTuning, .tuningDoesNotFitType, .capoOutOfRange:
-            withAnimation { detailsExpanded = true }
+            openDetail = .all
         case .noDescription, .descriptionTooLong:
-            withAnimation { detailsExpanded = true }
-            detailsFocus = .versionDescription
+            openDetail = .description
         case .summaryTooLong:
-            withAnimation { detailsExpanded = true }
-            detailsFocus = .summary
+            openDetail = .summary
         case .songNotLoaded, .noContent, .nothingChanged, .tabNotLoaded:
             break
         }
-    }
-
-    private func takeDetailsFromState() {
-        versionDescription = state.versionDescription
-        summary = state.summary
     }
 
     /// The segmented control: the editor or the preview (Android's preview button)
@@ -326,84 +330,6 @@ struct CreateTabContentScreen: View {
         case .newVersion: L.s("title_new_version")
         case .suggestFix: L.s("action_suggest_fix")
         case .editOwn: L.s("action_edit_own_tab")
-        }
-    }
-
-    private var details: some View {
-        Form {
-            Section {
-                if state.canChangeSong {
-                    songRow
-                } else {
-                    LabeledContent(L.s("label_create_tab_song_name"), value: state.songName)
-                    LabeledContent(L.s("label_create_tab_artist_name"), value: state.artistName)
-                }
-                if state.canChangeType {
-                    Picker(L.s("label_create_tab_type"), selection: Binding(get: { state.kind.isTabs }, set: { viewModel.kindUpdated(kind: $0 ? .guitarTabs : .chords) })) {
-                        Text(L.s("tab_type_chords")).tag(false)
-                        Text(L.s("tab_type_tabs")).tag(true)
-                    }
-                }
-                TablatureInstrumentPickers(
-                    kind: Binding(get: { state.kind }, set: { viewModel.kindUpdated(kind: $0) }),
-                    tuning: Binding(get: { state.tuning }, set: { if let tuning = $0 { viewModel.tuningUpdated(tuning: tuning) } }),
-                    tunings: state.tunings,
-                    canChangeInstrument: state.canChangeType && state.kind.isTabs
-                )
-                HStack {
-                    Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
-                        ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    Button { showingDifficulties = true } label: { Image(systemName: "info.circle") }
-                        // or the whole row would be the button
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(L.s("action_difficulty_info"))
-                }
-                Stepper(value: Binding(get: { state.capo }, set: { viewModel.capoUpdated(capo: $0) }), in: CreateTabUiState.capoRange) {
-                    LabeledContent(L.s("label_create_tab_capo"), value: L.capo(state.capo))
-                }
-                TextField(L.s("label_create_tab_version_description"), text: $versionDescription, prompt: Text(L.s("hint_create_tab_version_description")), axis: .vertical)
-                    .lineLimit(1...4)
-                    .focused($detailsFocus, equals: .versionDescription)
-                if state.mode == .suggestFix {
-                    TextField(L.s("label_edit_summary"), text: $summary, prompt: Text(L.s("hint_edit_summary")))
-                        .focused($detailsFocus, equals: .summary)
-                }
-            }
-        }
-        .frame(maxHeight: Self.detailsHeight)
-        .alert(L.s("label_create_tab_difficulty"), isPresented: $showingDifficulties) {
-            Button(L.s("generic_action_close"), role: .cancel) {}
-        } message: {
-            Text(TabDifficulty.allCases.filter { $0 != .notSet }.map { "\($0.label): \($0.details)" }.joined(separator: "\n\n"))
-        }
-    }
-
-    /// Enough for every field of a tab's details with a one-line description. iOS 26's rows are taller.
-    private static var detailsHeight: CGFloat {
-        if #available(iOS 26.0, *) { 375 } else { 330 }
-    }
-
-    /// The song a new tab is for, which opens the song picker (the song chip in `TabDetailChips`)
-    private var songRow: some View {
-        Button { pickingSong = true } label: {
-            if state.songName.isEmpty {
-                Label(L.s("action_pick_song"), systemImage: "music.note")
-                    .foregroundStyle(.orange)
-            } else {
-                LabeledContent {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(state.songName).foregroundStyle(.primary)
-                            Text(state.artistName).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "music.note")
-                    }
-                }
-            }
         }
     }
 }
