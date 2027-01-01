@@ -23,6 +23,8 @@ struct TabScreen: View {
     /// Whether the remote shows all its controls, rather than just its bar: pulled up when casting starts, and when
     /// the tab was opened from the cast bar
     @State private var remoteExpanded = false
+    /// Whether the song's name is on the screen; the bar has it once it's scrolled away
+    @State private var titleShown = true
     /// Asking before deleting the user's own tab
     @State private var confirmingDelete = false
     /// Saying that the microphone was refused before, and that Settings can allow it
@@ -83,6 +85,12 @@ struct TabScreen: View {
             .deletesOwnTab(isPresented: $confirmingDelete, isDeleted: state.isTabDeleted, onDelete: { viewModel.onDeleteTab() }, onDeleted: onDeleted)
     }
 
+    /// The song on the TV while casting, which somebody may have picked there, or this one once its name has scrolled away
+    private var barTitle: String {
+        if state.castRemote != nil { return state.castTitle }
+        return titleShown ? "" : state.tab?.songName ?? ""
+    }
+
     private var screen: some View {
         Group {
             if let tab = state.tab {
@@ -107,8 +115,7 @@ struct TabScreen: View {
                 ProgressView()
             }
         }
-        // while casting it names the song on the TV, which somebody may have picked there
-        .navigationTitle(state.castRemote == nil ? "" : state.castTitle)
+        .navigationTitle(barTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarItems }
         .toolbar(barsHidden ? .hidden : .automatic, for: .navigationBar)
@@ -305,7 +312,7 @@ struct TabScreen: View {
     private func strip(_ tab: Tab, column: Int, layout: TabColumnsLayout) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if column == 0 {
-                TabDetails(tab: tab, viewModel: viewModel, canShare: makeSharing != nil, sheets: $sheets)
+                TabDetails(tab: tab, viewModel: viewModel, canShare: makeSharing != nil, sheets: $sheets, titleShown: $titleShown)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             } else {
                 Color.clear.frame(height: headerHeight)
@@ -325,6 +332,10 @@ struct TabScreen: View {
                 onFollowTap: state.wantsMicrophone ? { followFrom($0, $1) } : nil
             )
             .opacity(isSizing ? 0 : 1)
+            // asked once the user has seen all of it; private tabs aren't rated
+            if state.showRating && !state.content.isEmpty {
+                TabRating(myRating: state.myRating) { viewModel.onRate(stars: $0) }.padding(.top, 20)
+            }
             Spacer(minLength: 96)
         }
         .padding(.vertical, 8)
@@ -435,6 +446,17 @@ struct TabScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.calibration == nil)
+        .overlay(alignment: .top) {
+            // the tab stays readable while it's downloaded again
+            if state.isReloading {
+                ProgressView()
+                    .padding(10)
+                    .background(.regularMaterial, in: Circle())
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.default, value: state.isReloading)
         // in landscape they'd take height from the tab, so they go down the side. After the autoscroll button, which
         // then sits beside them rather than over the last chord.
         .safeAreaInset(edge: .trailing, spacing: 0) {
@@ -517,10 +539,7 @@ struct TabScreen: View {
             .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
             .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
 
-            Button { sheets.playlists = true } label: {
-                Image(systemName: "text.badge.plus")
-            }
-            .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
+            ShareTabButton(tab: tab, state: state, canShare: makeSharing != nil) { sheets.share = true }
         }
 
         TabMoreMenu(

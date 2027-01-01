@@ -71,7 +71,7 @@ struct TVTabSettings: View {
                 lessLabel: L.s("tab_remote_transpose_down"), moreLabel: L.s("tab_remote_transpose_up"),
                 onLess: { viewModel.onTransposeDownClick() }, onMore: { viewModel.onTransposeUpClick() }
             )
-            if let picker = KeyPickerState(state), !picker.choices.isEmpty { easierKeys(picker) }
+            if let picker = KeyPickerState(state), !picker.choices.isEmpty, !picker.noEasierKey { easierKeys(picker) }
         }
         TVStepper(
             label: L.s("tab_remote_text_size"), value: "\(Int(state.fontSizeSp.rounded()))",
