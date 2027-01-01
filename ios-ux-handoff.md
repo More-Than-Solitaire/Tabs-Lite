@@ -92,6 +92,8 @@ iPad dark mode pictures: the screens and the key calculator are dark as they sho
 
 Found in run 3's pictures: with a favorite tuning shown, a 12-string guitar's second row of strings is under the tab bar in portrait. The tuner session fixes it in a PR of its own.
 
+**Full run 4**, on the same branch at 912ea132e (the last two test fixes and 885): [53219093738](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53219093738). First run of the editor test's last steps.
+
 **Full run 2** at 33b0ba057 (everything): [53211814932](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53211814932), queued behind run 1. The iPad test fails there too until it's fixed. First run of the editor test's last steps.
 
 **In the full run on `master`**, these have not run since they changed, so look at them first: `testTuningA12StringGuitarThenMakingATuning`, `testTypingFretsThenASimplifiedChordThenAnOldDraft` (nothing after the chord menu has run: the prefill alert, the landscape fret pad, the details, the review and submitting), `testFavoritesAreFoundPickedAndPlayed`, filtering, Undo and picking in a playlist, swiping to delete on the Playlists page (880), `testNoteSignedOutThenChangingHowATabIsShown`, `testTheAppOpensOnTheScreenItWasLeftOn`, the feedback steps of `testTabBarAndSearchLeadToATabAndItsArtist`, the TV code at the end of `testNoteSignedOutThenChangingHowATabIsShown` (883), `testTheListBesideTheTab` and the editor covering the window on an iPad, and the free edition.
