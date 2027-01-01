@@ -47,6 +47,10 @@
     "value": "A draft stays on this device. To go on with it, open Drafts in the + menu.",
     "comment": "Text of the question asked when leaving the tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft. The + menu is the button with a plus above the lists of songs"
   },
+  "ios_editor_hint": {
+    "value": "To add a chord, place the cursor and use the bar below. Tap or hold a chord to change, move, or delete it.",
+    "comment": "Hint shown above the visual tab editor explaining how to add and move chords. The bar is a row of buttons under the text, with the chords already in the tab and a Chord button"
+  },
   "ios_tab_details": {
     "value": "Tab details",
     "comment": "Title of the sheet with the difficulty, tuning, capo and description of the tab being written"

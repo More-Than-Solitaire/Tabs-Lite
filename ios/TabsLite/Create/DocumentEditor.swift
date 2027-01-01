@@ -56,7 +56,7 @@ struct DocumentEditorView: View {
                     ScrollViewReader { scroll in
                         ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(L.s("message_visual_editor_hint_hold"))
+                                Text(L.s("ios_editor_hint"))
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                                     .padding(.bottom, 8)
@@ -202,9 +202,6 @@ struct DocumentEditorView: View {
                 onCopy: { actions.textCopied() },
                 onChangeChord: { mark in chordPicker = .rename(line: mark.line, chordIndex: mark.chordIndex, current: mark.name) },
                 onMoveChord: { mark, delta in actions.moveChord(line: mark.line, chordIndex: mark.chordIndex, delta: delta) },
-                onDropChord: { mark, line, column in
-                    actions.moveChordTo(line: mark.line, chordIndex: mark.chordIndex, to: DocPosition(line: section.start + line, column: column))
-                },
                 onDeleteChord: { mark in actions.removeChord(line: mark.line, chordIndex: mark.chordIndex) },
                 onSelectChord: { mark in actions.selectChord(line: mark.line, chordIndex: mark.chordIndex) },
                 onFocused: { actions.closeFretPad() }

@@ -158,7 +158,8 @@ struct ReviewSheet: View {
         .padding()
         .frame(maxWidth: formMaxWidth)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        // on a translucent bar, a disabled button's label could hardly be seen
+        .background(Color(.systemGroupedBackground))
     }
 
     /// The message with this key after an icon in `color`, in which text would be hard to read

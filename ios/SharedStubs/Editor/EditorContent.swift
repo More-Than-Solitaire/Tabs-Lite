@@ -146,6 +146,21 @@ public enum TabStaff {
     public static let symbols = "hp/\\br~x"
 }
 
+/// The offsets of a line's chords (in order) after moving the `chordIndex`th by `delta`, as `EditorContent.moveChord`
+/// works them out: a chord landing on another pushes it, and any in the way of that one, the same way. Nil when
+/// nothing moves (no such chord, no delta, or one pushed left would go below column zero).
+public func offsetsAfterMovingChord(_ offsets: [Int], chordIndex: Int, delta: Int) -> [Int]? {
+    guard offsets.indices.contains(chordIndex), delta != 0 else { return nil }
+    var moved = offsets
+    moved[chordIndex] = max(moved[chordIndex] + delta, 0)
+    if delta > 0 {
+        for i in (chordIndex + 1)..<max(moved.count, chordIndex + 1) { moved[i] = max(moved[i], moved[i - 1] + 1) }
+    } else {
+        for i in stride(from: chordIndex - 1, through: 0, by: -1) { moved[i] = min(moved[i], moved[i + 1] - 1) }
+    }
+    return moved.contains(where: { $0 < 0 }) ? nil : moved
+}
+
 /// `sanitizeChordName`: remove characters that would break the chord markup
 public func sanitizeChordName(_ name: String) -> String {
     // by scalar, since Swift counts "\r\n" as one Character, equal to neither "\r" nor "\n"

@@ -773,7 +773,7 @@ final class MainFlowsUITests: XCTestCase {
     /// song's details again after they failed to load. Then, on a tab: leaving the editor with changes asks first. Text that wraps
     /// draws the dots under its simplified chords itself, which mustn't keep them from being tapped. The menu in the chord's sheet that
     /// picks the instrument can't show the alert that one needs Pro itself, so the sheet does. Last, a draft of a tab that has changed
-    /// since can be replaced with the tab as it is now, once the user says so, a chord is dragged, and a tab is sent.
+    /// since can be replaced with the tab as it is now, once the user says so, and a tab is sent.
     func testTypingFretsThenASimplifiedChordThenAnOldDraft() {
         launch(
             "-fretPad", "-songLoadFails", "-simplifyLevel", "0", "-drafts", "-tabChangedSinceDraft",
@@ -864,28 +864,11 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(load, "the latest version didn't load")
         keepScreenshot("16-visual-editor")
 
-        // a held chord is moved from its menu, then dragged along its line
-        let undo = app.buttons["Undo"].firstMatch
-        XCTAssertFalse(undo.isEnabled, "there's something to undo already")
-        let chord = app.textViews.buttons.firstMatch
-        waitFor(chord, "the editor has no chord to drag")
-        chord.press(forDuration: 1)
-        tap(app.buttons["Move right"].firstMatch, "holding a chord didn't open its menu")
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: undo)
-        waitForExpectations(timeout: Self.wait)
-        undo.tap()
-        expectation(for: NSPredicate(format: "isEnabled == false"), evaluatedWith: undo)
-        waitForExpectations(timeout: Self.wait)
-        let start = chord.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 1, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.5)
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: undo)
-        waitForExpectations(timeout: Self.wait)
-        keepScreenshot("editor-chord-dragged")
-
         openNextRoute()
         waitFor(text(containing: "Couldn't prefill tab"), "the editor doesn't say it couldn't fill in the tab")
         keepScreenshot("editor-not-filled-in")
         app.alerts.buttons["Close"].firstMatch.tap()
+        waitUntilGone(app.alerts.firstMatch, "the message didn't close")
 
         // in landscape the fret pad is beside the staff
         openNextRoute()
@@ -898,7 +881,9 @@ final class MainFlowsUITests: XCTestCase {
 
         // what's missing is set where the review says, and closing the review once the tab is sent closes the editor
         // the last chip, which may be past the edge of the screen
-        app.buttons["Difficulty: Set difficulty"].firstMatch.swipeLeft()
+        let difficulty = app.buttons["Difficulty: Set difficulty"].firstMatch
+        waitFor(difficulty, "the details aren't back in portrait")
+        difficulty.swipeLeft()
         tap(app.buttons["Add description"].firstMatch, "the editor has no description")
         let details = app.navigationBars["Tab details"].firstMatch
         waitFor(details, "the details didn't open")

@@ -29,6 +29,7 @@ struct CreateTabContentScreen: View {
     /// The keyboard is writing the content
     @State private var typingContent = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var state: CreateTabUiState { viewModel.state }
 
@@ -69,7 +70,8 @@ struct CreateTabContentScreen: View {
             }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
-        .navigationTitle(title)
+        // a phone has no room for it between the buttons
+        .navigationTitle(horizontalSizeClass == .compact ? "" : title)
         .navigationBarTitleDisplayMode(.inline)
         // opened from the drafts or a link over another editor, it's left with Cancel too, which the swipe back would go around
         .navigationBarBackButtonHidden()

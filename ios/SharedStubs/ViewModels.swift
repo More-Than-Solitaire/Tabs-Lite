@@ -448,8 +448,6 @@ public protocol DocumentEditorActions: AnyObject {
     func deselectChord()
     func renameChord(line: Int, chordIndex: Int, name: String)
     func moveChord(line: Int, chordIndex: Int, delta: Int)
-    /// Move a chord above the character at `position`, which can be on another line; nothing moves if that isn't a line of text
-    func moveChordTo(line: Int, chordIndex: Int, to position: DocPosition)
     func removeChord(line: Int, chordIndex: Int)
     /// Start a new section such as `[Chorus]` at the cursor
     func insertSectionHeader(name: String)

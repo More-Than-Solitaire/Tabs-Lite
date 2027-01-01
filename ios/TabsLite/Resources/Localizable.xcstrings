@@ -5266,6 +5266,18 @@
         }
       }
     },
+    "ios_editor_hint": {
+      "comment": "Hint shown above the visual tab editor explaining how to add and move chords. The bar is a row of buttons under the text, with the chords already in the tab and a Chord button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To add a chord, place the cursor and use the bar below. Tap or hold a chord to change, move, or delete it."
+          }
+        }
+      }
+    },
     "ios_export_playlist_files": {
       "comment": "Under the formats a playlist's songs can be exported in, each with the options Share and Save to Files",
       "extractionState": "manual",
