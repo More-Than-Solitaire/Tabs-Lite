@@ -1,10 +1,10 @@
 name: iOS
 
-# On a PR: one macOS job builds the app, then three use that build at the same time: for the tests on an iPhone, those on an
-# iPad, and the screenshots. No more jobs than that, since GitHub runs at most five macOS jobs at once for the whole
-# organization and PRs queue for them. The iPad's, a short one, also runs the shared module's Apple-only tests.
-# The rest of the shared tests run on Linux in ci.yml, and nightly here too, as Kotlin/Native can behave differently.
-# PRs only build the full edition. The free one is built and checked nightly, and when this is run by hand.
+# On a PR: one macOS job builds the app, then two use that build at the same time: for the tests on an iPhone, and the screenshots.
+# The screenshots take less time, so that job also runs the shared module's Apple-only tests. No more jobs than that, since GitHub
+# runs at most five macOS jobs at once for the whole organization and PRs queue for them.
+# Nightly, and when this is run by hand, it also runs what PRs leave out: the tests on an iPad, the free edition's build, and the rest
+# of the shared tests, which PRs only run on Linux (ci.yml), as Kotlin/Native can behave differently.
 # Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
@@ -30,7 +30,7 @@ on:
   schedule:
     # 08:23 UTC, when few PRs wait for runners. Not on the hour, when GitHub starts schedules late.
     - cron: '23 8 * * *'
-  # By hand it runs everything, the free edition's build too, or with `screens`, only takes those screenshots
+  # By hand it runs everything, what PRs leave out too, or with `screens`, only takes those screenshots
   workflow_dispatch:
     inputs:
       screens:
@@ -67,7 +67,7 @@ jobs:
       actions: read
     outputs:
       build: ${{ steps.plan.outputs.build }}
-      free: ${{ steps.plan.outputs.free }}
+      full: ${{ steps.plan.outputs.full }}
       tests: ${{ steps.plan.outputs.tests }}
       screenshots: ${{ steps.plan.outputs.screenshots }}
       devices: ${{ steps.plan.outputs.devices }}
@@ -79,7 +79,7 @@ jobs:
 
       # The screenshots only run on a PR when the iOS app or the shared code it shows changed: when ios/ or shared/ differ from
       # the base branch (the parent of a PR's merge commit). A nightly run takes none, as the PRs did.
-      # The free edition is left out of PRs, as few changes can break only it and it made their build about 30 s longer.
+      # `full` is whether to run what PRs leave out: the free edition and the iPad, which few changes break by themselves.
       # The nightly run does nothing when nothing it covers changed since the last one that passed.
       - name: Decide what to run
         id: plan
@@ -89,11 +89,11 @@ jobs:
           DEVICE: ${{ inputs.device }}
         run: |
           build=true
-          free=true
+          full=true
           tests=true
           screenshots=true
           if [ -n "$SCREENS" ]; then tests=false; fi
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ -n "$SCREENS" ]; then free=false; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ -n "$SCREENS" ]; then full=false; fi
           case "$DEVICE" in
             ipad) devices='["ipad"]' ;;
             both) devices='["iphone", "ipad"]' ;;
@@ -118,7 +118,7 @@ jobs:
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "free=$free" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "screenshots=$screenshots" >> "$GITHUB_OUTPUT"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
@@ -206,7 +206,7 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPad job runs those that Linux can't.
+  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the screenshots job runs those that Linux can't.
   shared:
     name: shared tests
     needs: plan
@@ -243,7 +243,7 @@ jobs:
     timeout-minutes: 60
     env:
       # whether to build and check the free edition too
-      FREE: ${{ needs.plan.outputs.free }}
+      FREE: ${{ needs.plan.outputs.full }}
     defaults:
       run:
         working-directory: ios
@@ -347,7 +347,7 @@ jobs:
           fi
 
       - name: Check the free edition has no StoreKit, Google Cast or WebRTC library
-        if: needs.plan.outputs.free == 'true'
+        if: needs.plan.outputs.full == 'true'
         run: |
           PRODUCTS=build/Build/Products/Debug-iphonesimulator
           APP=$PRODUCTS/TabsLiteFree.app
@@ -453,7 +453,8 @@ jobs:
   ipad:
     name: iPad tests
     needs: [plan, build]
-    if: needs.plan.outputs.tests == 'true'
+    # not on PRs: a PR that changes an iPad's layout should run this by hand
+    if: needs.plan.outputs.full == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -501,7 +502,67 @@ jobs:
           path: ios/build/TestResults.xcresult
           if-no-files-found: ignore
 
-      # The shared module's Apple-only tests, here rather than in the build job, which three others wait for
+  screenshots:
+    name: ${{ github.event_name == 'pull_request' && 'screenshots and Kotlin tests' || format('{0} screenshots', matrix.device) }}
+    needs: [plan, build]
+    # on every PR, for the Kotlin tests: a change to testing/, apple/ or Gradle can break them, but needs no screenshots
+    if: needs.plan.outputs.screenshots == 'true' || github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        # just the iPhone, unless a manual run asks for others
+        device: ${{ fromJSON(needs.plan.outputs.devices) }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The app is built for the demo-tabslite project on the local emulators, never production
+      - name: Start the Firebase emulators
+        if: needs.plan.outputs.screenshots == 'true'
+        working-directory: .
+        run: |
+          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
+
+      - name: Set up the app and a simulator
+        if: needs.plan.outputs.screenshots == 'true'
+        uses: ./.github/actions/apple-test-setup
+        with:
+          simulator: ${{ matrix.device == 'iphone' && 'iphone 26.2' || 'ipad' }}
+
+      - name: Add the sample data to the Firebase emulators
+        if: needs.plan.outputs.screenshots == 'true'
+        working-directory: .
+        run: |
+          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
+          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
+          node ios/scripts/seed-emulator.mjs
+
+      - name: Screenshots
+        if: needs.plan.outputs.screenshots == 'true'
+        env:
+          SCREENS: ${{ inputs.screens }}
+          DARK: ${{ inputs.dark || false }}
+        run: bash scripts/screenshots.sh "$SIMULATOR" "$APP" screenshots
+
+      - name: Upload screenshots
+        if: ${{ always() && needs.plan.outputs.screenshots == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-screenshots-${{ matrix.device }}
+          path: ios/screenshots/
+          if-no-files-found: ignore
+
+      # The runner has 7 GB of memory, which Gradle and the simulator it starts need
+      - name: Stop the simulator and the Firebase emulators
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.screenshots == 'true' }}
+        run: |
+          xcrun simctl shutdown all || true
+          pkill -f firebase || true
+
       - name: Set up the JDK, Gradle and the caches
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: ./.github/actions/apple-build-setup
@@ -518,59 +579,10 @@ jobs:
           ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
 
       - name: Upload the shared module's test reports
-        if: failure()
+        if: ${{ failure() && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shared-ios-test-reports
           path: shared/build/reports/tests
           retention-days: 7
-          if-no-files-found: ignore
-
-  screenshots:
-    name: ${{ matrix.device }} screenshots
-    needs: [plan, build]
-    if: needs.plan.outputs.screenshots == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # just the iPhone, unless a manual run asks for others
-        device: ${{ fromJSON(needs.plan.outputs.devices) }}
-    runs-on: macos-26
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The app is built for the demo-tabslite project on the local emulators, never production
-      - name: Start the Firebase emulators
-        working-directory: .
-        run: |
-          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
-
-      - name: Set up the app and a simulator
-        uses: ./.github/actions/apple-test-setup
-        with:
-          simulator: ${{ matrix.device == 'iphone' && 'iphone 26.2' || 'ipad' }}
-
-      - name: Add the sample data to the Firebase emulators
-        working-directory: .
-        run: |
-          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
-          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
-          node ios/scripts/seed-emulator.mjs
-
-      - name: Screenshots
-        env:
-          SCREENS: ${{ inputs.screens }}
-          DARK: ${{ inputs.dark || false }}
-        run: bash scripts/screenshots.sh "$SIMULATOR" "$APP" screenshots
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-screenshots-${{ matrix.device }}
-          path: ios/screenshots/
           if-no-files-found: ignore
