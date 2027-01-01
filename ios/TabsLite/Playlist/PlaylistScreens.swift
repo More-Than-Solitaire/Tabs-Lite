@@ -17,7 +17,8 @@ struct PlaylistScreen: View {
     @State private var choosingPlaylists = false
     @State private var choosingTags = false
     @State private var confirmingRemove = false
-    @State private var editingDetails = false
+    /// What the sheet that changes the title and description opened with, or nil while it's closed
+    @State private var editedDetails: PlaylistDetails?
     /// Whether the title above the songs is on screen, so the bar leaves it out
     @State private var titleShown = true
     /// What's typed in the field that finds songs
@@ -123,7 +124,9 @@ struct PlaylistScreen: View {
     /// Everything there is to do with the playlist, apart from sharing it
     private var moreMenu: some View {
         Menu {
-            Button(L.s("ios_edit_playlist_details"), systemImage: "pencil") { editingDetails = true }
+            Button(L.s("ios_edit_playlist_details"), systemImage: "pencil") {
+                editedDetails = PlaylistDetails(title: state.title, description: state.description)
+            }
             if state.canExport {
                 Button(L.s("ios_select_or_move_songs"), systemImage: "checkmark.circle") { editMode = .active }
                 Button(L.s("action_filter"), systemImage: "line.3.horizontal.decrease") { finding = true }
@@ -156,10 +159,11 @@ struct PlaylistScreen: View {
         .onChange(of: editMode.isEditing) { _, editing in
             if !editing { viewModel.clearSongSelection() }
         }
-        .sheet(isPresented: $editingDetails) {
-            PlaylistDetailsSheet(heading: L.s("ios_edit_playlist_details"), title: state.title, description: state.description) { title, description in
-                if title != state.title { viewModel.titleChanged(newTitle: title) }
-                if description != state.description { viewModel.descriptionChanged(newDescription: description) }
+        .sheet(item: $editedDetails) { opened in
+            PlaylistDetailsSheet(heading: L.s("ios_edit_playlist_details"), title: opened.title, description: opened.description) { title, description in
+                // not compared with the playlist's own: saving only a new description would undo a new title synced meanwhile
+                if title != opened.title { viewModel.titleChanged(newTitle: title) }
+                if description != opened.description { viewModel.descriptionChanged(newDescription: description) }
             }
         }
         .confirmationDialog(L.s("playlist_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -303,6 +307,13 @@ struct PlaylistScreen: View {
             }
         )
     }
+}
+
+/// A playlist's title and description when the user started changing them
+private struct PlaylistDetails: Identifiable {
+    let id = UUID()
+    let title: String
+    let description: String
 }
 
 /// A playlist's title above its songs, on as many lines as it needs, where the bar has room for a word or two

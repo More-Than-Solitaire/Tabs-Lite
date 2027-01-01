@@ -78,7 +78,8 @@ struct VersionList: View {
                 }
                 Spacer(minLength: 0)
                 if version.votes > 0 {
-                    Text("★ " + version.rating.formatted(.number.precision(.fractionLength(1)))).foregroundStyle(.secondary)
+                    Text("★ " + version.rating.formatted(.number.precision(.fractionLength(1))) + " (\(version.votes.formatted(.number.notation(.compactName))))")
+                        .foregroundStyle(.secondary)
                 }
                 if version.tabId == currentId { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }

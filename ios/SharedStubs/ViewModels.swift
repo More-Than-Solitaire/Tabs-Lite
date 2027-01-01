@@ -227,6 +227,10 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onCastScrolledTo(position: Double, percent: Double)
     func onCastTranspose(halfSteps: Int)
     func onCastSimplify(enabled: Bool)
+    /// Simplifies the TV's chords to `level`; `SimplifyChordsUiState.originalLevel` shows them as written
+    func onCastSimplifyLevel(level: Int)
+    /// Picks timed autoscroll on the TV or Smart Scroll on this phone, carrying on in the new one if it was running
+    func onCastAutoscrollModeChange(mode: AutoscrollMode)
     func onCastZoom(bigger: Bool)
     func onAutoscrollModeChange(mode: AutoscrollMode)
     func onMicrophonePermissionResult(granted: Bool)
