@@ -195,10 +195,9 @@ class FakeTabsBackend :
         return tab
     }
 
-    /** Put [online] online in place of every tab there is, with their IDs, songs and artists as they are; songs without a tab stay */
+    /** Put [online] online, with their IDs, songs and artists as they are */
     @Synchronized
-    fun replaceTabs(online: List<Tab>) {
-        tabs.clear()
+    fun putTabs(online: List<Tab>) {
         for (tab in online) {
             tabs[tab.tabId] = tab
             artists[tab.artistId] = tab.artistName
@@ -303,14 +302,10 @@ class FakeTabsBackend :
         )
     }
 
-    /** Makes [answers] the moderators' only ones, to the accounts they name. Returns whether that changed any. */
+    /** Put the moderators' [answers] online, to the accounts they name */
     @Synchronized
-    fun replaceReviewResponses(answers: List<ReviewResponse>): Boolean {
-        val replacing = answers.associateBy { it.accountUid to it.tabId }
-        if (responses == replacing) return false
-        responses.clear()
-        responses += replacing
-        return true
+    fun putReviewResponses(answers: List<ReviewResponse>) {
+        responses += answers.associateBy { it.accountUid to it.tabId }
     }
 
     /** The moderators' answer to [uid] about the tab with [tabId] as it is online, or null */

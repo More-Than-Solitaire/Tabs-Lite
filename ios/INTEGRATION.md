@@ -142,11 +142,10 @@ What keeps the mirrors honest:
 
 `SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes each screen's Kotlin ViewModel in a `SampleApp`
 (`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer`, `FakeRemotePlaylistStore`, a TV
-(`SampleTv`) and a Room database in memory. The sample data stays in `SampleData.swift` and `SampleChords.swift`. Some of it (the play
-history, Popular, the searches to suggest, notes, chord shapes, the playlists online, invites, who has access) is given to `SampleApp` once. The rest
-is in the `FakeStore` too, which launch arguments and tests change: the factory sends Kotlin the parts of it that change, and puts what
-Kotlin's screens change back. Every way of signing in signs in to the sample account. The microphone hears a guitar's A string, a little flat,
-or only noise while calibrating chord following (`-chordCalibration`), which so never improves it.
+(`SampleTv`) and a Room database in memory. `SampleApp` is given everything once, when the first ViewModel is made: the sample data
+from `SampleData.swift` and `SampleChords.swift`, and what launch arguments and tests changed in the `FakeStore` before that. From then on
+only Kotlin has it, so changing the store does nothing. Every way of signing in signs in to the sample account. The microphone hears a
+guitar's A string, a little flat, or only noise while calibrating chord following (`-chordCalibration`), which so never improves it.
 
 The ViewModels load in the background, so tests and screenshots wait for what they expect. The Apple TV app
 uses the factory too. `SharedStubs/Editor` only has the types the editor's screens draw.
@@ -348,3 +347,17 @@ Agreed with tabslite-backend, which implements it; its functions must be deploye
 
 The entitlement's store entry is `sources.app_store`, whose presence the app reads as
 `Entitlement.hasAppStoreSubscription` (to offer Manage subscription).
+
+## 9. Strings and the app icon
+
+`ios/TabsLite/Resources/Localizable.xcstrings` is a String Catalog that `node ios/scripts/generate-strings.mjs` makes from the
+Android strings and their translations, so run it after changing `strings.xml`; CI fails if the catalog is out of date. Its keys are the
+Android names, so a string means the same on both platforms and is translated once, in Crowdin. Strings only iOS needs are in
+`ios/scripts/ios-strings.json`, with keys starting `ios_`. Crowdin shouldn't sync the catalog itself, or the same strings would be
+translated twice.
+
+Swift code reads strings with `L.s("key")` / `L.s("key", args...)` (`App/Strings.swift`), not `Text("literal")`,
+so Xcode doesn't extract English text as keys.
+
+The app icon is the Android launcher icon, rendered by `ios/scripts/render-app-icon.ps1` with dark and tinted variants. Run the script
+again if the Android icon changes.
