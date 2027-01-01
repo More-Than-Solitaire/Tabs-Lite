@@ -483,7 +483,11 @@ struct NoteSheet: View {
     let onSave: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
+    /// Asking whether to throw away what was written
+    @State private var confirmingDiscard = false
     @FocusState private var focused: Bool
+
+    private var hasChanges: Bool { text != initial }
 
     init(initial: String, onSave: @escaping (String) -> Void) {
         self.initial = initial
@@ -501,7 +505,13 @@ struct NoteSheet: View {
             .navigationTitle(L.s("tab_note_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.s("generic_action_close")) { if hasChanges { confirmingDiscard = true } else { dismiss() } }
+                        .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                            Button(L.s("action_discard_tab_changes"), role: .destructive) { dismiss() }
+                            Button(L.s("action_keep_editing"), role: .cancel) {}
+                        }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_save")) {
                         onSave(text)
@@ -511,5 +521,7 @@ struct NoteSheet: View {
             }
         }
         .presentationDetents([.medium])
+        // a swipe down would throw away what was written
+        .interactiveDismissDisabled(hasChanges)
     }
 }

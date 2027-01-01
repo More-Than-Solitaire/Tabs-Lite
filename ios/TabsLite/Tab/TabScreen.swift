@@ -25,6 +25,12 @@ struct TabScreen: View {
     @State private var remoteExpanded = false
     /// Asking before deleting the user's own tab
     @State private var confirmingDelete = false
+    /// Saying that the microphone was refused before, and that Settings can allow it
+    @State private var microphoneRefused = false
+    /// Whether the user went to Settings to allow it, so they're still to answer
+    @State private var allowingMicrophone = false
+    /// Goes up each time the user has scrolled by hand and stopped while chords are followed
+    @State private var followSettles = 0
     /// Whether the launch argument has opened the share sheet. Cancelling a review offers sharing again, which would reopen it.
     @State private var openedShareAtLaunch = false
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
@@ -46,6 +52,7 @@ struct TabScreen: View {
     /// The pinch in progress, reset when it ends or is cancelled
     @GestureState private var pinch = PinchZoom()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     private var state: TabUiState { viewModel.state }
 
@@ -64,6 +71,15 @@ struct TabScreen: View {
                 if action == .getPro { router.push(.account) } else { viewModel.onUserMessageAction(action: action) }
             }
             .modifier(TabKeyHandling(viewModel: viewModel, autoscroll: autoscroll))
+            .alert(L.s("chord_follow_permission_title"), isPresented: $microphoneRefused) {
+                Button(L.s("tuner_permission_open_settings")) {
+                    allowingMicrophone = true
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button(L.s("generic_action_not_now"), role: .cancel) { viewModel.onMicrophonePermissionResult(granted: false) }
+            } message: {
+                Text(L.s("ios_chord_follow_permission_settings"))
+            }
             .deletesOwnTab(isPresented: $confirmingDelete, isDeleted: state.isTabDeleted, onDelete: { viewModel.onDeleteTab() }, onDeleted: onDeleted)
     }
 
@@ -136,6 +152,10 @@ struct TabScreen: View {
             openedShareAtLaunch = true
             sheets.share = true
         }
+        .task(id: state.playlist == nil ? nil : state.tab?.tabId) { await takePlace() }
+        .onChange(of: sheets.playlistsAreUp ? nil : state.openPlaylistEntry) { _, entryId in
+            if let entryId { goOnAsPlaylistEntry(entryId) }
+        }
         .onChange(of: state.castRemote?.isConnecting == true) { _, connecting in if connecting { remoteExpanded = true } }
         .onChange(of: state.castRemote) { _, _ in syncWithTv() }
         .onChange(of: state.tab?.tabId) { _, _ in syncWithTv() }
@@ -152,6 +172,10 @@ struct TabScreen: View {
             if phase == .active, old == .background {
                 // the microphone may have been allowed in Settings meanwhile
                 listenIfAllowed()
+                if allowingMicrophone {
+                    allowingMicrophone = false
+                    if AVAudioApplication.shared.recordPermission != .granted { viewModel.onMicrophonePermissionResult(granted: false) }
+                }
             }
         }
         .onChange(of: state.autoscroll.paused, initial: true) { _, _ in
@@ -237,28 +261,44 @@ struct TabScreen: View {
                 // keep the chord being played in view while following chords
                 .onChange(of: state.wantsMicrophone, initial: true) { _, following in
                     if following {
-                        followChords.start(driver: autoscroll, sequence: state.chordSequence) { viewModel.onFollowPositionSet(eventIndex: $0) }
-                        followChords.reportLastVisible(driver: autoscroll, sequence: state.chordSequence) {
-                            viewModel.onFollowVisibleRangeChanged(lastVisibleEventIndex: $0)
-                        }
+                        followChords.start(
+                            driver: autoscroll,
+                            sequence: state.chordSequence,
+                            onFollowPositionSet: { viewModel.onFollowPositionSet(eventIndex: $0) },
+                            onSettled: { followSettles += 1 }
+                        )
+                        reportLastVisibleChord()
+                    } else {
+                        followChords.stop(driver: autoscroll)
                     }
                 }
                 .onChange(of: state.currentChord) { _, chord in
                     guard state.wantsMicrophone, let chord else { return }
-                    followChords.follow(
-                        chord,
+                    followChords.follow(chord, blocks: state.content, proxy: proxy)
+                    reportLastVisibleChord()
+                }
+                .onChange(of: followSettles) { _, _ in
+                    guard state.wantsMicrophone else { return }
+                    // first, since following doesn't go past it
+                    reportLastVisibleChord()
+                    followChords.settle(
+                        current: state.currentChord,
                         blocks: state.content,
                         sequence: state.chordSequence,
                         driver: autoscroll,
                         proxy: proxy
                     ) { viewModel.onFollowPositionSet(eventIndex: $0) }
-                    followChords.reportLastVisible(driver: autoscroll, sequence: state.chordSequence) {
-                        viewModel.onFollowVisibleRangeChanged(lastVisibleEventIndex: $0)
-                    }
                 }
         }
         .background { SpaceReader(space: $space) }
         .barsStayOpaque(chordsInRail)
+    }
+
+    /// Tells chord following how far the player can see, which it doesn't go past
+    private func reportLastVisibleChord() {
+        followChords.reportLastVisible(driver: autoscroll, sequence: state.chordSequence) {
+            viewModel.onFollowVisibleRangeChanged(lastVisibleEventIndex: $0)
+        }
     }
 
     /// The whole tab, as it is in a column of `layout`. Only the first has what's above the song, and says where its lines are.
@@ -277,9 +317,10 @@ struct TabScreen: View {
                 notation: state.chords.chordNotation,
                 onChordClick: { viewModel.onChordClick(chord: $0, original: $1) },
                 spacing: spacing,
-                smallestTablature: layout.count > 1 || state.fitSongOnPage ? TabContentMeasurer.smallestTablature : 1,
-                knownWidth: layout.count > 1 || state.fitSongOnPage ? layout.width : nil,
+                // none before the page is measured
+                knownWidth: layout.width > 0 ? layout.width : nil,
                 column: column,
+                playing: state.currentChord.map { TabTextPosition(block: $0.blockIndex, offset: $0.charOffset) },
                 onBlockFrames: column == 0 ? takeBlockFrames : nil,
                 onFollowTap: state.wantsMicrophone ? { followFrom($0, $1) } : nil
             )
@@ -289,6 +330,41 @@ struct TabScreen: View {
         .padding(.vertical, 8)
         // the scroll view's content coordinates, where the blocks report their frames
         .coordinateSpace(.named(TabContentView.coordinateSpace))
+    }
+
+    /// The tab was added to a playlist: goes on with it as that playlist's entry `entryId`, where the user is in it
+    private func goOnAsPlaylistEntry(_ entryId: Int) {
+        viewModel.onPlaylistEntryOpened()
+        guard showing, let tabId = state.tab?.tabId else { return }
+        let top = autoscroll.scrollView.map { $0.contentOffset.y + $0.adjustedContentInset.top }
+        // the remote's panel is as it was
+        router.openRemote = remoteExpanded && state.castRemote != nil
+        router.goOnAsPlaylistEntry(TabPlace(
+            entryId: entryId,
+            tabId: tabId,
+            position: top.flatMap { ContentPosition.at(y: $0, blockFrames: followChords.blockFrames) },
+            isAutoscrolling: !state.autoscroll.paused
+        ))
+    }
+
+    /// Goes on from where the user was in the tab when it was added to the playlist this screen shows it from, if it just was
+    private func takePlace() async {
+        guard let playlist = state.playlist, let tabId = state.tab?.tabId, let place = TabPlace.take(tabId: tabId) else { return }
+        // only the bar at the bottom says so, which VoiceOver doesn't read by itself
+        UIAccessibility.post(notification: .announcement, argument: L.s("message_songs_added_to_playlist", playlist.title))
+        let deadline = ContinuousClock.now + .seconds(3)
+        do {
+            while isSizing || followChords.blockFrames.isEmpty || autoscroll.scrollView == nil {
+                if ContinuousClock.now > deadline { return }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            // the scroll view has its full height only once it's laid out
+            try await Task.sleep(for: .milliseconds(50))
+        } catch { return }
+        if let position = place.position, let y = ContentPosition.y(of: position, blockFrames: followChords.blockFrames) {
+            autoscroll.scrollToTop(of: CGRect(x: 0, y: y, width: 0, height: 0))
+        }
+        if place.isAutoscrolling && state.autoscroll.paused { viewModel.onAutoscrollButtonClick() }
     }
 
     /// Keeps where each block is, for scrolling to them
@@ -395,7 +471,7 @@ struct TabScreen: View {
         viewModel.onFollowPositionTapped(eventIndex: event.index, precision: precision)
     }
 
-    /// The autoscroll button and its speed slider
+    /// The autoscroll button, and its speed and mode
     private var autoscrollControls: some View {
         AutoscrollControls(
             autoscroll: state.autoscroll,
@@ -403,6 +479,7 @@ struct TabScreen: View {
             onToggle: { viewModel.onAutoscrollButtonClick() },
             onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
             onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() },
+            onModeChange: { viewModel.onAutoscrollModeChange(mode: $0) },
             onUse: { revealControls() }
         )
         .padding()
@@ -480,6 +557,11 @@ struct TabScreen: View {
     }
 
     private func requestMicrophone() {
+        if AVAudioApplication.shared.recordPermission == .denied {
+            // iOS only asks once
+            microphoneRefused = true
+            return
+        }
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
                 viewModel.onMicrophonePermissionResult(granted: granted)

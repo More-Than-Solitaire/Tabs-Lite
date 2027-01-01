@@ -691,6 +691,8 @@ public struct TabUiState: Hashable, Sendable {
     public var tagChecklist = TagChecklistUiState()
     public var chordSequence: ChordSequence = .empty
     public var currentChord: ChordEvent? = nil
+    /// The playlist entry the tab was just added as, which the screen goes on as (`onPlaylistEntryOpened`)
+    public var openPlaylistEntry: Int? = nil
     /// Calibrating chord following, which shows its panel in place of the autoscroll button; nil when not
     public var calibration: ChordCalibrationUiState? = nil
     public var userMessage: UserMessage? = nil

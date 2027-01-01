@@ -363,6 +363,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onPlaylistsChanged(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
         kotlin.onPlaylistsChanged(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
     }
+    func onPlaylistEntryOpened() { kotlin.onPlaylistEntryOpened() }
     func onTagsChanged(change: TagChange) { kotlin.onTagsChanged(change: change.kotlin) }
     func onCreatePlaylist(title: String, description: String) { kotlin.onCreatePlaylist(title: title, description: description) }
     func onZoom(zoomFactor: Double) { kotlin.onZoom(zoomFactor: Float(zoomFactor)) }

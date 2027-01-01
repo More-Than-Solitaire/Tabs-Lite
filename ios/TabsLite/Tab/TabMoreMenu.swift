@@ -82,7 +82,7 @@ struct TabMoreMenu: View {
             // only a tab with chords to follow can be followed; Android hides the switch otherwise
             if state.autoscroll.offersFollowChords {
                 Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
-                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.shortLabel).tag($0) }
                 } label: {
                     Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
                 }

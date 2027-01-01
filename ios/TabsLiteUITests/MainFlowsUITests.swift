@@ -105,7 +105,7 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("07-playlist")
         text(containing: "Amazing Grace").tap()
         screen = "a playlist's tab"
-        waitFor(app.buttons["Next"].firstMatch, "it has no buttons for the playlist's other songs")
+        waitFor(app.buttons["Next song in playlist"].firstMatch, "it has no buttons for the playlist's other songs")
         waitFor(text(containing: "Simple open chords"), "the song didn't open")
         keepScreenshot("34-tab-in-playlist")
         app.navigationBars.buttons.firstMatch.tap()
@@ -384,7 +384,7 @@ final class MainFlowsUITests: XCTestCase {
 
         if !isPad {
             tap(text(containing: "Home on the Range"), "Home on the Range isn't in the playlist")
-            tap(app.buttons["Next"].firstMatch, "the song has no button for the next one")
+            tap(app.buttons["Next song in playlist"].firstMatch, "the song has no button for the next one")
             let description = text(containing: "Simple open chords")
             waitFor(description, "the next song didn't open")
             keepScreenshot("34-tab-in-playlist")
@@ -446,7 +446,7 @@ final class MainFlowsUITests: XCTestCase {
 
         // Campfire's second song, which isn't in the list of favorites, then its third by what its description says
         XCTAssertTrue(text(containing: "Home on the Range").exists, "the first song isn't the one open")
-        app.buttons["Next"].firstMatch.tap()
+        app.buttons["Next song in playlist"].firstMatch.tap()
         waitFor(text(containing: "Simple open chords"), "the next song didn't open")
         XCTAssertFalse(text(containing: "Home on the Range").exists, "the first song is still open")
     }
@@ -463,6 +463,9 @@ final class MainFlowsUITests: XCTestCase {
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
         tap(field, "the note didn't open")
         field.typeText("Capo 2")
+        // what was written isn't lost without asking
+        app.navigationBars.buttons["Close"].firstMatch.tap()
+        tap(app.buttons["Keep editing"].firstMatch, "closing the note didn't ask first")
         app.buttons["Save"].firstMatch.tap()
         let onDevice = app.buttons["Save only on this device"].firstMatch
         waitFor(onDevice, "nothing offers to save the note on this device")
@@ -781,12 +784,24 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("04-tab")
         let button = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: play.frame.midX, dy: play.frame.midY))
         play.tap()
+        // its speed and mode show for a moment
+        keepScreenshot("autoscroll-controls", moves: true)
         waitUntilGone(app.navigationBars.buttons.firstMatch, "the bars didn't hide")
         // tapped by its place: looking for the pause button takes CI's simulator longer than it stays. While it's
         // hidden, a tap there goes through to the tab, so this only pauses if the first tap showed it.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
         button.tap()
         waitFor(play, "tapping the tab didn't show the pause button")
+
+        // added to one playlist, it goes on as that playlist's tab
+        let nextSong = app.buttons["Next song in playlist"].firstMatch
+        XCTAssertFalse(nextSong.exists, "the tab wasn't opened on its own")
+        tap(app.navigationBars.buttons["Playlists"].firstMatch, "the tab has no Playlists button")
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch, "the playlists didn't open")
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        waitFor(nextSong, "the tab didn't go on as the playlist's")
+        waitFor(text(containing: "Wedding set"), "the tab doesn't say which playlist it's in")
+        keepScreenshot("added-to-playlist")
 
         tap(app.buttons["castButton"].firstMatch, "the tab has no Cast button")
         let code = app.textFields["castCode"]
