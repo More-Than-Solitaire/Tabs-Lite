@@ -14,6 +14,7 @@ final class TunerAdapter: ViewModelAdapter<Shared.TunerViewModel, Shared.TunerUi
     func setMode(newMode: SharedStubs.TunerMode) { kotlin.setMode(newMode: newMode.sameCase(in: Shared.TunerMode.self)) }
     func selectString(index: Int) { kotlin.selectString(index: Int32(index)) }
     func playReferenceTone(stringIndex: Int?) { kotlin.playReferenceTone(stringIndex: stringIndex.map { KotlinInt(int: Int32($0)) }) }
+    func selectFavorite(tuning: SharedStubs.Tuning) { kotlin.selectFavorite(tuning: tuning.kotlin) }
     func setA4(hz: Double) { kotlin.setA4(hz: hz) }
     func setHapticsEnabled(enabled: Bool) { kotlin.setHapticsEnabled(enabled: enabled) }
     func onPermissionResult(granted: Bool) { kotlin.onPermissionResult(granted: granted) }
@@ -26,6 +27,7 @@ final class TuningPickerAdapter: ViewModelAdapter<Shared.TuningPickerViewModel, 
 
     func showInstrument(instrument: SharedStubs.TunerInstrument) { kotlin.showInstrument(instrument: instrument.sameCase(in: Shared.TunerInstrument.self)) }
     func selectTuning(tuning: SharedStubs.Tuning) { kotlin.selectTuning(tuning: tuning.kotlin) }
+    func toggleFavorite(tuning: SharedStubs.Tuning) { kotlin.toggleFavorite(tuning: tuning.kotlin) }
     func saveCustomTuning(tuning: SharedStubs.Tuning) { kotlin.saveCustomTuning(tuning: tuning.kotlin) }
     func deleteCustomTuning(tuning: SharedStubs.Tuning) { kotlin.deleteCustomTuning(tuning: tuning.kotlin) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
@@ -111,6 +113,7 @@ extension SharedStubs.TunerUiState {
         }
         trail = state.trail.map { ($0 as? KotlinFloat)?.doubleValue }
         tuning = SharedStubs.Tuning(state.tuning)
+        favorites = state.favorites.map(SharedStubs.Tuning.init)
         mode = state.mode.sameCase(in: SharedStubs.TunerMode.self)
         selectedString = Int(state.selectedString)
         tunedStrings = Set(state.tunedStrings.map { Int($0.intValue) })
@@ -130,6 +133,7 @@ extension SharedStubs.TuningPickerUiState {
         self.init()
         selected = SharedStubs.Tuning(state.selected)
         customTunings = state.customTunings.map(SharedStubs.Tuning.init)
+        favoriteIds = state.favoriteIds
         instrument = state.instrument.map { $0.sameCase(in: SharedStubs.TunerInstrument.self) }
         useFlats = state.useFlats
         notation = state.notation.sameCase(in: SharedStubs.ChordNotation.self)

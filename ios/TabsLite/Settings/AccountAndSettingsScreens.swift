@@ -360,6 +360,7 @@ struct AccountScreen: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.tintProminent)
+                    .listRowSeparator(.hidden, edges: .bottom)
                     if let monthlyPrice = state.plusMonthlyPrice {
                         Button {
                             viewModel.subscribe(monthly: true)

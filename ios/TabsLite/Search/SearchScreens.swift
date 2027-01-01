@@ -451,9 +451,9 @@ private struct VersionRow: View {
     let hasNewResponse: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// "Version 2 · Intro"
+    /// "Version 2 · Intro", with the instrument of chords that aren't for guitar, which are numbered separately; their kind already says ukulele
     private var title: String {
-        [L.s("tab_version_number", version.version), version.part].filter { !$0.isEmpty }.joined(separator: " · ")
+        [version.tabType == .ukulele ? L.s("tab_version_number", version.version) : version.versionMenuTitle, version.part].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Whichever of its capo, key and difficulty it has

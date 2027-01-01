@@ -39,15 +39,25 @@ struct SongRow: View {
             }
             if !ratingIsBelow { Spacer(minLength: 8) }
             if hasNewResponse { NewReviewResponseIcon() }
+            if tab.isPrivate && tab.isSharedWithOthers {
+                Image(systemName: "person.2.fill")
+                    .foregroundStyle(.tint)
+                    // its author is one of its readers
+                    .accessibilityLabel(L.plural("label_shared_with_count", tab.readers.count - 1))
+            }
             RatingStars(rating: tab.rating, votes: tab.votes)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
-    /// The kind of tab, and its capo and review status if there's one to show
+    /// The kind of tab, its version unless it has a review status, the instrument of chords that aren't for guitar, and its capo and review status if there are any
     @ViewBuilder private var facts: some View {
-        if let type = tab.tabType { TabTypeLabel(type: type) }
+        if tab.tabType != nil { TabTypeLabel(tab.kindLabel) }
+        if tab.reviewStatus == nil {
+            // the kind already says ukulele
+            Text(tab.tabType == .ukulele ? L.s("tab_version_number", tab.version) : tab.versionMenuTitle).font(.caption).foregroundStyle(.secondary)
+        }
         if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
         if let status = tab.reviewStatus { status.labelStyle(CompactLabelStyle()).font(.caption).foregroundStyle(.secondary) }
     }
@@ -191,9 +201,14 @@ private struct OnTint: ViewModifier {
 
 /// The kind of tab, as a small tinted label (`TabTypeLabel.kt`)
 struct TabTypeLabel: View {
-    let type: TabType
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    init(type: TabType) { self.init(type.label) }
+
     var body: some View {
-        Text(type.label)
+        Text(text)
             .font(.caption.weight(.medium))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)

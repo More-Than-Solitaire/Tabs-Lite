@@ -122,6 +122,7 @@ private struct AccountPromptSheet: View {
         .presentationDetents(needsPro && state.isSignedIn ? [.medium, .large] : [.large])
         .interactiveDismissDisabled(state.isBusy)
         .onChange(of: isReady) { _, isReady in if isReady { onReady() } }
+        .goesOnAfterSignIn(while: !state.isSignedIn)
         .onDisappear { viewModel.onDismiss() }
     }
 

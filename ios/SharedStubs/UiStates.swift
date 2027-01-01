@@ -68,9 +68,11 @@ public struct SongListUiState: Hashable, Sendable {
     public var filter: SongFilterUiState?
     /// What can still be fetched, which only Popular has, or nil if that's nothing
     public var more: MoreSongsUiState?
+    /// The list hasn't been read yet, so the screen shows nothing rather than an empty list
+    public var isLoading = false
     public init(
         songs: [PlaylistTab] = [], sortBy: SortBy = .dateAdded, sortOptions: [SortBy] = SortBy.forPopular, lastPlayed: [String: Date]? = nil,
-        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil
+        timesPlayed: [String: Int]? = nil, filter: SongFilterUiState? = nil, more: MoreSongsUiState? = nil, isLoading: Bool = false
     ) {
         self.songs = songs
         self.sortBy = sortBy
@@ -79,6 +81,7 @@ public struct SongListUiState: Hashable, Sendable {
         self.timesPlayed = timesPlayed
         self.filter = filter
         self.more = more
+        self.isLoading = isLoading
     }
 }
 
@@ -110,6 +113,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var askToRestoreSettings = false
     public var userMessage: UserMessage? = nil
     public var selection = SongSelectionUiState()
+    /// The IDs of the tabs in Favorites
+    public var favoriteTabIds: Set<String> = []
     public var storageFull = false
     /// Whether this edition has Pro (false in the `TabsLiteFree` target), which the account entry is then named after
     public var proAvailable = true
@@ -688,6 +693,8 @@ public struct TabUiState: Hashable, Sendable {
     public var tagChecklist = TagChecklistUiState()
     public var chordSequence: ChordSequence = .empty
     public var currentChord: ChordEvent? = nil
+    /// The playlist entry the tab was just added as, which the screen goes on as (`onPlaylistEntryOpened`)
+    public var openPlaylistEntry: Int? = nil
     /// Calibrating chord following, which shows its panel in place of the autoscroll button; nil when not
     public var calibration: ChordCalibrationUiState? = nil
     public var userMessage: UserMessage? = nil
@@ -722,6 +729,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var newResponseTabIds: Set<String> = []
     /// The names of each tagged song's tags, by tab ID
     public var tagsOfTabs: [String: [SongTag]] = [:]
+    /// The IDs of the tabs in Favorites
+    public var favoriteTabIds: Set<String> = []
     public var isPlus = false
     /// Whether it's still unknown if the account has Pro, so `isPlus` being false means nothing yet
     public var isCheckingPro = false
@@ -810,15 +819,18 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
     public var songDetails = SongDetails.notDownloaded
     /// Kotlin's: whether to offer the filters that need the songs' tabs downloaded
     public var hasMoreFilters: Bool { songDetails != .downloaded }
+    /// That a copy couldn't be saved
+    public var userMessage: UserMessage?
     public init(
         status: Status = .loading, isSaving: Bool = false, showSharedByPro: Bool = true,
-        list: SongListUiState = SongListUiState(sortBy: .playlistOrder), songDetails: SongDetails = .notDownloaded
+        list: SongListUiState = SongListUiState(sortBy: .playlistOrder), songDetails: SongDetails = .notDownloaded, userMessage: UserMessage? = nil
     ) {
         self.status = status
         self.isSaving = isSaving
         self.showSharedByPro = showSharedByPro
         self.list = list
         self.songDetails = songDetails
+        self.userMessage = userMessage
     }
 }
 
@@ -1032,6 +1044,8 @@ public struct TunerUiState: Hashable, Sendable {
     /// Recent cents readings, oldest first (nil where nothing was heard)
     public var trail: [Double?] = []
     public var tuning: Tuning = TuningPresets.guitarStandard
+    /// The starred tunings to switch between, of any instrument, without those that need Pro the user doesn't have
+    public var favorites: [Tuning] = []
     public var mode: TunerMode = .auto
     public var selectedString = 0
     public var tunedStrings: Set<Int> = []
@@ -1052,6 +1066,8 @@ public struct TunerUiState: Hashable, Sendable {
 public struct TuningPickerUiState: Hashable, Sendable {
     public var selected: Tuning = TuningPresets.guitarStandard
     public var customTunings: [Tuning] = []
+    /// The IDs of the starred tunings
+    public var favoriteIds: Set<String> = []
     /// The instrument whose tunings are listed, or nil for the instrument list
     public var instrument: TunerInstrument? = nil
     public var useFlats = false
@@ -1075,6 +1091,8 @@ public struct TuningPickerUiState: Hashable, Sendable {
 
     /// Whether `instrument` is listed
     public func shows(_ instrument: TunerInstrument) -> Bool { shownInstruments.contains(instrument) }
+    /// Whether `tuning` has a star to tap: one that needs Pro the user doesn't have can't be switched to
+    public func canFavorite(_ tuning: Tuning) -> Bool { tuning.isAvailable(isPlus: isPlus) }
     /// The built-in tunings listed for `instrument`
     public func presetsFor(_ instrument: TunerInstrument) -> [Tuning] { presets[instrument] ?? [] }
     /// The custom tunings listed for `instrument`
