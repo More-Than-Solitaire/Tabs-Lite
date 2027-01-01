@@ -425,6 +425,7 @@ extension SharedStubs.HomeUiState {
         playlistsSharedWithPeople = state.playlistsSharedWithPeople
         appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        accountEmail = state.accountEmail
         isPlus = state.isPlus
         importProgress = Double(state.importProgress)
         askToRestoreSettings = state.askToRestoreSettings

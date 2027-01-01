@@ -94,7 +94,7 @@ private struct AccountPromptSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(L.s(message))
+                    Text(needsPro ? L.proNeeded(message) : L.s(message))
                     if needsPro && !state.isSignedIn { Text(signInFirst) }
                     if let alternative { Button(alternative.label, action: alternative.action) }
                     if needsPro && state.isSignedIn && !state.isCheckingPro && !state.isPlus {

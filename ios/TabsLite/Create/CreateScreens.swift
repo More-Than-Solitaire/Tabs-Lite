@@ -12,7 +12,9 @@ struct CreateTabContentScreen: View {
     @State private var reviewing = false
     /// The user left the review sheet to sign in, so it opens again once they have
     @State private var reviewAfterSignIn = false
-    /// Asked when leaving with changes (`CreateTabContentScreen.kt`'s `DiscardChangesDialog`)
+    /// Asked when leaving with changes (`CreateTabDialogs.kt`'s `SaveDraftDialog`)
+    @State private var askToSaveDraft = false
+    /// Asked before deleting the draft that's open
     @State private var askToDiscard = false
     /// Asked before the tab as it is now replaces what's written
     @State private var askToLoadLatest = false
@@ -129,14 +131,12 @@ struct CreateTabContentScreen: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button(L.s("generic_action_cancel")) { leave() }
                     // here, as iPads (and iPhones since iOS 26) point at what asks
-                    .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {
-                        Button(L.s("action_discard_tab_changes"), role: .destructive) {
-                            viewModel.discardDraft()
-                            router.pop()
-                        }
+                    .confirmationDialog(L.s("title_save_tab_draft"), isPresented: $askToSaveDraft, titleVisibility: .visible) {
+                        Button(L.s("action_save_tab_draft")) { viewModel.saveDraft() }
+                        Button(L.s("action_discard_tab_changes"), role: .destructive) { discardAndLeave() }
                         Button(L.s("action_keep_editing"), role: .cancel) {}
                     } message: {
-                        Text(L.s("message_discard_tab_changes"))
+                        Text(L.s("ios_save_draft_message"))
                     }
             }
             ToolbarItem(placement: .topBarLeading) {
@@ -168,6 +168,9 @@ struct CreateTabContentScreen: View {
             // the user's own tab shows the changes as soon as they're saved (`CreateTabContentScreen.kt`)
             if state.submissionStatus == .success && state.mode == .editOwn { closeReview { router.pop() } }
         }
+        .onChange(of: state.draftSaved) { if state.draftSaved { router.pop() } }
+        .modifier(EditorErrorAlert(state: state, reviewing: reviewing))
+        .modifier(BackgroundDraft(viewModel: viewModel))
         .onChange(of: state.editor.fretPadOpen) {
             if state.editor.fretPadOpen { withAnimation { detailsExpanded = false } }
         }
@@ -240,6 +243,12 @@ struct CreateTabContentScreen: View {
                         }
                 } else {
                     Button(L.s("action_discard_tab_changes")) { askToDiscard = true }
+                        .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {
+                            Button(L.s("action_discard_tab_changes"), role: .destructive) { discardAndLeave() }
+                            Button(L.s("action_keep_editing"), role: .cancel) {}
+                        } message: {
+                            Text(L.s("message_discard_tab_changes"))
+                        }
                 }
             }
             .font(.footnote)
@@ -250,7 +259,13 @@ struct CreateTabContentScreen: View {
 
     /// Closes the editor, after asking if that would lose changes
     private func leave() {
-        if state.hasUnsavedChanges { askToDiscard = true } else { router.pop() }
+        if state.hasUnsavedChanges { askToSaveDraft = true } else { router.pop() }
+    }
+
+    /// Closes the editor without what's written, or the draft it was saved in
+    private func discardAndLeave() {
+        viewModel.discardDraft()
+        router.pop()
     }
 
     /// Closes the review sheet if it's open, then does `next`, which may close the editor under it or open something over it
@@ -389,6 +404,40 @@ struct CreateTabContentScreen: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Says why the tab or a file couldn't be filled in, or what was sent after the review was closed failed (`SubmitErrorDialog`)
+private struct EditorErrorAlert: ViewModifier {
+    let state: CreateTabUiState
+    /// Whether the review sheet is open, which shows the error itself
+    let reviewing: Bool
+    @State private var message = ""
+    @State private var isPresented = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: state.submissionStatus, initial: true) {
+                // a tab to change that didn't load says so in place of the editor
+                guard !reviewing, state.tabLoad != .failed, let error = L.error(state.submissionStatus) else { return }
+                message = error
+                isPresented = true
+            }
+            .alert(message, isPresented: $isPresented) {
+                Button(L.s("generic_action_close"), role: .cancel) {}
+            }
+    }
+}
+
+/// Saves what's written as the app goes to the background, where iOS may end it without another word
+private struct BackgroundDraft: ViewModifier {
+    let viewModel: any CreateTabViewModeling
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.onChange(of: scenePhase) { _, phase in
+            if phase == .background { viewModel.keepDraftInBackground() }
         }
     }
 }

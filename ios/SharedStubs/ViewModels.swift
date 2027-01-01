@@ -36,6 +36,7 @@ public protocol HomeViewModeling: AnyObject, Observable {
     var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
 
     func onStorageFullTryAgain()
+    func setAppTheme(theme: ThemeSelection)
     func setTextStyle(style: FontStyle)
     /// The lists came on screen, so Favorites can be sorted by the latest plays if they weren't for hours
     func onShown()
@@ -502,6 +503,10 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
     func newSongPicked()
     func submitTab()
+    /// Save what's written as a draft; `draftSaved` then says the screen can close
+    func saveDraft()
+    /// Save changes as a draft in case iOS ends the app in the background; leaving still asks about them
+    func keepDraftInBackground()
     /// Save what's written, if anything is, without closing the screen: called before leaving to sign in
     func keepDraftForSignIn()
     /// Save what's written as a draft, if anything is, and say so, leaving the screen open
@@ -551,6 +556,10 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
     func setAdminMode(on: Bool)
+    /// Turns the emails about moderators' answers on or off
+    func setReviewEmails(on: Bool)
+    /// The user was told that the review emails couldn't be changed
+    func onReviewEmailsFailureShown()
     func setKeepPlayHistory(on: Bool)
     /// Forgets every tab that was opened and played
     func clearPlayHistory()

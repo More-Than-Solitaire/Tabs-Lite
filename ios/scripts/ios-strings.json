@@ -43,6 +43,10 @@
     "value": "Pin chords",
     "comment": "Menu toggle that shows the tab's chord diagrams in a strip above it"
   },
+  "ios_save_draft_message": {
+    "value": "A draft stays on this device. To go on with it, open Drafts in the + menu.",
+    "comment": "Text of the question asked when leaving the tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft. The + menu is the button with a plus above the lists of songs"
+  },
   "ios_tab_details": {
     "value": "Tab details",
     "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab"
@@ -124,7 +128,7 @@
   },
   "ios_immersive_mode_description": {
     "value": "Hide the status bar and the toolbars while a tab autoscrolls. Always hides the status bar the rest of the time too. Tap the tab to show them for a moment.",
-    "comment": "Explanation under the Immersive mode setting"
+    "comment": "Explanation under the Full screen setting"
   },
   "ios_account_and_pro_title": {
     "value": "Account & Pro",
@@ -159,8 +163,8 @@
     "comment": "Shown in an alert when restoring purchases found none"
   },
   "ios_terms_of_use": {
-    "value": "Terms of use",
-    "comment": "Link to the terms of use, beside the button to subscribe"
+    "value": "App Store terms of use (EULA)",
+    "comment": "Link to Apple's standard terms for apps (EULA), which apply to the subscription, under the buttons to subscribe. Not Tabs Lite's own terms of use, which the same screen links to."
   },
   "ios_subscription_terms": {
     "value": "Tabs Lite Pro is %@ a year. It renews each year until you cancel it in your App Store subscriptions.",
@@ -213,5 +217,53 @@
   "ios_tv_manage_subscription": {
     "value": "To change or cancel your subscription, open Settings on this Apple TV, then Users and Accounts, your name and Subscriptions.",
     "comment": "Apple TV: on the account page of a subscriber to Tabs Lite Pro through the App Store. Use the names of the Apple TV's own settings"
+  },
+  "ios_full_screen_title": {
+    "value": "Full screen",
+    "comment": "Name of the setting that hides the status bar and the toolbars while a tab is open. Its options are Off, While autoscrolling and Always."
+  },
+  "ios_full_screen_pro_needed": {
+    "value": "Always hiding the status bar needs Tabs Lite Pro.",
+    "comment": "Shown when someone without Tabs Lite Pro picks Always in the Full screen setting"
+  },
+  "ios_passkeys_about": {
+    "value": "Sign in with Face ID, Touch ID or your passcode, with nothing to type.",
+    "comment": "Explains what passkeys are for, under the list of them"
+  },
+  "ios_search_failed_title": {
+    "value": "Couldn't load songs",
+    "comment": "Title over the reason why a search, or the versions of a song, could not be loaded, such as no internet connection"
+  },
+  "ios_no_results_title": {
+    "value": "No songs found",
+    "comment": "Title shown when a search finds nothing"
+  },
+  "ios_no_results_message": {
+    "value": "Check the spelling, or try fewer words.",
+    "comment": "Under the title No songs found"
+  },
+  "ios_recent_searches": {
+    "value": "Recent searches",
+    "comment": "Heading on the Search tab above the searches the user made last"
+  },
+  "ios_recent_searches_clear": {
+    "value": "Clear recent searches",
+    "comment": "Accessibility label of the Clear button beside the heading Recent searches"
+  },
+  "ios_cast_no_tvs_title": {
+    "value": "No TVs found",
+    "comment": "Shown in the list of TVs to cast to when none was found for a while"
+  },
+  "ios_cast_no_tvs_message": {
+    "value": "Check that the TV is on and uses the same Wi-Fi. If it does, allow Tabs Lite to use the local network in Settings.",
+    "comment": "Under the title No TVs found, above a button that opens the Settings app. Local Network is the name of a permission in iOS."
+  },
+  "ios_play_history_description": {
+    "value": "Remember which songs you open, play and search for, so you can find them again. Your history stays on this device.",
+    "comment": "Explanation under the Keep play history setting"
+  },
+  "ios_play_history_clear_confirm_message": {
+    "value": "The lists of songs you've opened and played and of your recent searches will be deleted. Your playlists and favorites aren't affected.",
+    "comment": "Text of the question asked before clearing the play history"
   }
 }

@@ -105,6 +105,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var playlistsSharedWithPeople: Set<String> = []
     public var appTheme: ThemeSelection = .system
     public var fontStyle: FontStyle = .modern
+    /// The signed in account's email address, which the feedback form starts with, or nil if signed out
+    public var accountEmail: String? = nil
     public var isPlus = false
     public var importProgress: Double = 0
     /// Whether to ask if the settings in the backup just picked should be restored too (`confirmImport`)
@@ -993,6 +995,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var replacesEarlierFix = false
     /// What's written is in a saved draft, which the list of drafts opens
     public var isSavedDraft = false
+    /// The draft was just saved with `saveDraft`, so the screen closes
+    public var draftSaved = false
     /// How many drafts to offer instead of a new tab: 0 once something is written, and for anything but a new tab
     public var draftsToOffer = 0
     /// The tab has changed since the draft was written; `loadLatestVersion` starts again from it as it is now
@@ -1136,6 +1140,12 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var keepPlayHistory = true
     /// Whether there is a play history to clear
     public var hasPlayHistory = false
+    /// Whether the review emails setting is shown: only signed in
+    public var showReviewEmails = false
+    /// Whether moderators' answers are emailed; nil while that isn't known, when it can't be changed
+    public var reviewEmails: Bool? = nil
+    /// Whether the review emails couldn't be changed, which the screen says
+    public var reviewEmailsFailed = false
     /// Whether the user, signed out, turned Smart Scroll on, so the screen asks them to sign in
     public var asksToSignIn = false
     public init() {}
