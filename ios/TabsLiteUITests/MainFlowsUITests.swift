@@ -520,12 +520,12 @@ final class MainFlowsUITests: XCTestCase {
 
     /// The next song replaces the one showing, in the same place in the navigation stack
     func testNextShowsThePlaylistsNextSong() {
-        // Favorites: Amazing Grace, then Scarborough Fair, by what their descriptions say
-        launch("-route", "tabslite://entry/1")
-        XCTAssertTrue(text(containing: "Simple open chords").waitForExistence(timeout: Self.wait))
+        // Campfire's second song, then its third by what its description says
+        launch("-route", "tabslite://entry/13")
+        XCTAssertTrue(text(containing: "Home on the Range").waitForExistence(timeout: Self.wait))
         app.buttons["Next"].firstMatch.tap()
-        XCTAssertTrue(text(containing: "Dorian feel").waitForExistence(timeout: Self.wait), "the next song didn't open")
-        XCTAssertFalse(text(containing: "Simple open chords").exists)
+        XCTAssertTrue(text(containing: "Simple open chords").waitForExistence(timeout: Self.wait), "the next song didn't open")
+        XCTAssertFalse(text(containing: "Home on the Range").exists)
     }
 
     /// In landscape the pinned chords go down the side, and dragging their edge makes them more chords wide

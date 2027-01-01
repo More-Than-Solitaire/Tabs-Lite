@@ -64,7 +64,7 @@ tablet_shots() {
   shoot tablet-04-tab -fakes -route tabslite://tab/sample-amazing-grace
   shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
   shoot tablet-06-settings -fakes -tab settings
-  shoot tablet-09-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
+  shoot tablet-09-tab-in-playlist -fakes -tab playlists -route tabslite://entry/14
   shoot tablet-10-search-tab -fakes -tab search
   shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
   shoot tablet-07b-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
