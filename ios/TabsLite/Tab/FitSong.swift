@@ -25,8 +25,6 @@ struct TabContentMeasurer {
 
     /// The text size words are measured at
     private static let referenceSize: CGFloat = 20
-    /// The smallest tablature gets, as a part of the text size, for a tab to count as fitting
-    static let smallestTablature = 0.6
 
     private let blocks: [(block: Block, spaceBefore: Bool)]
     private let spacing: TabSpacing
@@ -88,7 +86,7 @@ struct TabContentMeasurer {
             case .fixed(let rows, let longest):
                 let fitting: CGFloat = longest > 0 ? width / (longest * textSize) * 0.98 : 1
                 let scale = min(fitting, 1)
-                if scale < CGFloat(Self.smallestTablature) { return nil }
+                if scale < CGFloat(TabContentView.smallestTablature) { return nil }
                 height += CGFloat(rows) * row * scale
             case .wrapping(let lines):
                 height += CGFloat(max(lines.count - 1, 0)) * spacing.line
@@ -241,7 +239,7 @@ struct SongFitter: ViewModifier {
             let columns = layout(size)
             let view = TabContentView(
                 blocks: request.content, fontSize: size, fontStyle: request.fontStyle, notation: request.notation, onChordClick: { _, _ in },
-                spacing: spacing, smallestTablature: TabContentMeasurer.smallestTablature, knownWidth: columns.width
+                spacing: spacing, knownWidth: columns.width
             )
             let host = UIHostingController(rootView: view.frame(width: columns.width))
             let height = host.sizeThatFits(in: CGSize(width: columns.width, height: .greatestFiniteMagnitude)).height

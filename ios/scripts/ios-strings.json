@@ -118,6 +118,10 @@
     "value": "Details",
     "comment": "Button on a tab that shows or hides who wrote it, its tuning, and rating it"
   },
+  "ios_chord_follow_permission_settings": {
+    "value": "Smart Scroll listens through the microphone to follow the chords you play. To use it, allow the microphone in Settings.",
+    "comment": "Shown when the user turns on Smart Scroll after refusing the microphone, as iOS only asks once; a button opens the app's page in Settings. Smart Scroll is the name of a feature"
+  },
   "ios_restore_purchases": {
     "value": "Restore purchases",
     "comment": "Button that looks for a Tabs Lite Pro subscription bought before with the user's App Store account"

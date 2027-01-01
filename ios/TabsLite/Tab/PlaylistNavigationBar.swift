@@ -12,7 +12,7 @@ struct PlaylistNavigationBar: View {
                 Image(systemName: "chevron.backward")
             }
             .disabled(playlist.previousEntryId == nil)
-            .accessibilityLabel(L.s("generic_action_back"))
+            .accessibilityLabel(L.s("shortcut_previous_song"))
             Spacer()
             Label(playlist.title, systemImage: "music.note.list")
                 .font(.footnote)
@@ -22,7 +22,7 @@ struct PlaylistNavigationBar: View {
                 Image(systemName: "chevron.forward")
             }
             .disabled(playlist.nextEntryId == nil)
-            .accessibilityLabel(L.s("generic_action_next"))
+            .accessibilityLabel(L.s("shortcut_next_song"))
         }
         .font(.title3)
         .padding(.horizontal)

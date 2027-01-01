@@ -5194,6 +5194,18 @@
         }
       }
     },
+    "ios_chord_follow_permission_settings": {
+      "comment": "Shown when the user turns on Smart Scroll after refusing the microphone, as iOS only asks once; a button opens the app's page in Settings. Smart Scroll is the name of a feature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Scroll listens through the microphone to follow the chords you play. To use it, allow the microphone in Settings."
+          }
+        }
+      }
+    },
     "ios_create_section": {
       "comment": "Heading in the settings above the buttons that create a tab or import one from a file",
       "extractionState": "manual",
