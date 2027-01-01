@@ -37,6 +37,6 @@ private extension UIViewController {
 }
 
 private extension UIView {
-    /// Whether a finger is on a control in it, such as a slider
+    /// Whether a finger is on a control in it, such as a slider. iOS 26's segmented control doesn't say so.
     var hasTouchedControl: Bool { (self as? UIControl)?.isTracking == true || subviews.contains { $0.hasTouchedControl } }
 }
