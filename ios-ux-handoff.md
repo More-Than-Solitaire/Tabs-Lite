@@ -77,6 +77,9 @@ Order: 872 and 876 can merge in either order now that 873 is in.
 - Not checked by either review: iPhone in dark mode, the largest text sizes, small iPhones, iPad split view.
 - Signing in inside the join sheet with Apple, Google or an emailed link (870).
 - Sharing exported files with AirDrop, Messages and Print, and messages that stay while VoiceOver or Switch Control is on (873).
+- The tab: VoiceOver reading a line at a time with its chords as actions, AirDrop and printing of an exported tab, and Smart Scroll while casting (878).
+- Opening again after iOS ends the app by itself, and several windows on an iPad (877).
+- On an iPad in dark mode, whether the key and version popovers are dark; they came out light in CI's screenshots (878).
 - The tuner: other apps' music keeps playing, plugging in another microphone doesn't stop it, and how VoiceOver's readings sound (871).
 - Following chords after scrolling by hand, and the microphone alert and coming back from Settings (869).
 - A failing Sign in with Apple, and the delete account dialog with a real App Store subscription (867).
