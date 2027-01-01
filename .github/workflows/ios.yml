@@ -399,58 +399,10 @@ jobs:
           path: ios/build/TestResults.xcresult
           if-no-files-found: ignore
 
-  # TEMPORARY: the same three tests with each setting in turn on one runner, as runners' speeds differ too much to compare
-  trials:
-    name: iPhone trials
-    needs: [plan, build]
-    runs-on: macos-26
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up the app and a simulator
-        uses: ./.github/actions/apple-test-setup
-        with:
-          simulator: iphone 26.2
-      - name: Trials
-        run: |
-          csrutil status || true
-          PLIST=/System/Library/LaunchDaemons/com.apple.diagnosticd.plist
-          round() {
-            echo "ROUND $1 capture=$2 lifetime=$3 $(date +%T)"
-            plutil -replace TabsLiteUITests.PreferredScreenCaptureFormat -string "$2" "$XCTESTRUN"
-            plutil -replace TabsLiteUITests.SystemAttachmentLifetime -string "$3" "$XCTESTRUN"
-            (while sleep 12; do echo "CPU $(ps -Ao pcpu,ucomm -r | sed -n 2,9p | tr -s ' ' | tr '\n' ';')"; done) & local sampler=$!
-            xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$SIMULATOR" \
-              -only-testing:TabsLiteUITests/MainFlowsUITests/testFavoritesAreFoundPickedAndPlayed \
-              -only-testing:TabsLiteUITests/MainFlowsUITests/testCalibratingChordFollowing \
-              -only-testing:TabsLiteUITests/MainFlowsUITests/testNoteSignedOutThenChangingHowATabIsShown || echo "ROUND $1 had a failure"
-            kill "$sampler" || true
-          }
-          round warmup screenRecording deleteOnSuccess
-          round record screenRecording deleteOnSuccess
-          round never screenRecording keepNever
-          round shots screenshots deleteOnSuccess
-          round shots screenshots deleteOnSuccess
-          round never screenRecording keepNever
-          round record screenRecording deleteOnSuccess
-          echo "LOGGING off"
-          sudo launchctl unload -w "$PLIST" || true
-          sudo killall diagnosticd || true
-          xcrun simctl spawn "$SIMULATOR" launchctl disable system/com.apple.diagnosticd || true
-          xcrun simctl spawn "$SIMULATOR" launchctl bootout system/com.apple.diagnosticd || true
-          xcrun simctl spawn "$SIMULATOR" launchctl list | grep -i diagnosticd || true
-          ps -Ao pid,pcpu,comm | grep -i '[d]iagnosticd' || echo "no diagnosticd"
-          round nolog screenRecording deleteOnSuccess
-          round nolog screenRecording deleteOnSuccess
-          ps -Ao pid,pcpu,comm | grep -i '[d]iagnosticd' || echo "no diagnosticd"
-          sudo launchctl load -w "$PLIST" || true
-          xcrun simctl spawn "$SIMULATOR" launchctl enable system/com.apple.diagnosticd || true
-          round record screenRecording deleteOnSuccess
-
   ipad:
     name: iPad tests
     needs: [plan, build]
-    if: false
+    if: needs.plan.outputs.tests == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -528,7 +480,7 @@ jobs:
   screenshots:
     name: ${{ matrix.device }} screenshots
     needs: [plan, build]
-    if: false
+    if: needs.plan.outputs.screenshots == 'true'
     strategy:
       fail-fast: false
       matrix:
