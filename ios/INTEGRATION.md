@@ -4,10 +4,9 @@ The SwiftUI screens depend only on the ViewModel protocols and UI state structs 
 mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, the `Shared` framework):
 `SharedApp` (`ios/TabsLite/Bindings/SharedViewModelFactory.swift`) calls `createIosAppContainer` at launch, and
 `SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
-fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
-fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
-command line of a debug build, see `ViewModelSource`). Only the tab and casting are still faked in Swift:
-for every other screen `-fakes` opens the Kotlin ViewModels, over fake servers and a database in memory (section 3, "The Kotlin ViewModels of `-fakes`").
+fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. SwiftUI previews,
+unit tests, the UI tests and most screenshots use the same Kotlin ViewModels over sample data, with fake servers and a database in memory
+(`-fakes` on the command line of a debug build, see `ViewModelSource` and section 3, "The Kotlin ViewModels of `-fakes`").
 
 In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
 Kotlin's layout code: `CastScrollSync`, `FitSong` and `TabColumns`. In the Apple TV app, `TabsLiteTVApp`, `TVTabModel`,
@@ -129,9 +128,8 @@ What keeps the mirrors honest:
 
 - **Values Kotlin works out are copied, not worked out again.** A Kotlin UI state's getters (`showRating`,
   `tuningOptions`, `autoscroll.delayMs`, the tuning picker's presets) are stored fields in the Swift struct,
-  marked "Kotlin's" in `UiStates.swift`, which the convert-init copies. The fakes fill them from their own
-  copies of the rules (`SharedStubs/Fakes/FakeDerivedState.swift`). When a Kotlin state gets a new getter, add
-  the field, copy it in the convert-init and set it in `fillDerivedValues()`.
+  marked "Kotlin's" in `UiStates.swift`, which the convert-init copies. When a Kotlin state gets a new getter, add
+  the field and copy it in the convert-init.
 - **Enums map by position** (`sameCase(in:)`), so a mirror enum has the Kotlin cases in the Kotlin order.
   `KotlinMirrorAgreementTests` checks every pair by name, that every Kotlin `Message` has its text in the
   string catalog (its key is the Android string's name, which `MessageKey` wraps), and that the few Swift copies of
@@ -142,14 +140,15 @@ What keeps the mirrors honest:
 
 ### The Kotlin ViewModels of `-fakes`
 
-`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes the fakes of the tab and casting, and
-for every other screen the Kotlin ViewModel in a `SampleApp` (`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`,
-`FakeAccountServer`, `FakeRemotePlaylistStore` and a Room database in memory. The sample data stays in `SampleData.swift`. What only
-Kotlin's screens show (the play history, Popular, the searches to suggest, the playlists online, invites, who has access) is given to `SampleApp` once. The rest
-is in the `FakeStore` too, for the ViewModels still faked in Swift: the factory sends Kotlin the parts of it that change, and puts what
-Kotlin's screens change back. Every way of signing in signs in to the sample account. To move another screen, override its method there, and delete its Swift fake.
+`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes each screen's Kotlin ViewModel in a `SampleApp`
+(`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer`, `FakeRemotePlaylistStore`, a TV
+(`SampleTv`) and a Room database in memory. The sample data stays in `SampleData.swift` and `SampleChords.swift`. Some of it (the play
+history, Popular, the searches to suggest, notes, chord shapes, the playlists online, invites, who has access) is given to `SampleApp` once. The rest
+is in the `FakeStore` too, which launch arguments and tests change: the factory sends Kotlin the parts of it that change, and puts what
+Kotlin's screens change back. Every way of signing in signs in to the sample account. The microphone hears a guitar's A string, a little flat,
+or only noise while calibrating chord following (`-chordCalibration`), which so never improves it.
 
-Unlike the Swift fakes, Kotlin's ViewModels load in the background, so tests and screenshots wait for what they expect. The Apple TV app
+The ViewModels load in the background, so tests and screenshots wait for what they expect. The Apple TV app
 uses the factory too. `SharedStubs/Editor` only has the types the editor's screens draw.
 
 ## 4. Platform services

@@ -3,61 +3,13 @@ import SharedStubs
 import XCTest
 @testable import TabsLite
 
-final class TabContentParserTests: XCTestCase {
-    func testTabBlockChordsCoverTheCharacterTheyreAbove() {
-        let blocks = TabContentParser.parse("[tab]A{ch:G}mazing {ch:C}grace[/tab]")
-        XCTAssertEqual(blocks.count, 1)
-        let block = blocks[0]
-        XCTAssertTrue(block.tab)
-        XCTAssertFalse(block.monospace)
-        XCTAssertEqual(block.text, "Amazing grace")
-        XCTAssertEqual(block.spans, [
-            TabSpan(start: 1, end: 2, kind: .chord(name: "G", inline: false)),
-            TabSpan(start: 8, end: 9, kind: .chord(name: "C", inline: false)),
-        ])
-    }
-
-    func testInlineChordsAreWrittenIntoTheText() {
-        let blocks = TabContentParser.parse("Strum {ch:Am} slowly")
-        XCTAssertEqual(blocks.count, 1)
-        XCTAssertFalse(blocks[0].tab)
-        XCTAssertEqual(blocks[0].text, "Strum Am\u{00A0} slowly")
-        XCTAssertEqual(blocks[0].spans.first, TabSpan(start: 6, end: 8, kind: .chord(name: "Am", inline: true)))
-    }
-
-    func testMultiLineTabBlocksAreMonospaced() {
-        let blocks = TabContentParser.parse("[tab]e|---0---|\nB|---1---|[/tab]")
-        XCTAssertTrue(blocks[0].monospace)
-    }
-
-    func testLinksAreFound() {
-        let blocks = TabContentParser.parse("More at www.tabslite.com today")
-        let links = blocks[0].spans.compactMap { span -> String? in
-            if case .link(let url) = span.kind { return url }
-            return nil
-        }
-        XCTAssertEqual(links, ["https://www.tabslite.com"])
-    }
-
-    func testBlankLinesBetweenBlocksAreKept() {
-        let blocks = TabContentParser.parse("[tab]{ch:G}One[/tab]\n\n[tab]{ch:C}Two[/tab]")
-        XCTAssertEqual(blocks.count, 2)
-        XCTAssertFalse(blocks[0].spaceBefore)
-        XCTAssertTrue(blocks[1].spaceBefore)
-    }
-
-    func testTransposeMovesRootsAndBassNotes() {
-        XCTAssertEqual(ChordTransposer.transposeChord("G/B", halfSteps: 2, useFlats: false), "A/C#")
-        XCTAssertEqual(ChordTransposer.transposeChord("Am7", halfSteps: -2, useFlats: false), "Gm7")
-        XCTAssertEqual(ChordTransposer.transposeChord("C", halfSteps: 1, useFlats: true), "Db")
-        XCTAssertEqual(ChordTransposer.transposeChord("N.C.", halfSteps: 3, useFlats: false), "N.C.")
-        XCTAssertEqual(TabContentParser.transpose("{ch:G} {ch:D}", halfSteps: 2, useFlats: false), "{ch:A} {ch:E}")
-    }
-}
-
 final class TabLineLayoutTests: XCTestCase {
     func testLinesPlaceChordsByColumn() {
-        let block = TabContentParser.parse("[tab]   {ch:Am}      {ch:G}\ne|--0--|[/tab]")[0]
+        let block = TabContentBlock(
+            text: "          \ne|--0--|",
+            spans: [TabSpan(start: 3, end: 4, kind: .chord(name: "Am", inline: false)), TabSpan(start: 9, end: 10, kind: .chord(name: "G", inline: false))],
+            tab: true
+        )
         let lines = TabLineLayout.lines(block)
         XCTAssertEqual(lines.count, 2)
         XCTAssertEqual(lines[0].chords, [ChordPlacement(column: 3, name: "Am"), ChordPlacement(column: 9, name: "G")])
@@ -187,57 +139,9 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(ChordTuning.standard(.banjo)?.stringLabels, ["D", "B", "G", "D", "g"])
     }
 
-    /// The fake's copy of the speed curve (the app's delay is Kotlin's), and the delay as points per second
-    func testAutoscrollSpeed() throws {
-        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
-        tab.onAutoscrollSliderValueChange(newValue: 0)
-        XCTAssertNil(tab.state.autoscroll.delayMs)
+    func testAutoscrollDelaysAsPointsPerSecond() {
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: nil), 0)
-        tab.onAutoscrollSliderValueChange(newValue: 0.0001)
-        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 78.5, accuracy: 0.05)
-        tab.onAutoscrollSliderValueChange(newValue: 0.5)
-        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 17.2, accuracy: 0.001)
-        tab.onAutoscrollSliderValueChange(newValue: 1)
-        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 1.8, accuracy: 0.001)
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: 15), 1000 / 15 / 2.75, accuracy: 0.001)
-    }
-}
-
-/// What the header and the menu of easier keys say (`KeyPickerTest` in Kotlin)
-final class KeyPickerTests: XCTestCase {
-    /// The picker for a song with the chords B, E and F#
-    private func picker(key: String = "B", capo: Int = 0, transpose: Int = 0, canChoose: Bool = true, tuning: ChordTuning? = ChordTuning.standard(.guitar)) throws -> KeyPickerState {
-        var state = TabUiState()
-        let keys = try XCTUnwrap(FakeKeyChoices.of(content: "{ch:B} {ch:E} {ch:F#}", key: key, capo: capo, transpose: transpose, useFlats: false))
-        state.keys = keys
-        if canChoose { state.keyChoices = [keys.written] + keys.easier }
-        state.chords.tuning = tuning
-        return try XCTUnwrap(KeyPickerState(state))
-    }
-
-    func testEveryEasierKeySaysItsCapo() throws {
-        let picker = try picker()
-        XCTAssertEqual(picker.summary, "Key: B · Easier: A")
-        XCTAssertEqual(picker.choices.map(picker.title), ["Key of B, as written", "Key of A (-2)", "Key of D (+3)", "Key of G (-4)"])
-        XCTAssertEqual(picker.choices.map(picker.notes), [
-            ["Harder: B, F#"], ["All easy chords", "Capo 2 for B"], ["All easy chords", "Capo 9 for B"], ["All easy chords", "Capo 4 for B"],
-        ])
-    }
-
-    func testATransposedTabSaysTheCapoForItsOriginalKey() throws {
-        XCTAssertEqual(try picker(transpose: -2).summary, "Key: A · Capo 2 for B")
-    }
-
-    func testATabWithoutAKeyIsLabeledByHalfSteps() throws {
-        let picker = try picker(key: "", capo: 2)
-        XCTAssertEqual(picker.summary, "Capo 2 · Easier: -2")
-        XCTAssertEqual(picker.keyAndCapo, "Capo 2")
-        XCTAssertEqual(picker.title(picker.choices[1]), "Transpose -2")
-        XCTAssertEqual(picker.notes(picker.choices[1]).last, "Capo 4 for original key")
-    }
-
-    func testAPianoHasNoCapo() throws {
-        XCTAssertEqual(try picker(transpose: -2, canChoose: false, tuning: nil).summary, "Key: A")
     }
 }
 
@@ -334,16 +238,8 @@ final class TabPdfLayoutTests: XCTestCase {
     }
 }
 
-final class FakeViewModelTests: XCTestCase {
-    func testTransposeChangesTheChordsShown() {
-        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
-        tab.onTransposeUpClick()
-        tab.onTransposeUpClick()
-        XCTAssertEqual(tab.state.transpose, 2)
-        let firstChord = tab.state.chordSequence.events.first?.name
-        XCTAssertEqual(firstChord, "A")
-    }
-
+/// What the screens work out in Swift
+final class ScreenLogicTests: XCTestCase {
     func testColumnsShowTheSongOneAfterTheOther() {
         func layout(_ chosen: SongColumns, width: CGFloat, height: CGFloat = 700, textSize: CGFloat = 14) -> TabColumnsLayout {
             TabColumnsLayout(chosen: chosen, page: CGSize(width: width, height: height), textSize: textSize, longestFixedLine: 0, overlap: 40)
@@ -359,50 +255,6 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(layout(.two, width: 1000, height: 100).count, 1, "a column would only be a line or two")
         XCTAssertEqual(TabColumnsLayout.mostColumns(width: 1000), 3)
         XCTAssertEqual(TabColumnsLayout.mostColumns(width: 0), 1)
-    }
-
-    func testZoomingStopsFittingSongsOnThePage() {
-        let store = FakeStore()
-        store.settings.fontSizeSp = 14
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        tab.onFitTextSize(fontSizeSp: 20)
-        XCTAssertEqual(tab.state.fontSizeSp, 14, "it isn't on")
-        tab.onFitSongOnPageChange(fit: true)
-        tab.onFitTextSize(fontSizeSp: 20)
-        XCTAssertEqual(tab.state.fontSizeSp, 20)
-        XCTAssertEqual(store.settings.fontSizeSp, 14, "the saved size stays")
-        tab.onFitTextSize(fontSizeSp: nil)
-        XCTAssertTrue(tab.state.songTooLongToFit)
-        XCTAssertEqual(tab.state.fontSizeSp, 14)
-        tab.onFitTextSize(fontSizeSp: 20)
-        tab.onZoom(zoomFactor: 1.5)
-        XCTAssertFalse(tab.state.fitSongOnPage)
-        XCTAssertEqual(tab.state.fontSizeSp, 30, accuracy: 0.001)
-    }
-
-    func testViewModesKeepEveryBlock() {
-        let store = FakeStore()
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        let blocks = tab.state.content.count
-        XCTAssertEqual(tab.state.availableViewModes, Set(TabViewMode.allCases))
-        tab.onViewModeChange(mode: .lyricsOnly)
-        XCTAssertEqual(tab.state.content.count, blocks)
-        XCTAssertFalse(tab.state.showsChords)
-        XCTAssertTrue(tab.state.content.contains { $0.text.hasPrefix("Amazing grace, how sweet the sound") })
-        XCTAssertFalse(tab.state.content.contains { block in block.spans.contains { $0.kind.isChord } })
-        tab.onViewModeChange(mode: .chordMap)
-        XCTAssertEqual(tab.state.content.count, blocks)
-        XCTAssertTrue(tab.state.showsChords)
-        XCTAssertFalse(tab.state.content.contains { $0.text.contains("Amazing") })
-    }
-
-    func testATabWithoutLyricsIsntShownAsLyrics() {
-        let store = FakeStore()
-        store.settings.viewMode = .lyricsOnly
-        store.tabs["sample-susanna"]?.content = "[tab]{ch:G} {ch:C}[/tab]"
-        let state = FakeTabViewModel(store: store, tabId: "sample-susanna").state
-        XCTAssertEqual(state.viewMode, .default)
-        XCTAssertEqual(state.availableViewModes, [.default, .chordMap])
     }
 
     func testTicksGoBackToWhatTheyWere() {
@@ -459,79 +311,18 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(L.savedSearchName(nil), "Recently played")
     }
 
-    func testChordClickOpensItsShapes() {
-        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
-        tab.onChordClick(chord: "G")
-        XCTAssertEqual(tab.state.chordDetails?.variations.count, 3)
-        tab.onChordDetailsDismiss()
-        XCTAssertNil(tab.state.chordDetails)
-    }
-
-    func testASimplifiedChordsSheetSwitchesToTheOneTheTabHas() {
-        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
-        tab.onChordClick(chord: "G", original: "G7")
-        XCTAssertEqual(tab.state.chordDetails?.chord, "G")
-        tab.onChordDetailsOriginalChange(showOriginal: true)
-        XCTAssertEqual(tab.state.chordDetails?.chord, "G7")
-        XCTAssertEqual(tab.state.chordDetails?.simplified, SimplifiedChordUiState(simpler: "G", original: "G7", showsOriginal: true))
-    }
-
-    func testTheWidthOfThePinnedChordsAppliesToEveryTab() {
-        let store = FakeStore()
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        XCTAssertNil(tab.state.chords.pinnedColumns)
-        tab.onPinnedChordColumnsChange(columns: 3)
-        XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-scarborough").state.chords.pinnedColumns, 3)
-    }
-
-    func testTheHeightOfThePinnedChordsAppliesToEveryTab() {
-        let store = FakeStore()
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        XCTAssertNil(tab.state.chords.pinnedRows)
-        tab.onPinnedChordRowsChange(rows: 2)
-        XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-scarborough").state.chords.pinnedRows, 2)
-    }
-
-    func testVersionsAreMarkedWithWhatTheUserHasToDoWithThem() {
-        let store = FakeStore()
-        store.answerSubmissions()
-        let marks = FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state.versionMarks
-        XCTAssertEqual(marks["sample-amazing-grace"]?.isFavorite, true)
-        XCTAssertEqual(marks["sample-amazing-grace"]?.hasNewResponse, true)
-        XCTAssertEqual(marks["sample-amazing-grace"]?.isOwn, false)
-        XCTAssertEqual(marks["sample-amazing-grace-tab"]?.hasNewResponse, false)
-        XCTAssertEqual(FakeTabViewModel(store: store, tabId: SampleData.myPrivateTabId).state.versionMarks[SampleData.myPrivateTabId]?.isOwn, true)
-    }
-
-    /// The first chord tapped says how to open its chart, since a tap doesn't while following
-    func testTappingAChordMovesFollowingThere() {
-        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
-        tab.onFollowPositionTapped(eventIndex: 3, precision: .near)
-        XCTAssertEqual(tab.state.currentChord?.index, 3)
-        XCTAssertNil(tab.state.userMessage)
-        tab.onFollowPositionTapped(eventIndex: 1, precision: .exact)
-        XCTAssertEqual(tab.state.currentChord?.index, 1)
-        XCTAssertEqual(tab.state.userMessage?.message, .messageChordFollowTapTip)
-        tab.onUserMessageShown()
-        tab.onFollowPositionTapped(eventIndex: 2, precision: .exact)
-        XCTAssertNil(tab.state.userMessage)
-    }
-
     /// `onZoom` multiplies the current size, as `TabViewModel.onZoom` does, so the screen sends each event's change
     func testPinchZoomDoesNotCompound() {
-        let store = FakeStore()
-        store.settings.fontSizeSp = 14
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        var size = 14.0
         var pinch = PinchZoom()
         // a pinch reported at 1.1×, 1.2× and 1.5× of where it started ends at 1.5× the size, not 1.98×
-        for magnification in [1.1, 1.2, 1.5] { tab.onZoom(zoomFactor: pinch.factor(magnification: magnification)) }
-        tab.onZoomFinished()
-        XCTAssertEqual(tab.state.fontSizeSp, 21, accuracy: 0.001)
+        for magnification in [1.1, 1.2, 1.5] { size *= pinch.factor(magnification: magnification) }
+        XCTAssertEqual(size, 21, accuracy: 0.001)
 
         // the next pinch starts again from 1×
         pinch = PinchZoom()
-        tab.onZoom(zoomFactor: pinch.factor(magnification: 0.5))
-        XCTAssertEqual(tab.state.fontSizeSp, 10.5, accuracy: 0.001)
+        size *= pinch.factor(magnification: 0.5)
+        XCTAssertEqual(size, 10.5, accuracy: 0.001)
     }
 }
 
@@ -723,120 +514,7 @@ final class RouterTests: XCTestCase {
     }
 }
 
-/// The fakes gate the same Tabs Lite Pro features as the Kotlin ViewModels: a free account gets the free value of
-/// each Pro setting and its changes are ignored, and a Pro account gets what it chose
-final class ProGatingTests: XCTestCase {
-    private func store(pro: Bool) -> FakeStore {
-        let store = FakeStore()
-        store.isPlus = pro
-        return store
-    }
-
-    func testProInstrumentsAndTuningsFallBackWithoutPro() {
-        for pro in [false, true] {
-            let store = store(pro: pro)
-            store.settings.instrument = .sevenStringGuitar
-            store.settings.chordTuning = ChordTuning.standard(.sevenStringGuitar)
-            let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-            XCTAssertEqual(tab.state.chords.instrument, pro ? .sevenStringGuitar : .guitar)
-            XCTAssertEqual(tab.state.chords.tuning, pro ? ChordTuning.standard(.sevenStringGuitar) : ChordTuning.standard(.guitar))
-
-            store.settings.instrument = .guitar
-            let dropD = ChordTuning.all(.guitar).first { $0.nameKey == "tuner_tuning_drop_d" }!
-            tab.onTuningSelected(tuning: dropD)
-            XCTAssertEqual(tab.state.chords.tuning, pro ? dropD : ChordTuning.standard(.guitar))
-        }
-    }
-
-    func testSimplifyCustomizingNeedsPro() {
-        for pro in [false, true] {
-            let tab = FakeTabViewModel(store: store(pro: pro), tabId: "sample-amazing-grace")
-            // anyone can open the options
-            tab.onSimplifyCustomizeToggled(customize: true)
-            XCTAssertTrue(tab.state.chords.simplify.customize)
-            tab.onSimplifyQualityToggled(quality: .dom7, keep: false)
-            tab.onSimplifyKeepRepeatsToggled(keep: false)
-            XCTAssertEqual(tab.state.chords.simplify.kept.contains(.dom7), !pro)
-            XCTAssertEqual(tab.state.chords.simplify.keepsRepeats, !pro)
-        }
-    }
-
-    func testTheUsersPrivateTabIsSubmittedTakenBackPublishedAndDeleted() {
-        let store = store(pro: false)
-        let tab = FakeTabViewModel(store: store, tabId: SampleData.myPrivateTabId)
-        XCTAssertFalse(tab.state.isAdmin)
-        tab.onSubmitForReview()
-        XCTAssertEqual(tab.state.tab?.status, "pending")
-        // only a private tab can be deleted
-        tab.onDeleteTab()
-        XCTAssertFalse(tab.state.isTabDeleted)
-        tab.onCancelReview()
-        XCTAssertEqual(tab.state.tab?.isPrivate, true)
-        tab.onDeleteTab()
-        XCTAssertTrue(tab.state.isTabDeleted)
-        XCTAssertNil(store.tabs[SampleData.myPrivateTabId])
-        XCTAssertFalse(store.isFavorite(SampleData.myPrivateTabId))
-
-        // someone else's can't be
-        let other = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        other.onDeleteTab()
-        XCTAssertFalse(other.state.isTabDeleted)
-    }
-
-    func testImmersiveModeIsFreeWhileAutoscrollingAndNeedsProForAlways() {
-        for pro in [false, true] {
-            let store = store(pro: pro)
-            let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-            XCTAssertEqual(tab.state.immersiveMode, .whileAutoscrolling)
-            store.settings.immersiveMode = .always
-            XCTAssertEqual(tab.state.immersiveMode, pro ? .always : .whileAutoscrolling)
-            store.settings.immersiveMode = .off
-            XCTAssertEqual(tab.state.immersiveMode, .off)
-        }
-    }
-
-    func testSmartScrollSignedOutAsksToSignInFirst() {
-        let store = FakeStore()
-        store.isSignedIn = false
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
-        tab.onAutoscrollButtonClick()
-        tab.onAutoscrollModeChange(mode: .followChords)
-        XCTAssertEqual(tab.state.signInPrompt, "smart_scroll_sign_in_prompt")
-        XCTAssertTrue(tab.state.autoscroll.paused)
-        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
-        tab.onSignInPromptClosed()
-        XCTAssertNil(tab.state.signInPrompt)
-        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
-        XCTAssertFalse(tab.state.autoscroll.paused)
-        // the popup was closed, so signing in later doesn't turn it on
-        store.signIn()
-        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
-
-        store.isSignedIn = false
-        tab.onAutoscrollModeChange(mode: .followChords)
-        store.signIn()
-        XCTAssertEqual(tab.state.autoscroll.mode, .followChords)
-    }
-
-    func testPageTurnerPressWithoutProSaysItNeedsPro() {
-        for pro in [false, true] {
-            let store = store(pro: pro)
-            if pro { store.settings.pageTurnerMode = .pageDown }
-            let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-            XCTAssertEqual(tab.state.pageTurnerMode, pro ? .pageDown : .off)
-            XCTAssertEqual(tab.state.pageTurnerNeedsPro, !pro)
-            if !pro {
-                tab.onPageTurnerNeedsPro()
-                XCTAssertEqual(tab.state.userMessage?.action, .getPro)
-                XCTAssertEqual(tab.state.userMessage?.secondaryAction, .turnOffPageTurner)
-            }
-            tab.onUserMessageAction(action: .turnOffPageTurner)
-            XCTAssertEqual(store.settings.pageTurnerMode, .off)
-            XCTAssertFalse(tab.state.pageTurnerNeedsPro)
-        }
-    }
-
+final class SponsorNoticeTests: XCTestCase {
     func testTheSponsorNoticeNamesEverySponsor() {
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam"]), "Sam")
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam", "Kim"]), "Sam and Kim")
@@ -846,27 +524,5 @@ final class ProGatingTests: XCTestCase {
         let forAccount = SponsorNotice(names: ["Sam"], until: notice.until, isForAccount: true)
         XCTAssertTrue(SponsorNoticeModifier.message(forAccount).hasPrefix("Pro has been sponsored for you by Sam, until "))
         XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites, playlists, tags and saved searches\n• "))
-    }
-}
-
-/// What the edition without Pro (the `TabsLiteFree` target, `Edition.FREE`) shows, on the fakes with
-/// `proAvailable` off, against the full edition's (`FreeEditionTest.kt`)
-final class EditionTests: XCTestCase {
-    /// A subscriber's account, whose Pro only works in the full edition
-    private func store(pro: Bool) -> FakeStore {
-        let store = FakeStore()
-        store.isPlus = true
-        store.proAvailable = pro
-        return store
-    }
-
-    func testProFeaturesAreLeftOut() {
-        let store = store(pro: false)
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state
-        XCTAssertFalse(tab.castAvailable)
-        XCTAssertTrue(tab.showRating)
-        XCTAssertFalse(tab.chords.instrumentOptions.contains { $0.isPlus })
-        XCTAssertFalse(tab.chords.tuningOptions.contains { $0.isPlus })
-        XCTAssertFalse(tab.chords.simplify.showCustomize)
     }
 }

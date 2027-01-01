@@ -30,7 +30,7 @@ struct TabsLiteApp: App {
         FakeStore.shared.songLoadFails = LaunchArguments.current.songLoadFails
         if LaunchArguments.current.signedOut { FakeStore.shared.isSignedIn = false }
         if LaunchArguments.current.casting {
-            FakeStore.shared.castingTo = "Living Room TV"
+            FakeStore.shared.isCasting = true
             FakeStore.shared.tvTabId = LaunchArguments.current.tvTab
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
@@ -41,7 +41,10 @@ struct TabsLiteApp: App {
             FakeStore.shared.settings.immersiveMode = .always
             FakeStore.shared.settings.autoscrollButtonOpacity = 0
         }
-        FakeStore.shared.chordCalibration = LaunchArguments.current.chordCalibration
+        if let calibration = LaunchArguments.current.chordCalibration {
+            FakeStore.shared.chordCalibration = calibration
+            FakeStore.shared.settings.autoscrollMode = .followChords
+        }
         #if FREE
         // the edition without Pro, on the fakes too
         FakeStore.shared.proAvailable = false

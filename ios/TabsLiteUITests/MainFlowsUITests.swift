@@ -790,9 +790,11 @@ final class MainFlowsUITests: XCTestCase {
         // the fakes start two chord changes in, and need six
         for _ in 0..<4 { next.tap() }
         XCTAssertTrue(text(containing: "Tap Done").waitForExistence(timeout: Self.wait))
-        XCTAssertTrue(done.isEnabled)
+        // it also needs to have listened for a while
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: Self.wait)
         done.tap()
-        XCTAssertTrue(text(containing: "tuned to your playing").waitForExistence(timeout: Self.wait))
+        // the fakes' microphone only hears noise
+        XCTAssertTrue(text(containing: "improve chord following").waitForExistence(timeout: Self.wait))
         XCTAssertFalse(next.exists)
     }
 

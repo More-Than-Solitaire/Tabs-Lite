@@ -96,7 +96,7 @@ final class CreateTabUiStateTests: XCTestCase {
     }
 }
 
-/// The Kotlin ViewModels `-fakes` opens, on what's in the Swift fakes' store
+/// The Kotlin ViewModels `-fakes` opens, on what's in the `FakeStore`
 @MainActor
 final class SampleViewModelFactoryTests: XCTestCase {
     private let store = FakeStore()
@@ -155,7 +155,7 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("listed the tags") { list.state.tags.map(\.tag) == store.tags && list.state.tags.map(\.songCount) == [2, 2] }
         list.update(tagId: 2, name: "Hard", color: SharedStubs.TagColor.red.rawValue)
         try await waitUntil("renamed the tag") { store.tags.last == SharedStubs.SongTag(tagId: 2, name: "Hard", color: SharedStubs.TagColor.red.rawValue) }
-        // tagged on another screen, still a Swift fake, while the list was open
+        // the store was changed while the list was open
         store.taggedTabs[2]?.insert("sample-shenandoah")
         let reopened = factory.manageTags()
         try await waitUntil("showed the new song") { reopened.state.tags.last?.songCount == 3 }
@@ -185,13 +185,14 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("listed the favorites") { !home.state.favorites.songs.isEmpty && home.state.playlists.count == store.playlists.count }
         XCTAssertFalse(home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" })
         let tab = factory.tab(tabId: "sample-susanna", openedWithInvite: false, openedFromLink: false)
+        try await waitUntil("opened the tab") { tab.state.loadingState == .success }
         tab.onFavoriteButtonClick()
         try await waitUntil("showed the favorite") { home.state.favorites.songs.contains { $0.tab.tabId == "sample-susanna" } }
 
         let favorite = try XCTUnwrap(home.state.favorites.songs.first { $0.tab.tabId == "sample-susanna" })
         home.removeFavorite(entry: favorite.entry)
         try await waitUntil("removed it from the store") { !store.isFavorite("sample-susanna") }
-        XCTAssertFalse(tab.state.isFavorite)
+        try await waitUntil("removed it from the tab") { !tab.state.isFavorite }
     }
 
     /// Opening the filter crashed, as the tags' IDs couldn't be read
@@ -225,12 +226,13 @@ final class SampleViewModelFactoryTests: XCTestCase {
 
     func testAJoinedPrivateTabOpens() async throws {
         let tab = factory.tab(tabId: SampleData.invitedTabId, openedWithInvite: true, openedFromLink: true)
-        XCTAssertEqual(tab.state.loadingState, .error(message: .messageTabJoinToOpen))
+        try await waitUntil("asked to join") { tab.state.loadingState == .error(message: .messageTabJoinToOpen) }
         let join = factory.join(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
         try await waitUntil("suggested the account's name") { join.state.canJoin && join.state.name == "Sam" }
         join.join()
         try await waitUntil("joined") { join.state.status == .joined }
-        XCTAssertEqual(tab.state.loadingState, .success)
+        tab.onReload()
+        try await waitUntil("opened") { tab.state.loadingState == .success && tab.state.tab?.tabId == SampleData.invitedTabId }
     }
 
     func testSomeoneRemovedFromATabLeavesItsReaders() async throws {
@@ -259,16 +261,36 @@ final class SampleViewModelFactoryTests: XCTestCase {
         XCTAssertFalse(store.hasPro)
     }
 
-    /// What a signed out user did on a tab, which is still a Swift fake, is done once the popup's ViewModel signed them in
+    /// What a signed out user did on a tab is done once the popup's ViewModel signed them in
     func testARatingIsGivenOnceSignedIn() async throws {
         store.isSignedIn = false
         let tab = factory.tab(tabId: "sample-amazing-grace", openedWithInvite: false, openedFromLink: false)
+        try await waitUntil("opened the tab") { tab.state.loadingState == .success }
         tab.onRate(stars: 4)
-        XCTAssertEqual(tab.state.signInPrompt, "sign_in_prompt_rate")
+        try await waitUntil("asked to sign in") { tab.state.signInPrompt == "sign_in_prompt_rate" }
         let prompt = factory.signInPrompt()
         prompt.signInWithGoogle()
         try await waitUntil("signed in") { prompt.state.isSignedIn }
-        XCTAssertEqual(store.ratings, ["sample-amazing-grace": 4])
+        try await waitUntil("rated the tab") { tab.state.myRating == 4 }
+    }
+
+    func testATabHasItsNoteAndChordShapes() async throws {
+        let tab = factory.tab(tabId: "sample-amazing-grace")
+        try await waitUntil("showed the note") { tab.state.loadingState == .success && tab.state.myNote == SampleData.notes["sample-amazing-grace"] }
+        tab.onChordClick(chord: "G", original: nil)
+        try await waitUntil("showed the shapes of G") { Set(tab.state.chordDetails?.variations ?? []) == Set(SampleChords.guitar["G"]!) }
+    }
+
+    func testTheTvAndThePhoneCanShowDifferentTabs() async throws {
+        store.isPlus = true
+        store.isCasting = true
+        store.tvTabId = "sample-greensleeves"
+        let bar = factory.castBar()
+        let tab = factory.tab(tabId: "sample-amazing-grace")
+        tab.onScreenShown()
+        try await waitUntil("said what's on the TV") { tab.state.castRemoteOnOtherTab?.shownTabId == "sample-greensleeves" }
+        tab.onScreenHidden()
+        try await waitUntil("showed the bar") { bar.state.isVisible && bar.state.title?.contains("Greensleeves") == true }
     }
 
     /// The trail was empty for a while, as its floats were read as doubles

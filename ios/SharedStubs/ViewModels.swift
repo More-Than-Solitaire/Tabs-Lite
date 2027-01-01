@@ -604,7 +604,7 @@ public protocol ManageTagsViewModeling: AnyObject, Observable {
 
 /// Builds each screen's ViewModel from its route's arguments, as each Android destination does with
 /// `viewModel { XxxViewModel(...) }` and the repositories in `AppContainer`. `SharedViewModelFactory` wraps the
-/// Kotlin ViewModels in adapters; `FakeViewModelFactory` supplies fakes, and `SampleViewModelFactory` the Kotlin ones over sample data.
+/// Kotlin ViewModels in adapters, and `SampleViewModelFactory` the ones over sample data.
 public protocol ViewModelFactory: AnyObject {
     func home() -> any HomeViewModeling
     func search(definition: SearchDefinition) -> any SearchViewModeling

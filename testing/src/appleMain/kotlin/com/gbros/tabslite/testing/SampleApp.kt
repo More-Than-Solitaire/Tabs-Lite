@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
@@ -23,9 +24,11 @@ import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.UiHost
 import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.history.Play
 import com.gbros.tabslite.data.playlist.Playlist
@@ -47,22 +50,20 @@ import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TaggedTab
-import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -73,8 +74,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.experimental.ExperimentalObjCName
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.native.ObjCName
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -103,6 +102,8 @@ class SampleApp(
     onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit = { _, _ -> },
     /** Gets whether the user is signed in, and whether the account has Pro (also while signed out); called when signing in before a ViewModel knows */
     private val onAccountChanged: (isSignedIn: Boolean, hasPro: Boolean) -> Unit = { _, _ -> },
+    /** The size tabs are shown at until the user zooms, in points; the iPhone app's if it's null */
+    defaultFontSize: Float? = null,
 ) {
     /** The tabs online */
     private val backend = FakeTabsBackend()
@@ -118,6 +119,12 @@ class SampleApp(
         backend.playlistMembers = it::membersOf
         backend.playlistIsLive = it::isLive
     }
+
+    /** The TVs to cast to */
+    private val tv = SampleTv(MainScope()) { backend.tab(it)?.songName }
+
+    /** Whether the microphone hears only noise, for [offerToCalibrate] and [startCalibrating] */
+    private var isNoisy = false
 
     /** The searches the search bar can suggest */
     private var searches = emptyList<String>()
@@ -138,7 +145,7 @@ class SampleApp(
     private val container = SampleContainer().apply { start() }
 
     /** Makes the screens' ViewModels */
-    val viewModels = IosViewModels(container)
+    val viewModels = if (defaultFontSize == null) IosViewModels(container) else IosViewModels(container, defaultFontSize)
 
     init {
         MainScope().launch { container.tabs.drafts.collect { onDraftsChanged(it) } }
@@ -160,9 +167,19 @@ class SampleApp(
 
     /**
      * What the app starts with, besides what the `update` functions change: the play history [plays], "Recently played", the IDs of the tabs in
-     * Popular ([topTabIds]) and Newly added, and the [searches] to suggest. Call once, before making a ViewModel.
+     * Popular ([topTabIds]) and Newly added, the [searches] to suggest, the user's [notes] by their tabs' IDs, and the [chords] there are
+     * shapes of. Call once, before making a ViewModel.
      */
-    fun seed(plays: List<Play>, topTabIds: List<String>, newlyAddedTabIds: List<String>, searches: List<String>) {
+    fun seed(
+        plays: List<Play>,
+        topTabIds: List<String>,
+        newlyAddedTabIds: List<String>,
+        searches: List<String>,
+        notes: Map<String, String> = emptyMap(),
+        chords: List<ChordVariation> = emptyList(),
+    ) {
+        chords.forEach(backend::addChord)
+        notes.forEach { (tabId, text) -> backend.saveNoteElsewhere(account.uid, tabId, text) }
         backend.topTabIds = topTabIds
         backend.newlyAddedTabIds = newlyAddedTabIds
         this.searches = searches
@@ -179,6 +196,27 @@ class SampleApp(
                     Preference(Preference.SAVED_SEARCHES_EXPLAINED, true.toString()),
                 ),
             )
+        }
+    }
+
+    /** Connects to a TV, on which somebody picked the tab [tvTabId] and does again when the phone opens another there, or nobody if it's null */
+    fun startCasting(tvTabId: String?) = tv.start(tvTabId)
+
+    /** Makes [tab], once it has its chords, offer to calibrate chord following, as it can't tell where the player is */
+    fun offerToCalibrate(tab: TabViewModel) = hearNoise(tab) { tab.startListening() }
+
+    /** Starts calibrating chord following in [tab] once it has its chords, two chord changes in */
+    fun startCalibrating(tab: TabViewModel) = hearNoise(tab) {
+        tab.startCalibration()
+        repeat(2) { tab.onCalibrationNext() }
+    }
+
+    /** Makes the microphone hear noise from now on, and does [start] once [tab] has its chords */
+    private fun hearNoise(tab: TabViewModel, start: () -> Unit) {
+        isNoisy = true
+        tab.viewModelScope.launch {
+            tab.state.first { it.chordSequence.events.isNotEmpty() }
+            start()
         }
     }
 
@@ -280,11 +318,16 @@ class SampleApp(
         tunerA4Hz: Double,
         tunerHaptics: Boolean,
         customTunings: List<Tuning>,
+        pinChords: Boolean,
+        songColumns: SongColumns,
+        fitSongOnPage: Boolean,
+        compactSpacing: Boolean,
     ) {
         val settings = Settings(
             fontStyle = fontStyle, useFlats = useFlats, appTheme = appTheme, autoscrollMode = autoscrollMode, autoscrollButtonOpacity = autoscrollButtonOpacity,
             immersiveMode = immersiveMode, pageTurnerMode = pageTurnerMode, chordNotation = chordNotation, adminMode = adminMode, keepPlayHistory = keepPlayHistory,
             tunerTuningId = tunerTuningId, tunerMode = tunerMode, tunerA4Hz = tunerA4Hz, tunerHaptics = tunerHaptics, customTunings = customTunings,
+            pinChords = pinChords, songColumns = songColumns, fitSongOnPage = fitSongOnPage, compactSpacing = compactSpacing,
         )
         runBlocking { database.dataAccess().upsertPreferences(settings.toPreferences()) }
     }
@@ -306,6 +349,10 @@ class SampleApp(
         Preference(Preference.TUNER_A4, tunerA4Hz.toString()),
         Preference(Preference.TUNER_HAPTICS, tunerHaptics.toString()),
         Preference(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(ListSerializer(StoredCustomTuning.serializer()), customTunings.map { it.toStored() })),
+        Preference(Preference.PIN_CHORDS, pinChords.toString()),
+        Preference(Preference.SONG_COLUMNS, songColumns.name),
+        Preference(Preference.FIT_SONG_ON_PAGE, fitSongOnPage.toString()),
+        Preference(Preference.COMPACT_SPACING, compactSpacing.toString()),
     )
 
     /** Makes [responses], latest first, everything moderators answered. Returns once that's stored. */
@@ -467,13 +514,21 @@ class SampleApp(
         documents = FakeDocuments(),
         tabPdfWriter = FakeTabPdfWriter(),
         feedback = FeedbackSender { _, _ -> true },
-        newAudioInput = { FlatGuitar() },
+        newAudioInput = { SampleMicrophone() },
         newAudioOutput = { FakeSpeaker() },
         compactDatabase = {},
         sponsorshipSource = accounts,
+        castTransport = tv,
     ) {
         /** Only the repositories' own work, without what else a start of the app fetches and reports */
         fun start() = startRepositories()
+    }
+
+    /** A flat guitar string, or noise once [isNoisy], which is only known after a tab has its microphone */
+    private inner class SampleMicrophone : AudioInput {
+        override val sampleRate: Int = 48_000
+
+        override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = (if (isNoisy) NoisyRoom() else FlatGuitar()).windows(windowSize, hopSize)
     }
 
     private companion object {
@@ -498,26 +553,5 @@ private class SamplePasskeys : Passkeys {
     companion object {
         /** The ID of the passkey made on the user's computer */
         const val COMPUTER = "computer"
-    }
-}
-
-/** A microphone that hears a guitar's A string as someone turns its peg, always a little flat */
-private class FlatGuitar : AudioInput {
-    override val sampleRate: Int = 48_000
-
-    override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
-        var seconds = 0.0
-        while (true) {
-            // from 22 to 6 cents flat and back, so it's never in tune
-            val hz = Note.frequency(A_STRING + (-14 + 8 * sin(seconds * 1.5)) / 100)
-            emit(FloatArray(windowSize) { i -> (0.5 * sin(2 * PI * hz * i / sampleRate)).toFloat() })
-            delay(hopSize * 1000L / sampleRate)
-            seconds += hopSize.toDouble() / sampleRate
-        }
-    }
-
-    private companion object {
-        /** The A string's MIDI note */
-        const val A_STRING = 45.0
     }
 }

@@ -252,6 +252,21 @@ class ReviewResponsesTest {
     }
 
     @Test
+    fun theVersionMenuMarksAVersionWithANewAnswer() = app.scenario {
+        val tab = tabAliceFixed()
+        backend.answerFix(tab.tabId, uid = "alice")
+        nextDay()
+        val other = backend.addTab("Wonderwall", version = 2)
+
+        val screen = newTabScreen(other.tabId)
+        assertEquals(true, screen.state.shown().versionMarks[tab.tabId]?.hasNewResponse)
+
+        newTabScreen(tab.tabId).onReviewCardShown()
+        settle()
+        assertFalse(screen.state.shown().versionMarks[tab.tabId]?.hasNewResponse ?: false)
+    }
+
+    @Test
     fun answersAreOnlyShownToTheirAccount() = app.scenario {
         val tab = alicesPendingTab()
         backend.answerTab(tab.tabId, declinedFor = "Please remove the credit.")

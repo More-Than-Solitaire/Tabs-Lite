@@ -1,16 +1,18 @@
-// The ViewModels of `-fakes`, previews and unit tests. More and more of them are the real Kotlin ones, over fake servers and
-// a database in memory (`SampleApp` in `:testing`), which only the debug `Shared` framework has.
+// The ViewModels of `-fakes`, previews and unit tests: the real Kotlin ones, over fake servers and a database in memory
+// (`SampleApp` in `:testing`), which only the debug `Shared` framework has.
 #if DEBUG
 import Foundation
 import Observation
 import Shared
 import SharedStubs
 
-/// Makes Kotlin ViewModels in a `SampleApp` filled with what's in a `FakeStore`, for every screen but the tab and casting, which are
-/// still faked in Swift. From then on each side is told what the other changes.
-final class SampleViewModelFactory: FakeViewModelFactory {
+/// Makes every screen's Kotlin ViewModel in a `SampleApp` filled with what's in a `FakeStore`. From then on each side is told what the
+/// other changes.
+final class SampleViewModelFactory: ViewModelFactory {
     static let shared = SampleViewModelFactory(store: .shared)
 
+    /// What the app starts with
+    private let store: FakeStore
     /// What Kotlin has of each part of the store, or nil until it's first given it. Only a part that differs from this is sent, so
     /// that what Kotlin changed is never undone with an older copy.
     private var known = Known()
@@ -49,7 +51,8 @@ final class SampleViewModelFactory: FakeViewModelFactory {
                     $0.isSignedIn = isSignedIn.boolValue
                     $0.isPlus = hasPro.boolValue
                 }
-            }
+            },
+            defaultFontSize: Self.defaultFontSize
         )
         app.seed(
             plays: SampleData.visits.map { visit in
@@ -58,7 +61,9 @@ final class SampleViewModelFactory: FakeViewModelFactory {
             },
             topTabIds: SampleData.entries.filter { $0.0 == SharedStubs.Playlist.topTabsPlaylistId }.map { $0.1 },
             newlyAddedTabIds: SampleData.newlyAddedTabIds,
-            searches: SampleData.searches
+            searches: SampleData.searches,
+            notes: SampleData.notes,
+            chords: SampleChords.all.map(\.kotlin)
         )
         putPlaylistsOnline(in: app)
         app.putTabAccessOnline(tabId: SampleData.myPrivateTabId, people: SampleData.myPrivateTabReaders.map(\.kotlin))
@@ -92,17 +97,54 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         app.putPlaylistOnline(id: SampleData.choirPracticeId, ownerUid: "uid-grace", playlist: SampleData.choirPractice.kotlin, people: [])
     }
 
-    init(store: FakeStore) {
-        #if os(iOS)
-        super.init(store: store, pdf: UIKitTabPdfRenderer())
+    /// The size tabs start at, in points; nil for the iPhone app's
+    private static var defaultFontSize: KotlinFloat? {
+        #if os(tvOS)
+        KotlinFloat(float: TVSharedApp.defaultFontSize)
         #else
-        super.init(store: store)
+        nil
         #endif
     }
 
-    #if os(iOS)
+    init(store: FakeStore) { self.store = store }
+
+    func tab(tabId: String, openedWithInvite: Bool, openedFromLink: Bool) -> any TabViewModeling {
+        updateApp()
+        return calibrated(app.viewModels.tab(tabId: tabId, openedWithInvite: openedWithInvite, openedFromLink: openedFromLink))
+    }
+
+    func playlistEntry(entryId: Int) -> any TabViewModeling {
+        updateApp()
+        return calibrated(app.viewModels.playlistEntry(entryId: Int32(entryId)))
+    }
+
+    /// The adapter of `tab`, which starts with calibrating chord following as the store says
+    private func calibrated(_ tab: Shared.TabViewModel) -> TabAdapter {
+        switch store.chordCalibration {
+        case .offered: app.offerToCalibrate(tab: tab)
+        case .calibrating: app.startCalibrating(tab: tab)
+        case nil: break
+        }
+        return TabAdapter(tab)
+    }
+
+    func castBar() -> any CastBarViewModeling {
+        updateApp()
+        return CastBarAdapter(app.viewModels.castBar())
+    }
+
+    func castPicker() -> any CastPickerViewModeling {
+        updateApp()
+        return CastPickerAdapter(app.viewModels.castPicker())
+    }
+
+    #if os(tvOS)
+    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
+        preconditionFailure("The Apple TV app has no tab editor")
+    }
+    #else
     /// Without `importFile`, which nothing opens on the fakes
-    override func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
+    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling {
         editor(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery, draft: draft)
     }
 
@@ -113,82 +155,82 @@ final class SampleViewModelFactory: FakeViewModelFactory {
     }
     #endif
 
-    override func drafts() -> any DraftsViewModeling {
+    func drafts() -> any DraftsViewModeling {
         updateApp()
         return DraftsAdapter(app.viewModels.drafts())
     }
 
-    override func manageTags() -> any ManageTagsViewModeling {
+    func manageTags() -> any ManageTagsViewModeling {
         updateApp()
         return ManageTagsAdapter(app.viewModels.manageTags())
     }
 
-    override func advancedSettings() -> any AdvancedSettingsViewModeling {
+    func advancedSettings() -> any AdvancedSettingsViewModeling {
         updateApp()
         return AdvancedSettingsAdapter(app.viewModels.advancedSettings())
     }
 
-    override func tuner() -> any TunerViewModeling {
+    func tuner() -> any TunerViewModeling {
         updateApp()
         return TunerAdapter(app.viewModels.tuner())
     }
 
-    override func tuningPicker(instrument: SharedStubs.TunerInstrument?) -> any TuningPickerViewModeling {
+    func tuningPicker(instrument: SharedStubs.TunerInstrument?) -> any TuningPickerViewModeling {
         updateApp()
         return TuningPickerAdapter(app.viewModels.tuningPicker(instrument: instrument?.sameCase(in: Shared.TunerInstrument.self)))
     }
 
-    override func reviewResponses() -> any ReviewResponsesViewModeling {
+    func reviewResponses() -> any ReviewResponsesViewModeling {
         updateApp()
         return ReviewResponsesAdapter(app.viewModels.reviewResponses())
     }
 
-    override func home() -> any HomeViewModeling {
+    func home() -> any HomeViewModeling {
         updateApp()
         return HomeAdapter(app.viewModels.home(recentlyPlayedName: L.s("saved_search_recently_played")))
     }
 
-    override func search(definition: SharedStubs.SearchDefinition) -> any SearchViewModeling {
+    func search(definition: SharedStubs.SearchDefinition) -> any SearchViewModeling {
         updateApp()
         return SearchAdapter(app.viewModels.search(definition: definition.kotlin))
     }
 
-    override func savedSearch(id: Int) -> any SearchViewModeling {
+    func savedSearch(id: Int) -> any SearchViewModeling {
         updateApp()
         return SearchAdapter(app.viewModels.savedSearch(id: Int32(id)))
     }
 
-    override func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling {
+    func artistSongs(artistId: String, artistName: String) -> any SearchViewModeling {
         updateApp()
         return SearchAdapter(app.viewModels.artistSongs(artistId: artistId, artistName: artistName))
     }
 
-    override func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
+    func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
         updateApp()
         return SongVersionAdapter(app.viewModels.songVersions(songId: songId, type: type?.sameCase(in: Shared.TabType.self)))
     }
 
-    override func playlist(playlistId: Int) -> any PlaylistViewModeling {
+    func playlist(playlistId: Int) -> any PlaylistViewModeling {
         updateApp()
         return PlaylistAdapter(app.viewModels.playlist(playlistId: Int32(playlistId)))
     }
 
-    override func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling {
+    func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling {
         updateApp()
         return SharedPlaylistAdapter(app.viewModels.sharedPlaylist(shareId: shareId))
     }
 
-    override func signInPrompt() -> any SignInPromptViewModeling {
+    func signInPrompt() -> any SignInPromptViewModeling {
         updateApp()
         return SignInPromptAdapter(app.viewModels.signInPrompt())
     }
 
-    override func account() -> any AccountViewModeling {
+    func account() -> any AccountViewModeling {
         updateApp()
         return AccountAdapter(app.viewModels.account())
     }
 
-    override func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
+    func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
         updateApp()
         switch target {
         case .tab: return JoinAdapter(app.viewModels.joinTab(id: id, secret: secret), target: target)
@@ -196,12 +238,12 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         }
     }
 
-    override func tabSharing(tabId: String) -> any TabSharingViewModeling {
+    func tabSharing(tabId: String) -> any TabSharingViewModeling {
         updateApp()
         return TabSharingAdapter(app.viewModels.tabSharing(tabId: tabId))
     }
 
-    override func sponsorNotice() -> any SponsorNoticeViewModeling {
+    func sponsorNotice() -> any SponsorNoticeViewModeling {
         updateApp()
         return SponsorNoticeAdapter(app.viewModels.sponsorNotice())
     }
@@ -213,10 +255,12 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         } else {
             followsStore = true
             followStore()
+            // once there are tabs for the TV to show
+            if store.isCasting { app.startCasting(tvTabId: store.tvTabId) }
         }
     }
 
-    /// Tells Kotlin what's in the store, now and whenever a screen still faked in Swift changes it, as Kotlin's screens stay open under those
+    /// Tells Kotlin what's in the store, now and whenever something else than Kotlin's screens changes it
     private func followStore() {
         withObservationTracking { sendChanges() } onChange: { [weak self] in
             // it's called just before the change
@@ -373,7 +417,7 @@ private struct AccountPart: SavedStorePart {
 
     func save(in store: FakeStore) {
         store.isPlus = isPlus
-        if isSignedIn && !store.isSignedIn { store.signIn() } else { store.isSignedIn = isSignedIn }
+        store.isSignedIn = isSignedIn
     }
 }
 
@@ -395,7 +439,11 @@ private extension SampleApp {
             tunerMode: settings.tunerMode.sameCase(in: Shared.TunerMode.self),
             tunerA4Hz: settings.tunerA4Hz,
             tunerHaptics: settings.tunerHaptics,
-            customTunings: customTunings.map(\.kotlin)
+            customTunings: customTunings.map(\.kotlin),
+            pinChords: settings.pinChords,
+            songColumns: settings.songColumns.sameCase(in: Shared.SongColumns.self),
+            fitSongOnPage: settings.fitSongOnPage,
+            compactSpacing: settings.compactSpacing
         )
     }
 }
@@ -418,6 +466,11 @@ private extension FakeSettings {
         changed.tunerMode = settings.tunerMode.sameCase(in: SharedStubs.TunerMode.self)
         changed.tunerA4Hz = settings.tunerA4Hz
         changed.tunerHaptics = settings.tunerHaptics
+        changed.useFlats = settings.useFlats
+        changed.pinChords = settings.pinChords
+        changed.songColumns = settings.songColumns.sameCase(in: SharedStubs.SongColumns.self)
+        changed.fitSongOnPage = settings.fitSongOnPage
+        changed.compactSpacing = settings.compactSpacing
         return changed
     }
 }
@@ -429,6 +482,27 @@ private extension SharedStubs.PlaylistEntry {
         entry.prevEntryId = nil
         entry.nextEntryId = nil
         return entry
+    }
+}
+
+private extension SharedStubs.ChordVariation {
+    var kotlin: Shared.ChordVariation {
+        Shared.ChordVariation(
+            varId: varId,
+            chordId: chordId,
+            noteChordMarkers: NSMutableArray(array: noteChordMarkers.map {
+                Shared.ChordMarkerNote(fret: Int32($0.fret), string: Int32($0.string), finger: $0.finger.sameCase(in: Shared.Finger.self))
+            }),
+            openChordMarkers: NSMutableArray(array: openChordMarkers.map { Shared.ChordMarkerOpen(string: Int32($0.string)) }),
+            mutedChordMarkers: NSMutableArray(array: mutedChordMarkers.map { Shared.ChordMarkerMuted(string: Int32($0.string)) }),
+            barChordMarkers: NSMutableArray(array: barChordMarkers.map {
+                Shared.ChordMarkerBar(
+                    fret: Int32($0.fret), startString: Int32($0.startString), endString: Int32($0.endString), finger: $0.finger.sameCase(in: Shared.Finger.self)
+                )
+            }),
+            instrument: instrument.sameCase(in: Shared.Instrument.self),
+            tuning: tuning
+        )
     }
 }
 

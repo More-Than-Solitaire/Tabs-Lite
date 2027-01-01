@@ -153,7 +153,8 @@ struct CastPickerSheet: View {
     }
 }
 
+#if DEBUG
 #Preview("TVs") {
-    let store = FakeStore()
-    CastPickerSheet(viewModel: FakeCastPickerViewModel(store: store))
+    CastPickerSheet(viewModel: SampleViewModelFactory.shared.castPicker())
 }
+#endif
