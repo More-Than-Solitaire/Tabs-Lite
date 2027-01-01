@@ -1,27 +1,16 @@
-// What `-fakes`, previews and tests start with. `SampleViewModelFactory` gives it to Kotlin's `SampleApp` and keeps it the same as what that has.
+// What `-fakes`, previews and tests start with. `SampleViewModelFactory` gives it to Kotlin's `SampleApp` once, which has it from then on.
 import Foundation
-import Observation
 
-/// The settings a launch argument or test sets, or reads after Kotlin's screens changed them (`com.gbros.tabslite.data.Settings`)
-public struct FakeSettings: Hashable {
-    public var appTheme: ThemeSelection = .system
-    public var fontStyle: FontStyle = .modern
+/// The settings launch arguments change (`com.gbros.tabslite.data.Settings`)
+public struct FakeSettings {
     public var songColumns = SongColumns.one
     public var fitSongOnPage = false
     public var compactSpacing = false
     public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
     public var immersiveMode: ImmersiveMode = .whileAutoscrolling
-    public var pageTurnerMode: PageTurnerMode = .autoscroll
-    public var chordNotation: ChordNotation = .english
-    public var useFlats = false
     public var pinChords = false
-    public var tunerMode: TunerMode = .auto
-    public var tunerHaptics = true
-    public var tunerA4Hz = Note.defaultA4Hz
-    public var tuningId = TuningPresets.guitarStandard.id
     public var adminMode = false
-    public var keepPlayHistory = true
     public init() {}
 }
 
@@ -33,7 +22,7 @@ public enum FakeChordCalibration: String, Sendable {
     case calibrating
 }
 
-@Observable
+/// The sample data and who uses it, to change before the first ViewModel is made, as Kotlin's app only reads it then
 public final class FakeStore {
     /// Where tabs opened from now on start with calibrating chord following; nil to start without it
     public var chordCalibration: FakeChordCalibration? = nil
@@ -57,8 +46,6 @@ public final class FakeStore {
     /// Whether the edition has Pro (`Edition.proAvailable`); the `TabsLiteFree` target turns it off, so its screens
     /// on the fakes look as they do on the shared code
     public var proAvailable = true
-    /// Whether Pro works: the signed in account has it, and so does the edition (`AccountRepository.isPlus`)
-    public var hasPro: Bool { isSignedIn && isPlus && proAvailable }
     /// Whether the user is signed in to the sample account
     public var isSignedIn = true
     /// What moderators answered about the user's tabs and fixes; none by default (`-responses` adds some)
@@ -103,24 +90,4 @@ public final class FakeStore {
     }
 
     public static let shared = FakeStore()
-
-    // MARK: playlists
-
-    /// The playlist's entries with their tabs, in order, with their links filled in
-    public func playlistTabs(_ playlistId: Int) -> [PlaylistTab] {
-        let list = entries.filter { $0.playlistId == playlistId }
-        return list.enumerated().compactMap { index, entry in
-            guard let tab = tabs[entry.tabId] else { return nil }
-            var linked = entry
-            linked.prevEntryId = index > 0 ? list[index - 1].entryId : nil
-            linked.nextEntryId = index + 1 < list.count ? list[index + 1].entryId : nil
-            return PlaylistTab(tab: tab, entry: linked)
-        }
-    }
-
-    // MARK: favorites
-
-    public func isFavorite(_ tabId: String) -> Bool {
-        entries.contains { $0.playlistId == Playlist.favoritesPlaylistId && $0.tabId == tabId }
-    }
 }

@@ -2,8 +2,6 @@ package com.gbros.tabslite.testing
 
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.gbros.tabslite.AppContainer
 import com.gbros.tabslite.AppPlatform
@@ -15,20 +13,15 @@ import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.NoProPurchases
-import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SearchSuggestions
-import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.SongColumns
-import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.UiHost
-import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.history.Play
@@ -37,8 +30,6 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
-import com.gbros.tabslite.data.servertypes.TabEditRequestType
-import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.DraftKind
@@ -52,19 +43,15 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
-import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
-import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -82,8 +69,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with [seed]
- * and the `update` functions. The callbacks run on the main thread.
+ * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with
+ * [seed] and the `put` functions, and then [start] it, before making a ViewModel.
  */
 // without it, Swift would see the class with a prefix, as this module is not one the framework exports
 @OptIn(ExperimentalObjCName::class)
@@ -93,18 +80,6 @@ class SampleApp(
     private val edition: Edition = Edition.FULL,
     /** The user's account, which every way of signing in signs in to */
     private val account: AccountUser = AccountUser("you", "you@example.com", "Sam"),
-    /** Gets each tab that's saved, joined or left, or that someone was removed from, before the ViewModel that did it knows it was */
-    private val onTabSaved: (Tab) -> Unit = {},
-    /** Gets every draft */
-    onDraftsChanged: (List<DraftSummary>) -> Unit = {},
-    /** Gets every tag, by name, and the IDs of the tabs with each, by the tag's ID (left out if it has none) */
-    onTagsChanged: (List<SongTag>, Map<Int, Set<String>>) -> Unit = { _, _ -> },
-    /** Gets the settings when one that [updateSettings] sets changed */
-    onSettingsChanged: (Settings) -> Unit = {},
-    /** Gets the user's playlists, and every entry of those, Favorites and Popular, each playlist's in its order */
-    onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit = { _, _ -> },
-    /** Gets whether the user is signed in, and whether the account has Pro (also while signed out); called when signing in before a ViewModel knows */
-    private val onAccountChanged: (isSignedIn: Boolean, hasPro: Boolean) -> Unit = { _, _ -> },
     /** The size tabs are shown at until the user zooms, in points; the iPhone app's if it's null */
     defaultFontSize: Float? = null,
 ) {
@@ -132,9 +107,6 @@ class SampleApp(
     /** The searches the search bar can suggest */
     private var searches = emptyList<String>()
 
-    /** The IDs of the tabs [update] was last given */
-    private var tabIds = emptySet<String>()
-
     /** The next load of a song's details fails */
     private var songLoadFails = false
 
@@ -150,28 +122,10 @@ class SampleApp(
     /** Makes the screens' ViewModels */
     val viewModels = if (defaultFontSize == null) IosViewModels(container) else IosViewModels(container, defaultFontSize)
 
-    init {
-        MainScope().launch { container.tabs.drafts.collect { onDraftsChanged(it) } }
-        MainScope().launch { combine(container.tags.tags, container.tags.tabsByTag, ::Pair).collect { (tags, tabsByTag) -> onTagsChanged(tags, tabsByTag) } }
-        MainScope().launch { container.settings.settings.distinctUntilChangedBy { it.toPreferences() }.collect { onSettingsChanged(it) } }
-        MainScope().launch {
-            val dataAccess = database.dataAccess()
-            dataAccess.observePlaylistChanges().collect {
-                val playlists = dataAccess.getPlaylists()
-                val ids = listOf(Playlist.FAVORITES_PLAYLIST_ID, Playlist.TOP_TABS_PLAYLIST_ID) + playlists.map { it.playlistId }
-                onPlaylistsChanged(playlists, ids.flatMap { dataAccess.getOrderedEntriesInPlaylist(it) })
-            }
-        }
-        MainScope().launch {
-            // as they are now rather than what's collected, which can be a mix of old and new
-            combine(accounts.currentUser, accounts.observe(account.uid)) { _, _ -> }.collect { onAccountChanged(accounts.currentUser.value != null, accounts.hasPro(account.uid)) }
-        }
-    }
-
     /**
-     * What the app starts with, besides what the `update` functions change: the play history [plays], "Recently played", the IDs of the tabs in
+     * What the app starts with, besides what the `put` functions add: the play history [plays], "Recently played", the IDs of the tabs in
      * Popular ([topTabIds]) and Newly added, the [searches] to suggest, the user's [notes] by their tabs' IDs, and the [chords] there are
-     * shapes of. Call once, before making a ViewModel.
+     * shapes of.
      */
     fun seed(
         plays: List<Play>,
@@ -245,64 +199,38 @@ class SampleApp(
     }
 
     /**
-     * Makes [tabs] the ones online and on the device, and [drafts] the unfinished ones (one it doesn't have yet is made up from its summary).
-     * Returns once that's stored, so a ViewModel made next sees it. With [tabsChangedSinceDrafts] the fixes made up are to an older version of
-     * their tab, and with [songLoadFails] the next load of a song's details fails.
+     * Puts [tabs] online and on the device, and [drafts] on the device, made up from their summaries. Returns once that's stored. With
+     * [tabsChangedSinceDrafts] the fixes are to an older version of their tab, and with [songLoadFails] the first load of a song's details fails.
      */
-    fun update(tabs: List<Tab>, drafts: List<DraftSummary>, tabsChangedSinceDrafts: Boolean = false, songLoadFails: Boolean = false) {
+    fun putTabs(tabs: List<Tab>, drafts: List<DraftSummary> = emptyList(), tabsChangedSinceDrafts: Boolean = false, songLoadFails: Boolean = false) {
         this.songLoadFails = songLoadFails
-        backend.replaceTabs(tabs)
+        backend.putTabs(tabs)
         val dataAccess = database.dataAccess()
         runBlocking {
-            val online = tabs.map { it.tabId }.toSet()
-            (tabIds - online).forEach { dataAccess.deleteTab(it) }
-            tabIds = online
             // one stored that the user can't read would say they lost access to it, rather than to join it
             dataAccess.upsertAll(tabs.filter { !it.isPrivate || account.uid in it.readers })
-            val stored = container.tabs.drafts.first().map { it.editor }
-            (stored - drafts.map { it.editor }.toSet()).forEach { dataAccess.deleteTabDraft(it) }
-            drafts.filter { it.editor !in stored }.forEach { dataAccess.saveTabDraft(it.toDraft(tabsChangedSinceDrafts)) }
+            drafts.forEach { dataAccess.saveTabDraft(it.toDraft(tabsChangedSinceDrafts)) }
         }
     }
 
-    /** Makes [tags] the user's tags, with the IDs they have, and [tabsByTag] the IDs of the tabs with each. Returns once that's stored. */
-    fun updateTags(tags: List<SongTag>, tabsByTag: Map<Int, Set<String>>) {
+    /** Adds the user's [tags], with the IDs they have, and [tabsByTag] the IDs of the tabs with each. Returns once that's stored. */
+    fun putTags(tags: List<SongTag>, tabsByTag: Map<Int, Set<String>>) {
         val dataAccess = database.dataAccess()
         runBlocking {
-            val stored = dataAccess.getTags().associateBy { it.tagId }
-            (stored.keys - tags.map { it.tagId }.toSet()).forEach { dataAccess.deleteTag(it) }
-            for (tag in tags) {
-                val old = stored[tag.tagId]
-                if (old == null) dataAccess.insert(tag) else if (old.name != tag.name || old.color != tag.color) dataAccess.setTag(tag.tagId, tag.name, tag.color)
-                val tabIds = tabsByTag[tag.tagId].orEmpty()
-                val storedTabIds = dataAccess.getTabsWithTag(tag.tagId).map { it.tabId }.toSet()
-                (storedTabIds - tabIds).forEach { dataAccess.removeTagFromTab(tag.tagId, it) }
-                dataAccess.insertTaggedTabs((tabIds - storedTabIds).map { TaggedTab(tag.tagId, it, dateAdded = 0) })
-            }
+            tags.forEach { dataAccess.insert(it) }
+            dataAccess.insertTaggedTabs(tabsByTag.flatMap { (tagId, tabIds) -> tabIds.map { TaggedTab(tagId, it, dateAdded = 0) } })
         }
     }
 
     /**
-     * Makes [playlists] the user's playlists, and [entries] everything in those, Favorites and Popular, each playlist's in its order, with the
-     * IDs they have (their links are worked out here). Returns once that's stored.
+     * Adds the user's [playlists], and [entries], everything in those, Favorites and Popular, each playlist's in its order, with the IDs they
+     * have (their links are worked out here). Returns once that's stored.
      */
-    fun updatePlaylists(playlists: List<Playlist>, entries: List<PlaylistEntry>) {
+    fun putPlaylists(playlists: List<Playlist>, entries: List<PlaylistEntry>) {
         val dataAccess = database.dataAccess()
         runBlocking {
-            // in one transaction, so that no mix of old and new playlists is told of
-            database.useWriterConnection { transactor ->
-                transactor.immediateTransaction<Unit> {
-                    val stored = dataAccess.getPlaylists().associateBy { it.playlistId }
-                    (stored.keys - playlists.map { it.playlistId }.toSet()).forEach { dataAccess.deletePlaylist(it) }
-                    playlists.filter { it != stored[it.playlistId] }.forEach { dataAccess.upsert(it) }
-                    val ids = listOf(Playlist.FAVORITES_PLAYLIST_ID, Playlist.TOP_TABS_PLAYLIST_ID) + playlists.map { it.playlistId }
-                    val changed = ids.associateWith { id -> entries.filter { it.playlistId == id }.linked() }
-                        .filter { (id, linked) -> linked != dataAccess.getOrderedEntriesInPlaylist(id) }
-                    // all of them first, as an entry's ID can be one that another playlist had
-                    changed.keys.forEach { dataAccess.clearPlaylist(it) }
-                    changed.values.flatten().forEach { dataAccess.insert(it) }
-                }
-            }
+            playlists.forEach { dataAccess.upsert(it) }
+            entries.groupBy { it.playlistId }.values.flatMap { it.linked() }.forEach { dataAccess.insert(it) }
         }
     }
 
@@ -310,77 +238,45 @@ class SampleApp(
     private fun List<PlaylistEntry>.linked(): List<PlaylistEntry> =
         mapIndexed { index, entry -> entry.copy(prevEntryId = getOrNull(index - 1)?.entryId, nextEntryId = getOrNull(index + 1)?.entryId) }
 
-    /** Saves these settings, all at once so that no mix of old and new ones is told of. Returns once they're stored. */
-    fun updateSettings(
-        fontStyle: FontStyle,
-        useFlats: Boolean,
-        appTheme: ThemeSelection,
-        autoscrollMode: AutoscrollMode,
-        autoscrollButtonOpacity: Float,
-        immersiveMode: ImmersiveMode,
-        pageTurnerMode: PageTurnerMode,
-        chordNotation: ChordNotation,
-        adminMode: Boolean,
-        keepPlayHistory: Boolean,
-        tunerTuningId: String?,
-        tunerMode: TunerMode,
-        tunerA4Hz: Double,
-        tunerHaptics: Boolean,
-        customTunings: List<Tuning>,
-        pinChords: Boolean,
-        songColumns: SongColumns,
-        fitSongOnPage: Boolean,
-        compactSpacing: Boolean,
+    /** Saves these settings, as [com.gbros.tabslite.data.SettingsRepository] stores them; the others are as in a new install. Returns once that's done. */
+    fun putSettings(
+        autoscrollMode: AutoscrollMode = AutoscrollMode.Timed,
+        autoscrollButtonOpacity: Float = 1f,
+        immersiveMode: ImmersiveMode = ImmersiveMode.WhileAutoscrolling,
+        adminMode: Boolean = false,
+        customTunings: List<Tuning> = emptyList(),
+        pinChords: Boolean = false,
+        songColumns: SongColumns = SongColumns.One,
+        fitSongOnPage: Boolean = false,
+        compactSpacing: Boolean = false,
     ) {
-        val settings = Settings(
-            fontStyle = fontStyle, useFlats = useFlats, appTheme = appTheme, autoscrollMode = autoscrollMode, autoscrollButtonOpacity = autoscrollButtonOpacity,
-            immersiveMode = immersiveMode, pageTurnerMode = pageTurnerMode, chordNotation = chordNotation, adminMode = adminMode, keepPlayHistory = keepPlayHistory,
-            tunerTuningId = tunerTuningId, tunerMode = tunerMode, tunerA4Hz = tunerA4Hz, tunerHaptics = tunerHaptics, customTunings = customTunings,
-            pinChords = pinChords, songColumns = songColumns, fitSongOnPage = fitSongOnPage, compactSpacing = compactSpacing,
+        val preferences = listOf(
+            Preference(Preference.AUTOSCROLL_MODE, autoscrollMode.name),
+            Preference(Preference.AUTOSCROLL_BUTTON_OPACITY, autoscrollButtonOpacity.toString()),
+            Preference(Preference.IMMERSIVE_MODE, immersiveMode.name),
+            Preference(Preference.ADMIN_MODE, adminMode.toString()),
+            Preference(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(ListSerializer(StoredCustomTuning.serializer()), customTunings.map { it.toStored() })),
+            Preference(Preference.PIN_CHORDS, pinChords.toString()),
+            Preference(Preference.SONG_COLUMNS, songColumns.name),
+            Preference(Preference.FIT_SONG_ON_PAGE, fitSongOnPage.toString()),
+            Preference(Preference.COMPACT_SPACING, compactSpacing.toString()),
         )
-        runBlocking { database.dataAccess().upsertPreferences(settings.toPreferences()) }
+        runBlocking { database.dataAccess().upsertPreferences(preferences) }
     }
 
-    /** The settings [updateSettings] sets, as [com.gbros.tabslite.data.SettingsRepository] stores them */
-    private fun Settings.toPreferences(): List<Preference> = listOfNotNull(
-        Preference(Preference.FONT_STYLE, fontStyle.name),
-        Preference(Preference.USE_FLATS, useFlats.toString()),
-        Preference(Preference.APP_THEME, appTheme.name),
-        Preference(Preference.AUTOSCROLL_MODE, autoscrollMode.name),
-        Preference(Preference.AUTOSCROLL_BUTTON_OPACITY, autoscrollButtonOpacity.toString()),
-        Preference(Preference.IMMERSIVE_MODE, immersiveMode.name),
-        Preference(Preference.PAGE_TURNER_MODE, pageTurnerMode.name),
-        Preference(Preference.CHORD_NOTATION, chordNotation.name),
-        Preference(Preference.ADMIN_MODE, adminMode.toString()),
-        Preference(Preference.KEEP_PLAY_HISTORY, keepPlayHistory.toString()),
-        tunerTuningId?.let { Preference(Preference.TUNER_TUNING_ID, it) },
-        Preference(Preference.TUNER_MODE, tunerMode.name),
-        Preference(Preference.TUNER_A4, tunerA4Hz.toString()),
-        Preference(Preference.TUNER_HAPTICS, tunerHaptics.toString()),
-        Preference(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(ListSerializer(StoredCustomTuning.serializer()), customTunings.map { it.toStored() })),
-        Preference(Preference.PIN_CHORDS, pinChords.toString()),
-        Preference(Preference.SONG_COLUMNS, songColumns.name),
-        Preference(Preference.FIT_SONG_ON_PAGE, fitSongOnPage.toString()),
-        Preference(Preference.COMPACT_SPACING, compactSpacing.toString()),
-    )
+    /** Puts [responses], latest first, online as what moderators answered, to be fetched when the account signs in */
+    fun putReviewResponses(responses: List<ReviewResponse>) =
+        backend.putReviewResponses(responses.mapIndexed { index, response -> response.copy(reviewedAt = (responses.size - index).toLong()) })
 
-    /** Makes [responses], latest first, everything moderators answered. Returns once that's stored. */
-    fun updateReviewResponses(responses: List<ReviewResponse>) {
-        val dated = responses.mapIndexed { index, response -> response.copy(reviewedAt = (responses.size - index).toLong()) }
-        if (!backend.replaceReviewResponses(dated)) return
-        runBlocking { database.dataAccess().replaceReviewResponses(dated) }
-        // a fetch that started before could store the old ones again
-        container.reviews.refreshNow()
-    }
-
-    /** Signs in or out, and gives the account Pro from the App Store and makes it an admin, or no longer, signed in or not */
-    fun updateAccount(isSignedIn: Boolean, hasPro: Boolean = false, isAdmin: Boolean = false) {
+    /** Gives the account Pro from the App Store and makes it an admin, and signs in to it. Call last, as signing in syncs with what's online. */
+    fun start(isSignedIn: Boolean = true, hasPro: Boolean = false, isAdmin: Boolean = false) {
         val uid = account.uid
-        if (hasPro && !accounts.hasPro(uid)) accounts.grantPro(uid, (Clock.System.now() + 30.days).toEpochMilliseconds(), source = "app_store")
-        if (!hasPro) accounts.endPro(uid)
-        accounts.makeAdmin(uid, isAdmin)
-        if (isAdmin) backend.admins += uid else backend.admins -= uid
-        signIn(if (isSignedIn) account else null)
+        if (hasPro) accounts.grantPro(uid, (Clock.System.now() + 30.days).toEpochMilliseconds(), source = "app_store")
+        if (isAdmin) {
+            accounts.makeAdmin(uid, true)
+            backend.admins += uid
+        }
+        if (isSignedIn) signIn(account)
     }
 
     /** Signs in as [user], or out if it's null, on every server */
@@ -404,11 +300,7 @@ class SampleApp(
         override fun signOut() = signIn(null)
 
         /** Signs in to [account] */
-        private suspend fun signIn() = withContext(Dispatchers.Main) {
-            // first, as the popup that asked to sign in closes once its ViewModel knows, which drops what it was for
-            onAccountChanged(true, accounts.hasPro(account.uid))
-            signIn(account)
-        }
+        private suspend fun signIn() = withContext(Dispatchers.Main) { signIn(account) }
     }
 
     /**
@@ -454,17 +346,8 @@ class SampleApp(
         return TabDraft(editor, draft.toString(), songId, songName, artistName, firstLine, editedAt)
     }
 
-    /** [backend], which says when a tab was saved, suggests [searches], and can fail to load a song or find anything */
-    private inner class SavingBackend : TabsBackend by backend {
-        override val sharing: TabSharingBackend = SavingSharing()
-
-        override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = backend.createTab(tab, isPrivate).also { saved(it.tabId) }
-
-        override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean, forgetAnswer: Boolean) {
-            backend.updateOwnTab(update, resubmit, forgetAnswer)
-            saved(update.tab_id)
-        }
-
+    /** [backend], which suggests [searches], and can fail to load a song or find anything */
+    private inner class SampleBackend : TabsBackend by backend {
         // not found rather than an exception, which would be reported as an error
         override suspend fun fetchSongDetails(songId: String): SongRequestType? =
             if (songLoadFails) null.also { songLoadFails = false } else backend.fetchSongDetails(songId)
@@ -486,31 +369,12 @@ class SampleApp(
         private fun offline(): Nothing = throw TabsBackend.NoInternetException("The sample $OFFLINE can't be loaded")
     }
 
-    /** [backend]'s sharing, which says when who can read a tab changed */
-    private inner class SavingSharing : TabSharingBackend by backend {
-        override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>) {
-            backend.joinTab(tabId, uid, access)
-            saved(tabId)
-        }
-
-        override suspend fun removeTabReader(tabId: String, uid: String) {
-            backend.removeTabReader(tabId, uid)
-            saved(tabId)
-        }
-    }
-
-    /** Tells [onTabSaved] about the tab [tabId] as it is online */
-    private suspend fun saved(tabId: String) {
-        val tab = backend.tab(tabId) ?: return
-        withContext(Dispatchers.Main) { onTabSaved(tab) }
-    }
-
     /** The app's container */
     private inner class SampleContainer : AppContainer(
         edition = edition,
         platform = AppPlatform.IOS,
         database = database,
-        backend = SavingBackend(),
+        backend = SampleBackend(),
         auth = SampleAuth(),
         googleSignIn = FakeGoogleSignIn(),
         passkeys = SamplePasskeys(),
