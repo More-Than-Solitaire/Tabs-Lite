@@ -25,6 +25,8 @@ struct TabScreen: View {
     @State private var remoteExpanded = false
     /// Asking before deleting the user's own tab
     @State private var confirmingDelete = false
+    /// Whether the launch argument has opened the share sheet. Cancelling a review offers sharing again, which would reopen it.
+    @State private var openedShareAtLaunch = false
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
     /// The part of it the tab scrolls in, clear of the pinned chords and of the bars, even while those are hidden
@@ -41,8 +43,6 @@ struct TabScreen: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
-    /// Whether `-openSheet shareTab` opened its sheet
-    @State private var openedShareSheet = false
     /// The pinch in progress, reset when it ends or is cancelled
     @GestureState private var pinch = PinchZoom()
     @Environment(\.scenePhase) private var scenePhase
@@ -130,10 +130,10 @@ struct TabScreen: View {
             pause()
             castSync.stop()
         }
-        // the tab is still loading as the screen appears; only once, as it's offered again when a review is cancelled
+        // the tab is still loading as the screen appears
         .onChange(of: state.offersPrivateSharing, initial: true) { _, offers in
-            guard offers, !openedShareSheet, LaunchArguments.current.sheet == .shareTab else { return }
-            openedShareSheet = true
+            guard offers, !openedShareAtLaunch, LaunchArguments.current.sheet == .shareTab else { return }
+            openedShareAtLaunch = true
             sheets.share = true
         }
         .onChange(of: state.castRemote?.isConnecting == true) { _, connecting in if connecting { remoteExpanded = true } }

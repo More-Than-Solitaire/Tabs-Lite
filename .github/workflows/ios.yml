@@ -493,29 +493,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The app is built for the demo-tabslite project on the local emulators, never production
-      - name: Start the Firebase emulators
-        working-directory: .
-        run: |
-          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
-
       - name: Set up the app and a simulator
         uses: ./.github/actions/apple-test-setup
         with:
           simulator: ${{ matrix.device == 'iphone' && 'iphone 26.2' || 'ipad' }}
 
-      - name: Add the sample data to the Firebase emulators
+      # The app is built for the demo-tabslite project on the local emulators, never production. They start after the
+      # simulator, which boots slower next to them, and screenshots.sh waits for them before the screens that need them.
+      - name: Start the Firebase emulators
         working-directory: .
         run: |
-          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
-          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
-          node ios/scripts/seed-emulator.mjs
+          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
 
       - name: Screenshots
         env:
           SCREENS: ${{ inputs.screens }}
           DARK: ${{ inputs.dark || false }}
         run: bash scripts/screenshots.sh "$SIMULATOR" "$APP" screenshots
+
+      - name: Firebase emulators' log
+        if: failure()
+        working-directory: .
+        run: cat emulators.log
 
       - name: Upload screenshots
         if: always()
