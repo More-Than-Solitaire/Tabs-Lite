@@ -907,7 +907,7 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons["Review and submit"].firstMatch.tap()
         let save = app.buttons["Save private tab"].firstMatch
         waitFor(save, "the review didn't open")
-        keepScreenshot("editor-review")
+        keepScreenshot("editor-review-ready")
         save.tap()
         let created = text(containing: "Tab created!")
         waitFor(created, "the tab wasn't saved")
