@@ -37,7 +37,8 @@ struct TabSearchModifier: ViewModifier {
                 }
                 ForEach(viewModel.suggestions.tabs) { suggestion in
                     Button {
-                        if let entryId = suggestion.entryId {
+                        // from one of the user's playlists it opens with the playlist's other songs, as on Android
+                        if let entryId = suggestion.entryId, suggestion.isInUserPlaylist {
                             router.push(.playlistEntry(entryId: entryId))
                         } else {
                             router.push(.tab(tabId: suggestion.tab.tabId))
@@ -49,7 +50,7 @@ struct TabSearchModifier: ViewModifier {
                                 Text(suggestion.tab.artistName).font(.caption).foregroundStyle(Color.secondary)
                             }
                         } icon: {
-                            Image(systemName: suggestion.entryId == nil ? "music.note" : "heart")
+                            Image(systemName: icon(of: suggestion))
                         }
                     }
                 }
@@ -60,6 +61,15 @@ struct TabSearchModifier: ViewModifier {
             }
             .onSubmit(of: .search, search)
             .manageTagsSheet(isPresented: $managingTags)
+    }
+
+    /// The icon of where a suggested song is saved, the same as that tab's in the tab bar
+    private func icon(of suggestion: TabSuggestion) -> String {
+        switch suggestion.playlistId {
+        case Playlist.favoritesPlaylistId: "heart"
+        case Playlist.topTabsPlaylistId: "flame"
+        default: suggestion.isInUserPlaylist ? "music.note.list" : "music.note"
+        }
     }
 
     /// What searching now would look for

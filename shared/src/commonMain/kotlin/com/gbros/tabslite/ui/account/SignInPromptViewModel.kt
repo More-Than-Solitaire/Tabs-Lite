@@ -104,6 +104,9 @@ class SignInPromptViewModel(
     /** Signs in with the ID token and raw nonce from Sign in with Apple */
     fun signInWithApple(idToken: String, rawNonce: String) = runBusy { account.signInWithApple(idToken, rawNonce) }
 
+    /** Apple's sheet closed without signing in, with its error [code], or null if the user cancelled */
+    fun onAppleSignInFailed(code: String?) = runBusy { account.onAppleSignInFailed(code) }
+
     /** Emails a sign-in link to [email] */
     fun sendEmailLink(email: String) = runBusy {
         account.sendEmailSignInLink(email).also { error -> if (error == null) progress.update { it.copy(emailLinkSentTo = email.trim()) } }

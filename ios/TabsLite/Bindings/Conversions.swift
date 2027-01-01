@@ -173,7 +173,8 @@ extension SharedStubs.TabSuggestion {
         self.init(
             tab: SharedStubs.Tab(suggestion.tab),
             entryId: suggestion.entryId.map { Int($0.intValue) },
-            playlistId: suggestion.playlistId.map { Int($0.intValue) }
+            playlistId: suggestion.playlistId.map { Int($0.intValue) },
+            isInUserPlaylist: suggestion.isInUserPlaylist
         )
     }
 }

@@ -30,13 +30,6 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * Whether the suggestion is a song in a playlist the user made: not one in Favorites or Popular
- * (whose playlist IDs are negative), and not a tab that's only saved on the device
- */
-internal val TabSuggestion.isInUserPlaylist: Boolean
-    get() = (entryId ?: 0) > 0 && (playlistId ?: 0) > 0
-
 /** A suggested tab: its song and artist, with an icon for where it's saved (Favorites, Popular, a playlist) or a search icon */
 @Composable
 fun SuggestedTab(

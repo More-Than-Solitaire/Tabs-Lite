@@ -484,6 +484,9 @@ class TestAccountScreen internal constructor(
      */
     fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
 
+    /** Apple's sheet closes with the error [code], or null if the user cancelled it */
+    fun failAppleSignIn(code: String?) = viewModel.onAppleSignInFailed(code)
+
     /** Tap Sign in with a passkey and pick the newest one on the device */
     fun signInWithPasskey() = viewModel.signInWithPasskey(TestUiHost)
 
@@ -535,6 +538,9 @@ class TestSignInPrompt internal constructor(
 
     /** Tap Sign in with Google and pick the account the device offers */
     fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
+
+    /** Apple's sheet closes with the error [code], or null if the user cancelled it */
+    fun failAppleSignIn(code: String?) = viewModel.onAppleSignInFailed(code)
 
     /** Tap Sign in with a passkey and pick the newest one on the device */
     fun signInWithPasskey() = viewModel.signInWithPasskey(TestUiHost)

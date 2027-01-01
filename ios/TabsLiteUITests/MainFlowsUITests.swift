@@ -227,6 +227,7 @@ final class MainFlowsUITests: XCTestCase {
             keepScreenshot("14-advanced-settings")
             advancedBar.buttons.firstMatch.tap()
             waitUntilGone(advancedBar, "the advanced settings didn't close")
+            checkFeedbackAsksBeforeDiscarding()
         }
         app.buttons["Done"].firstMatch.tap()
         waitUntilGone(advanced, "the settings didn't close")
@@ -270,6 +271,23 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(app.searchFields.matching(NSPredicate(format: "value == %@", "artist:\"Traditional\"")).firstMatch, "the artist didn't open a search for them")
         waitFor(text(containing: "Shenandoah"), "the search shows no songs")
         keepScreenshot("artist-songs")
+    }
+
+    /// Writes feedback from the settings, which neither a swipe nor Cancel throws away without asking
+    private func checkFeedbackAsksBeforeDiscarding() {
+        tap(app.buttons["Send feedback"].firstMatch, "the settings have no row for feedback")
+        let bar = app.navigationBars["Send feedback"]
+        waitFor(bar, "the feedback form didn't open")
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What happened?")).firstMatch
+        tap(field, "the feedback form has no field")
+        field.typeText("A chord is wrong")
+        bar.swipeDown(velocity: .fast)
+        bar.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard"].firstMatch
+        waitFor(discard, "closing the feedback form didn't ask first")
+        keepScreenshot("feedback-discard")
+        discard.tap()
+        waitUntilGone(bar, "the feedback form didn't close")
     }
 
     /// The buttons above the keyboard type in the field that finds favorites too. Songs are picked, all of them with ⌘A, until

@@ -185,6 +185,14 @@ struct AccountScreen: View {
 
     private var state: AccountUiState { viewModel.state }
 
+    /// Whether there's an App Store subscription, which deleting the account wouldn't cancel. An edition without Pro can't say so.
+    private var paysAppStore: Bool { state.proAvailable && (state.hasStoreSubscription || state.hasUnlinkedPurchase) }
+
+    /// Opens the App Store's subscriptions, where one is cancelled
+    private func manageSubscription() {
+        if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
+    }
+
     var body: some View {
         Form {
             if state.proAvailable {
@@ -221,8 +229,9 @@ struct AccountScreen: View {
         }
         .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
+            if paysAppStore { Button(L.s("account_action_manage_subscription"), action: manageSubscription) }
         } message: {
-            Text(L.s(state.proAvailable ? "account_delete_confirm_message" : "ios_account_delete_confirm_message_free"))
+            Text(L.s(paysAppStore ? "ios_account_delete_confirm_message_app_store" : "ios_account_delete_confirm_message"))
         }
         .alert(L.s("passkeys_remove_title"), isPresented: Binding(get: { removingPasskey != nil }, set: { if !$0 { removingPasskey = nil } }), presenting: removingPasskey) { passkey in
             Button(L.s("generic_action_delete"), role: .destructive) { viewModel.removePasskey(id: passkey.id) }
@@ -330,9 +339,7 @@ struct AccountScreen: View {
             }
             // a manual grant has nothing for the App Store to manage
             if state.hasStoreSubscription || (state.isSignedIn && !state.isPlus && state.hasUnlinkedPurchase) {
-                Button(L.s("account_action_manage_subscription")) {
-                    if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
-                }
+                Button(L.s("account_action_manage_subscription"), action: manageSubscription)
             }
             switch state.linkState {
             case .linking: Label(L.s("account_linking"), systemImage: "arrow.triangle.2.circlepath")
@@ -344,7 +351,7 @@ struct AccountScreen: View {
                     Text(L.s("account_link_failed")).foregroundStyle(.red)
                     Button(L.s("account_action_retry")) { viewModel.retryLink() }
                 }
-            case .belongsToAnotherAccount: Text(L.s("account_link_other_account")).foregroundStyle(.red)
+            case .belongsToAnotherAccount: Text(L.s("ios_account_link_other_account")).foregroundStyle(.red)
             case .idle, .linked: EmptyView()
             }
         }
