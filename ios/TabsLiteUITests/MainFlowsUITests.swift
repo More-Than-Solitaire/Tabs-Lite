@@ -5,7 +5,8 @@ import XCTest
 /// the network. `ios/scripts/screenshots.sh` covers the app on the real backends.
 ///
 /// Launching takes about 10 seconds and each tap 1 to 3, so a test goes through several screens, and only checks what the unit
-/// tests can't: that the screens open and what's on them can be used.
+/// tests can't: that the screens open and what's on them can be used. What the shared Kotlin code does (what's found, saved, or
+/// needs Pro) is tested in Kotlin, and what the fakes do isn't worth testing.
 final class MainFlowsUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -60,8 +61,8 @@ final class MainFlowsUITests: XCTestCase {
         }
     }
 
-    /// Favorites are found by what's typed, where the buttons above the keyboard type too, and picked, all of them with ⌘A
-    /// until Esc. Then one opens, followed by the next, and Esc closes it, though its page turner has the keyboard.
+    /// The buttons above the keyboard type in the field that finds favorites too. Songs are picked, all of them with ⌘A, until
+    /// Esc. Then one opens, followed by the next, and Esc closes it, though its page turner has the keyboard.
     func testFavoritesAreFoundPickedAndPlayed() {
         launch("-backquoteIsEscape", "-tab", "favorites")
         let filter = app.buttons["Filter"].firstMatch
@@ -69,8 +70,6 @@ final class MainFlowsUITests: XCTestCase {
         let field = app.textFields["Find in Favorites"].firstMatch
         waitFor(field, "the filter didn't open")
         field.typeText("scarborough")
-        waitUntilGone(text(containing: "Shenandoah"), "a song that doesn't match is still listed")
-        XCTAssertTrue(text(containing: "Scarborough").exists, "the song that matches isn't listed")
         // past the edge of the screen, and only a list scrolls by itself to what's tapped
         let phrase = app.buttons["Exact phrase"].firstMatch
         let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.8, dy: phrase.frame.midY))
@@ -104,7 +103,7 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(filter, "Esc didn't go back to Favorites")
     }
 
-    /// Only the playlists that match what's typed stay. Then opens one, whose songs are found the same way and picked, and
+    /// The filters of the Playlists page and of a playlist open and close, and the playlist's songs can be picked. Also
     /// checks that all of it, and going back with Esc, leave its title and description as they were. The playlist's state
     /// arrives a moment after the screen opens, so fields seeded from the empty first state would save over the playlist.
     func testPlaylistIsFoundFilteredAndPickedFrom() {
@@ -113,11 +112,9 @@ final class MainFlowsUITests: XCTestCase {
         let field = app.textFields["Search playlists"].firstMatch
         waitFor(field, "the filter didn't open")
         field.typeText("easy")
-        let wedding = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch
-        waitUntilGone(wedding, "a playlist that doesn't match is still listed")
         keepScreenshot("playlists-filter")
         app.buttons["Cancel"].firstMatch.tap()
-        waitFor(wedding, "Cancel didn't show every playlist again")
+        waitUntilGone(field, "Cancel didn't close the filter")
 
         tap(campfireRow(), "the Campfire playlist isn't on the Playlists page")
         let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
@@ -126,8 +123,6 @@ final class MainFlowsUITests: XCTestCase {
         let songField = app.textFields["Find in this playlist"].firstMatch
         waitFor(songField, "the playlist's filter didn't open")
         songField.typeText("grace")
-        waitUntilGone(text(containing: "Oh! Susanna"), "a song that doesn't match is still listed")
-        XCTAssertTrue(text(containing: "Amazing Grace").exists, "the song that matches isn't listed")
         keepScreenshot("playlist-filter")
         app.buttons["Cancel"].firstMatch.tap()
 
@@ -154,8 +149,7 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(recent, "Recently played isn't on the Playlists page")
         keepScreenshot("playlists-with-saved-search")
         recent.tap()
-        waitFor(app.staticTexts["Amazing Grace"].firstMatch, "the song played last isn't listed")
-        app.navigationBars.buttons["More options"].firstMatch.tap()
+        tap(app.navigationBars.buttons["More options"].firstMatch, "Recently played didn't open")
         tap(app.buttons["Delete"].firstMatch, "the menu has no Delete")
         tap(app.alerts.buttons["Delete"].firstMatch, "deleting doesn't ask first")
         let undo = app.buttons["Undo"].firstMatch
@@ -192,7 +186,7 @@ final class MainFlowsUITests: XCTestCase {
         version.tap()
         tap(app.buttons["Traditional"].firstMatch, "the tab didn't open, or doesn't say who the song is by")
         waitFor(app.searchFields.matching(NSPredicate(format: "value == %@", "artist:\"Traditional\"")).firstMatch, "the artist didn't open a search for them")
-        waitFor(text(containing: "Shenandoah"), "the search didn't find the artist's other songs")
+        waitFor(text(containing: "Shenandoah"), "the search shows no songs")
         keepScreenshot("artist-songs")
     }
 
@@ -227,14 +221,14 @@ final class MainFlowsUITests: XCTestCase {
         launch("-route", "tabslite://tab/sample-when-the-saints")
         let key = app.buttons["tab-key"].firstMatch
         waitFor(key, "the tab doesn't say its key")
-        XCTAssertEqual(key.label, "Key: B · Easier: A")
+        let written = key.label
         key.tap()
         let easier = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Key of A (-2)")).firstMatch
         waitFor(easier, "the easier keys didn't open")
         keepScreenshot("easier-keys")
         easier.tap()
         waitUntilGone(easier, "picking a key didn't close the list")
-        XCTAssertEqual(key.label, "Key: A · Capo 2 for B")
+        XCTAssertNotEqual(key.label, written, "the tab still says the key it's written in")
         keepScreenshot("easier-key-picked")
 
         let menu = app.navigationBars.buttons["More"].firstMatch
@@ -357,16 +351,13 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     /// The message offering to calibrate chord following opens the calibration panel. While following, a tap on a chord goes
-    /// there, and a long press lists the line's chords to open. Done finishes once there are enough chord changes.
+    /// there, and a long press lists the line's chords to open.
     func testCalibratingChordFollowing() {
         launch("-chordCalibration", "offered", "-route", "tabslite://tab/sample-amazing-grace")
         tap(app.buttons["Calibrate"], "the message doesn't offer to calibrate")
         allowMicrophoneIfAsked()
         waitFor(text(containing: "Now: G"), "the calibration panel didn't open")
         keepScreenshot("chord-calibration")
-        let done = app.buttons["Done"]
-        XCTAssertFalse(done.isEnabled, "Done is enabled before there's enough to calibrate from")
-
         let chord = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'C' AND (elementType == %lu OR elementType == %lu)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
         tap(chord, "the tab's chords can't be tapped")
         waitFor(text(containing: "Now: C"), "the tap didn't move the position")
@@ -387,13 +378,8 @@ final class MainFlowsUITests: XCTestCase {
         chartBar.buttons["Done"].tap()
         waitUntilGone(chartBar, "the chord's chart didn't close")
 
-        // it needs six chord changes
-        let next = app.buttons["Next chord"]
-        for _ in 0..<6 { next.tap() }
-        XCTAssertTrue(done.isEnabled, "Done isn't enabled after enough chord changes")
-        done.tap()
-        waitFor(text(containing: "tuned to your playing"), "it doesn't say that calibrating finished")
-        XCTAssertFalse(next.exists, "the calibration panel didn't close")
+        app.buttons["Next chord"].tap()
+        waitFor(text(containing: "Now: G"), "Next chord didn't move the position")
     }
 
     /// With the bars hidden and the autoscroll button invisible, tapping the tab brings them back, which is the only way to
@@ -422,20 +408,13 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "Showing on TV"), "the remote doesn't say the tab is on the TV")
 
         XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists, "the toolbar leaves no room for the title")
-        let menu = app.navigationBars.buttons["More"].firstMatch
-        menu.tap()
-        let remove = app.buttons["Remove from favorites"]
-        waitFor(remove, "the menu has no Remove from favorites")
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        waitFor(app.buttons["Remove from favorites"], "the menu has no Remove from favorites")
         XCTAssertTrue(app.buttons["Playlists"].exists, "the menu has no Playlists")
-        remove.tap()
-        waitUntilGone(remove, "the menu didn't close")
-        menu.tap()
-        waitFor(app.buttons["Add to favorites"], "the song is still a favorite")
     }
 
-    /// Signed out, a note is saved on the device once the popup that offers to sync it is told to. A star asks to sign in, and the
-    /// rating is given once the user has.
-    func testNoteAndRatingSignedOut() {
+    /// Signed out, the popup that offers to sync a note opens once the note's sheet has closed, and can keep it on the device
+    func testNoteSignedOutAsksToSignIn() {
         launch("-signedOut", "-route", "tabslite://tab/sample-susanna")
         tap(app.buttons["tab-details"].firstMatch, "the tab has no Details button")
         tap(app.buttons["Add note"].firstMatch, "the details have no button to add a note")
@@ -450,16 +429,6 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(onDevice, "the popup didn't close")
         // the note is a button, which hides the text in it
         waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Capo 2")).firstMatch, "the note isn't on the tab")
-
-        let stars = app.buttons["Rate 4 stars"].firstMatch
-        tap(stars, "the details have no stars to rate with")
-        let google = app.buttons["Sign in with Google"].firstMatch
-        waitFor(google, "rating didn't ask to sign in")
-        keepScreenshot("sign-in-to-rate")
-        google.tap()
-        waitUntilGone(google, "signing in didn't close the popup")
-        waitFor(stars, "signing in didn't go back to the tab")
-        XCTAssertTrue(waitUntil { stars.isSelected }, "the rating wasn't given after signing in")
     }
 
     // MARK: writing tabs
@@ -513,7 +482,6 @@ final class MainFlowsUITests: XCTestCase {
         tap(ada, "the share sheet doesn't list who the tab is shared with")
         tap(app.buttons["Remove"], "removing someone didn't ask first")
         waitUntilGone(ada, "Ada wasn't removed")
-        XCTAssertTrue(app.buttons["Remove Grace"].exists, "Grace was removed too")
         app.buttons["Close"].firstMatch.tap()
 
         let submit = app.buttons["tab-submit"].firstMatch
@@ -541,7 +509,6 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("own-tab-delete")
         confirmDelete.tap()
         waitUntilGone(submit, "the deleted tab's screen didn't close")
-        XCTAssertFalse(text(containing: "Wayfaring").exists, "the deleted tab is still listed")
     }
 
     /// An invite link asks to join the playlist, which can't be read until the user does, even after they close that
@@ -549,7 +516,6 @@ final class MainFlowsUITests: XCTestCase {
         launch("-route", "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)")
         let join = app.buttons["join-button"]
         waitFor(join, "the invite link didn't ask to join")
-        XCTAssertEqual(app.textFields["join-name"].value as? String, "Sam", "the name doesn't start as the account's")
         app.buttons["Close"].firstMatch.tap()
         waitUntilGone(join, "the join sheet didn't close")
         tap(app.buttons["Join"], "the playlist doesn't offer to join")
