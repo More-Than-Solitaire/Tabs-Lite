@@ -596,6 +596,30 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "Now: G"), "Next chord didn't move the position")
     }
 
+    // MARK: the tuner
+
+    /// All of a 12-string guitar's strings fit on the screen, and making a tuning from its standard one goes back to the tuner with it
+    func testTuningA12StringGuitarThenMakingATuning() {
+        launch("-pro", "-tab", "tuner", "-route", "tabslite://tunings/guitar12")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
+        let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
+        waitFor(lastString, "the tuner has no twelfth string")
+        let window = app.windows.firstMatch.frame
+        for number in 1...12 {
+            let string = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String \(number),")).firstMatch
+            XCTAssertTrue(string.frame.minX >= window.minX && string.frame.maxX <= window.maxX, "string \(number) is off the screen")
+        }
+        keepScreenshot("tuner-12-string", moves: true)
+
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · Standard")).firstMatch, "the tuner doesn't say its tuning")
+        tap(app.buttons["Create custom tuning"].firstMatch, "the tunings have no button to make one")
+        let editor = app.navigationBars["New tuning"]
+        waitFor(editor, "the new tuning didn't open")
+        keepScreenshot("new-tuning")
+        editor.buttons["Save tuning"].firstMatch.tap()
+        waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · My tuning")).firstMatch, "saving didn't go back to the tuner")
+    }
+
     // MARK: writing tabs
 
     /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for. The review sheet loads the
@@ -882,9 +906,6 @@ final class MainFlowsUITests: XCTestCase {
                 allow.tap()
                 allowMicrophoneIfAsked()
                 waitUntilGone(allow, "the tuner still asks for the microphone")
-                // the button is under what fits on the screen, so tapping it scrolled the tuner down
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
             }
             _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
             keepScreenshot("11-tuner", moves: true)

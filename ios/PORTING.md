@@ -30,6 +30,7 @@ screen on one platform, change the other too, or add the difference here.
 - **Tab editor.** A segmented control picks the editor or the preview (a button on Android). Chords are added at the cursor from
   the bar, and holding one opens its menu. Shaking the phone, the three-finger swipe and ⌘Z use the editor's undo
   (`EditorUndoManager`).
+- **Tuner.** A needle on a gauge, with the recent readings under it, rather than a bubble at the top of the pitch trail.
 - **Tuning picker.** The instrument is a menu, so there's no list of instruments (`showInstrumentList`).
 - **Immersive mode** hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and
   the menu) only while it autoscrolls. A tap on the tab shows them, and autoscroll's controls (otherwise only a faded pause
