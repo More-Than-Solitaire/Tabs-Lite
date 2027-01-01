@@ -1,13 +1,10 @@
 name: Set up an Apple app's build
 description: The JDK and Gradle for building the shared Kotlin framework, and the saved Kotlin/Native compiler and Swift packages
 
-outputs:
-  spm-cache-hit:
-    description: Whether the Swift packages were restored from an entry for exactly this project.yml
-    value: ${{ steps.spm.outputs.cache-hit }}
-  spm-cache-key:
-    description: The key to save the Swift packages under
-    value: ${{ steps.spm.outputs.cache-primary-key }}
+inputs:
+  swift-packages:
+    description: Whether to restore the Swift packages (1.5 GB), which only building the app needs
+    default: 'true'
 
 runs:
   using: composite
@@ -38,6 +35,7 @@ runs:
     # Swift packages (Firebase)
     - name: Restore Swift packages
       id: spm
+      if: inputs.swift-packages == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ios/build/SourcePackages

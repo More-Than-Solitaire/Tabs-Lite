@@ -11,6 +11,7 @@ struct TabsLiteApp: App {
     init() {
         #if DEBUG
         if ViewModelSource.useFakes { Self.setUpFakes() }
+        if LaunchArguments.current.noAnimations { UIView.setAnimationsEnabled(false) }
         #endif
         KeyWindow.startTracking()
     }
