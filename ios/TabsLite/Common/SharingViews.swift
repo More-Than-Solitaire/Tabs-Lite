@@ -147,10 +147,11 @@ extension View {
 
 // MARK: - Inviting people
 
-/// Making an invite link (Pro), and the link once it's made (`InviteSection.kt`). Rows of a
-/// `Form` section.
+/// Making an invite link (Pro), and the link once it's made (`InviteSection.kt`); offers Pro without it, once
+/// `isCheckingPro` is false. Rows of a `Form` section.
 struct InviteSection: View {
     let isPro: Bool
+    let isCheckingPro: Bool
     let inviteLink: String?
     let isCreatingInvite: Bool
     var enabled = true
@@ -158,7 +159,9 @@ struct InviteSection: View {
     let onGetPro: () -> Void
 
     var body: some View {
-        if !isPro {
+        if !isPro && isCheckingPro {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if !isPro {
             Text(L.s("message_invite_pro_needed")).foregroundStyle(.secondary)
                 .onAppear { ProReports.promptShown("message_invite_pro_needed") }
             HStack {
@@ -322,6 +325,7 @@ struct TabShareSheet: View {
                         Text(L.s("share_tab_invite_description"))
                         InviteSection(
                             isPro: state.isPro,
+                            isCheckingPro: state.isCheckingPro,
                             inviteLink: state.inviteLink,
                             isCreatingInvite: state.isCreatingInvite,
                             onCreateInvite: { viewModel.createInvite { link in Task { @MainActor in presentShareSheet(for: link) } } },
@@ -340,7 +344,7 @@ struct TabShareSheet: View {
                 }
                 if state.showsPeople {
                     PeopleWithAccessSection(people: state.people, removing: state.removing, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.askToRemovePerson(uid: $0) }
-                } else if !state.isAuthor {
+                } else if state.showsLeave {
                     Section {
                         Text(L.s("description_leave_shared_tab"))
                         Button(L.s("action_leave_shared_tab"), role: .destructive) { viewModel.leave() }

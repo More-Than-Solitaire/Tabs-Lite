@@ -125,7 +125,7 @@ class FreeEditionTest {
         accountServer.grantPro("alice")
         signIn("bob")
         assertTrue(newTabScreen(shared.tabId).state.shown().offersPrivateSharing)
-        assertFalse(newTabShareDialog(shared.tabId).state.shown().isAuthor)
+        assertTrue(newTabShareDialog(shared.tabId).state.shown().showsLeave)
     }
 
     @Test

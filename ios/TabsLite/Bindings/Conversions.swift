@@ -783,6 +783,7 @@ extension SharedStubs.PlaylistUiState {
         newResponseTabIds = state.newResponseTabIds
         tagsOfTabs = state.tagsOfTabs.mapValues { $0.map(SharedStubs.SongTag.init) }
         isPlus = state.isPlus
+        isCheckingPro = state.isCheckingPro
         shareLink = state.shareLink
         isUpdatingShare = state.isUpdatingShare
         shareError = state.shareError.map(SharedStubs.MessageKey.init)

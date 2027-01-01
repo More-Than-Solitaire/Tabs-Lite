@@ -960,6 +960,9 @@ class TestTabShareDialog internal constructor(
     /** What the dialog shows */
     val state: StateFlow<TabSharingUiState> = viewModel.state
 
+    /** Every state the dialog has shown since it opened, the first being what it drew before anything loaded */
+    val statesShown: List<TabSharingUiState> get() = everyStateShown(state)
+
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**

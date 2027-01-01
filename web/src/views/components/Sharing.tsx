@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import { cancelInviteLinks, hasLiveInvites, inviteToTab, leaveTab, removeTabReader, ShareError, tabAccessList } from '../../account/sharing';
 import type { Tab } from '../../data/tabs';
-import { INVITE_LIFETIME_MS, isAuthor, type Access, type InviteTarget } from '../../model/sharing';
+import { INVITE_LIFETIME_MS, sharingRole, type Access, type InviteTarget } from '../../model/sharing';
 import { reportError } from '../../sentry';
 import { askToConfirm } from './ConfirmDialog';
 import { Modal } from './Modal';
@@ -100,6 +100,7 @@ export function InviteLink({ title, create, what }: { title: string; create: () 
     if (offersPro) proPromptShown('invite');
   }, [offersPro]);
 
+  if (!account.isPlus && !account.plusKnown) return <p class="status">Loading…</p>;
   if (!account.isPlus) {
     return (
       <p class="hint">
@@ -379,8 +380,7 @@ export function PeopleWithAccess({
  */
 export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: () => void; onChange: (tab: Tab | null) => void }) {
   const account = useAccount();
-  const uid = account.user?.uid;
-  const author = isAuthor(tab, uid);
+  const role = sharingRole(tab, account.user?.uid);
   const title = `${tab.songName} by ${tab.artistName}`;
   const [error, setError] = useState('');
   /** How often the invite links were cancelled, so a cancelled link isn't still shown */
@@ -408,9 +408,9 @@ export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: 
     <Modal title="Share private tab" onClose={onClose}>
       <div class="stack">
         <InviteLink key={cancelled} title={title} what="tab" create={() => inviteToTab(tab)} />
-        {author ? (
-          // without Pro nobody else has access: sharing is paused until the author has it again
-          account.isPlus && <PeopleWithAccess
+        {/* without Pro nobody else has access: sharing is paused until the author has it again */}
+        {role === 'author' && account.isPlus && (
+          <PeopleWithAccess
             what="tab"
             id={tab.id}
             title={title}
@@ -420,7 +420,8 @@ export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: 
             remove={(reader) => removeTabReader(tab, reader)}
             onChange={(people) => onChange({ ...tab, readers: [tab.contributorUid, ...people.map((p) => p.uid)] })}
           />
-        ) : (
+        )}
+        {role === 'reader' && (
           <div class="stack">
             <p class="hint">This tab was shared with you. Its author can see who has access.</p>
             {error && <p class="status error">{error}</p>}

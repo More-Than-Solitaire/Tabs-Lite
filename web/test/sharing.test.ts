@@ -21,6 +21,7 @@ import {
   parseInvite,
   parseInviteLink,
   peopleWithAccess,
+  sharingRole,
   statusActions,
   suggestedName,
   tabsToJoin,
@@ -155,6 +156,13 @@ describe('joining', () => {
 });
 
 describe('private tabs', () => {
+  it('takes nobody for its author or a reader until the session is restored', () => {
+    const tab = { contributorUid: 'alice' };
+    expect(sharingRole(tab, undefined)).toBeNull();
+    expect(sharingRole(tab, 'alice')).toBe('author');
+    expect(sharingRole(tab, 'bob')).toBe('reader');
+  });
+
   const tab = (change: Partial<PrivateTabInfo>): PrivateTabInfo => ({
     id: 't',
     status: 'private',
