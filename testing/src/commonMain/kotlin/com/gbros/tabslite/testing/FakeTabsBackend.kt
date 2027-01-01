@@ -351,6 +351,13 @@ class FakeTabsBackend :
         variations.add(variation)
     }
 
+    /** Puts [variation] online, as a shape of its chord in its tuning */
+    @Synchronized
+    fun addChord(variation: ChordVariation) {
+        val tuning = ChordTuning.forInstrument(variation.instrument).first { it.notes == variation.tuning }
+        chords.getOrPut(variation.chordId to tuning) { mutableListOf() }.add(variation)
+    }
+
     /**
      * Set the search suggestions offered for [query] (in any case). Without this, suggestions are the
      * names of songs containing the query.

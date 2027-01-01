@@ -9,7 +9,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.testing.SampleApp
 
-/** A [SampleApp] with nothing in it yet. This is what puts it in the framework, and only the debug one is compiled with it. */
+/** A [SampleApp] with nothing in it yet, showing tabs in [defaultFontSize] points (the iPhone app's size if it's null). This is what puts it in the framework, and only the debug one is compiled with it. */
 fun createSampleApp(
     edition: Edition,
     account: AccountUser,
@@ -19,4 +19,5 @@ fun createSampleApp(
     onSettingsChanged: (Settings) -> Unit,
     onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit,
     onAccountChanged: (isSignedIn: Boolean, hasPro: Boolean) -> Unit,
-): SampleApp = SampleApp(edition, account, onTabSaved, onDraftsChanged, onTagsChanged, onSettingsChanged, onPlaylistsChanged, onAccountChanged)
+    defaultFontSize: Float?,
+): SampleApp = SampleApp(edition, account, onTabSaved, onDraftsChanged, onTagsChanged, onSettingsChanged, onPlaylistsChanged, onAccountChanged, defaultFontSize)

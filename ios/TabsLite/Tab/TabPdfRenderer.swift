@@ -5,11 +5,12 @@ import UIKit
 /// with chords in bold above the characters they belong to, onto as many pages as it needs. Nothing runs off the page:
 /// tablature is shrunk to fit its width, or cut into pieces if it's too wide to read that small, and other lines wrap
 /// (`TabPdfLayout`).
-final class UIKitTabPdfRenderer: TabPdfRenderer {
+final class UIKitTabPdfRenderer {
     private static let fontSize: CGFloat = 10
     /// The smallest tablature is shrunk to
     private static let minFontSize: CGFloat = 7
 
+    /// A paginated A4 PDF of the tab, with the chords above lines shown in `notation`. `artist` is left empty when `title` already names it.
     func pdf(title: String, artist: String, content: [TabContentBlock], notation: ChordNotation) -> Data {
         let page = CGRect(x: 0, y: 0, width: 595, height: 842)
         let margin: CGFloat = 40

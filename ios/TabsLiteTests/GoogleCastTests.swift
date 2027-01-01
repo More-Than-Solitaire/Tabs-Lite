@@ -77,19 +77,9 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertTrue(shared.isVisible)
         XCTAssertEqual(shared.title, "Wonderwall")
         XCTAssertEqual(shared.entryId, 7)
-
-        let store = castingStore()
-        store.tvTabId = "sample-greensleeves"
-        let bar = FakeCastBarViewModel(store: store)
-        XCTAssertEqual(bar.state.title, "Greensleeves")
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        tab.onScreenShown()
-        XCTAssertFalse(bar.state.isVisible)
-        tab.onScreenHidden()
-        XCTAssertTrue(bar.state.isVisible)
     }
 
-    /// The bar over the Kotlin ViewModel tells SwiftUI when it changes, which the fake can't show
+    /// The bar over the Kotlin ViewModel tells SwiftUI when it changes
     @MainActor
     func testTheBarAppearsWhenCastingStarts() async throws {
         let bridge = TestCastBridge()
@@ -141,23 +131,21 @@ final class GoogleCastTests: XCTestCase {
     }
 
     func testTheRemoteNamesTheSongOnTheTv() {
-        let store = castingStore()
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
-        XCTAssertEqual(tab.state.castTitle, "Amazing Grace")
-        XCTAssertNil(tab.state.castRemoteOnOtherTab)
+        var remote = SharedStubs.TabRemoteUiState(tvName: "Den")
+        remote.shownTabId = "sample-amazing-grace"
+        remote.title = "Amazing Grace"
+        XCTAssertEqual(casting(to: remote).castTitle, "Amazing Grace")
+        XCTAssertNil(casting(to: remote).castRemoteOnOtherTab)
 
         // somebody picks another tab on the TV
-        store.tvTabId = "sample-greensleeves"
-        XCTAssertEqual(tab.state.castTitle, "Greensleeves")
-        XCTAssertEqual(tab.state.castRemoteOnOtherTab?.shownTabId, "sample-greensleeves")
-
-        store.castingTo = nil
-        XCTAssertNil(tab.state.castRemoteOnOtherTab)
+        remote.shownTabId = "sample-greensleeves"
+        remote.title = "Greensleeves"
+        XCTAssertEqual(casting(to: remote).castTitle, "Greensleeves")
+        XCTAssertEqual(casting(to: remote).castRemoteOnOtherTab?.shownTabId, "sample-greensleeves")
     }
 
     func testTheRemoteNamesThePhonesSongUntilTheTvSaysWhatItShows() {
-        var state = FakeTabViewModel(store: castingStore(), tabId: "sample-amazing-grace").state
-        state.castRemote = SharedStubs.TabRemoteUiState(tvName: "Den")
+        let state = casting(to: SharedStubs.TabRemoteUiState(tvName: "Den"))
         XCTAssertEqual(state.castTitle, "Amazing Grace")
         XCTAssertNil(state.castRemoteOnOtherTab)
     }
@@ -179,10 +167,11 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertEqual(position.shown(tvValue: 0.6), 0.6)
     }
 
-    private func castingStore() -> FakeStore {
-        let store = FakeStore()
-        store.isPlus = true
-        store.castingTo = "Den"
-        return store
+    /// The phone's Amazing Grace, casting to `remote`
+    private func casting(to remote: SharedStubs.TabRemoteUiState) -> SharedStubs.TabUiState {
+        var state = SharedStubs.TabUiState()
+        state.tab = SampleData.tab("sample-amazing-grace")
+        state.castRemote = remote
+        return state
     }
 }

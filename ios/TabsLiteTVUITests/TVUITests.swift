@@ -111,16 +111,16 @@ final class TVUITests: XCTestCase {
         keepScreenshot("tv-search")
     }
 
-    func testFavoritesOpenWithTheirNextSong() {
+    func testAFavoriteOpensAsOne() {
         launch()
         let song = button("Amazing Grace")
         moveFocus(to: song)
         keepScreenshot("tv-favorites")
         remote.press(.select)
-        let next = app.buttons["Next song in playlist"]
-        XCTAssertTrue(next.waitForExistence(timeout: Self.wait))
         let favorite = app.buttons["Favorite"]
+        XCTAssertTrue(favorite.waitForExistence(timeout: Self.wait))
         XCTAssertTrue(favorite.isSelected)
+        XCTAssertFalse(app.buttons["Next song in playlist"].exists, "Favorites aren't played in order as a playlist is")
         keepScreenshot("tv-favorite-tab")
     }
 

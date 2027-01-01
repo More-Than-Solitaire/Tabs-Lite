@@ -15,7 +15,7 @@ struct LaunchArguments {
 
     init(_ arguments: [String]) { self.arguments = arguments }
 
-    /// `-fakes`: use the fake ViewModels over sample data instead of the Kotlin ones; does nothing in a release build
+    /// `-fakes`: run on sample data and fake backends instead of the real ones; does nothing in a release build
     var fakes: Bool { has("-fakes") }
 
     /// `-noAnimations`: UIKit's animations, like sheets and screens sliding in, end at once; does nothing in a release build

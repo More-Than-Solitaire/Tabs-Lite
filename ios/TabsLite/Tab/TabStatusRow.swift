@@ -98,9 +98,15 @@ extension View {
     }
 }
 
+#if DEBUG
 #Preview("Private tab") {
-    let viewModel = FakeTabViewModel(tabId: SampleData.myPrivateTabId)
-    if let tab = viewModel.state.tab {
-        TabStatusRow(tab: tab, state: viewModel.state, viewModel: viewModel).padding()
-    }
+    let viewModel = SampleViewModelFactory.shared.tab(tabId: SampleData.myPrivateTabId)
+    let state = {
+        var state = TabUiState()
+        state.tab = SampleData.tab(SampleData.myPrivateTabId)
+        state.isOwnTab = true
+        return state
+    }()
+    if let tab = state.tab { TabStatusRow(tab: tab, state: state, viewModel: viewModel).padding() }
 }
+#endif

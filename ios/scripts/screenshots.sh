@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the app on a booted simulator and screenshot its main screens, each once and in light mode: first the
-# screens on the fake ViewModels and sample data (-fakes), then those on the real backends (search, and Firestore on
+# screens on sample data (-fakes), then those on the real backends (search, and Firestore on
 # the local emulator, which this waits for and fills with ios/scripts/seed-emulator.mjs). Screens the UI tests keep a
 # screenshot of (keepScreenshot in MainFlowsUITests.swift), or that only differ from another one here by a badge, are
 # left out.
@@ -64,7 +64,8 @@ shoot_if_requested() {
 
 # Open a screen in light mode and screenshot it, then with DARK switch the simulator to dark mode and screenshot it again.
 # The running app follows the change, so each screen is launched and waited for once for both appearances.
-# WAIT is how many seconds to give a screen after it appears, for what the picture doesn't show is still coming.
+# WAIT is how many seconds to give a screen after it appears, for what the picture doesn't show is still coming: by
+# default the sample data, which loads in the background.
 # MOVES=true is for one that never stops changing (the tuner, a text field's cursor): it's taken after WAIT as it is.
 shoot() {
   local name="$1" started=$SECONDS; shift
@@ -80,7 +81,7 @@ shoot() {
     sleep 0.2
   done
   local appeared=$((SECONDS - started))
-  sleep "${WAIT:-1}"
+  sleep "${WAIT:-4}"
   if [ "${MOVES:-false}" = true ]; then
     xcrun simctl io "$DEVICE" screenshot "$OUT/light-$name.png" >/dev/null
   else
@@ -122,7 +123,7 @@ shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
 shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/f01c0000000000000000000000000004
 shoot 09b-saved-search -fakes -tab playlists -route tabslite://savedsearch/1
 shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
-WAIT=3 MOVES=true shoot 11-tuner -fakes -tab tuner
+MOVES=true shoot 11-tuner -fakes -tab tuner
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
 shoot 13-settings -fakes -tab settings
 # with the message about moderators' answers, and the drafts
@@ -130,7 +131,7 @@ shoot 14b-settings-responses-drafts -fakes -responses -drafts -tab settings
 shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 shoot 14c-responses -fakes -responses -tab settings -route tabslite://settings/responses
 shoot 14d-tab-declined -fakes -responses -route tabslite://tab/sample-wayfaring-stranger
-WAIT=3 shoot 15-account -fakes -route tabslite://account
+shoot 15-account -fakes -route tabslite://account
 shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
@@ -144,15 +145,15 @@ shoot 18d-cast-bar-responses -fakes -responses -pro -casting -tvTab sample-green
 shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
 shoot 18p-compact -fakes -compact -route tabslite://tab/sample-amazing-grace
 shoot 18m-chord-map -fakes -viewMode chordMap -route tabslite://tab/sample-amazing-grace
-WAIT=3 MOVES=true shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+MOVES=true shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab's song is picked in a sheet
-WAIT=3 MOVES=true shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
+MOVES=true shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
 shoot 25b-tab-guide -fakes -route "tabslite://create?q=amazing" -openSheet tabGuide
 shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet editTab
 shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search
-WAIT=3 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
+shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start
 xcrun simctl ui "$DEVICE" content_size accessibility-medium
@@ -160,17 +161,17 @@ shoot 32-large-text-favorites -fakes -tab favorites
 shoot 33-large-text-tab -fakes -route tabslite://tab/sample-amazing-grace
 xcrun simctl ui "$DEVICE" content_size large
 # sharing private tabs and playlists with people
-WAIT=3 shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
-WAIT=3 shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
+shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
+shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
 # with a Pro account (the shots above have a free one)
-WAIT=3 shoot 15-account-pro -fakes -pro -route tabslite://account
-WAIT=3 shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
-WAIT=3 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
-WAIT=3 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+shoot 15-account-pro -fakes -pro -route tabslite://account
+shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
+shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 # an admin publishes their own tab rather than submitting it
 shoot 22b-private-tab-admin -fakes -admin -route tabslite://tab/sample-wayfaring-stranger
 # calibrating chord following: the message offering it while following
-shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
+WAIT=9 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
 # what the UI tests show on the iPhone, for an iPad or dark mode
 shoot_if_requested 09-search -fakes -route tabslite://search/amazing%20grace
 shoot_if_requested 18j-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
@@ -179,7 +180,7 @@ shoot_if_requested 25d-versions -fakes -route tabslite://tab/sample-amazing-grac
 shoot_if_requested 25f-drafts -fakes -drafts -route tabslite://settings/drafts
 shoot_if_requested 25i-tags -fakes -route tabslite://tab/sample-amazing-grace -openSheet tags
 shoot_if_requested 28-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
-shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
+shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/14
 
 # real data: only the screens that load something, as the others look the same on the fakes. They're last, so the
 # emulators can start while the others are taken. WAIT gives the network time to answer.

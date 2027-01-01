@@ -70,6 +70,8 @@ extension SongColumns {
     func fits(mostColumns: Int) -> Bool { self == .auto || most <= mostColumns }
 }
 
+#if DEBUG
 #Preview {
-    TextAndLayoutSheet(viewModel: FakeTabViewModel(tabId: "sample-amazing-grace"), mostColumns: 2)
+    TextAndLayoutSheet(viewModel: SampleViewModelFactory.shared.tab(tabId: "sample-amazing-grace"), mostColumns: 2)
 }
+#endif

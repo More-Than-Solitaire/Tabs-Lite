@@ -4,10 +4,9 @@ The SwiftUI screens depend only on the ViewModel protocols and UI state structs 
 mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, the `Shared` framework):
 `SharedApp` (`ios/TabsLite/Bindings/SharedViewModelFactory.swift`) calls `createIosAppContainer` at launch, and
 `SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
-fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
-fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
-command line of a debug build, see `ViewModelSource`). Only the tab and casting are still faked in Swift:
-for every other screen `-fakes` opens the Kotlin ViewModels, over fake servers and a database in memory (section 3, "The Kotlin ViewModels of `-fakes`").
+fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. SwiftUI previews,
+unit tests, the UI tests and most screenshots use the same Kotlin ViewModels over sample data, with fake servers and a database in memory
+(`-fakes` on the command line of a debug build, see `ViewModelSource` and section 3, "The Kotlin ViewModels of `-fakes`").
 
 In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
 Kotlin's layout code: `CastScrollSync`, `FitSong` and `TabColumns`. In the Apple TV app, `TabsLiteTVApp`, `TVTabModel`,
@@ -129,9 +128,8 @@ What keeps the mirrors honest:
 
 - **Values Kotlin works out are copied, not worked out again.** A Kotlin UI state's getters (`showRating`,
   `tuningOptions`, `autoscroll.delayMs`, the tuning picker's presets) are stored fields in the Swift struct,
-  marked "Kotlin's" in `UiStates.swift`, which the convert-init copies. The fakes fill them from their own
-  copies of the rules (`SharedStubs/Fakes/FakeDerivedState.swift`). When a Kotlin state gets a new getter, add
-  the field, copy it in the convert-init and set it in `fillDerivedValues()`.
+  marked "Kotlin's" in `UiStates.swift`, which the convert-init copies. When a Kotlin state gets a new getter, add
+  the field and copy it in the convert-init.
 - **Enums map by position** (`sameCase(in:)`), so a mirror enum has the Kotlin cases in the Kotlin order.
   `KotlinMirrorAgreementTests` checks every pair by name, that every Kotlin `Message` has its text in the
   string catalog (its key is the Android string's name, which `MessageKey` wraps), and that the few Swift copies of
@@ -142,14 +140,15 @@ What keeps the mirrors honest:
 
 ### The Kotlin ViewModels of `-fakes`
 
-`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes the fakes of the tab and casting, and
-for every other screen the Kotlin ViewModel in a `SampleApp` (`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`,
-`FakeAccountServer`, `FakeRemotePlaylistStore` and a Room database in memory. The sample data stays in `SampleData.swift`. What only
-Kotlin's screens show (the play history, Popular, the searches to suggest, the playlists online, invites, who has access) is given to `SampleApp` once. The rest
-is in the `FakeStore` too, for the ViewModels still faked in Swift: the factory sends Kotlin the parts of it that change, and puts what
-Kotlin's screens change back. Every way of signing in signs in to the sample account. To move another screen, override its method there, and delete its Swift fake.
+`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes each screen's Kotlin ViewModel in a `SampleApp`
+(`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`, `FakeAccountServer`, `FakeRemotePlaylistStore`, a TV
+(`SampleTv`) and a Room database in memory. The sample data stays in `SampleData.swift` and `SampleChords.swift`. Some of it (the play
+history, Popular, the searches to suggest, notes, chord shapes, the playlists online, invites, who has access) is given to `SampleApp` once. The rest
+is in the `FakeStore` too, which launch arguments and tests change: the factory sends Kotlin the parts of it that change, and puts what
+Kotlin's screens change back. Every way of signing in signs in to the sample account. The microphone hears a guitar's A string, a little flat,
+or only noise while calibrating chord following (`-chordCalibration`), which so never improves it.
 
-Unlike the Swift fakes, Kotlin's ViewModels load in the background, so tests and screenshots wait for what they expect. The Apple TV app
+The ViewModels load in the background, so tests and screenshots wait for what they expect. The Apple TV app
 uses the factory too. `SharedStubs/Editor` only has the types the editor's screens draw.
 
 ## 4. Platform services
@@ -214,8 +213,8 @@ the app's associated domains.
 
 ## 6. Building
 
-The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only compile them. `.github/workflows/ios.yml` does both on a
-`macos-26` runners, with their default Xcode 26. One job runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices. Another checks
+The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only compile them. `.github/workflows/ios.yml` does both on
+`macos-26` runners, with their default Xcode 26. One job checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
 `TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit
 or Google Cast in it, and neither app a WebRTC library. It uploads the full app and its tests, and three jobs run them at the
@@ -223,7 +222,8 @@ same time with `xcodebuild test-without-building`, each with one simulator (`.gi
 
 - the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone (with iOS 26.2, since StoreKit's test sessions
   don't work on 26.3 to 26.5);
-- the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`);
+- the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`),
+  then on PRs the shared module's tests in `appleTest`, which Linux can't run;
 - the screenshots: `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch
   arguments, first those on the fakes, then those that load data on the real backends.
 
@@ -231,7 +231,7 @@ Each screen is taken once, on an iPhone in light mode, and only when `ios/` or `
 of them, in dark mode too or on an iPad (the inputs of `ios.yml`). They're in the `ios-screenshots-iphone` and
 `ios-screenshots-ipad` artifacts, and the ones the UI tests keep in `ios-screenshots-ui-tests` and `ios-screenshots-ui-tests-ipad`
 (`gh run download <run> -p 'ios-screenshots*'`). All this runs on PRs, and but for the screenshots nightly on `master` if
-something changed; a push to `master` only compiles the Kotlin and saves the caches PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
+something changed, with all of `:shared:iosSimulatorArm64Test` and `:shared` compiled for devices in a job of their own; a push to `master` only compiles the Kotlin and saves the caches PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
 (`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up.
 
 On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds

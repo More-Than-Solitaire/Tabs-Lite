@@ -62,7 +62,7 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     /// The buttons above the keyboard type in the field that finds favorites too. Songs are picked, all of them with ⌘A, until
-    /// Esc. Then one opens, followed by the next, and Esc closes it, though its page turner has the keyboard.
+    /// Esc. Then one opens, and Esc closes it, though its page turner has the keyboard.
     func testFavoritesAreFoundPickedAndPlayed() {
         launch("-backquoteIsEscape", "-tab", "favorites")
         let filter = app.buttons["Filter"].firstMatch
@@ -92,18 +92,14 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back")
 
         tap(text(containing: "Amazing Grace"), "Amazing Grace isn't in Favorites")
-        // the songs are told apart by what their descriptions say
-        waitFor(text(containing: "Simple open chords"), "the song didn't open")
-        keepScreenshot("tab-in-playlist")
-        let next = app.buttons["Next"].firstMatch
-        tap(next, "the song has no button for the next one")
-        waitFor(text(containing: "Dorian feel"), "the next song didn't open")
+        let description = text(containing: "Simple open chords")
+        waitFor(description, "the song didn't open")
         pressEscape()
-        waitUntilGone(next, "Esc didn't close the tab")
+        waitUntilGone(description, "Esc didn't close the tab")
         waitFor(filter, "Esc didn't go back to Favorites")
     }
 
-    /// The filters of the Playlists page and of a playlist open and close, and the playlist's songs can be picked. Also
+    /// The filters of the Playlists page and of a playlist open and close, and the playlist's songs can be picked and played in order. Also
     /// checks that all of it, and going back with Esc, leave its title and description as they were. The playlist's state
     /// arrives a moment after the screen opens, so fields seeded from the empty first state would save over the playlist.
     func testPlaylistIsFoundFilteredAndPickedFrom() {
@@ -140,6 +136,17 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back")
         keepScreenshot("playlist-song-picked-done")
         waitFor(title, "the playlist's title changed")
+
+        if !isPad {
+            tap(text(containing: "Home on the Range"), "Home on the Range isn't in the playlist")
+            tap(app.buttons["Next"].firstMatch, "the song has no button for the next one")
+            let description = text(containing: "Simple open chords")
+            waitFor(description, "the next song didn't open")
+            keepScreenshot("tab-in-playlist")
+            pressEscape()
+            waitUntilGone(description, "Esc didn't close the tab")
+            waitFor(title, "Esc didn't go back to the playlist")
+        }
 
         pressEscape()
         waitUntilGone(title, "Esc didn't go back")
@@ -200,7 +207,7 @@ final class MainFlowsUITests: XCTestCase {
     func testTheListBesideTheTab() throws {
         try XCTSkipUnless(isPad)
         XCUIDevice.shared.orientation = .landscapeLeft
-        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/1")
+        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13")
         waitForVerse { $0 > 300 }
         keepScreenshot("ipad-landscape-list-and-tab")
         app.buttons["Hide the list"].firstMatch.tap()
@@ -211,11 +218,11 @@ final class MainFlowsUITests: XCTestCase {
         show.tap()
         waitForVerse { $0 > 300 }
 
-        // Favorites: Amazing Grace, then Scarborough Fair, by what their descriptions say
-        XCTAssertTrue(text(containing: "Simple open chords").exists, "the first song isn't the one open")
+        // Campfire's second song, which isn't in the list of favorites, then its third by what its description says
+        XCTAssertTrue(text(containing: "Home on the Range").exists, "the first song isn't the one open")
         app.buttons["Next"].firstMatch.tap()
-        waitFor(text(containing: "Dorian feel"), "the next song didn't open")
-        XCTAssertFalse(text(containing: "Simple open chords").exists, "the first song is still open")
+        waitFor(text(containing: "Simple open chords"), "the next song didn't open")
+        XCTAssertFalse(text(containing: "Home on the Range").exists, "the first song is still open")
     }
 
     // MARK: a tab

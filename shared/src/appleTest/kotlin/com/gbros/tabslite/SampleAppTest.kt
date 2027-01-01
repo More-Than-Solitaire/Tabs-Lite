@@ -5,6 +5,13 @@ import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.SongColumns
+import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.cast.CastUiState
+import com.gbros.tabslite.data.chord.ChordMarker
+import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.Finger
+import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.firebase.NoUiHost
 import com.gbros.tabslite.data.history.Play
 import com.gbros.tabslite.data.playlist.Playlist
@@ -21,6 +28,7 @@ import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.testing.SampleApp
 import com.gbros.tabslite.ui.account.AccountUiState
+import com.gbros.tabslite.ui.cast.CastCodeError
 import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.JoinStatus
 import com.gbros.tabslite.ui.common.Message
@@ -31,6 +39,8 @@ import com.gbros.tabslite.ui.create.TabLoad
 import com.gbros.tabslite.ui.drafts.DraftsUiState
 import com.gbros.tabslite.ui.playlist.SharedPlaylistUiState
 import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
+import com.gbros.tabslite.ui.tab.TabUiState
+import com.gbros.tabslite.ui.tab.TabViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -132,7 +142,7 @@ class SampleAppTest {
     private fun SampleApp.updateSettings(settings: Settings) = with(settings) {
         updateSettings(
             fontStyle, useFlats, appTheme, autoscrollMode, autoscrollButtonOpacity, immersiveMode, pageTurnerMode, chordNotation, adminMode, keepPlayHistory,
-            tunerTuningId, tunerMode, tunerA4Hz, tunerHaptics, customTunings,
+            tunerTuningId, tunerMode, tunerA4Hz, tunerHaptics, customTunings, pinChords, songColumns, fitSongOnPage, compactSpacing,
         )
     }
 
@@ -368,9 +378,116 @@ class SampleAppTest {
 
         picker.deleteCustomTuning(custom)
         withTimeout(15_000) { while (saved.customTunings.isNotEmpty() || saved.tunerTuningId != "guitar_standard") delay(10) }
-        withTimeout(15_000) { picker.state.first { it.userMessage != null } }
+        // undoing adds the tuning to the ones the picker shows, so it has to show it's gone first
+        withTimeout(15_000) { picker.state.first { it.userMessage != null && it.customTunings.isEmpty() } }
         picker.onUserMessageAction(UserMessage.Action.UndoDelete)
         withTimeout(15_000) { while (saved.customTunings != listOf(custom) || saved.tunerTuningId != custom.id) delay(10) }
+    }
+
+    /** The first state of this tab screen that fits [condition] */
+    private suspend fun TabViewModel.await(condition: (TabUiState) -> Boolean): TabUiState = withTimeout(15_000) { state.first(condition) }
+
+    @Test
+    fun aTabShowsItsChordsNoteAndSettings() = runOnMainThread {
+        var saved = Settings()
+        val app = SampleApp(onSettingsChanged = { saved = it }, defaultFontSize = 32f)
+        app.update(listOf(tab), emptyList())
+        val g = ChordVariation(
+            "G-320003", "G", arrayListOf(ChordMarker.Note(3, 6, Finger.MIDDLE), ChordMarker.Note(2, 5, Finger.INDEX), ChordMarker.Note(3, 1, Finger.RING)),
+            arrayListOf(ChordMarker.Open(2), ChordMarker.Open(3), ChordMarker.Open(4)), arrayListOf(), arrayListOf(), Instrument.Guitar, "E A D G B E",
+        )
+        app.seed(emptyList(), emptyList(), emptyList(), emptyList(), notes = mapOf("sample" to "Slow down"), chords = listOf(g))
+        app.updateSettings(Settings(pinChords = true, songColumns = SongColumns.Two, compactSpacing = true))
+        app.updateAccount(true)
+        val viewModel = app.viewModels.tab("sample", openedWithInvite = false, openedFromLink = false)
+        val state = viewModel.await { it.myNote != null && it.chords.pinnedVariations.isNotEmpty() && it.songColumns == SongColumns.Two }
+        assertEquals("Slow down", state.myNote)
+        assertEquals(listOf(g), state.chords.pinnedVariations)
+        assertEquals(32f, state.fontSizeSp)
+        assertTrue(state.compactSpacing && state.chords.isPinned(landscape = false))
+
+        viewModel.onChordsPinnedToggled(pinChords = false, landscape = false)
+        withTimeout(15_000) { while (saved.pinChords) delay(10) }
+        assertEquals(SongColumns.Two, saved.songColumns)
+    }
+
+    @Test
+    fun theTvShowsTheTabOpenedOnThePhone() = runOnMainThread {
+        val app = sampleApp(hasPro = true)
+        app.startCasting(tvTabId = null)
+        val viewModel = app.viewModels.tab("sample", openedWithInvite = false, openedFromLink = false)
+        viewModel.onScreenShown()
+        suspend fun awaitTv(condition: (CastTvMessage.State) -> Boolean) = viewModel.await { it.cast.remote?.tv?.let(condition) == true }.cast.remote
+        assertEquals("Living Room TV", awaitTv { it.tabId == "sample" && it.title == tab.songName }?.tvName)
+        viewModel.onTransposeUpClick()
+        awaitTv { it.transpose == 1 }
+        viewModel.onCastStop()
+        viewModel.await { it.cast.remote == null }
+    }
+
+    @Test
+    fun somebodyPicksAnotherTabOnTheTv() = runOnMainThread {
+        val app = sampleApp(hasPro = true)
+        app.startCasting(tvTabId = "other")
+        val bar = app.viewModels.castBar()
+        withTimeout(15_000) { bar.state.first { it.visible && it.title == other.songName } }
+        val viewModel = app.viewModels.tab("sample", openedWithInvite = false, openedFromLink = false)
+        viewModel.onScreenShown()
+        viewModel.await { it.cast.remote?.tv?.tabId == "sample" }
+        viewModel.await { it.cast.remote?.tv?.tabId == "other" }
+        withTimeout(15_000) { bar.state.first { !it.visible } }
+    }
+
+    @Test
+    fun aTvBrowserConnectsWithItsCode() = runOnMainThread {
+        val picker = sampleApp(hasPro = true).viewModels.castPicker()
+        picker.opened()
+        assertEquals(listOf("Living Room TV", "Bedroom"), withTimeout(15_000) { picker.state.first { it.devices.isNotEmpty() } }.devices.map { it.name })
+        picker.onCodeChanged("ABC235")
+        withTimeout(15_000) { picker.state.first { it.codeComplete } }
+        picker.connectWithCode()
+        withTimeout(15_000) { picker.state.first { it.codeError == CastCodeError.NOT_FOUND } }
+        picker.onCodeChanged("ABC234")
+        withTimeout(15_000) { picker.state.first { it.codeComplete && it.codeError == null } }
+        picker.connectWithCode()
+        withTimeout(15_000) { picker.state.first { it.cast == CastUiState.Connected("TV") } }
+    }
+
+    /** A tab with enough chords to calibrate with */
+    private val longTab = tab.copy(content = "[tab]{ch:G}Amazing {ch:C}grace, how {ch:G}sweet the {ch:D}sound that {ch:G}saved a {ch:C}wretch like {ch:G}me[/tab]")
+
+    @Test
+    fun aTabOffersToCalibrateChordFollowing() = runOnMainThread {
+        val app = SampleApp()
+        app.update(listOf(longTab), emptyList())
+        app.updateAccount(true)
+        val viewModel = app.viewModels.tab("sample", openedWithInvite = false, openedFromLink = false)
+        app.offerToCalibrate(viewModel)
+        val action = withTimeout(60_000) { viewModel.state.first { it.userMessage?.message == Message.ChordFollowStruggling } }.userMessage?.action
+        viewModel.onUserMessageAction(action!!)
+        assertEquals("G", viewModel.await { it.calibration != null }.calibration?.chord)
+        ViewModelLifetime(viewModel).clear()
+    }
+
+    @Test
+    fun calibratingFinishesAfterEnoughChordChanges() = runOnMainThread {
+        val app = SampleApp()
+        app.update(listOf(longTab), emptyList())
+        app.updateAccount(true)
+        val viewModel = app.viewModels.tab("sample", openedWithInvite = false, openedFromLink = false)
+        app.startCalibrating(viewModel)
+        val started = viewModel.await { it.calibration?.chordChanges == 2 }.calibration
+        assertEquals("G" to false, started?.let { it.chord to it.canFinish })
+        repeat(4) {
+            // or too little is heard of each chord, as a debug build hears it no faster than it sounds
+            delay(2_000)
+            viewModel.onCalibrationNext()
+        }
+        withTimeout(60_000) { viewModel.state.first { it.calibration?.canFinish == true } }
+        viewModel.onCalibrationDone()
+        val message = withTimeout(60_000) { viewModel.state.first { it.calibration == null && it.userMessage != null } }.userMessage?.message
+        assertEquals(Message.ChordFollowCalibrationNotBetter, message)
+        ViewModelLifetime(viewModel).clear()
     }
 
     private companion object {

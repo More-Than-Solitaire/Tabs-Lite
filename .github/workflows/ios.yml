@@ -1,9 +1,9 @@
 name: iOS
 
 # On a PR: one macOS job builds the app, then three use that build at the same time: for the tests on an iPhone, those on an
-# iPad, and the screenshots. Another tests the shared Kotlin code on the iOS simulator (Kotlin/Native iOS targets only build
-# on macOS), so the three needn't wait for that. No more jobs than that, since GitHub runs at most five macOS jobs at once
-# for the whole organization and PRs queue for them.
+# iPad, and the screenshots. No more jobs than that, since GitHub runs at most five macOS jobs at once for the whole
+# organization and PRs queue for them. The iPad's, a short one, also runs the shared module's Apple-only tests.
+# The rest of the shared tests run on Linux in ci.yml, and nightly here too, as Kotlin/Native can behave differently.
 # Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
@@ -179,11 +179,11 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  # In a job of its own, so what waits for the app's build starts sooner
+  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPad job runs those that Linux can't.
   shared:
     name: shared tests
     needs: plan
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.tests == 'true' && github.event_name != 'pull_request'
     runs-on: macos-26
     # about 6 minutes, or 20 without the saved Kotlin/Native
     timeout-minutes: 40
@@ -447,6 +447,33 @@ jobs:
         with:
           name: ios-test-results-ipad
           path: ios/build/TestResults.xcresult
+          if-no-files-found: ignore
+
+      # The shared module's Apple-only tests, here rather than in the build job, which three others wait for
+      - name: Set up the JDK, Gradle and the caches
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: ./.github/actions/apple-build-setup
+        with:
+          swift-packages: false
+
+      - name: Shared module's Apple-only tests
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        working-directory: .
+        run: |
+          # every test class in appleTest (and iosTest, if there is one), by its file's name
+          tests=()
+          for class in $(find shared/src/appleTest shared/src/iosTest -name '*Test.kt' 2>/dev/null | sed -e 's#.*/kotlin/##' -e 's#\.kt$##' | tr / .); do
+            tests+=(--tests "$class")
+          done
+          ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
+
+      - name: Upload the shared module's test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shared-ios-test-reports
+          path: shared/build/reports/tests
+          retention-days: 7
           if-no-files-found: ignore
 
   screenshots:

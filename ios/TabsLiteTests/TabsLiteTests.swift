@@ -5,7 +5,11 @@ import XCTest
 
 final class TabLineLayoutTests: XCTestCase {
     func testLinesPlaceChordsByColumn() {
-        let block = TabContentParser.parse("[tab]   {ch:Am}      {ch:G}\ne|--0--|[/tab]")[0]
+        let block = TabContentBlock(
+            text: "          \ne|--0--|",
+            spans: [TabSpan(start: 3, end: 4, kind: .chord(name: "Am", inline: false)), TabSpan(start: 9, end: 10, kind: .chord(name: "G", inline: false))],
+            tab: true
+        )
         let lines = TabLineLayout.lines(block)
         XCTAssertEqual(lines.count, 2)
         XCTAssertEqual(lines[0].chords, [ChordPlacement(column: 3, name: "Am"), ChordPlacement(column: 9, name: "G")])
@@ -139,44 +143,6 @@ final class ChordTests: XCTestCase {
     func testAutoscrollSpeed() {
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: nil), 0)
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: 15), 1000 / 15 / 2.75, accuracy: 0.001)
-    }
-}
-
-/// What the header and the menu of easier keys say (`KeyPickerTest` in Kotlin)
-final class KeyPickerTests: XCTestCase {
-    /// The picker for a song with the chords B, E and F#
-    private func picker(key: String = "B", capo: Int = 0, transpose: Int = 0, canChoose: Bool = true, tuning: ChordTuning? = ChordTuning.standard(.guitar)) throws -> KeyPickerState {
-        var state = TabUiState()
-        let keys = try XCTUnwrap(FakeKeyChoices.of(content: "{ch:B} {ch:E} {ch:F#}", key: key, capo: capo, transpose: transpose, useFlats: false))
-        state.keys = keys
-        if canChoose { state.keyChoices = [keys.written] + keys.easier }
-        state.chords.tuning = tuning
-        return try XCTUnwrap(KeyPickerState(state))
-    }
-
-    func testEveryEasierKeySaysItsCapo() throws {
-        let picker = try picker()
-        XCTAssertEqual(picker.summary, "Key: B · Easier: A")
-        XCTAssertEqual(picker.choices.map(picker.title), ["Key of B, as written", "Key of A (-2)", "Key of D (+3)", "Key of G (-4)"])
-        XCTAssertEqual(picker.choices.map(picker.notes), [
-            ["Harder: B, F#"], ["All easy chords", "Capo 2 for B"], ["All easy chords", "Capo 9 for B"], ["All easy chords", "Capo 4 for B"],
-        ])
-    }
-
-    func testATransposedTabSaysTheCapoForItsOriginalKey() throws {
-        XCTAssertEqual(try picker(transpose: -2).summary, "Key: A · Capo 2 for B")
-    }
-
-    func testATabWithoutAKeyIsLabeledByHalfSteps() throws {
-        let picker = try picker(key: "", capo: 2)
-        XCTAssertEqual(picker.summary, "Capo 2 · Easier: -2")
-        XCTAssertEqual(picker.keyAndCapo, "Capo 2")
-        XCTAssertEqual(picker.title(picker.choices[1]), "Transpose -2")
-        XCTAssertEqual(picker.notes(picker.choices[1]).last, "Capo 4 for original key")
-    }
-
-    func testAPianoHasNoCapo() throws {
-        XCTAssertEqual(try picker(transpose: -2, canChoose: false, tuning: nil).summary, "Key: A")
     }
 }
 
@@ -348,19 +314,16 @@ final class ScreenPartsTests: XCTestCase {
 
     /// `onZoom` multiplies the current size, as `TabViewModel.onZoom` does, so the screen sends each event's change
     func testPinchZoomDoesNotCompound() {
-        let store = FakeStore()
-        store.settings.fontSizeSp = 14
-        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        var size = 14.0
         var pinch = PinchZoom()
         // a pinch reported at 1.1×, 1.2× and 1.5× of where it started ends at 1.5× the size, not 1.98×
-        for magnification in [1.1, 1.2, 1.5] { tab.onZoom(zoomFactor: pinch.factor(magnification: magnification)) }
-        tab.onZoomFinished()
-        XCTAssertEqual(tab.state.fontSizeSp, 21, accuracy: 0.001)
+        for magnification in [1.1, 1.2, 1.5] { size *= pinch.factor(magnification: magnification) }
+        XCTAssertEqual(size, 21, accuracy: 0.001)
 
         // the next pinch starts again from 1×
         pinch = PinchZoom()
-        tab.onZoom(zoomFactor: pinch.factor(magnification: 0.5))
-        XCTAssertEqual(tab.state.fontSizeSp, 10.5, accuracy: 0.001)
+        size *= pinch.factor(magnification: 0.5)
+        XCTAssertEqual(size, 10.5, accuracy: 0.001)
     }
 }
 
