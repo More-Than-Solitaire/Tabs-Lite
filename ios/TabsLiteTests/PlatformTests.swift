@@ -69,6 +69,21 @@ final class RecordingSessionTests: XCTestCase {
     }
 }
 
+final class ResamplerTests: XCTestCase {
+    /// A second of an A, in chunks as the microphone sends them, is still a second of an A
+    func testAToneKeepsItsPitchAcrossChunks() throws {
+        let resampler = try XCTUnwrap(Resampler(from: 44_100, to: 48_000))
+        let tone = (0..<44_100).map { sin(2 * Float.pi * 440 * Float($0) / 44_100) }
+        var resampled: [Float] = []
+        for start in stride(from: 0, to: tone.count, by: 2048) {
+            resampled += Array(tone[start..<min(start + 2048, tone.count)]).withUnsafeBufferPointer(resampler.resample)
+        }
+        XCTAssertEqual(resampled.count, 48_000, accuracy: 200)
+        let cycles = zip(resampled, resampled.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
+        XCTAssertEqual(cycles, 440, accuracy: 3)
+    }
+}
+
 final class PickedFilesTests: XCTestCase {
     func testAPickedFileIsWrittenReadAndDeleted() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("My backup \(UUID().uuidString).json")

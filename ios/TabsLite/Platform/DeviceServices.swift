@@ -15,7 +15,8 @@ final class RecordingSession {
     static let shared = RecordingSession(
         activate: {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+            // mixing, as iOS otherwise stops other apps' music, which people play along to
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
             // iOS mutes vibrations while recording otherwise, like the tuner's when a string comes in tune
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try session.setActive(true)
@@ -60,8 +61,8 @@ final class RecordingSession {
 /// following hear the instrument as it is). The screens ask for permission before listening.
 ///
 /// After an interruption (a call, Siri) or a change of audio route (headphones plugged in), which stop the engine,
-/// it starts recording again; if it can't, it tells the listener, so the screen doesn't wait for samples that
-/// will never come.
+/// it starts recording again, with the samples still at the rate it started with; if it can't, it tells the listener,
+/// so the screen doesn't wait for samples that will never come.
 final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     private let engine = AVAudioEngine()
     private let lock = NSLock()
@@ -74,23 +75,24 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
         get { listenerLock.withLock { _listener } }
         set { listenerLock.withLock { _listener = newValue } }
     }
-    /// The rate the tap records at, once started
+    /// The rate of the samples the listener gets, once started. Another input may record at another rate, but the shared code
+    /// only reads this when recording starts.
     private var recordingRate: Double = 0
     private var observers: [NSObjectProtocol] = []
 
     private enum MicrophoneError: LocalizedError {
         case noInput
-        case sampleRateChanged
+        case cantResample
 
         var errorDescription: String? {
             switch self {
             case .noInput: "No microphone is available"
-            case .sampleRateChanged: "The microphone's sample rate changed"
+            case .cantResample: "The microphone's sample rate can't be converted"
             }
         }
     }
 
-    /// The rate of the tap's format, which the shared code reads once recording has started (`AudioInput.sampleRate`)
+    /// The rate of the samples, which the shared code reads once recording has started (`AudioInput.sampleRate`)
     var sampleRate: Int32 {
         lock.lock()
         defer { lock.unlock() }
@@ -141,21 +143,32 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     }
 
     /// Install the tap with the input's current format and start the engine, sending samples to whoever `listener`
-    /// is at the time. Call with the lock held.
+    /// is at the time, at `recordingRate` if that's known. Call with the lock held.
     private func startEngine() throws {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         // installTap raises an Objective-C exception, which Swift can't catch, for a format with no channels or
         // no sample rate (no microphone, or the input went away)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw MicrophoneError.noInput }
+        let resampler: Resampler?
+        if recordingRate > 0, recordingRate != format.sampleRate {
+            guard let made = Resampler(from: format.sampleRate, to: recordingRate) else { throw MicrophoneError.cantResample }
+            resampler = made
+        } else {
+            resampler = nil
+        }
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
             guard let listener = self?.listener, let channel = buffer.floatChannelData?[0] else { return }
-            let count = Int(buffer.frameLength)
-            let samples = KotlinFloatArray(size: Int32(count))
-            for index in 0..<count { samples.set(index: Int32(index), value: channel[index]) }
+            let recorded = UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))
+            let samples: KotlinFloatArray
+            if let resampler {
+                samples = resampler.resample(recorded).withUnsafeBufferPointer(Self.kotlinSamples)
+            } else {
+                samples = Self.kotlinSamples(recorded)
+            }
             listener.onSamples(samples: samples)
         }
-        recordingRate = format.sampleRate
+        if recordingRate == 0 { recordingRate = format.sampleRate }
         engine.prepare()
         do {
             try engine.start()
@@ -163,6 +176,13 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
             input.removeTap(onBus: 0)
             throw error
         }
+    }
+
+    /// A copy of `samples` for Kotlin
+    private static func kotlinSamples(_ samples: UnsafeBufferPointer<Float>) -> KotlinFloatArray {
+        let copy = KotlinFloatArray(size: Int32(samples.count))
+        for index in 0..<samples.count { copy.set(index: Int32(index), value: samples[index]) }
+        return copy
     }
 
     /// Stop recording and let go of the session. Call with the lock held.
@@ -193,27 +213,60 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
         ]
     }
 
-    /// Record again after the engine stopped, with the input's new format, or tell the listener it can't
+    /// Record again after the engine stopped, from the input there is now, or tell the listener it can't
     private func restart(reactivate: Bool) {
         lock.lock()
         guard running, let listener else {
             lock.unlock()
             return
         }
-        let previousRate = recordingRate
         do {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
             if reactivate { try AVAudioSession.sharedInstance().setActive(true) }
             try startEngine()
-            // the shared code analyzes samples at the rate it read when recording started
-            if previousRate > 0 && recordingRate != previousRate { throw MicrophoneError.sampleRateChanged }
             lock.unlock()
         } catch {
             tearDown()
             lock.unlock()
             listener.onError(message: error.localizedDescription)
         }
+    }
+}
+
+/// Changes the sample rate of mono samples that arrive in chunks, without a gap between them. Not thread-safe.
+final class Resampler {
+    private let input: AVAudioFormat
+    private let output: AVAudioFormat
+    private let converter: AVAudioConverter
+
+    /// From one sample rate to another, in Hz; nil if iOS can't convert between them
+    init?(from inputRate: Double, to outputRate: Double) {
+        guard let input = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: 1),
+              let output = AVAudioFormat(standardFormatWithSampleRate: outputRate, channels: 1),
+              let converter = AVAudioConverter(from: input, to: output) else { return nil }
+        self.input = input
+        self.output = output
+        self.converter = converter
+    }
+
+    /// The next chunk at the output's rate. The converter keeps the last few samples for the chunk after it.
+    func resample(_ samples: UnsafeBufferPointer<Float>) -> [Float] {
+        let capacity = AVAudioFrameCount(Double(samples.count) * output.sampleRate / input.sampleRate) + 64
+        guard let first = samples.baseAddress,
+              let source = AVAudioPCMBuffer(pcmFormat: input, frameCapacity: AVAudioFrameCount(samples.count)),
+              let result = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return [] }
+        source.frameLength = AVAudioFrameCount(samples.count)
+        source.floatChannelData?[0].update(from: first, count: samples.count)
+        var given = false
+        converter.convert(to: result, error: nil) { _, status in
+            // not the end of the stream, which would stop it taking the next chunk
+            status.pointee = given ? .noDataNow : .haveData
+            defer { given = true }
+            return given ? nil : source
+        }
+        guard let converted = result.floatChannelData?[0] else { return [] }
+        return Array(UnsafeBufferPointer(start: converted, count: Int(result.frameLength)))
     }
 }
 
