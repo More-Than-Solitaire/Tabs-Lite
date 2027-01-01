@@ -391,6 +391,13 @@ final class MainFlowsUITests: XCTestCase {
             pressEscape()
             waitUntilGone(description, "Esc didn't close the tab")
             waitFor(title, "Esc didn't go back to the playlist")
+
+            text(containing: "Oh! Susanna").press(forDuration: 1.5)
+            let favorite = app.buttons["Add to favorites"].firstMatch
+            waitFor(favorite, "the song's menu doesn't add it to Favorites")
+            keepScreenshot("playlist-song-menu")
+            favorite.tap()
+            waitFor(text(containing: "Added to favorites"), "nothing says the song was added to Favorites")
         }
 
         pressEscape()
@@ -415,8 +422,7 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(recent, "Undo didn't bring it back")
 
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch, "Wedding set isn't on the Playlists page")
-        tap(app.navigationBars.buttons["More"].firstMatch, "the playlist has no menu")
-        tap(app.buttons["Share playlist"].firstMatch, "the menu has no Share playlist")
+        tap(app.navigationBars.buttons["Share playlist"].firstMatch, "the playlist has no Share button")
         expectProNeeded("Sharing playlists needs Tabs Lite Pro.", screenshot: "pro-needed-share")
         waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Subscribe for")).firstMatch, "the account screen has no prices")
         keepScreenshot("15-account")
@@ -450,7 +456,8 @@ final class MainFlowsUITests: XCTestCase {
     /// Signed out, the popup that offers to sync a note opens once the note's sheet has closed, and can keep it on the device. On another
     /// tab, picking an easier key transposes it, its song is fitted on the page from the sheet, and the menu's view modes leave out the chords.
     func testNoteSignedOutThenChangingHowATabIsShown() {
-        launch("-signedOut", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints")
+        let invite = "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)"
+        launch("-signedOut", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints \(invite)")
         tap(app.buttons["tab-details"].firstMatch, "the tab has no Details button")
         tap(app.buttons["Add note"].firstMatch, "the details have no button to add a note")
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
@@ -502,6 +509,10 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(app.buttons["Simplify"].firstMatch, "the lyrics alone still have chords to simplify")
         XCTAssertTrue(text(containing: "Verse").exists, "the lyrics aren't shown")
         keepScreenshot("lyrics-only")
+
+        openNextRoute()
+        waitFor(app.buttons["Sign in with Google"].firstMatch, "the join sheet has no way to sign in")
+        keepScreenshot("join-signed-out")
     }
 
     /// Dragging the edge of the pinned chords shows more of them: above the tab, and in landscape down its side, where a sheet
