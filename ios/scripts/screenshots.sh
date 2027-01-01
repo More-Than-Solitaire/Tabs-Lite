@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install the app on a booted simulator and screenshot its main screens, each once and in light mode: first the
-# screens bound to the shared Kotlin code on the real backends (Ultimate Guitar, and Firestore on the local
-# emulator with ios/scripts/seed-emulator.mjs), then
-# screens on the fake ViewModels and sample data (-fakes). Screens the UI tests keep a screenshot of (keepScreenshot in
-# MainFlowsUITests.swift), or that only differ from another one here by a badge, are left out.
+# screens on the fake ViewModels and sample data (-fakes), then those on the real backends (search, and Firestore on
+# the local emulator, which this waits for and fills with ios/scripts/seed-emulator.mjs). Screens the UI tests keep a
+# screenshot of (keepScreenshot in MainFlowsUITests.swift), or that only differ from another one here by a badge, are
+# left out.
 # SCREENS, if set, has the names of the only ones to take, which can be patterns ("15-account* 18-simplify").
 # DARK=true takes each in dark mode too.
 #   [SCREENS="..."] [DARK=true] ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder>
@@ -14,6 +14,8 @@ OUT="$3"
 SCREENS="${SCREENS:-}"
 DARK="${DARK:-false}"
 TAKEN=0
+# whether the Firestore emulator has the sample data
+SEEDED=false
 # the fakes' invite secret (SampleData.inviteSecret)
 INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
 BUNDLE=com.gbros.tabslite
@@ -22,24 +24,23 @@ trap 'rm -rf "$TEMP"' EXIT
 mkdir -p "$OUT"
 
 xcrun simctl bootstatus "$DEVICE" -b
+xcrun simctl ui "$DEVICE" appearance light
 xcrun simctl install "$DEVICE" "$APP"
 xcrun simctl privacy "$DEVICE" grant microphone "$BUNDLE" || true
 # or the keyboard's tip about sliding to type covers it the first time it opens
 xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
 xcrun simctl status_bar "$DEVICE" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
 
-# Screenshot to $1 once the screen has stopped changing: three in a row that are the same, and differ from $2 if given.
-# After 8 seconds it keeps the last one, as some screens never stop (the tuner, a text field's cursor).
+# Screenshot to $1 once the screen has stopped changing: two in a row that are the same, and differ from $2 if given.
+# After 8 seconds it keeps the last one.
 shoot_settled() {
-  local file="$1" unlike="${2:-}" same=0 deadline=$((SECONDS + 8))
+  local file="$1" unlike="${2:-}" settled=false deadline=$((SECONDS + 8))
   xcrun simctl io "$DEVICE" screenshot "$file" >/dev/null 2>&1
-  while [ "$same" -lt 2 ] && [ "$SECONDS" -lt "$deadline" ]; do
-    sleep 0.3
+  while [ "$settled" = false ] && [ "$SECONDS" -lt "$deadline" ]; do
+    sleep 0.5
     xcrun simctl io "$DEVICE" screenshot "$TEMP/next.png" >/dev/null 2>&1
     if cmp -s "$TEMP/next.png" "$file" && { [ -z "$unlike" ] || ! cmp -s "$file" "$unlike"; }; then
-      same=$((same + 1))
-    else
-      same=0
+      settled=true
     fi
     mv "$TEMP/next.png" "$file"
   done
@@ -64,35 +65,54 @@ shoot_if_requested() {
 # Open a screen in light mode and screenshot it, then with DARK switch the simulator to dark mode and screenshot it again.
 # The running app follows the change, so each screen is launched and waited for once for both appearances.
 # WAIT is how many seconds to give a screen after it appears, for what the picture doesn't show is still coming.
+# MOVES=true is for one that never stops changing (the tuner, a text field's cursor): it's taken after WAIT as it is.
 shoot() {
   local name="$1" started=$SECONDS; shift
   if [ -n "$SCREENS" ] && ! requested "$name"; then return 0; fi
   TAKEN=$((TAKEN + 1))
-  xcrun simctl terminate "$DEVICE" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl ui "$DEVICE" appearance light
+  if [ "$DARK" = true ]; then xcrun simctl ui "$DEVICE" appearance light; fi
   rm -f "$TEMP/ready"
-  xcrun simctl launch "$DEVICE" "$BUNDLE" "$@" -noAnimations -readyFile "$TEMP/ready" >/dev/null
+  xcrun simctl launch --terminate-running-process "$DEVICE" "$BUNDLE" "$@" -noAnimations -readyFile "$TEMP/ready" >/dev/null
   # the launch screen doesn't change either, so wait for the app to say its own has appeared
   local deadline=$((SECONDS + 30))
   while [ ! -e "$TEMP/ready" ]; do
     if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::$name didn't appear in 30 s"; exit 1; fi
     sleep 0.2
   done
+  local appeared=$((SECONDS - started))
   sleep "${WAIT:-1}"
-  shoot_settled "$OUT/light-$name.png"
+  if [ "${MOVES:-false}" = true ]; then
+    xcrun simctl io "$DEVICE" screenshot "$OUT/light-$name.png" >/dev/null
+  else
+    shoot_settled "$OUT/light-$name.png"
+  fi
   if [ "$DARK" = true ]; then
     xcrun simctl ui "$DEVICE" appearance dark
-    shoot_settled "$OUT/dark-$name.png" "$OUT/light-$name.png"
+    if [ "${MOVES:-false}" = true ]; then
+      sleep 2
+      xcrun simctl io "$DEVICE" screenshot "$OUT/dark-$name.png" >/dev/null
+    else
+      shoot_settled "$OUT/dark-$name.png" "$OUT/light-$name.png"
+    fi
   fi
-  echo "$name ($((SECONDS - started)) s)"
+  echo "$name ($((SECONDS - started)) s, appeared after $appeared)"
 }
 
-# real data: give the network time to answer. Only the screens that load something; the others look the same on the
-# fakes below.
-WAIT=12 shoot live-01-popular -tab popular
-WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
-WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
-WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
+# A screen on the real backends, which the first one waits for
+shoot_live() {
+  if [ -n "$SCREENS" ] && ! requested "$1"; then return 0; fi
+  if [ "$SEEDED" = false ]; then
+    local deadline=$((SECONDS + 180))
+    until curl -s localhost:8080 >/dev/null; do
+      if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::The Firestore emulator isn't running on port 8080"; exit 1; fi
+      sleep 1
+    done
+    node "$(dirname "$0")/seed-emulator.mjs"
+    SEEDED=true
+  fi
+  shoot "$@"
+}
+
 # sample data
 shoot 01-favorites -fakes -tab favorites
 shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace
@@ -102,7 +122,7 @@ shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
 shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/f01c0000000000000000000000000004
 shoot 09b-saved-search -fakes -tab playlists -route tabslite://savedsearch/1
 shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
-shoot 11-tuner -fakes -tab tuner
+WAIT=3 MOVES=true shoot 11-tuner -fakes -tab tuner
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
 shoot 13-settings -fakes -tab settings
 # with the message about moderators' answers, and the drafts
@@ -124,9 +144,9 @@ shoot 18d-cast-bar-responses -fakes -responses -pro -casting -tvTab sample-green
 shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
 shoot 18p-compact -fakes -compact -route tabslite://tab/sample-amazing-grace
 shoot 18m-chord-map -fakes -viewMode chordMap -route tabslite://tab/sample-amazing-grace
-shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+WAIT=3 MOVES=true shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab's song is picked in a sheet
-shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
+WAIT=3 MOVES=true shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
 shoot 25b-tab-guide -fakes -route "tabslite://create?q=amazing" -openSheet tabGuide
 shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet editTab
 shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
@@ -158,5 +178,12 @@ shoot_if_requested 25f-drafts -fakes -drafts -route tabslite://settings/drafts
 shoot_if_requested 25i-tags -fakes -route tabslite://tab/sample-amazing-grace -openSheet tags
 shoot_if_requested 28-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
 shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
+
+# real data: only the screens that load something, as the others look the same on the fakes. They're last, so the
+# emulators can start while the others are taken. WAIT gives the network time to answer.
+WAIT=5 shoot_live live-01-popular -tab popular
+WAIT=5 shoot_live live-02-search -route tabslite://search/wonderwall
+WAIT=5 shoot_live live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
+WAIT=5 shoot_live live-04-tab -route tabslite://tab/emulator-amazing-grace
 
 if [ "$TAKEN" = 0 ]; then echo "::error::No screen here is called $SCREENS"; exit 1; fi
