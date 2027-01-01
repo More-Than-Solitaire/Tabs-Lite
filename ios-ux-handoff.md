@@ -70,6 +70,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [882](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/882) | account | 2.29, 2.36, 2.38, 2.40, 3.13, 3.16–3.19 (own files), Appearance (3.22), R2 1.5, 3.1, the delete account question at its button | **merged** (0b5a8cba0). Recent searches get a screenshot in PR 4. Still small: tag chips, and the artist, Details, versions and copy link on the tab and playlist screens (3.19), which nobody has |
 | [883](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/883) | account | signing a TV in from a link (R2 2.6), a screenshot of recent searches | **merged** (9c068a73a) |
 | [884](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/884) | editor | dragging chords (1.8), 2.18–2.23, 3.12, R2 3.2 (editor), the discard question at its button | **merged** (33b0ba057) |
+| [885](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/885) | tab | the controls and the … menu stay open while in use during autoscroll | reviewed at ffb13fe53, nothing to change. **Merge when its iPhone job is green** |
 
 None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
 
@@ -87,7 +88,9 @@ Run 1's iPhone tests: 146 unit tests passed; four UI tests failed in all three t
 
 iPad dark mode pictures: the screens and the key calculator are dark as they should be. None of them shows the key or version popover open, so 3.21 is still unchecked: look at it on a real iPad.
 
-**Full run 3**, on `task/ios-editor-ipad-test` at 55d030a83 (`master` plus the test fixes): [53214604432](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53214604432). If the tuner's landscape check fails, it may be a real layout problem: the reference tone button may sit between the tab bar and the search button. Once it and run 2 are dealt with, the session opens one PR.
+**Full run 3**, on `task/ios-editor-ipad-test` at 55d030a83 (`master` plus the test fixes): [53214604432](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53214604432). If the tuner's landscape check fails, it may be a real layout problem: the reference tone button may sit between the tab bar and the search button. **Result:** the iPad tests all pass, so the song stays beside the list after leaving the editor, and **reopening where the user left off works** (in the simulator). Two test mistakes left (the note's field looked up by a placeholder that's gone; a tap that opened a chord), which the editor session fixes with 885 merged into its branch, for full run 4. Then it opens one PR.
+
+Found in run 3's pictures: with a favorite tuning shown, a 12-string guitar's second row of strings is under the tab bar in portrait. The tuner session fixes it in a PR of its own.
 
 **Full run 2** at 33b0ba057 (everything): [53211814932](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53211814932), queued behind run 1. The iPad test fails there too until it's fixed. First run of the editor test's last steps.
 
