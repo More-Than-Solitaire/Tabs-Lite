@@ -1,0 +1,6 @@
+Tabs Lite 5.4:
+- Write notes right on the tab
+- Sort and filter the songs in a playlist, including ones shared with you
+- Sort Popular by newly added songs
+- Next and previous song respond to the first tap
+- More chord names are recognized

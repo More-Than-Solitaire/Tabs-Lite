@@ -445,12 +445,10 @@ final class FakeViewModelTests: XCTestCase {
     }
 
     func testAFavoriteSaysWhenItWasLastPlayed() {
-        let monthsAgo = Date().addingTimeInterval(-100 * 24 * 3600)
-        // iOS says 100 days are 3 or 4 months depending on today's date (4 on January 1)
-        let ago = monthsAgo.formatted(.relative(presentation: .numeric))
-        XCTAssertTrue(ago.hasSuffix(" months ago"), ago)
-        XCTAssertEqual(L.lastPlayed(monthsAgo, addedAt: 1), "Last played \(ago)")
-        XCTAssertEqual(L.lastPlayed(nil, addedAt: Int64(monthsAgo.timeIntervalSince1970 * 1000)), "No recorded plays · Added \(ago)")
+        // the formatter counts calendar months, so a number of days is 3 or 4 months depending on today's date
+        let monthsAgo = Calendar.current.date(byAdding: .month, value: -3, to: Date())!
+        XCTAssertEqual(L.lastPlayed(monthsAgo, addedAt: 1), "Last played 3 months ago")
+        XCTAssertEqual(L.lastPlayed(nil, addedAt: Int64(monthsAgo.timeIntervalSince1970 * 1000)), "No recorded plays · Added 3 months ago")
         XCTAssertEqual(L.lastPlayed(nil, addedAt: 0), "No recorded plays")
     }
 
