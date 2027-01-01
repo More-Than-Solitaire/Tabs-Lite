@@ -3,8 +3,11 @@ package com.gbros.tabslite
 import com.gbros.tabslite.utilities.NetworkConditions
 import com.gbros.tabslite.data.ChordFollowRecordingStore
 import com.gbros.tabslite.data.ChordFollowUploads
+import com.gbros.tabslite.data.NoPushNotifications
 import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.NoStoreReview
+import com.gbros.tabslite.data.PushNotifications
+import com.gbros.tabslite.data.ReviewNotificationRepository
 import com.gbros.tabslite.data.SponsorshipRepository
 import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.StoreReview
@@ -128,6 +131,8 @@ open class AppContainer(
     recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
     /** The store's review sheet, shown once per account after a 5-star rating */
     val storeReview: StoreReview = NoStoreReview,
+    /** This device's push notifications, for the moderators' answers */
+    pushNotifications: PushNotifications = NoPushNotifications,
     /** For work that outlives any one screen */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** The time, which tests move on by hand */
@@ -159,6 +164,7 @@ open class AppContainer(
             proAvailable = edition.proAvailable,
             clock = clock,
             waitUntil = waitUntil,
+            beforeSignOut = { reviewNotifications.onSigningOut() },
         )
     }
 
@@ -206,6 +212,21 @@ open class AppContainer(
 
     /** Whether this shows the moderators' answers: not on a TV, where nothing can be submitted */
     private val showsReviews = edition.accountsAvailable && platform in listOf(AppPlatform.ANDROID, AppPlatform.IOS)
+
+    /** Tells the user about those answers, with a notification on this device and by email */
+    val reviewNotifications: ReviewNotificationRepository by lazy {
+        ReviewNotificationRepository(
+            settings = settings,
+            dataAccess = dataAccess,
+            backend = backend,
+            functions = accountFunctions,
+            push = if (showsReviews) pushNotifications else NoPushNotifications,
+            currentUser = auth.currentUser,
+            scope = appScope,
+            platformName = platform.metricName,
+            showsReviews = showsReviews,
+        )
+    }
 
     /** Shared by every tab editor, so chords can be copied from one tab to another */
     val editorClipboard = EditorClipboard()
@@ -272,7 +293,10 @@ open class AppContainer(
         if (edition.accountsAvailable && !storageFull) {
             appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = { if (showsReviews) reviews.refreshNow() }) }
         }
-        if (showsReviews) reviews.start()
+        if (showsReviews) {
+            reviews.start()
+            reviewNotifications.start()
+        }
         appScope.launch {
             // a full or failing disk shows up here: log instead of crashing; the rows are re-inserted on
             // every launch
@@ -306,7 +330,10 @@ open class AppContainer(
         account.onAppForeground()
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
-        if (showsReviews) reviews.refreshIfDue()
+        if (showsReviews) {
+            reviews.refreshIfDue()
+            reviewNotifications.onAppForeground()
+        }
         reportUsage()
     }
 

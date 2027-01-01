@@ -169,6 +169,7 @@ dependencies {
         firebaseImplementation(libs.sentry.compose.android)
         firebaseImplementation(libs.sentry.okhttp)
     }
+    "fullImplementation"(libs.firebase.messaging) // amazon has no Play services to deliver messages
     "fullImplementation"(libs.androidx.credentials)
     "fullImplementation"(libs.androidx.credentials.play.services.auth)
     "fullImplementation"(libs.google.identity.googleid)

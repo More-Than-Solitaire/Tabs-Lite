@@ -131,8 +131,12 @@ public enum SampleData {
     /// The uid of the signed-in account in the fakes
     public static let youUid = "you"
 
-    /// An invite secret for the fakes and UI tests (43 characters, like a real one). Secrets starting with
-    /// `expired` have expired.
+    /// The email address of that account
+    public static let youEmail = "you@example.com"
+    /// The name of that account, which joining with an invite suggests
+    public static let youName = "Sam"
+
+    /// The secret of the invites to `invitedTabId` and `choirPracticeId` (43 characters, like a real one)
     public static let inviteSecret = "fakeInviteSecret0123456789abcdefghijklmnopq"
 
     /// The private tab the signed-in account wrote and shares with people
@@ -226,12 +230,10 @@ public enum SampleData {
         ]
     )
 
-    /// Who the signed-in account's private tabs are shared with, by tab ID
-    public static let tabAccess: [String: [SharingRules.Access]] = [
-        myPrivateTabId: [
-            SharingRules.Access(uid: "uid-ada", name: "Ada", joinedAtMs: now - 10 * day),
-            SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 3 * day, playlist: sundayPracticeId),
-        ],
+    /// Who the private tab `myPrivateTabId` is shared with
+    public static let myPrivateTabReaders = [
+        SharingRules.Access(uid: "uid-ada", name: "Ada", joinedAtMs: now - 10 * day),
+        SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 3 * day, playlist: sundayPracticeId),
     ]
 
     /// Who the playlist `sundayPracticeId` is shared with

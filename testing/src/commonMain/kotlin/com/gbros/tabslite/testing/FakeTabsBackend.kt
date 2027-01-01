@@ -239,6 +239,18 @@ class FakeTabsBackend :
         Unit
     }
 
+    /** Say that [person], who can read the private tab with [tabId], joined it like this */
+    @Synchronized
+    fun putAccess(tabId: String, person: SharingRules.Access) {
+        tabAccess[tabId to person.uid] = mapOf("uid" to person.uid, "name" to person.name, "joinedAt" to person.joinedAtMs, "playlist" to person.playlist)
+    }
+
+    /** Put [invite] to the private tab with [tabId] online, for whoever has its [secret] */
+    @Synchronized
+    fun putInvite(tabId: String, secret: String, invite: SharingRules.Invite) {
+        invites[tabId to secret] = invite
+    }
+
     /**
      * The tab with [tabId] as it exists online, or null if there's none
      */
@@ -712,6 +724,11 @@ class FakeTabsBackend :
         responses.remove(uid to edit.tab_id)
         Unit
     }
+
+    /** Whether an account gets review emails, which its account server knows */
+    var hasReviewEmails: (uid: String) -> Boolean = { true }
+
+    override suspend fun fetchReviewEmails(uid: String): Boolean = respond { hasReviewEmails(uid) }
 
     override suspend fun fetchReviewResponses(): List<ReviewResponse> = respond {
         responses.filterKeys { (uid, _) -> uid == signedInUid }.values.toList()

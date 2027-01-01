@@ -205,6 +205,7 @@ class ViewModels(
         account = app.account,
         feedback = app.feedback,
         reviews = app.reviews,
+        reviewNotifications = app.reviewNotifications,
         clipboard = app.editorClipboard,
         importFile = importFile,
         editOwn = editOwn,
@@ -235,7 +236,7 @@ class ViewModels(
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
     /** The advanced settings screen's */
-    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.playHistory, app.accountActions)
+    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.playHistory, app.accountActions, app.reviewNotifications)
 
     /** The account screen's */
     fun account(): AccountViewModel = AccountViewModel(app.account, app.sponsorships, app.feedback, clock, ioDispatcher)

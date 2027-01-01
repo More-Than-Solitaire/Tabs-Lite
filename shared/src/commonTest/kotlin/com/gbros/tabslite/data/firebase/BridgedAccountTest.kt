@@ -121,6 +121,25 @@ class BridgedAccountTest {
     )
 
     @Test
+    fun pushDevicesAndReviewEmailsAreSentAsTheBackendExpects() = runTest {
+        val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
+        val functions = functionsReturning(mapOf("registerPushDevice" to null, "unregisterPushDevice" to null, "setReviewEmails" to null), calls)
+
+        functions.registerPushDevice("fid1")
+        functions.unregisterPushDevice("fid1")
+        functions.setReviewEmails(false)
+
+        assertEquals(
+            listOf<Pair<String, Map<String, Any?>?>>(
+                "registerPushDevice" to mapOf("fid" to "fid1", "platform" to "android"),
+                "unregisterPushDevice" to mapOf("fid" to "fid1"),
+                "setReviewEmails" to mapOf("enabled" to false),
+            ),
+            calls,
+        )
+    }
+
+    @Test
     fun passkeysPassTheirOptionsAndAnswersAsTheyAre() = runTest {
         val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
         val passkey = mapOf("id" to "1", "name" to "iPhone", "createdAt" to 1_000.0, "lastUsedAt" to null)

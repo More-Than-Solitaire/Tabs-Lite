@@ -30,7 +30,9 @@ import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoPasskeys
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.NoPushNotifications
 import com.gbros.tabslite.data.NoSponsorships
+import com.gbros.tabslite.data.ReviewNotificationRepository
 import com.gbros.tabslite.data.SponsorshipRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Preference
@@ -94,6 +96,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** The passkeys on the device, as its prompts offer them */
     val devicePasskeys = FakePasskeys()
+
+    /** The device's push notifications, which the user hasn't been asked about yet */
+    val push = FakePushNotifications()
 
     /**
      * The device's app store, selling Tabs Lite Pro
@@ -202,6 +207,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** What moderators answered, which the screens share */
     private val reviews: ReviewResponseRepository get() = container.reviews
+
+    /** Whether and how the user is told about those answers */
+    val reviewNotifications: ReviewNotificationRepository get() = container.reviewNotifications
 
     /** Pro someone sponsors for everyone, on [accountServer] and [playStore] */
     val sponsorships: SponsorshipRepository get() = container.sponsorships
@@ -411,6 +419,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** The app comes back to the foreground, as the account sees it ([AccountRepository.onAppForeground]) */
     fun comeToForeground() {
         account.onAppForeground()
+        if (edition.accountsAvailable) reviewNotifications.onAppForeground()
         settle()
     }
 
@@ -771,6 +780,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         // the servers check invites and Pro as the Firestore rules do, on the app's clock
         backend.now = { nowMs }
         backend.isEntitled = accountServer::hasPro
+        backend.hasReviewEmails = { it !in accountServer.withoutReviewEmails }
         backend.playlistMembers = remotePlaylists::membersOf
         backend.playlistIsLive = remotePlaylists::isLive
         remotePlaylists.now = { nowMs }
@@ -783,6 +793,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** Makes the [container] and starts its repositories, as each start of the app does */
     private fun startProcess() {
         container = TestContainer()
+        push.onRegistered = container.reviewNotifications::onDeviceRegistered
         container.start()
     }
 
@@ -822,6 +833,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         newAudioOutput = { speaker },
         compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },
         sponsorshipSource = if (edition.accountsAvailable) accountServer else NoSponsorships,
+        pushNotifications = if (edition.accountsAvailable) push else NoPushNotifications,
         remoteSettings = remoteSettings,
         network = network,
         recordingStore = recordingStore,

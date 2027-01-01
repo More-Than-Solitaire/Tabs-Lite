@@ -125,6 +125,8 @@ data class Settings(
     val savedSearchesExplained: Boolean = false,
     /** Whether the user chose to keep the notes they write signed out on this device, so saving one no longer asks to sign in */
     val savesNotesOnDevice: Boolean = false,
+    /** Whether the user wants a notification on this device when moderators answer; it needs the system's permission too ([ReviewNotificationRepository.status]) */
+    val reviewNotifications: Boolean = false,
 ) {
     /** Null for every chord as written */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
@@ -215,6 +217,7 @@ data class Settings(
                 recentlyPlayedAdded = values[Preference.RECENTLY_PLAYED_ADDED]?.toBooleanStrictOrNull() ?: defaults.recentlyPlayedAdded,
                 savedSearchesExplained = values[Preference.SAVED_SEARCHES_EXPLAINED]?.toBooleanStrictOrNull() ?: defaults.savedSearchesExplained,
                 savesNotesOnDevice = values[Preference.SAVES_NOTES_ON_DEVICE]?.toBooleanStrictOrNull() ?: defaults.savesNotesOnDevice,
+                reviewNotifications = values[Preference.REVIEW_NOTIFICATIONS]?.toBooleanStrictOrNull() ?: defaults.reviewNotifications,
             )
         }
 
@@ -401,6 +404,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.savesNotesOnDevice] */
     suspend fun setSavesNotesOnDevice(on: Boolean) = save(Preference.SAVES_NOTES_ON_DEVICE, on.toString())
+
+    /** Saves [Settings.reviewNotifications] */
+    suspend fun setReviewNotifications(on: Boolean) = save(Preference.REVIEW_NOTIFICATIONS, on.toString())
 
     /** Saves [Settings.savedSearchesExplained] */
     suspend fun setSavedSearchesExplained(explained: Boolean) = save(Preference.SAVED_SEARCHES_EXPLAINED, explained.toString())

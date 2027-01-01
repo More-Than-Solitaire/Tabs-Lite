@@ -8,8 +8,6 @@ extension MessageKey {
     public static let messageExportFailed = MessageKey(rawValue: "message_export_failed")
     public static let messageExportSuccess = MessageKey(rawValue: "message_export_success")
     public static let messageFeedbackSent = MessageKey(rawValue: "message_feedback_sent")
-    public static let messageInviteExpired = MessageKey(rawValue: "message_invite_expired")
-    public static let messageInviteProNeeded = MessageKey(rawValue: "message_invite_pro_needed")
     public static let messagePageTurnerProNeeded = MessageKey(rawValue: "message_page_turner_pro_needed")
     public static let messagePdfExportFailed = MessageKey(rawValue: "message_pdf_export_failed")
     public static let messagePdfExportSuccess = MessageKey(rawValue: "message_pdf_export_success")

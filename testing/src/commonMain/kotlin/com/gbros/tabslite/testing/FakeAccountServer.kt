@@ -49,8 +49,11 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
     /**
      * Sign this device in as [uid] (or out, for null), as a session restored at startup would
      */
-    fun signInAs(uid: String?) {
-        signedIn.value = uid?.let { AccountUser(it, email = "$it@example.com", displayName = it.replaceFirstChar(Char::uppercase)) }
+    fun signInAs(uid: String?) = signIn(uid?.let { AccountUser(it, email = "$it@example.com", displayName = it.replaceFirstChar(Char::uppercase)) })
+
+    /** Sign this device in as [user], or out for null */
+    fun signIn(user: AccountUser?) {
+        signedIn.value = user
     }
 
     /**
@@ -376,6 +379,36 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
     override suspend fun deletePasskey(id: String) {
         if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
         passkeys.removeAll { (uid, passkey) -> uid == signedIn.value?.uid && passkey.id == id }
+    }
+
+    /** Whose push messages each device gets, by installation ID */
+    val pushDevices = mutableMapOf<String, String>()
+
+    /** The accounts that turned review emails off */
+    val withoutReviewEmails = mutableSetOf<String>()
+
+    /** How long the calls about push devices take, in ms */
+    var pushCallDelayMs = 0L
+
+    /** The signed in user's ID, for a call that needs one and the server to be reachable */
+    private suspend fun pushCaller(): String {
+        delay(pushCallDelayMs)
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        return signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
+    }
+
+    override suspend fun registerPushDevice(installationId: String) {
+        pushDevices[installationId] = pushCaller()
+    }
+
+    override suspend fun unregisterPushDevice(installationId: String) {
+        val uid = pushCaller()
+        if (pushDevices[installationId] == uid) pushDevices -= installationId
+    }
+
+    override suspend fun setReviewEmails(enabled: Boolean) {
+        val uid = pushCaller()
+        if (enabled) withoutReviewEmails -= uid else withoutReviewEmails += uid
     }
 
     override suspend fun signInWithCustomToken(token: String) = signInAs(token.removePrefix(CUSTOM_TOKEN_PREFIX))

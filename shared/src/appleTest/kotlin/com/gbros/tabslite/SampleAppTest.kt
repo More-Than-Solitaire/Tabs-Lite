@@ -3,7 +3,9 @@ package com.gbros.tabslite
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.firebase.NoUiHost
 import com.gbros.tabslite.data.history.Play
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -18,6 +20,9 @@ import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.testing.SampleApp
+import com.gbros.tabslite.ui.account.AccountUiState
+import com.gbros.tabslite.ui.common.InviteLinksChoice
+import com.gbros.tabslite.ui.common.JoinStatus
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.create.CreateTabUiState
@@ -50,7 +55,7 @@ class SampleAppTest {
         val app = SampleApp()
         fun draft(editor: String, songId: String?, firstLine: String) = DraftSummary(editor, songId, if (songId == null) "" else tab.songName, if (songId == null) "" else tab.artistName, firstLine, editedAt = 1)
         app.update(listOf(tab), listOf(draft("new", null, "Woke up"), draft("version:sample", "song", ""), draft("fix:sample", "song", "Amazing grace")))
-        app.updateAccount("you")
+        app.updateAccount(true)
 
         val new = app.viewModels.createTab(null, null, null, null, false, null, draft = "new").await { it.isSavedDraft }
         assertContains(new.content, "Woke up")
@@ -66,7 +71,7 @@ class SampleAppTest {
         val app = SampleApp(onDraftsChanged = { saved = it })
         val drafts = listOf(DraftSummary("new", null, "", "", "Woke up", editedAt = 2), DraftSummary("fix:sample", "song", tab.songName, tab.artistName, "Amazing grace", editedAt = 1))
         app.update(listOf(tab), drafts)
-        app.updateAccount("you")
+        app.updateAccount(true)
         val list = app.viewModels.drafts()
         suspend fun await(condition: (DraftsUiState) -> Boolean) = withTimeout(15_000) { list.state.first(condition) }
 
@@ -105,7 +110,7 @@ class SampleAppTest {
         val app = SampleApp()
         val draft = DraftSummary("fix:sample", "song", tab.songName, tab.artistName, "Amazing grace", editedAt = 1)
         app.update(listOf(tab), listOf(draft), tabsChangedSinceDrafts = true)
-        app.updateAccount("you")
+        app.updateAccount(true)
         val fix = app.viewModels.createTab("song", null, "sample", null, false, null, draft = "fix:sample")
         assertContains(fix.await { it.tabChangedSinceDraft }.content, "[Outro]")
         fix.loadLatestVersion()
@@ -116,7 +121,7 @@ class SampleAppTest {
     fun aSongThatFailedToLoadIsTriedAgain() = runOnMainThread {
         val app = SampleApp()
         app.update(listOf(tab), emptyList(), songLoadFails = true)
-        app.updateAccount("you")
+        app.updateAccount(true)
         val version = app.viewModels.createTab("song", "sample", null, null, false, null, null)
         version.await { it.songLoadFailed }
         version.retrySongDetails()
@@ -136,7 +141,7 @@ class SampleAppTest {
         var saved = Settings()
         val app = SampleApp(onSettingsChanged = { saved = it })
         app.updateSettings(Settings(autoscrollMode = AutoscrollMode.FollowChords, adminMode = true))
-        app.updateAccount("you", hasPro = true, isAdmin = true)
+        app.updateAccount(true, hasPro = true, isAdmin = true)
         val screen = app.viewModels.advancedSettings()
         suspend fun await(condition: (AdvancedSettingsUiState) -> Boolean) = withTimeout(15_000) { screen.state.first(condition) }
         assertEquals(AutoscrollMode.FollowChords, await { it.isPlus && it.adminMode }.autoscrollMode)
@@ -146,14 +151,14 @@ class SampleAppTest {
         withTimeout(15_000) { while (saved.pageTurnerMode != PageTurnerMode.PageDown || saved.autoscrollButtonOpacity != 0.5f) delay(10) }
         assertEquals(AutoscrollMode.FollowChords, saved.autoscrollMode)
 
-        app.updateAccount("you")
+        app.updateAccount(true)
         await { !it.isPlus && !it.showAdminMode && it.autoscrollButtonOpacity == Settings().autoscrollButtonOpacity }
     }
 
     @Test
     fun theFreeEditionHasNoProSettings() = runOnMainThread {
         val app = SampleApp(edition = Edition.FREE)
-        app.updateAccount("you", hasPro = true)
+        app.updateAccount(true, hasPro = true)
         val state = withTimeout(15_000) { app.viewModels.advancedSettings().state.first { it.signedIn } }
         assertEquals(false to false, state.showProSettings to state.isPlus)
     }
@@ -167,9 +172,9 @@ class SampleAppTest {
         app.update(listOf(tab, other), emptyList())
         app.updatePlaylists(listOf(campfire), listOf(entry(1, Playlist.FAVORITES_PLAYLIST_ID, "sample"), entry(2, Playlist.TOP_TABS_PLAYLIST_ID, "other"), entry(3, 7, "sample"), entry(4, 7, "other")))
         val now = Clock.System.now().toEpochMilliseconds()
-        app.seed(listOf(Play(tabId = "sample", openedAt = now, playedAt = now)), topTabIds = listOf("other"), newlyAddedTabIds = listOf("sample"), searches = listOf("amazing grace", "amazing grace chords"), syncedUid = "you")
+        app.seed(listOf(Play(tabId = "sample", openedAt = now, playedAt = now)), topTabIds = listOf("other"), newlyAddedTabIds = listOf("sample"), searches = listOf("amazing grace", "amazing grace chords"))
         app.putPlaylistOnline(CAMPFIRE_ID, "you", SharedPlaylist.Snapshot("Campfire", "", listOf("sample", "other").map { SharedPlaylist.Entry(it, 0, "", "") }), listOf(SharingRules.Access("grace", "Grace", 1, null)))
-        app.updateAccount("you", hasPro)
+        app.updateAccount(true, hasPro)
         return app
     }
 
@@ -226,11 +231,76 @@ class SampleAppTest {
         val shared = app.viewModels.sharedPlaylist(BAND_ID)
         withTimeout(15_000) { shared.state.first { it.status == SharedPlaylistUiState.Status.NotFound } }
 
-        app.joinPlaylist(BAND_ID, SharingRules.Access("you", "Sam", 1, null))
+        app.putInviteOnline(SharingRules.Target.Playlist, BAND_ID, SECRET, by = "ben")
+        val join = app.viewModels.joinPlaylist(BAND_ID, SECRET)
+        withTimeout(15_000) { join.state.first { it.canJoin && it.name == "Sam" } }
+        join.join()
+        withTimeout(15_000) { join.state.first { it.status == JoinStatus.Joined } }
         shared.retry()
         val loaded = withTimeout(15_000) { shared.state.map { it.status }.filterIsInstance<SharedPlaylistUiState.Status.Loaded>().first { !it.isJoiningTabs && it.lockedTabIds.isNotEmpty() } }
         assertEquals(setOf("private"), loaded.lockedTabIds)
         assertTrue(loaded.playlist.isMember)
+    }
+
+    @Test
+    fun joiningAndUnsharingAPrivateTabAreToldOf() = runOnMainThread {
+        val readers = mutableMapOf<String, List<String>>()
+        val app = SampleApp(onTabSaved = { readers[it.tabId] = it.readers })
+        val mine = other.copy(tabId = "mine", status = Tab.STATUS_PRIVATE, contributorUserId = "you", readers = listOf("you", "ada"))
+        val adas = other.copy(tabId = "adas", status = Tab.STATUS_PRIVATE, contributorUserId = "ada", readers = listOf("ada"))
+        app.update(listOf(mine, adas), emptyList())
+        app.putTabAccessOnline("mine", listOf(SharingRules.Access("ada", "Ada", 1, null)))
+        app.putInviteOnline(SharingRules.Target.Tab, "adas", SECRET, by = "ada")
+        app.updateAccount(true, hasPro = true)
+
+        val join = app.viewModels.joinTab("adas", SECRET)
+        withTimeout(15_000) { join.state.first { it.canJoin } }
+        join.join()
+        withTimeout(15_000) { join.state.first { it.status == JoinStatus.Joined } }
+        assertEquals(listOf("ada", "you"), readers["adas"])
+
+        val sharing = app.viewModels.tabSharing("mine")
+        withTimeout(15_000) { sharing.state.first { it.showsPeople } }
+        sharing.loadPeople()
+        assertEquals(listOf("Ada"), withTimeout(15_000) { sharing.state.first { it.people != null } }.people?.map { it.name })
+        sharing.askToRemovePerson("ada")
+        withTimeout(15_000) { sharing.state.first { it.confirmingRemoval?.hasLiveInvites == false } }
+        sharing.onRemovePersonConfirmed(InviteLinksChoice.Keep)
+        withTimeout(15_000) { sharing.state.first { it.people?.isEmpty() == true } }
+        assertEquals(listOf("you"), readers["mine"])
+    }
+
+    @Test
+    fun signingInIsToldOfBeforeThePopupKnows() = runOnMainThread {
+        var isSignedIn = false
+        val app = SampleApp(onAccountChanged = { signedIn, _ -> isSignedIn = signedIn })
+        app.updateAccount(false)
+        val prompt = app.viewModels.signInPrompt()
+        prompt.signInWithPasskey(NoUiHost)
+        withTimeout(15_000) { prompt.state.first { it.isSignedIn } }
+        assertTrue(isSignedIn)
+    }
+
+    @Test
+    fun theAccountBuysProAndKeepsItWhileSignedOut() = runOnMainThread {
+        var saved = false to false
+        val app = SampleApp(onAccountChanged = { isSignedIn, hasPro -> saved = isSignedIn to hasPro })
+        app.updateAccount(true)
+        val account = app.viewModels.account()
+        suspend fun await(condition: (AccountUiState) -> Boolean) = withTimeout(15_000) { account.state.first(condition) }
+        suspend fun awaitSaved(isSignedIn: Boolean, hasPro: Boolean) = withTimeout(15_000) { while (saved != isSignedIn to hasPro) delay(10) }
+        val free = await { it.isSignedIn && it.passkeys != null }
+        assertEquals(listOf("you@example.com", "$8.99", "$0.99"), listOf(free.signedInEmail, free.plusPrice, free.plusMonthlyPrice))
+        assertEquals(listOf("Chrome on Windows"), free.passkeys?.map { it.name })
+
+        account.subscribe(NoUiHost, ProPlan.Monthly)
+        await { it.isPlus && it.hasAppStoreSubscription }
+        awaitSaved(isSignedIn = true, hasPro = true)
+        account.signOut()
+        await { !it.isSignedIn && !it.isPlus && !it.isBusy }
+        awaitSaved(isSignedIn = false, hasPro = true)
+        account.signInWithGoogle(NoUiHost)
+        await { it.isSignedIn && it.isPlus }
     }
 
     @Test
@@ -262,16 +332,16 @@ class SampleAppTest {
         val approved = ReviewResponse("other", "you", isFix = true, isApproved = true, songName = "Shenandoah")
         app.update(listOf(tab), emptyList())
         app.updateReviewResponses(listOf(declined, approved))
-        app.updateAccount("you")
+        app.updateAccount(true)
         val list = app.viewModels.reviewResponses()
         suspend fun await(vararg tabIds: String) = withTimeout(15_000) { list.state.first { state -> !state.isLoading && state.responses.map { it.tabId } == tabIds.toList() } }
         assertEquals("Too short", await("sample", "other").responses.first().reason)
 
         app.updateReviewResponses(listOf(approved))
         await("other")
-        app.updateAccount(null)
+        app.updateAccount(false)
         await()
-        app.updateAccount("you")
+        app.updateAccount(true)
         await("other")
     }
 
@@ -292,7 +362,7 @@ class SampleAppTest {
         val app = SampleApp(onSettingsChanged = { saved = it })
         val custom = Tuning("custom-1", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 62), isPlus = true, customName = "Double drop D")
         app.updateSettings(Settings(tunerTuningId = custom.id, customTunings = listOf(custom)))
-        app.updateAccount("you", hasPro = true)
+        app.updateAccount(true, hasPro = true)
         val picker = app.viewModels.tuningPicker(TunerInstrument.Guitar)
         assertEquals(listOf(custom), withTimeout(15_000) { picker.state.first { it.selected == custom } }.customTunings)
 
@@ -309,5 +379,8 @@ class SampleAppTest {
 
         /** The ID of a playlist someone else shares */
         const val BAND_ID = "ba4d0000000000000000000000000005"
+
+        /** The secret of an invite */
+        const val SECRET = "fakeInviteSecret0123456789abcdefghijklmnopq"
     }
 }

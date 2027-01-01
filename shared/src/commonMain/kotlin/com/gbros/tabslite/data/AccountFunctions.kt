@@ -117,6 +117,24 @@ interface AccountFunctions {
      * @throws FunctionException if the backend refused it
      */
     suspend fun deletePasskey(id: String): Unit = throw UnsupportedOperationException("No passkeys")
+
+    /**
+     * Sends the signed-in account's push messages to the device with this Firebase installation ID (`registerPushDevice`), and no other account's
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun registerPushDevice(installationId: String): Unit = throw UnsupportedOperationException("No push notifications")
+
+    /**
+     * Stops sending the signed-in account's push messages to the device (`unregisterPushDevice`), if it does
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun unregisterPushDevice(installationId: String): Unit = throw UnsupportedOperationException("No push notifications")
+
+    /**
+     * Turns emails about the moderators' answers on or off for the signed-in account (`setReviewEmails`)
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun setReviewEmails(enabled: Boolean): Unit = throw UnsupportedOperationException("No review emails")
 }
 
 /** [secret] is never shown, put in a link or logged. */

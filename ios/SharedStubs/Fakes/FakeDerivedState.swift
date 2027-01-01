@@ -77,14 +77,3 @@ enum FakeAutoscrollSpeed {
         return minDelayMs + (maxDelayMs - minDelayMs) * pow(distanceFromFastest, curveExponent)
     }
 }
-
-extension JoinUiState {
-    mutating func fillDerivedValues() {
-        let waiting: Bool
-        switch status {
-        case .idle, .failed: waiting = true
-        case .checking, .joining, .joined: waiting = false
-        }
-        canJoin = isSignedIn && SharingRules.isValidName(name) && waiting
-    }
-}

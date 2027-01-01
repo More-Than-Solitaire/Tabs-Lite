@@ -84,7 +84,7 @@ UI state, and the fakes give each Pro setting its free value and ignore its chan
 ViewModels do (`FakeStore.isPlus`, off by default; the `-pro` launch argument turns it on). `ProBadge` is
 Android's: "Pro" with a star when the account has Pro, or a lock when it doesn't. Pro is **$8.99 a year or $0.99 a month**:
 the account screen shows `plus_action_subscribe` ("Subscribe for %1$@ / year") and `plus_action_subscribe_monthly` with
-StoreKit's prices, as Android does with Play's, and `FakeStoreBilling` returns those.
+StoreKit's prices, as Android does with Play's, and `SampleApp`'s store has those.
 
 | Pro feature | Where | Without Pro (Android and iOS) |
 | --- | --- | --- |

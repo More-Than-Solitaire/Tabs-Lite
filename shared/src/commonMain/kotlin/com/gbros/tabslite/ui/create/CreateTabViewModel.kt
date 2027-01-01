@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ReviewNotificationRepository
+import com.gbros.tabslite.data.ReviewPushStatus
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
@@ -293,6 +295,10 @@ data class CreateTabUiState(
     val isOwnTabPrivate: Boolean = false,
     /** Once submitted, whether it's public already, rather than private or waiting for review */
     val wasPublished: Boolean = false,
+    /** Once submitted, whether to ask if the user wants a notification when it's reviewed, which they could turn on here and haven't */
+    val offersNotification: Boolean = false,
+    /** Whether the user gets an email when it's reviewed; false while that isn't known */
+    val getsReviewEmails: Boolean = false,
 
     /** Set once [CreateTabActions.makeNewVersion] has kept the draft: the screen goes on in the new version's editor, opening [NewVersionOf.draft] */
     val newVersionOf: NewVersionOf? = null,
@@ -359,6 +365,12 @@ interface CreateTabActions : IDocumentEditorActions {
     /** Creates the tab, or sends the changes to an existing one; [CreateTabUiState.submissionStatus] shows how it went */
     fun submitTab()
 
+    /** The user wants a notification when it's reviewed, and the app may show them */
+    fun turnOnNotifications()
+
+    /** The user wanted a notification when it's reviewed, but then didn't allow the app to show any */
+    fun onNotificationsDenied()
+
     /**
      * Turns a fix into a public new version with the same changes, by way of a draft; see [CreateTabUiState.newVersionOf].
      * Without [openReview] it goes on in the editor, as an ordinary new version if nothing was changed yet.
@@ -404,6 +416,8 @@ class CreateTabViewModel(
     private val feedback: FeedbackSender,
     /** What moderators answered about the user's tabs and fixes, to start again from a declined one */
     private val reviews: ReviewResponseRepository,
+    /** Offers to tell the user when what they submitted is reviewed */
+    private val reviewNotifications: ReviewNotificationRepository,
     /** The chords of what was copied last, in any editor */
     private val clipboard: EditorClipboard,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
@@ -455,6 +469,8 @@ class CreateTabViewModel(
         val submissionStatus: LoadingState = LoadingState.NotStarted,
         /** The fields as the tab being changed has them; null until it's loaded, and for a new tab */
         val original: Original? = null,
+        /** As [CreateTabUiState.offersNotification]; decided once, so the dialog doesn't change as it's answered */
+        val offersNotification: Boolean = false,
         /** As [CreateTabUiState.songLoadFailed] */
         val songLoadFailed: Boolean = false,
         /** The editor the draft the user saved of this is under, or null if this isn't in a saved draft */
@@ -602,7 +618,7 @@ class CreateTabViewModel(
     private val draftsToOffer = if (mode == CreateTabMode.NewTab && draftToOpen == null) tabs.drafts.map { it.size }.distinctUntilChanged() else flowOf(0)
 
     /** The signed in account's parts of [state], and the message to show */
-    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val isAdmin: Boolean, val userMessage: UserMessage?)
+    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val isAdmin: Boolean, val getsEmails: Boolean, val userMessage: UserMessage?)
 
     /** What the screen shows */
     val state: StateFlow<CreateTabUiState> = combine(
@@ -610,7 +626,9 @@ class CreateTabViewModel(
         combine(preview, isBigFix, ::Pair),
         combine(documentEditor.state, songPicker.state, ::Pair),
         combine(settings.observe { it.fontStyle to it.tabGuideCardDismissed }, draftsToOffer, ::Pair),
-        combine(account.signedInUid, account.currentUser, account.isPlus, account.isAdmin, userMessage, ::AccountPart),
+        combine(
+            combine(account.signedInUid, account.currentUser, ::Pair), account.isPlus, account.isAdmin, reviewNotifications.reviewEmails, userMessage,
+        ) { (uid, user), isPlus, isAdmin, getsEmails, message -> AccountPart(uid, user, isPlus, isAdmin, getsEmails == true, message) },
     ) { (form, markup, details, baseline), (preview, isBigFix), (editorState, picker), (settingsPart, draftsToOffer), accountPart ->
         val (fontStyle, tabGuideCardDismissed) = settingsPart
         val uid = accountPart.uid
@@ -661,6 +679,8 @@ class CreateTabViewModel(
             isAdmin = accountPart.isAdmin,
             isOwnTabPrivate = form.kept.isOwnTabPrivate,
             wasPublished = form.kept.wasPublished,
+            offersNotification = form.offersNotification,
+            getsReviewEmails = accountPart.getsEmails,
             newVersionOf = form.newVersionOf,
             accountEmail = accountPart.user?.email,
             isPlus = accountPart.isPlus,
@@ -912,7 +932,12 @@ class CreateTabViewModel(
         if (now.kept.keepPrivate == sent.keepPrivate && written == sent.snapshot) {
             unansweredTab = null
             savedState.remove<String>(SAVED_DRAFT_KEY)
-            form.update { it.copy(submissionStatus = LoadingState.Success, kept = it.kept.copy(createdTabId = createdTabId, wasPublished = published)) }
+            // an admin whose publishing failed is told that instead
+            val waitsForReview = !published && !account.isAdmin.value && (mode == CreateTabMode.SuggestFix || !changesExistingTab && !sent.keepPrivate)
+            val offersNotification = waitsForReview && reviewNotifications.status.value == ReviewPushStatus.Off
+            // the dialog that asks says whether an email comes too
+            if (offersNotification) reviewNotifications.refreshReviewEmails()
+            form.update { it.copy(submissionStatus = LoadingState.Success, offersNotification = offersNotification, kept = it.kept.copy(createdTabId = createdTabId, wasPublished = published)) }
             return
         }
         // a later submission says how it went itself
@@ -1058,6 +1083,10 @@ class CreateTabViewModel(
             }
         }
     }
+
+    override fun turnOnNotifications() = reviewNotifications.turnOn()
+
+    override fun onNotificationsDenied() = reviewNotifications.onPermissionDenied()
 
     override fun retrySongDetails() {
         if (!form.value.songLoadFailed) return
