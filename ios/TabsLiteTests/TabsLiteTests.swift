@@ -716,11 +716,22 @@ final class RouterTests: XCTestCase {
 final class AppColorTests: XCTestCase {
     /// Using a UIKit appearance before the app has started (in `TabsLiteApp.init`) made every link, chord and button the system's blue
     @MainActor func testTheAppHasItsOwnAccentColor() throws {
-        let light = UITraitCollection(userInterfaceStyle: .light)
-        let accent = try XCTUnwrap(UIColor(named: "AccentColor")).resolvedColor(with: light)
-        let window = UIWindow()
-        window.overrideUserInterfaceStyle = .light
-        XCTAssertEqual(window.tintColor.resolvedColor(with: light), accent)
+        // the first test can start before the app has its window, and a window outside the app has no tint color
+        let deadline = Date(timeIntervalSinceNow: 20)
+        while appTint == nil && Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+        XCTAssertEqual(lightHex(try XCTUnwrap(appTint)), lightHex(try XCTUnwrap(UIColor(named: "AccentColor"))))
+    }
+
+    /// The color of links and buttons in the app's window, or nil until it has one
+    @MainActor private var appTint: UIColor? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first?.rootViewController?.view.tintColor
+    }
+
+    /// The color in light mode, as RRGGBB
+    private func lightHex(_ color: UIColor) -> String {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        color.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return [red, green, blue].map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
     }
 }
 
