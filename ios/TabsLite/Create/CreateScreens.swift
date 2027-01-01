@@ -20,8 +20,8 @@ struct CreateTabContentScreen: View {
     @State private var showingGuide = false
     /// So the review sheet only opens by itself once, not on coming back from another screen
     @State private var openedReview = false
-    /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
-    @State private var fixAfterReview: SubmitProblem?
+    /// What to do once the review sheet has closed (`closeReview`)
+    @State private var afterReview: (() -> Void)?
     @State private var detailsExpanded = true
     @State private var showingDifficulties = false
     // what the details' text fields show is kept here, so typing shows at once; taken from the state again when
@@ -122,24 +122,22 @@ struct CreateTabContentScreen: View {
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        // with unsaved changes the back button asks first (also turning off the swipe back, which would skip the question)
-        .navigationBarBackButtonHidden(state.hasUnsavedChanges)
-        .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {
-            Button(L.s("action_discard_tab_changes"), role: .destructive) {
-                viewModel.discardDraft()
-                router.pop()
-            }
-            Button(L.s("action_keep_editing"), role: .cancel) {}
-        } message: {
-            Text(L.s("message_discard_tab_changes"))
-        }
+        // opened from the drafts or a link over another editor, it's left with Cancel too, which the swipe back would go around
+        .navigationBarBackButtonHidden()
         .toolbar {
-            if state.hasUnsavedChanges {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { askToDiscard = true } label: { Image(systemName: "chevron.backward") }
-                        .accessibilityLabel(L.s("generic_action_close"))
-                }
+            // not `.cancellationAction`, which iOS puts after the details button
+            ToolbarItem(placement: .topBarLeading) {
+                Button(L.s("generic_action_cancel")) { leave() }
+                    // here, as iPads (and iPhones since iOS 26) point at what asks
+                    .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {
+                        Button(L.s("action_discard_tab_changes"), role: .destructive) {
+                            viewModel.discardDraft()
+                            router.pop()
+                        }
+                        Button(L.s("action_keep_editing"), role: .cancel) {}
+                    } message: {
+                        Text(L.s("message_discard_tab_changes"))
+                    }
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button { withAnimation { detailsExpanded.toggle() } } label: {
@@ -168,10 +166,7 @@ struct CreateTabContentScreen: View {
         .onChange(of: summary) { _, text in viewModel.summaryUpdated(summary: text) }
         .onChange(of: state.submissionStatus) {
             // the user's own tab shows the changes as soon as they're saved (`CreateTabContentScreen.kt`)
-            if state.submissionStatus == .success && state.mode == .editOwn {
-                reviewing = false
-                router.pop()
-            }
+            if state.submissionStatus == .success && state.mode == .editOwn { closeReview { router.pop() } }
         }
         .onChange(of: state.editor.fretPadOpen) {
             if state.editor.fretPadOpen { withAnimation { detailsExpanded = false } }
@@ -193,11 +188,12 @@ struct CreateTabContentScreen: View {
         }
         .onChange(of: state.newVersionOf) { _, version in
             guard let version else { return }
-            reviewing = false
-            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview, draft: version.draft))
+            closeReview {
+                router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview, draft: version.draft))
+            }
         }
         // Esc asks first too, after closing the fret pad
-        .onEscape(when: state.hasUnsavedChanges && !state.editor.fretPadOpen) { askToDiscard = true }
+        .onEscape(when: state.hasUnsavedChanges && !state.editor.fretPadOpen) { leave() }
         // no button on screen saves without closing, but ⌘S does everywhere
         .background {
             Button(L.s("action_save_tab_draft")) { viewModel.saveDraftInPlace() }
@@ -213,20 +209,16 @@ struct CreateTabContentScreen: View {
             SongPickerSheet(state: state, viewModel: viewModel)
         }
         .sheet(isPresented: $reviewing, onDismiss: {
-            if let problem = fixAfterReview {
-                fixAfterReview = nil
-                fix(problem)
-            }
+            let next = afterReview
+            afterReview = nil
+            next?()
         }) {
             ReviewSheet(state: state, viewModel: viewModel, onOpenTab: { tabId in
-                reviewing = false
-                router.replaceTop(with: .tab(tabId: tabId))
+                closeReview { router.replaceTop(with: .tab(tabId: tabId)) }
             }, onSignIn: {
-                reviewing = false
-                signIn()
+                closeReview { signIn() }
             }, onFix: { problem in
-                fixAfterReview = problem
-                reviewing = false
+                closeReview { fix(problem) }
             })
         }
     }
@@ -253,6 +245,21 @@ struct CreateTabContentScreen: View {
             .font(.footnote)
             .padding(.horizontal)
             .padding(.vertical, 6)
+        }
+    }
+
+    /// Closes the editor, after asking if that would lose changes
+    private func leave() {
+        if state.hasUnsavedChanges { askToDiscard = true } else { router.pop() }
+    }
+
+    /// Closes the review sheet if it's open, then does `next`, which may close the editor under it or open something over it
+    private func closeReview(then next: @escaping () -> Void) {
+        if reviewing {
+            afterReview = next
+            reviewing = false
+        } else {
+            next()
         }
     }
 

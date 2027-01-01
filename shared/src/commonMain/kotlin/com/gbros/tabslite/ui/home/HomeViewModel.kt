@@ -134,6 +134,8 @@ data class HomeUiState(
     val userMessage: UserMessage? = null,
     /** The songs picked from Favorites or Popular */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+    /** The IDs of the tabs in Favorites, for the menu on a song that adds it there (iOS) */
+    val favoriteTabIds: Set<String> = emptySet(),
     /** The user's tags on each song, by its tab's ID, which the lists show */
     val tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first; the menu says so */
@@ -275,6 +277,7 @@ class HomeViewModel(
         settings.settings,
         selection.picks,
     ) { favorites, popular, playlistList, settings, picks ->
+        val favoriteTabIds = favorites.allSongs.mapTo(HashSet()) { it.tab.tabId }
         HomeUiState(
             favorites = favorites,
             popular = popular,
@@ -283,7 +286,8 @@ class HomeViewModel(
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             showImportTabFormats = !settings.importTabFormatsDismissed,
-            selection = picks.uiState(favorites.allSongs + popular.songs, removable = favorites.allSongs, favorites.allSongs.mapTo(HashSet()) { it.tab.tabId }),
+            selection = picks.uiState(favorites.allSongs + popular.songs, removable = favorites.allSongs, favoriteTabIds),
+            favoriteTabIds = favoriteTabIds,
         )
     }
 

@@ -276,6 +276,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// Loads the user's note again, after it failed to load
     func onRetryNote()
     func onPlaylistsChanged(add: [Playlist], remove: [Playlist])
+    /// The screen goes on as the playlist entry `TabUiState.openPlaylistEntry`
+    func onPlaylistEntryOpened()
     func onTagsChanged(change: TagChange)
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)
@@ -411,6 +413,7 @@ public protocol SharedPlaylistViewModeling: PlaylistSongsViewModeling {
     /// Download the songs' tabs, for the filters that need them or after it failed
     func downloadDetails()
     func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void)
+    func onUserMessageShown()
 }
 
 /// `ui.create.FretPadKey`: a key on the fret pad
@@ -510,6 +513,7 @@ public protocol TunerViewModeling: AnyObject, Observable {
     func setMode(newMode: TunerMode)
     func selectString(index: Int)
     func playReferenceTone(stringIndex: Int?)
+    func selectFavorite(tuning: Tuning)
     func setA4(hz: Double)
     func setHapticsEnabled(enabled: Bool)
     func onPermissionResult(granted: Bool)
@@ -520,6 +524,7 @@ public protocol TuningPickerViewModeling: AnyObject, Observable {
     var state: TuningPickerUiState { get }
     func showInstrument(instrument: TunerInstrument)
     func selectTuning(tuning: Tuning)
+    func toggleFavorite(tuning: Tuning)
     func saveCustomTuning(tuning: Tuning)
     func deleteCustomTuning(tuning: Tuning)
     func onUserMessageShown()

@@ -54,6 +54,17 @@ enum Route: Hashable {
     }
 }
 
+/// The tab editor open over the window, and the screens opened on top of it
+@Observable
+final class EditorStack: Identifiable {
+    /// The editor (`Router.isEditorRoute`), which the one of a new version made from it takes the place of
+    fileprivate(set) var root: Route
+    /// The screens over it: the account to sign in, the drafts, or whatever a link opened
+    var path: [Route] = []
+
+    init(root: Route) { self.root = root }
+}
+
 /// The tab bar's sections
 enum AppTab: String, CaseIterable, Hashable {
     case favorites, popular, playlists, tuner, search
@@ -92,6 +103,10 @@ final class Router {
 
     /// The screens opened on top of the settings, in their sheet
     var settingsPath: [Route] = []
+
+    /// The tab editor, while it covers the window (`RootView` shows it). Every screen opened meanwhile opens over it, so what's being
+    /// written stays.
+    private(set) var editor: EditorStack?
 
     func setSplit(_ split: Bool) {
         guard split != isSplit else { return }
@@ -136,9 +151,17 @@ final class Router {
         }
     }
 
+    /// Whether `route` is the tab editor, which covers the window rather than opening in a tab's stack
+    static func isEditorRoute(_ route: Route) -> Bool {
+        switch route {
+        case .createTab, .createTabContent: true
+        default: false
+        }
+    }
+
     /// Whether `route` opens beside the list of the selected tab rather than on top of it
     private func opensBeside(_ route: Route, in tab: AppTab) -> Bool {
-        isSplit && Router.splitTabs.contains(tab) && Router.isTabRoute(route)
+        editor == nil && isSplit && Router.splitTabs.contains(tab) && Router.isTabRoute(route)
     }
 
     /// The route the last link opened (`open`), or nil once another screen was opened: so a tab's screen knows it came from a link
@@ -161,13 +184,19 @@ final class Router {
     /// The tab beside the list of `tab`, on a wide window
     func detail(_ tab: AppTab) -> Route? { details[tab] }
 
+    /// The screens over the first one: the editor's while it's open, or else the selected tab's
     private var current: [Route] {
-        get { paths[selectedTab] ?? [] }
-        set { paths[selectedTab] = newValue }
+        get { editor?.path ?? paths[selectedTab] ?? [] }
+        set { if let editor { editor.path = newValue } else { paths[selectedTab] = newValue } }
     }
 
     func push(_ route: Route) {
         linkRoute = nil
+        if editor == nil && Router.isEditorRoute(route) {
+            showingSettings = false
+            editor = EditorStack(root: route)
+            return
+        }
         if showingSettings {
             switch route {
             case .account, .signIn, .advancedSettings, .reviewResponses, .drafts:
@@ -190,13 +219,14 @@ final class Router {
             if !settingsPath.isEmpty { settingsPath.removeLast() }
             return
         }
-        if !current.isEmpty { current.removeLast() }
+        if !current.isEmpty { current.removeLast() } else { editor = nil }
     }
 
     func popToRoot() { current = [] }
 
     /// Goes back to the first screen of every tab, with the settings closed, as after launching
     func closeEverything() {
+        editor = nil
         showingSettings = false
         settingsPath = []
         paths = [:]
@@ -206,6 +236,7 @@ final class Router {
 
     /// Closes the screen of `route` wherever it's open: what it showed was deleted
     func close(_ route: Route) {
+        editor?.path.removeAll { $0 == route }
         for tab in AppTab.allCases {
             if paths[tab]?.contains(route) == true { paths[tab]?.removeAll { $0 == route } }
             if details[tab] == route {
@@ -217,18 +248,20 @@ final class Router {
     }
 
     /// What's on the screen, which changes when another screen opens or this one closes
-    var shownScreen: [AnyHashable] { [selectedTab, current, details[selectedTab], listHidden] }
+    var shownScreen: [AnyHashable] { [selectedTab, current, details[selectedTab], listHidden, editor.map(ObjectIdentifier.init)] }
 
     /// Whether a tab is on the screen, on its own or beside a list
     var showsTab: Bool { details[selectedTab] != nil || current.last.map(Router.isTabRoute) == true }
 
     /// What Esc does instead of going back, by what asked for it; the last one in front goes first (`onEscape`)
-    @ObservationIgnored private var escapeActions: [(id: UUID, action: () -> Void)] = []
+    @ObservationIgnored private var escapeActions: [(id: UUID, inEditor: Bool, action: () -> Void)] = []
 
     /// Has Esc do `action` until `removeEscapeAction` is called with the same `id`
     func setEscapeAction(_ id: UUID, _ action: @escaping () -> Void) {
+        // a screen the editor covers can set its action again, which still isn't the editor's
+        let inEditor = escapeActions.first { $0.id == id }?.inEditor ?? (editor != nil)
         removeEscapeAction(id)
-        escapeActions.append((id, action))
+        escapeActions.append((id, inEditor, action))
     }
 
     func removeEscapeAction(_ id: UUID) { escapeActions.removeAll { $0.id == id } }
@@ -237,9 +270,9 @@ final class Router {
     func escape() {
         if showingSettings {
             if settingsPath.isEmpty { showingSettings = false } else { settingsPath.removeLast() }
-        } else if let action = escapeActions.last?.action {
+        } else if let action = escapeActions.last(where: { $0.inEditor == (editor != nil) })?.action {
             action()
-        } else if listHidden && details[selectedTab] != nil {
+        } else if editor == nil && listHidden && details[selectedTab] != nil {
             listHidden = false
         } else {
             pop()
@@ -259,9 +292,16 @@ final class Router {
         push(.playlistEntry(entryId: entryId))
     }
 
-    /// A shared playlist's saved copy replaces the shared playlist
+    /// A shared playlist's saved copy replaces the shared playlist, and the tab or new version made in the editor replaces the editor
     func replaceTop(with route: Route) {
-        if !current.isEmpty { current.removeLast() }
+        if !current.isEmpty {
+            current.removeLast()
+        } else if let editor, Router.isEditorRoute(route) {
+            editor.root = route
+            return
+        } else {
+            editor = nil
+        }
         push(route)
     }
 
@@ -293,7 +333,7 @@ final class Router {
     /// ⌘F: open the search field of the screen showing, or the Search tab's when this one has none. Does nothing in the tab editor, where it
     /// would interrupt writing.
     func requestSearch() {
-        if case .createTabContent = current.last { return }
+        if editor != nil { return }
         showingSettings = false
         switch current.last {
         case .search, .savedSearch, .artistSongs, .songVersion: break
@@ -306,11 +346,14 @@ final class Router {
     }
 
     /// Open a Universal Link (`https://tabslite.com/...`) or `tabslite://` link: a search on the Search tab, the
-    /// account and settings in the settings, and anything else on the current tab
+    /// account and settings in the settings, and anything else on the current tab. All of them open over the tab editor while it's open.
     func open(_ url: URL) {
         guard let route = Router.route(for: url) else { return }
         switch route {
         case .account, .signIn: openAccount()
+        case _ where editor != nil:
+            push(route)
+            linkRoute = route
         case .advancedSettings, .reviewResponses, .drafts:
             settingsPath = [route]
             showingSettings = true
@@ -324,23 +367,28 @@ final class Router {
         }
     }
 
-    /// Open the account screen in the settings, unless it's showing already
+    /// Open the account screen in the settings (or over the tab editor, which covers them), unless it's showing already
     func openAccount() {
         switch showingSettings ? settingsPath.last : current.last {
         case .account, .signIn: return
         default: break
+        }
+        if editor != nil {
+            push(.account)
+            return
         }
         settingsPath = [.account]
         showingSettings = true
     }
 
     /// Whether the account screen is open to sign in for something under it (`Route.signIn`)
-    var isSigningIn: Bool { settingsPath.contains(.signIn) || paths.values.contains { $0.contains(.signIn) } }
+    var isSigningIn: Bool { settingsPath.contains(.signIn) || editor?.path.contains(.signIn) == true || paths.values.contains { $0.contains(.signIn) } }
 
     /// Someone signed in: goes back to what they signed in for, and says so
     func finishSignIn() {
         guard isSigningIn else { return }
         settingsPath.removeAll { $0 == .signIn }
+        editor?.path.removeAll { $0 == .signIn }
         for tab in paths.keys { paths[tab]?.removeAll { $0 == .signIn } }
         signInNotice = .signedIn
     }

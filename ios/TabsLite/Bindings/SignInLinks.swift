@@ -7,6 +7,10 @@ import UIKit
 /// Links that open the app to finish signing in, before `Router` gets the rest: Google's sign-in redirect, and
 /// Firebase email sign-in links (`AccountRepository.completeEmailSignIn`, as `HomeActivity` handles them)
 enum SignInLinks {
+    /// The open sheets that are asking to sign in, and go on by themselves once someone has (`goesOnAfterSignIn`). Each has its own ID,
+    /// since another window can have one too.
+    @MainActor fileprivate static var sheetsSigningIn: Set<UUID> = []
+
     /// - Returns: whether `url` was a sign-in link
     @MainActor
     static func handle(_ url: URL, router: Router) -> Bool {
@@ -16,7 +20,7 @@ enum SignInLinks {
         let link = url.absoluteString
         guard account.isEmailSignInLink(link: link) else { return false }
         // asked first, since the account screen may go back by itself before this hears that it worked
-        let isSigningIn = router.isSigningIn
+        let isSigningIn = router.isSigningIn || !sheetsSigningIn.isEmpty
         Task { @MainActor in
             let notice: SignInNotice?
             do {
@@ -33,6 +37,27 @@ enum SignInLinks {
             router.signInNotice = notice
         }
         return true
+    }
+}
+
+extension View {
+    /// Keeps an emailed sign-in link from opening the account screen over this sheet `while` it asks to sign in, as it goes on by itself
+    func goesOnAfterSignIn(while isSigningIn: Bool) -> some View { modifier(GoesOnAfterSignIn(isSigningIn: isSigningIn)) }
+}
+
+private struct GoesOnAfterSignIn: ViewModifier {
+    let isSigningIn: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { update(isSigningIn) }
+            .onChange(of: isSigningIn) { _, isSigningIn in update(isSigningIn) }
+            .onDisappear { update(false) }
+    }
+
+    @MainActor private func update(_ isSigningIn: Bool) {
+        if isSigningIn { SignInLinks.sheetsSigningIn.insert(id) } else { SignInLinks.sheetsSigningIn.remove(id) }
     }
 }
 
@@ -64,14 +89,16 @@ struct SignInNotice: Equatable, Identifiable {
     }
 }
 
-/// Shows the router's `SignInNotice` at the bottom of the window, or of the settings while they cover it, for a few
-/// seconds
+/// Shows the router's `SignInNotice` at the bottom of the window, or of the settings or the tab editor while they cover it, for a
+/// few seconds
 struct SignInNoticeModifier: ViewModifier {
     /// Whether this is the settings sheet's, which shows it instead of the window's while the sheet is open
     let inSettings: Bool
+    /// Whether this is the tab editor's, which shows it while the editor is open
+    var inEditor = false
     @Environment(Router.self) private var router
 
-    private var notice: SignInNotice? { router.showingSettings == inSettings ? router.signInNotice : nil }
+    private var notice: SignInNotice? { router.showingSettings == inSettings && (router.editor != nil) == inEditor ? router.signInNotice : nil }
 
     func body(content: Content) -> some View {
         content

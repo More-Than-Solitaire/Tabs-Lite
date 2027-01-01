@@ -89,7 +89,7 @@ struct SongListScreen: View {
         .overlay {
             if songList.songs.isEmpty, let filter, filter.isFiltering {
                 ContentUnavailableView(L.s("favorites_filter_no_results"), systemImage: "magnifyingglass")
-            } else if songList.songs.isEmpty && songList.more == nil {
+            } else if songList.songs.isEmpty && songList.more == nil && !songList.isLoading {
                 ContentUnavailableView(
                     list == .favorites ? L.s("title_favorites_playlist") : L.s("title_popular_playlist"),
                     systemImage: list == .favorites ? "heart" : "flame",
@@ -216,7 +216,9 @@ struct SongListScreen: View {
         .fileImporter(isPresented: $importingTab, allowedContentTypes: [.plainText, .text, .data]) { result in
             if case .success(let url) = result { router.push(.createTab(importUri: url)) }
         }
-        .userMessage(router.selectedTab == tab && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown)
+        .userMessage(router.selectedTab == tab && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown) {
+            viewModel.onUserMessageAction(action: $0)
+        }
     }
 
     /// Popular's songs after the first page aren't in the stored playlist (their entry IDs are negative), so those open by tab
@@ -231,6 +233,12 @@ struct SongListScreen: View {
     /// What a song's long-press menu has besides sharing it
     @ViewBuilder private func menuItems(_ song: PlaylistTab) -> some View {
         if !editMode.isEditing {
+            if !state.favoriteTabIds.contains(song.tab.tabId) {
+                Button(L.s("action_add_to_favorites"), systemImage: "heart") {
+                    viewModel.toggleSongSelected(entryId: song.entry.entryId)
+                    viewModel.addSelectedSongsToFavorites()
+                }
+            }
             Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus") {
                 viewModel.toggleSongSelected(entryId: song.entry.entryId)
                 choosingPlaylists = true
@@ -346,6 +354,8 @@ struct PlaylistsScreen: View {
     private var state: HomeUiState { viewModel.state }
     /// Whether there's anything to filter. Not one saved search alone, which is the Recently played everyone starts with.
     private var canFilter: Bool { state.playlistCount > 0 || state.savedSearchCount > 1 }
+    /// Whether the saved data hasn't been read yet, which Favorites says for all of it
+    private var isLoading: Bool { state.favorites.isLoading }
 
     var body: some View {
         List {
@@ -355,24 +365,31 @@ struct PlaylistsScreen: View {
                 case .ofSearch(let details): row(details)
                 }
             }
+            // under the saved searches, which everyone starts with one of
+            if state.playlistCount == 0 && !state.playlistItems.isEmpty && !isLoading && !filtering {
+                Text(L.s("playlists_empty_description"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden)
+            }
         }
         .listStyle(.plain)
         .confirmationDialog(
-            L.s("generic_action_delete"),
+            L.s("playlist_delete_confirm_title"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             titleVisibility: .visible,
             presenting: deleting
         ) { playlist in
             Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deletePlaylist(playlistId: playlist.playlistId) }
-        } message: { playlist in
-            Text(playlist.title)
+        } message: { _ in
+            Text(L.s("playlist_delete_confirm_message"))
         }
         .readableWidth(listMaxWidth)
         .overlay {
             if state.playlistItems.isEmpty && state.playlistCount + state.savedSearchCount > 0 {
                 ContentUnavailableView(L.s("playlist_search_no_results"), systemImage: "magnifyingglass")
-            } else if state.playlistItems.isEmpty {
-                ContentUnavailableView(L.s("title_playlists_page"), systemImage: "music.note.list", description: Text(L.s("playlist_empty_description")))
+            } else if state.playlistItems.isEmpty && !isLoading {
+                ContentUnavailableView(L.s("title_playlists_page"), systemImage: "music.note.list", description: Text(L.s("playlists_empty_description")))
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -452,7 +469,7 @@ struct PlaylistsScreen: View {
                     }
                 }
                 if !playlist.description.isEmpty {
-                    Text(playlist.description).font(.subheadline).foregroundStyle(.secondary)
+                    Text(playlist.description).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -632,7 +649,7 @@ struct SettingsScreen: View {
                 viewModel.sendFeedback(message: message, email: email)
             }
         }
-        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
     }
 
     /// Picks a folder to import, or asks to sign in first, or shows how far the import that's running is

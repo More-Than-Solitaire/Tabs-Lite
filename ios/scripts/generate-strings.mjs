@@ -5,7 +5,7 @@
 //   node ios/scripts/generate-strings.mjs
 //
 // Sources:
-//   app/src/main/res/values/strings.xml            English, the source language
+//   app/src/main/res/values/strings.xml            English, the source language (and plurals.xml beside each)
 //   app/src/main/res/values-<lang>/strings.xml     translations Crowdin syncs (added to the catalog too)
 //   ios/scripts/ios-strings.json                   strings only the iOS app has (keys start with ios_), with any
 //                                                  translations of them by language code
@@ -82,7 +82,13 @@ const localization = ({ value, plural }) => plural
   ? { variations: { plural: Object.fromEntries(Object.entries(plural).map(([quantity, v]) => [quantity, { stringUnit: { state: 'translated', value: v } }])) } }
   : { stringUnit: { state: 'translated', value } };
 
-const english = parseStrings(join(res, 'values', 'strings.xml'));
+/// The strings of a values folder, with the plurals that have a file of their own
+function parseFolder(folder) {
+  const plurals = join(res, folder, 'plurals.xml');
+  return new Map([...parseStrings(join(res, folder, 'strings.xml')), ...(existsSync(plurals) ? parseStrings(plurals) : [])]);
+}
+
+const english = parseFolder('values');
 const iosOnly = JSON.parse(readFileSync(join(root, 'ios', 'scripts', 'ios-strings.json'), 'utf8'));
 
 // Android folder qualifiers -> Apple language codes
@@ -90,7 +96,7 @@ const languageCode = (folder) => folder.replace(/^values-/, '').replace(/-r([A-Z
 const translations = existsSync(res)
   ? readdirSync(res)
       .filter((d) => /^values-[a-z]{2,3}(-r[A-Z]{2})?$/.test(d) && existsSync(join(res, d, 'strings.xml')))
-      .map((d) => [languageCode(d), parseStrings(join(res, d, 'strings.xml'))])
+      .map((d) => [languageCode(d), parseFolder(d)])
   : [];
 
 const strings = {};
