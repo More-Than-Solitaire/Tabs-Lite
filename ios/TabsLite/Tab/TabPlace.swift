@@ -37,8 +37,13 @@ extension Router {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            let path = self.path(selectedTab)
-            if case .tab = path.wrappedValue.last { path.wrappedValue.removeLast() }
+            if let editor {
+                // opened over the tab editor, which covers the other tabs
+                if case .tab = editor.path.last { editor.path.removeLast() }
+            } else {
+                let path = self.path(selectedTab)
+                if case .tab = path.wrappedValue.last { path.wrappedValue.removeLast() }
+            }
             openPlaylistEntry(entryId: place.entryId)
         }
     }

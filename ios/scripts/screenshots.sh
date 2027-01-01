@@ -138,6 +138,7 @@ shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-green
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
 shoot 18g-simplified-tab -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0
 shoot 18h-simplified-chord -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0 -openChord G -openChordOriginal G7
+shoot 18n-key-calculator -fakes -route tabslite://tab/sample-amazing-grace -openSheet keyCalculator
 # a longer title than the others', which has to fit beside the toolbar's buttons
 shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range -openSheet remote
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace

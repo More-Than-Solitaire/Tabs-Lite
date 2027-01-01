@@ -47,6 +47,8 @@ struct TabScreen: View {
     /// controls and the hidden bars for a moment
     @State private var controlsRevealed = false
     @State private var hidingControls: Task<Void, Never>?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
@@ -68,10 +70,14 @@ struct TabScreen: View {
                 join: join,
                 makeSharing: makeSharing,
                 landscape: landscape,
+                docksChords: docksChords,
                 mostColumns: TabColumnsLayout.mostColumns(width: widthBesideChords),
                 sheets: $sheets
             ))
-            .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { action in
+            .onChange(of: state.userMessage) { _, message in
+                if let message { shareExport(after: message) }
+            }
+            .userMessage(state.userMessage?.saysExported == true ? nil : state.userMessage, onShown: viewModel.onUserMessageShown) { action in
                 if action == .getPro { router.push(.account) } else { viewModel.onUserMessageAction(action: action) }
             }
             .modifier(TabKeyHandling(viewModel: viewModel, autoscroll: autoscroll))
@@ -93,6 +99,25 @@ struct TabScreen: View {
         return titleShown ? "" : state.tab?.songName ?? ""
     }
 
+    /// Opens the share sheet with the file the tab was exported to, if `message` says it was
+    private func shareExport(after message: UserMessage) {
+        guard let file = sheets.exporting else { return }
+        guard message.saysExported else {
+            // the message says what went wrong, or the export is still going on
+            if message.isError { sheets.exporting = nil }
+            return
+        }
+        sheets.exporting = nil
+        viewModel.onUserMessageShown()
+        if showing { presentShareSheet(for: [file]) }
+    }
+
+    /// Whether trying to load the tab again could work: one taken down stays so
+    private var canLoadAgain: Bool {
+        if case .error(let message, _) = state.loadingState { return message.rawValue != "message_tab_unavailable_for_legal_reasons" }
+        return true
+    }
+
     private var screen: some View {
         Group {
             if let tab = state.tab {
@@ -108,7 +133,7 @@ struct TabScreen: View {
                         Button(L.s("action_join_shared")) { sheets.join = true }
                             .buttonStyle(.tintProminent)
                     }
-                    Button(L.s("generic_action_reload")) { viewModel.onReload() }
+                    if canLoadAgain { Button(L.s("generic_action_reload")) { viewModel.onReload() } }
                     if state.canReportLink {
                         Button(L.s("action_report_link")) { sheets.feedback = true }
                     }
@@ -146,6 +171,7 @@ struct TabScreen: View {
             if let mode = LaunchArguments.current.viewMode { viewModel.onViewModeChange(mode: mode) }
             if LaunchArguments.current.sheet == .simplify { sheets.simplify = true }
             if LaunchArguments.current.sheet == .textAndLayout { sheets.textAndLayout = true }
+            if LaunchArguments.current.sheet == .keyCalculator { sheets.keyCalculator = true }
             if LaunchArguments.current.sheet == .editTab { sheets.editChoice = true }
             if LaunchArguments.current.sheet == .tags { sheets.tags = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
@@ -248,6 +274,13 @@ struct TabScreen: View {
         chordsPinned && (TabPageLayout.chordsInRail(space)
             || (state.songColumns != .one && TabColumnsLayout.mostColumns(width: widthBesideChords) > 1))
     }
+    /// Whether a tapped chord opens in a panel at the side, in place of the pinned chords, and the tab makes room for it, since a sheet would
+    /// cover the music: on an iPhone in landscape, and on an iPad where there's room for both
+    private var docksChords: Bool {
+        verticalSizeClass == .compact ? landscape : horizontalSizeClass == .regular && space.width >= 600
+    }
+    /// Whether that panel is open
+    private var chordPanelOpen: Bool { docksChords && state.chordDetails != nil }
     /// The margins at the sides of the tab
     private static let sideMargin: CGFloat = 16
     /// The width left for the tab beside the narrowest rail of pinned chords, or without one if none are pinned
@@ -308,7 +341,21 @@ struct TabScreen: View {
                 }
         }
         .background { SpaceReader(space: $space) }
-        .barsStayOpaque(chordsInRail)
+        .barsStayOpaque(chordsInRail || chordPanelOpen)
+        .onChange(of: chordPanelOpen) { _, _ in keepPlace() }
+    }
+
+    /// Keeps the line at the top of the screen there while the tab gets another width, which wraps its lines again
+    private func keepPlace() {
+        let before = followChords.blockFrames
+        guard let scrollView = autoscroll.scrollView,
+              let position = ContentPosition.at(y: scrollView.contentOffset.y + scrollView.adjustedContentInset.top, blockFrames: before) else { return }
+        Task { @MainActor in
+            // at most a third of a second, as nothing moves in a tab that doesn't wrap
+            for _ in 0..<20 where followChords.blockFrames == before { try? await Task.sleep(for: .milliseconds(16)) }
+            guard followChords.blockFrames != before, let y = ContentPosition.y(of: position, blockFrames: followChords.blockFrames) else { return }
+            autoscroll.scrollToTop(of: CGRect(x: 0, y: y, width: 0, height: 0))
+        }
     }
 
     /// Tells chord following how far the player can see, which it doesn't go past
@@ -339,7 +386,8 @@ struct TabScreen: View {
                 column: column,
                 playing: state.currentChord.map { TabTextPosition(block: $0.blockIndex, offset: $0.charOffset) },
                 onBlockFrames: column == 0 ? takeBlockFrames : nil,
-                onFollowTap: state.wantsMicrophone ? { followFrom($0, $1) } : nil
+                onFollowTap: state.wantsMicrophone ? { followFrom($0, $1) } : nil,
+                opensLink: { router.openFromTab($0) }
             )
             .opacity(isSizing ? 0 : 1)
             // asked once the user has seen all of it; private tabs aren't rated
@@ -470,7 +518,13 @@ struct TabScreen: View {
         // in landscape they'd take height from the tab, so they go down the side. After the autoscroll button, which
         // then sits beside them rather than over the last chord.
         .safeAreaInset(edge: .trailing, spacing: 0) {
-            if chordsInRail {
+            if chordPanelOpen, let details = state.chordDetails {
+                ChordSheet(details: details, chords: state.chords, landscape: landscape, viewModel: viewModel, docked: true) {
+                    viewModel.onChordDetailsDismiss()
+                    router.push(.account)
+                }
+                .frame(width: ChordSheet.panelWidth(beside: space.width))
+            } else if chordsInRail {
                 ChordRail(chords: state.chords, space: space) {
                     viewModel.onChordClick(chord: $0)
                 } onColumnsChange: {
@@ -490,7 +544,8 @@ struct TabScreen: View {
         }
         .overlay {
             if let remote = state.castRemote {
-                TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, besideChords: chordsInRail, expanded: $remoteExpanded)
+                TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, besideChords: chordsInRail && !chordPanelOpen, expanded: $remoteExpanded)
+                    .padding(.trailing, chordPanelOpen ? ChordSheet.panelWidth(beside: space.width) : 0)
             }
         }
     }

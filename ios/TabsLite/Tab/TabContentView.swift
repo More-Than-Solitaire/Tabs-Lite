@@ -75,6 +75,8 @@ struct TabContentView: View {
     /// Set while following chords: a chord (`.exact`) or the text near one was tapped, to follow from there. Chords
     /// then open from the menu a long press on their line shows.
     var onFollowTap: ((TabTextPosition, SeekPrecision) -> Void)? = nil
+    /// Opens a link in the tab, or returns false to leave it to the system
+    var opensLink: (URL) -> Bool = { _ in false }
     @Environment(\.openURL) private var openURL
 
     /// The coordinate space `onBlockFrames` reports in: name the scroll view's content with it
@@ -108,7 +110,7 @@ struct TabContentView: View {
                 onChordClick(chord, TabLineLayout.chordOriginal(in: url))
                 return .handled
             }
-            return .systemAction(url)
+            return opensLink(url) ? .handled : .systemAction(url)
         })
     }
 
@@ -231,6 +233,11 @@ private struct MonospacedLine: View {
         }
         .followsFrom(block: block) { line.offset(ofColumn: Int($0.x / characterWidth)) }
         .chordCharts(line.chords, notation: notation)
+        // VoiceOver already reads a line without chords as one, and a link in it needs to stay one
+        .readsAsOneLine(
+            line.text, chords: line.chords, at: TabTextPosition(block: block, offset: line.start), notation: notation,
+            isOn: !line.chords.isEmpty && line.links.isEmpty
+        )
     }
 
     /// The dots under the row's simplified chords, each after as many spaces as the row has before it
@@ -302,7 +309,7 @@ private struct LyricLine: View {
 
     var body: some View {
         if TabLineLayout.isSectionHeader(line.text) {
-            Text(line.text).font(font.weight(.semibold)).foregroundStyle(.secondary)
+            Text(line.text).font(font.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                 .followsFrom(block: block) { _ in line.start }
         } else {
             let words = TabLineLayout.words(line)
@@ -326,6 +333,7 @@ private struct LyricLine: View {
             }
             .followsFrom(block: block) { _ in line.offset(ofColumn: line.text.count) }
             .chordCharts(line.chords, notation: notation)
+            .readsAsOneLine(line.text, chords: line.chords, at: TabTextPosition(block: block, offset: line.start), notation: notation)
         }
     }
 }
@@ -417,7 +425,7 @@ private struct PlainBlock: View {
 
     var body: some View {
         if TabLineLayout.isSectionHeader(block.text) {
-            Text(block.text).font(font.weight(.semibold)).foregroundStyle(.secondary)
+            Text(block.text).font(font.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                 .followsFrom(block: index) { _ in 0 }
         } else {
             text
@@ -557,6 +565,18 @@ extension View {
         modifier(ChordChartsMenu(chords: chords, notation: notation))
         #endif
     }
+
+    /// With VoiceOver or Switch Control, makes the view one element that reads the line's `text`, with its `chords` as actions, rather than
+    /// one for each word and chord. Without them each chord stays an element, which Voice Control and the UI tests tap by name.
+    @ViewBuilder fileprivate func readsAsOneLine(
+        _ text: String, chords: [ChordPlacement], at position: TabTextPosition, notation: ChordNotation, isOn: Bool = true
+    ) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        modifier(OneLineElement(text: text, chords: chords, position: position, notation: notation, isOn: isOn))
+        #endif
+    }
 }
 
 #if !os(tvOS)
@@ -591,7 +611,7 @@ private struct ChordChartsMenu: ViewModifier {
         // with nothing in it, there's no menu
         content.contextMenu {
             if followsTaps {
-                ForEach(distinct, id: \.self) { chord in
+                ForEach(chords.distinct, id: \.self) { chord in
                     // a link with no position opens the chord
                     Button { openURL(TabLineLayout.chordURL(chord.name, original: chord.original)) } label: {
                         Label(notation.display(chord.name), systemImage: "guitars")
@@ -600,11 +620,52 @@ private struct ChordChartsMenu: ViewModifier {
             }
         }
     }
+}
 
+extension [ChordPlacement] {
     /// Each different chord once, in order
-    private var distinct: [ChordPlacement] {
+    fileprivate var distinct: [ChordPlacement] {
         var seen = Set<String>()
-        return chords.filter { seen.insert($0.name).inserted }
+        return filter { seen.insert($0.name).inserted }
+    }
+}
+
+/// `View.readsAsOneLine`
+private struct OneLineElement: ViewModifier {
+    let text: String
+    let chords: [ChordPlacement]
+    /// Where the line starts
+    let position: TabTextPosition
+    let notation: ChordNotation
+    let isOn: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
+    @Environment(\.followsTaps) private var followsTaps
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        if isOn && (voiceOverEnabled || switchControlEnabled) {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+                .accessibilityHidden(spoken.isEmpty)
+                // otherwise a double tap would tap whatever is in the middle of the line
+                .accessibilityAction { if followsTaps { openURL(TabLineLayout.positionURL(position)) } }
+                .accessibilityActions {
+                    ForEach(chords.distinct, id: \.self) { chord in
+                        // a link with no position opens the chord
+                        Button(notation.display(chord.name)) { openURL(TabLineLayout.chordURL(chord.name, original: chord.original)) }
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
+    /// The line's words, or its chords if it has only those
+    private var spoken: String {
+        let words = text.trimmingCharacters(in: .whitespaces)
+        return words.isEmpty ? chords.map { notation.display($0.name) }.joined(separator: ", ") : words
     }
 }
 

@@ -91,6 +91,9 @@ struct TabMoreMenu: View {
             Button { sheets.textAndLayout = true } label: { Label(L.s("tab_text_and_layout"), systemImage: "textformat.size") }
             ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { sheets.proNeeded = $0 }
             viewModeMenu
+            if state.keyCalculator != nil {
+                Button { sheets.keyCalculator = true } label: { Label(L.s("key_calculator"), systemImage: "plus.forwardslash.minus") }
+            }
             // only a tab with chords to follow can be followed; Android hides the switch otherwise
             if state.autoscroll.offersFollowChords {
                 Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
@@ -128,9 +131,10 @@ struct TabMoreMenu: View {
         }
     }
 
-    /// Asks where to save the tab as `format`
+    /// Exports the tab as `format` to a file of the app's own, which the share sheet opens with once it's written
     private func export(as format: TabFileFormat) {
-        sheets.exportFormat = format
-        sheets.export = true
+        let file = TabExportFile.make(for: tab, as: format)
+        sheets.exporting = file
+        viewModel.onExport(format: format, exportFile: file)
     }
 }

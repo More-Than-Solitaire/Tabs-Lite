@@ -222,13 +222,15 @@ extension SharedStubs.ChordTuning {
 }
 
 extension SharedStubs.PianoChordVoicing {
-    init(_ voicing: Shared.PianoChordVoicing) {
+    /// `useFlats`: whether its notes are named with flats rather than sharps
+    init(_ voicing: Shared.PianoChordVoicing, useFlats: Bool) {
         self.init(
             chordId: voicing.chordId,
             keys: voicing.keys.map { Int($0.intValue) },
             bassKey: voicing.bassKey.map { Int($0.intValue) },
             inversion: Int(voicing.inversion)
         )
+        for key in allKeys { noteNames[key] = Shared.PianoChord.shared.noteName(key: Int32(key), useFlats: useFlats) }
     }
 }
 
@@ -575,6 +577,7 @@ extension SharedStubs.TabRemoteUiState {
         title = tv.title
         transpose = Int(tv.transpose)
         isSimplified = tv.simplify
+        simplifyLevel = tv.simplifyLevel.map { Int($0.int32Value) }
         isAutoscrolling = tv.autoscroll
         autoscrollSpeed = tv.autoscrollSpeed.map { Double($0.floatValue) }
         progress = Double(tv.progress)
@@ -642,6 +645,30 @@ extension SharedStubs.KeyChoices {
     }
 }
 
+extension SharedStubs.KeyCalculator {
+    init(_ calculator: Shared.KeyCalculator) {
+        func key(_ key: Shared.MusicalKey) -> SharedStubs.MusicalKey {
+            SharedStubs.MusicalKey(note: key.note(useFlats: calculator.useFlats), isMinor: key.isMinor)
+        }
+        let chordsKeys = calculator.chordsKeys
+        self.init(
+            written: calculator.written.map(key),
+            tabCapo: Int(calculator.tabCapo),
+            transpose: Int(calculator.transpose),
+            chords: calculator.chords,
+            writtenChordsKey: calculator.writtenChordsKey.map(key),
+            writtenChordsKeyWithCapo: calculator.writtenChordsKey.map { key($0.plus(halfSteps: calculator.tabCapo)) },
+            chordsKeys: chordsKeys.map(key),
+            isGuess: calculator.isGuess,
+            isWrittenKeyWrong: calculator.isWrittenKeyWrong,
+            shapes: key(calculator.shapes),
+            fitsRelativeOfShapes: chordsKeys.first == calculator.shapes.relative,
+            capoForOriginalKey: Int(calculator.capoForOriginalKey),
+            keysByCapo: (0..<12).map { key(calculator.sounding(capo: Int32($0))) }
+        )
+    }
+}
+
 extension SharedStubs.TabUiState {
     init(_ state: Shared.TabUiState) {
         self.init()
@@ -649,6 +676,8 @@ extension SharedStubs.TabUiState {
         castRemote = state.cast.remote.map { SharedStubs.TabRemoteUiState($0) }
         // some TVs say 1 down as 11
         castRemote?.transpose = Int(state.castTranspose)
+        castFollowsChords = state.castFollowsChords
+        castAutoscrollRunning = state.castAutoscrollRunning
         loadingState = SharedStubs.LoadingState(state.loadingState)
         canReportLink = state.canReportLink
         isReloading = state.isReloading
@@ -662,6 +691,7 @@ extension SharedStubs.TabUiState {
         keys = state.keys.map(SharedStubs.KeyChoices.init)
         keyChoices = state.keyChoices.map(SharedStubs.KeyChoice.init)
         if state.hasNoEasierKey, let keys = state.keys { keysWithNoneEasier = keys.all.map(SharedStubs.KeyChoice.init) }
+        keyCalculator = state.keyCalculator.map(SharedStubs.KeyCalculator.init)
         isFavorite = state.isFavorite
         isCopyFromPhone = state.isCopyFromPhone
         versionGroups = state.versionGroups.map {
@@ -736,7 +766,7 @@ extension SharedStubs.TabUiState {
         chords.pinnedColumns = state.chords.pinnedColumns.map { Int($0.intValue) }
         chords.pinnedRows = state.chords.pinnedRows.map { Int($0.intValue) }
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
-        chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
+        chords.pinnedPianoChords = state.chords.pinnedPianoChords.map { SharedStubs.PianoChordVoicing($0, useFlats: state.chords.useFlats) }
         chords.instrumentOptions = state.chords.instrumentOptions.map { $0.sameCase(in: SharedStubs.Instrument.self) }
         chords.tuningOptions = state.chords.tuningOptions.map(SharedStubs.ChordTuning.init)
         var simplify = SharedStubs.SimplifyChordsUiState()
@@ -762,7 +792,7 @@ extension SharedStubs.TabUiState {
                 variations: details.variations.map(SharedStubs.ChordVariation.init),
                 simplerChord: details.simplerChord,
                 missingReported: details.missingReported,
-                pianoVoicings: details.pianoVoicings.map(SharedStubs.PianoChordVoicing.init),
+                pianoVoicings: details.pianoVoicings.map { SharedStubs.PianoChordVoicing($0, useFlats: state.chords.useFlats) },
                 loadingState: SharedStubs.LoadingState(details.loadingState),
                 simplified: details.simplified.map { SharedStubs.SimplifiedChordUiState(simpler: $0.simpler, original: $0.original, showsOriginal: $0.showsOriginal) }
             )

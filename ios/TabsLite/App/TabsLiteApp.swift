@@ -93,19 +93,46 @@ enum LaterRoutes {
 struct WindowRoot: View {
     let factory: any ViewModelFactory
     @State private var router: Router
+    /// The window's `SavedScreens`, which iOS keeps until the user closes the window or the app
+    @SceneStorage("screens") private var savedScreens: Data?
+    /// Whether the saved screens were opened, so they don't replace the ones opened since
+    @State private var restored = false
 
     init(factory: any ViewModelFactory, link: URL?) {
         self.factory = factory
         _router = State(initialValue: Router.forNewWindow(opening: link))
     }
 
+    /// Whether the window's screens are kept. The fakes' aren't, so each UI test starts on the first screen.
+    private var keepsScreens: Bool { !ViewModelSource.useFakes || LaunchArguments.current.restoresScreens }
+
+    /// Opens the screens the window had when iOS ended the app, the first time it's called. A link that launched the app opens over them.
+    private func restoreOnce() {
+        guard !restored else { return }
+        restored = true
+        guard keepsScreens, LaunchArguments.current.route == nil, LaunchArguments.current.tab == nil,
+              let saved = SavedScreens.decode(savedScreens) else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { router.restore(saved) }
+    }
+
+    /// Opens a link from outside the app
+    private func open(_ url: URL) {
+        // iOS doesn't say whether the window appears before or after it's sent the link
+        restoreOnce()
+        if !SignInLinks.handle(url, router: router) { router.open(url) }
+    }
+
     var body: some View {
         RootView(factory: factory)
             .modifier(SignInNoticeModifier(inSettings: false))
             .environment(router)
-            .onOpenURL { url in
-                if !SignInLinks.handle(url, router: router) { router.open(url) }
+            .onAppear(perform: restoreOnce)
+            .onChange(of: router.savedScreens) { _, screens in
+                if restored && keepsScreens { savedScreens = screens.encoded }
             }
+            .onOpenURL(perform: open)
             #if DEBUG
             .onReceive(NotificationCenter.default.publisher(for: LaterRoutes.asked)) { _ in
                 guard let url = LaterRoutes.next() else { return }
@@ -114,7 +141,7 @@ struct WindowRoot: View {
             }
             #endif
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
+                if let url = activity.webpageURL { open(url) }
             }
             // the menu commands (keyboard shortcuts) act on the window in front
             .focusedSceneValue(\.windowRouter, router)

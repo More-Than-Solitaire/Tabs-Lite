@@ -61,6 +61,7 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertEqual(remote.shownTabId, "1")
         XCTAssertEqual(remote.transpose, 3)
         XCTAssertTrue(remote.isSimplified && remote.isAutoscrolling)
+        XCTAssertEqual(remote.simplifyLevel, 1)
         XCTAssertEqual(remote.progress, 0.5)
         XCTAssertEqual(remote.position, 2.5)
         XCTAssertEqual(remote.autoscrollSpeed, 0.25)

@@ -146,13 +146,6 @@ private struct FolderImportSheet: View {
             .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
-
-    /// `title` as the name of a file
-    static func fileName(_ title: String) -> String {
-        let name = title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.newlines)).joined(separator: "_")
-            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".")))
-        return name.isEmpty ? "Playlist" : String(name.prefix(60))
-    }
 }
 
 /// Exporting a playlist's songs (`PlaylistExportDialogs.kt`): the formats, then the progress and the result
@@ -254,7 +247,7 @@ private struct PlaylistExportSheet: View {
     /// Exports to the app's own storage, to open the share sheet with once it's finished
     private func share(_ format: PlaylistExportFormat) {
         guard let folder = SharedExport.start() else { return }
-        viewModel.export(format: format, destination: format == .songList ? folder.appending(path: SharedExport.fileName(state.title) + ".txt") : folder)
+        viewModel.export(format: format, destination: format == .songList ? folder.appending(path: TabExportFile.name(state.title, ifEmpty: "Playlist") + ".txt") : folder)
     }
 }
 

@@ -8,7 +8,7 @@ struct LaunchArguments {
     static let current = LaunchArguments(ProcessInfo.processInfo.arguments)
 
     enum Sheet: String {
-        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, tabGuide, remote, cast, editTab, versions, tags, textAndLayout, keys
+        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, tabGuide, remote, cast, editTab, versions, tags, textAndLayout, keys, keyCalculator
     }
 
     private let arguments: [String]
@@ -24,6 +24,9 @@ struct LaunchArguments {
     /// `-readyFile <path>`: create this file once the first screen has appeared (the simulator lets apps write the Mac's
     /// files); does nothing in a release build
     var readyFile: String? { value(after: "-readyFile") }
+
+    /// `-restoreScreens`: keep the open screens on the fakes too, and open on them unless `-route` or `-tab` says where to start
+    var restoresScreens: Bool { has("-restoreScreens") }
 
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
@@ -119,7 +122,7 @@ struct LaunchArguments {
 
     /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet or, casting,
     /// its remote pulled up, the tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker,
-    /// the picker of TVs, a tab's versions, tags or easier keys)
+    /// the picker of TVs, a tab's versions, tags, easier keys or key calculator)
     var sheet: Sheet? { value(after: "-openSheet").flatMap(Sheet.init(rawValue:)) }
 
     private func has(_ flag: String) -> Bool { arguments.contains(flag) }
