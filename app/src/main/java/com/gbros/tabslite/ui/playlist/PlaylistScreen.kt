@@ -172,7 +172,7 @@ fun PlaylistScreen(
                     {
                         focusManager.clearFocus()  // saves an edited title or description first
                         // without Pro, the owner can still see and remove the people it's shared with
-                        if (!state.isPlus && state.shareLink == null && state.memberCount == 0) showProNeeded = true else showShareDialog = true
+                        if (!state.isPlus && !state.isCheckingPro && state.shareLink == null && state.memberCount == 0) showProNeeded = true else showShareDialog = true
                     }
                 } else null,
                 isShared = state.shareLink != null,

@@ -185,6 +185,12 @@ export function isAuthor(tab: Pick<PrivateTabInfo, 'contributorUid'>, uid: strin
   return !!uid && tab.contributorUid === uid;
 }
 
+/** What `uid` is to a private tab they can open: null while nobody is signed in, as before the session is restored. */
+export function sharingRole(tab: Pick<PrivateTabInfo, 'contributorUid'>, uid: string | null | undefined): 'author' | 'reader' | null {
+  if (!uid) return null;
+  return isAuthor(tab, uid) ? 'author' : 'reader';
+}
+
 /** Whether a private tab is shared with anyone besides its author. Not used by the pages; kept in step with `SharingRules`. */
 export function isSharedWithOthers(tab: Pick<PrivateTabInfo, 'status' | 'readers'>): boolean {
   return isPrivate(tab) && tab.readers.length > 1;

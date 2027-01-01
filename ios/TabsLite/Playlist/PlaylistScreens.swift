@@ -119,7 +119,7 @@ struct PlaylistScreen: View {
                     // edition without Pro can't share playlists.
                     if state.canShare {
                         Button {
-                            if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { proNeeded = "message_playlist_share_pro_needed" } else { showingShare = true }
+                            if !state.isPlus && !state.isCheckingPro && state.shareLink == nil && state.memberCount == 0 { proNeeded = "message_playlist_share_pro_needed" } else { showingShare = true }
                         } label: {
                             Label(L.s("playlist_action_share"), systemImage: "square.and.arrow.up")
                         }
@@ -397,6 +397,7 @@ private struct SharePlaylistSheet: View {
                     Text(L.s("playlist_share_option_people_description"))
                     InviteSection(
                         isPro: state.isPlus,
+                        isCheckingPro: state.isCheckingPro,
                         inviteLink: state.inviteLink,
                         isCreatingInvite: state.isCreatingInvite,
                         enabled: link == nil,

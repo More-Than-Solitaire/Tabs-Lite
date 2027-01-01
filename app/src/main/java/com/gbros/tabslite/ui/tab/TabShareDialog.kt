@@ -114,6 +114,7 @@ fun TabShareDialog(
                 Text(stringResource(R.string.share_tab_invite_description))
                 InviteSection(
                     isPro = state.isPro,
+                    isCheckingPro = state.isCheckingPro,
                     showProBadge = state.showProBadge,
                     inviteLink = state.inviteLink,
                     isCreatingInvite = state.isCreatingInvite,
@@ -135,7 +136,7 @@ fun TabShareDialog(
                         error = state.peopleError?.let { stringResource(it.stringRes()) },
                         onRetry = onRetryPeople,
                     )
-                } else if (!state.isAuthor) {
+                } else if (state.showsLeave) {
                     HorizontalDivider()
                     Text(stringResource(R.string.description_leave_shared_tab), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = onLeave, enabled = !state.isLeaving) {
@@ -171,6 +172,14 @@ private fun TabShareDialogAuthorPreview() {
 @Composable @Preview
 private fun TabShareDialogReaderPreview() {
     AppTheme {
-        TabShareDialog(TabSharingUiState(isPro = false), {}, {}, {}, {}, {}, {}, {})
+        TabShareDialog(TabSharingUiState(isAuthor = false), {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+/** Preview of [TabShareDialog] before the tab and account have loaded */
+@Composable @Preview
+private fun TabShareDialogLoadingPreview() {
+    AppTheme {
+        TabShareDialog(TabSharingUiState(isCheckingPro = true), {}, {}, {}, {}, {}, {}, {})
     }
 }

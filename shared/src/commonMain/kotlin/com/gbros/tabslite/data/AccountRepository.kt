@@ -247,6 +247,9 @@ class AccountRepository(
     /** Whether [entitlement] is known for the signed in account, null meaning it has none; a failed listen counts too */
     val isEntitlementLoaded: StateFlow<Boolean> = entitlementLoaded.asStateFlow()
 
+    /** Whether someone is signed in and it's still unknown if they have Pro, so [isPlus] being false means nothing yet */
+    val isCheckingPro: Flow<Boolean> = combine(signedInUid, entitlementLoaded) { uid, loaded -> uid != null && !loaded }.distinctUntilChanged()
+
     /** Backs [proFeatureUses]; dropping one while another is being handled is fine */
     private val _proFeatureUses = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 

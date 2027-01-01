@@ -75,6 +75,51 @@ class FirstFrameTest {
     }
 
     @Test
+    fun theShareDialogOfYourOwnTabNeverOffersToLeaveItOrSaysInvitingNeedsPro() = app.scenario {
+        signInWithPro("alice")
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        newTabScreen(tab.tabId).state.shown()
+
+        val share = newTabShareDialog(tab.tabId)
+
+        val first = share.statesShown.first()
+        assertFalse("neither view shows before the tab loads", first.showsPeople || first.showsLeave)
+        assertTrue(share.statesShown.none { it.showsLeave || (!it.isPro && !it.isCheckingPro) })
+        assertTrue(share.state.shown().run { showsPeople && isPro })
+    }
+
+    @Test
+    fun theShareDialogOfATabThatNeverLoadsOffersNeitherView() = app.scenario {
+        signInWithPro("alice")
+
+        assertTrue(newTabShareDialog("missing").state.shown().run { !showsPeople && !showsLeave && isCheckingPro })
+    }
+
+    @Test
+    fun sharingNeverSaysItNeedsProWhileTheAccountsProLoads() = app.scenario {
+        newHome().createPlaylist("Gig")
+        val playlist = newHome().state.shown().playlists.single()
+        signInWithPro("alice")
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        newTabScreen(tab.tabId).state.shown()
+
+        // each screen opens before the restored session's entitlement has loaded
+        accountServer.entitlementDelayMs = 60_000
+        signIn(null)
+        accountServer.signInAs("alice")
+        val tabShare = newTabShareDialog(tab.tabId)
+        signIn(null)
+        accountServer.signInAs("alice")
+        val playlistScreen = newPlaylistScreen(playlist.playlistId)
+
+        assertTrue(tabShare.statesShown.any { it.isAuthor == true && it.isCheckingPro && !it.isPro })
+        assertTrue(tabShare.statesShown.takeWhile { !it.isPro }.all { it.isCheckingPro })
+        assertTrue(playlistScreen.statesShown.any { !it.isLoading && it.isCheckingPro && !it.isPlus })
+        assertTrue(playlistScreen.statesShown.takeWhile { !it.isPlus }.all { it.isCheckingPro })
+        assertTrue(playlistScreen.state.shown().run { isPlus && !isCheckingPro })
+    }
+
+    @Test
     fun aProUserIsShownAsProFromTheStart() = app.scenario {
         signInWithPro("player")
 

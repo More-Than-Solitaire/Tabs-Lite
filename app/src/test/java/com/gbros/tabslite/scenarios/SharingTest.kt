@@ -275,7 +275,7 @@ class SharingTest {
         newTabScreen(tab.tabId).state.shown()
 
         val share = newTabShareDialog(tab.tabId)
-        assertFalse(share.state.shown().isAuthor)
+        assertTrue(share.state.shown().showsLeave)
         share.leave()
 
         assertTrue(share.state.shown().hasLeft)

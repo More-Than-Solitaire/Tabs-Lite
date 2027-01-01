@@ -62,6 +62,8 @@ data class PlaylistUiState(
 
     /** Whether the signed in account has Tabs Lite Pro now, which sharing needs */
     val isPlus: Boolean = false,
+    /** Whether it's still unknown if the account has Pro, so [isPlus] being false means nothing yet */
+    val isCheckingPro: Boolean = false,
     /** The signed in account's email address, to fill in the feedback form with, or null if signed out */
     val accountEmail: String? = null,
     /** Whether this edition has accounts */
@@ -179,15 +181,16 @@ class PlaylistViewModel(
     private val playlistState = combine(
         playlists.observePlaylist(playlistId),
         songList.state,
-        account.isPlus,
+        combine(account.isPlus, account.isCheckingPro, ::Pair),
         combine(playlists.observeShareLink(playlistId), playlists.observeMembers(playlistId)) { link, members -> link to members },
         combine(shareProgress, people.progress, ::Pair),
-    ) { playlist, list, isPlus, (shareLink, members), (share, people) ->
+    ) { playlist, list, (isPlus, isCheckingPro), (shareLink, members), (share, people) ->
         PlaylistUiState(
             title = playlist?.title.orEmpty(),
             description = playlist?.description.orEmpty(),
             list = list,
             isPlus = isPlus,
+            isCheckingPro = isCheckingPro,
             accountsAvailable = account.accountsAvailable,
             proAvailable = account.proAvailable,
             shareLink = shareLink,
@@ -215,7 +218,7 @@ class PlaylistViewModel(
     ) { playlist, (picks, favoriteTabIds, tagsOfTabs), (message, export), user, newResponses ->
         val selection = picks.uiState(playlist.list.allSongs, removable = playlist.list.allSongs, favoriteTabIds)
         playlist.copy(newResponseTabIds = newResponses, tagsOfTabs = tagsOfTabs, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(list = SongListUiState(sortBy = SortBy.PlaylistOrder, isLoading = true), accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(list = SongListUiState(sortBy = SortBy.PlaylistOrder, isLoading = true), isCheckingPro = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
     override fun share() = updateShare(Message.PlaylistShareFailed) {

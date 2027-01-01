@@ -1,8 +1,10 @@
 package com.gbros.tabslite.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -18,10 +20,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 
-/** Making an invite link (Pro), and the link once it's made; [showProBadge] is false in an edition without Pro */
+/** Making an invite link (Pro), and the link once it's made; offers Pro without it, once [isCheckingPro] is false. [showProBadge] is false in an edition without Pro. */
 @Composable
 fun InviteSection(
     isPro: Boolean,
+    isCheckingPro: Boolean,
     inviteLink: String?,
     isCreatingInvite: Boolean,
     onCreateInvite: () -> Unit,
@@ -33,6 +36,10 @@ fun InviteSection(
     onProOffered: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!isPro && isCheckingPro) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@Column
+        }
         if (!isPro) {
             LaunchedEffect(Unit) { onProOffered() }
             Text(stringResource(R.string.message_invite_pro_needed), style = MaterialTheme.typography.bodyMedium)

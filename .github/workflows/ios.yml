@@ -244,13 +244,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # In the background, as the framework's build below doesn't need it. Steps inside an action can't run in the background,
-      # only a whole action can, so what depends on each other here is one.
-      - name: Get the Xcode project and its Swift packages
-        id: swift-packages
-        background: true
-        uses: ./.github/actions/apple-swift-packages
-
       # the same as apple-build-setup's step, at the same time as the rest of that action
       - name: Restore Kotlin/Native
         id: konan
@@ -278,6 +271,13 @@ jobs:
 
       - name: Wait for Kotlin/Native
         wait: konan
+
+      # In the background, as the framework's build doesn't need it, but only now: next to the caches above, it made Kotlin/Native
+      # take twice as long to restore. Only a whole action can run in the background, not steps inside one, so this is one.
+      - name: Get the Xcode project and its Swift packages
+        id: swift-packages
+        background: true
+        uses: ./.github/actions/apple-swift-packages
 
       # The simulator framework the app links. It took 4 minutes in the app's Gradle build phase in Xcode, where nothing
       # else ran while it did, and nothing but the Swift packages can be built without it.
