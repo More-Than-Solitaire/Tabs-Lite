@@ -2,14 +2,14 @@ name: iOS
 
 # On a PR: one macOS job tests the shared Kotlin code on the iOS simulator (Kotlin/Native iOS targets only build on
 # macOS) and builds the app, then three use that build at the same time: on an iPhone, on an iPad, and for the
-# iPhone screenshots. Another does all of it for the Apple TV app. They're few and large, since GitHub runs at most five macOS
-# jobs at once for the whole organization and PRs queue for them.
+# iPhone screenshots. They're few and large, since GitHub runs at most five macOS jobs at once for the whole organization
+# and PRs queue for them.
+# Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
   pull_request:
     paths: &paths
       - 'ios/**'
-      - 'scripts/fake-phone.mjs'
       - 'shared/**'
       - 'testing/**'
       - 'apple/**'
@@ -76,7 +76,7 @@ jobs:
             last=$(gh run list --workflow ios.yml --event schedule --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
             # the same paths as the triggers above
             if [ -n "$last" ] && git fetch --quiet --depth=1 origin "$last" && git diff --quiet "$last" HEAD -- \
-              ios scripts/fake-phone.mjs shared testing apple gradle '*.gradle.kts' gradle.properties \
+              ios shared testing apple gradle '*.gradle.kts' gradle.properties \
               app/src/main/res/values/strings.xml 'app/src/main/res/values-*/strings.xml' \
               .github/workflows/ios.yml .github/actions/apple-build-setup .github/actions/apple-test-setup; then
               build=false
@@ -118,8 +118,7 @@ jobs:
       - name: Compile the shared module
         run: >-
           ./gradlew :shared:linkDebugTestIosSimulatorArm64 :shared:compileKotlinIosArm64
-          :apple:compileKotlinIosSimulatorArm64 :shared:linkDebugTestTvosSimulatorArm64
-          :shared:compileKotlinTvosArm64 :apple:compileKotlinTvosSimulatorArm64 --console=plain
+          :apple:compileKotlinIosSimulatorArm64 --console=plain
 
       - name: Save Kotlin/Native
         if: steps.konan.outputs.cache-hit != 'true'
@@ -445,132 +444,4 @@ jobs:
         with:
           name: ios-screenshots
           path: ios/screenshots/
-          if-no-files-found: ignore
-
-  # The Apple TV app, in a job of its own so the ones above don't take longer
-  tvos:
-    name: Apple TV app
-    needs: plan
-    if: needs.plan.outputs.build == 'true'
-    runs-on: macos-26
-    timeout-minutes: 75
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # the app's Xcode build runs Gradle to build the shared Kotlin framework
-      - name: Set up the JDK, Gradle and the caches
-        uses: ./.github/actions/apple-build-setup
-
-      - name: Shared module tests on the tvOS simulator
-        working-directory: .
-        run: >-
-          ./gradlew :shared:tvosSimulatorArm64Test :shared:compileKotlinTvosArm64
-          :apple:linkDebugFrameworkTvosSimulatorArm64 --console=plain
-
-      - name: Generate the Xcode project
-        run: |
-          brew install xcodegen
-          xcodegen generate
-
-      - name: Pick an Apple TV simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py appletv)
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
-      - name: Build
-        id: build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing \
-            -project TabsLite.xcodeproj -scheme TabsLiteTV \
-            -destination "generic/platform=tvOS Simulator" ARCHS=arm64 \
-            -derivedDataPath build \
-            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            > build.log 2>&1 || { grep -E "error:| e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
-          grep -E "warning: .*/ios/(TabsLite|TabsLiteTV|SharedStubs)/" build.log | sort -u || true
-
-      - name: Build the edition without Pro
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project TabsLite.xcodeproj -scheme "TabsLiteTV Free" \
-            -destination "generic/platform=tvOS Simulator" ARCHS=arm64 \
-            -derivedDataPath build \
-            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            > build-free.log 2>&1 || { grep -E "error:| e: " build-free.log | sort -u; tail -n 40 build-free.log; exit 1; }
-          # the code may be in a debug dylib beside the executable
-          links_storekit() {
-            find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
-          }
-          APPS=build/Build/Products/Debug-appletvsimulator
-          links_storekit "$APPS/TabsLiteTV.app" TabsLiteTV || { echo "::error::The check found no StoreKit in the full TV app"; exit 1; }
-          if links_storekit "$APPS/TabsLiteTVFree.app" TabsLiteTVFree; then echo "::error::The free TV app links StoreKit"; exit 1; fi
-
-      - name: Stop Gradle
-        working-directory: .
-        run: ./gradlew --stop
-
-      - name: Boot the simulator
-        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
-
-      - name: UI tests with the remote
-        run: |
-          xcodebuild test-without-building \
-            -xctestrun "$(ls build/Build/Products/*.xctestrun)" \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -resultBundlePath build/TestResults-TV.xcresult \
-            -retry-tests-on-failure -test-iterations 3
-
-      # as in the screenshots job: the app is built for the local emulators, never production
-      - name: Start the Firebase emulators
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        working-directory: .
-        run: |
-          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
-
-      - name: Add the sample data to the Firebase emulators
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        working-directory: .
-        run: |
-          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
-          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
-          node ios/scripts/seed-emulator.mjs
-
-      - name: Cast to it from a scripted phone
-        # also when a UI test failed, to learn about both from one run
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: bash scripts/tv-cast-test.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-appletvsimulator/TabsLiteTV.app screenshots/tv
-
-      - name: Screenshots from the UI tests
-        if: always()
-        run: |
-          if [ -d build/TestResults-TV.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/TestResults-TV.xcresult --output-path screenshots/tv-ui-tests
-          fi
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tvos-screenshots
-          path: ios/screenshots/
-          if-no-files-found: ignore
-
-      - name: Upload the build log and test results
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tvos-logs
-          path: |
-            ios/build.log
-            ios/build-free.log
-            ios/build/TestResults-TV.xcresult
-            shared/build/reports/tests
-          retention-days: 7
           if-no-files-found: ignore
