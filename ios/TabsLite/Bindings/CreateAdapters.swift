@@ -53,6 +53,9 @@ final class CreateTabAdapter: ViewModelAdapter<Shared.CreateTabViewModel, Shared
     func deselectChord() { kotlin.deselectChord() }
     func renameChord(line: Int, chordIndex: Int, name: String) { kotlin.renameChord(line: Int32(line), chordIndex: Int32(chordIndex), name: name) }
     func moveChord(line: Int, chordIndex: Int, delta: Int) { kotlin.moveChord(line: Int32(line), chordIndex: Int32(chordIndex), delta: Int32(delta)) }
+    func moveChordTo(line: Int, chordIndex: Int, to position: SharedStubs.DocPosition) {
+        kotlin.moveChordTo(line: Int32(line), chordIndex: Int32(chordIndex), to: Shared.DocPosition(line: Int32(position.line), column: Int32(position.column)))
+    }
     func removeChord(line: Int, chordIndex: Int) { kotlin.removeChord(line: Int32(line), chordIndex: Int32(chordIndex)) }
     func insertSectionHeader(name: String) { kotlin.insertSectionHeader(name: name) }
     func insertTablature() { kotlin.insertTablature() }
