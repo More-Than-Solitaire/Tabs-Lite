@@ -227,7 +227,7 @@ struct RatingStars: View {
             ForEach(0..<5) { i in
                 Image(systemName: symbol(for: i))
                     .font(.caption2)
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(.tint)
             }
             Text(votes.formatted(.number.notation(.compactName)))
                 .font(.caption2)
@@ -263,7 +263,7 @@ struct RatingPicker: View {
                 Button { onRate(stars) } label: {
                     Image(systemName: stars <= (myRating ?? 0) ? "star.fill" : "star")
                         .font(.title3)
-                        .foregroundStyle(.yellow)
+                        .foregroundStyle(.tint)
                 }
                 .buttonStyle(.plain)
                 .hoverEffect()
@@ -360,6 +360,11 @@ struct UserMessageModifier: ViewModifier {
                                 .bold()
                                 .foregroundStyle(.tint)
                             }
+                            if stays(shown) {
+                                Button(L.s("generic_action_close"), systemImage: "xmark") { withAnimation { self.shown = nil } }
+                                    .labelStyle(.iconOnly)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .font(.subheadline)
@@ -385,7 +390,7 @@ struct UserMessageModifier: ViewModifier {
             // hides it after a few seconds, unless a newer message replaced it or it was tapped away (which
             // cancel this)
             .task(id: shown?.id) {
-                guard let current = shown else { return }
+                guard let current = shown, !stays(current) else { return }
                 do {
                     // as Android's long snackbar, to give time to tap the button
                     try await Task.sleep(nanoseconds: current.action != nil ? 10_000_000_000 : 3_500_000_000)
@@ -394,6 +399,11 @@ struct UserMessageModifier: ViewModifier {
                 }
                 if shown?.id == current.id { withAnimation { shown = nil } }
             }
+    }
+
+    /// Whether the message waits to be closed: reaching its button with VoiceOver or Switch Control can take longer than it's shown
+    private func stays(_ message: UserMessage) -> Bool {
+        message.action != nil && (UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning)
     }
 }
 
@@ -550,7 +560,7 @@ struct PlaylistChecklistSheet: View {
                 }
             }
             .sheet(isPresented: $creating) {
-                CreatePlaylistSheet { title, description in
+                PlaylistDetailsSheet(heading: L.s("title_create_playlist_dialog")) { title, description in
                     knownBeforeCreating = Set(checklist.playlists.map(\.playlistId))
                     onCreate(title, description)
                 }
@@ -565,36 +575,49 @@ struct PlaylistChecklistSheet: View {
     }
 }
 
-/// A new playlist's title and description (`CreatePlaylistDialog.kt`)
-struct CreatePlaylistSheet: View {
-    let onCreate: (_ title: String, _ description: String) -> Void
+/// The title and description of a new playlist (`CreatePlaylistDialog.kt`), or of one to change
+struct PlaylistDetailsSheet: View {
+    /// What the sheet is called
+    let heading: String
+    /// Save was tapped; the title isn't blank
+    let onSave: (_ title: String, _ description: String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var description = ""
+    @State private var title: String
+    @State private var description: String
+    @FocusState private var titleFocused: Bool
+
+    init(heading: String, title: String = "", description: String = "", onSave: @escaping (_ title: String, _ description: String) -> Void) {
+        self.heading = heading
+        self.onSave = onSave
+        _title = State(initialValue: title)
+        _description = State(initialValue: description)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField(L.s("placeholder_playlist_title"), text: $title)
+                    .focused($titleFocused)
                 TextField(L.s("placeholder_playlist_description"), text: $description, axis: .vertical)
                     .lineLimit(2...5)
             }
-            .navigationTitle(L.s("title_create_playlist_dialog"))
+            .navigationTitle(heading)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L.s("generic_action_close")) { dismiss() }
+                    Button(L.s("generic_action_cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_save")) {
-                        onCreate(title.trimmingCharacters(in: .whitespaces), description)
+                        onSave(title.trimmingCharacters(in: .whitespaces), description)
                         dismiss()
                     }
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            .onAppear { titleFocused = true }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -634,8 +657,14 @@ struct ShareLinkField: View {
 /// that only exist once an action finishes, where a `ShareLink` button can't be used.
 @MainActor
 func presentShareSheet(for link: String) {
-    guard let url = URL(string: link), let presenter = UIApplication.shared.topViewController else { return }
-    let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    if let url = URL(string: link) { presentShareSheet(for: [url]) }
+}
+
+/// Opens the system share sheet for links or files, over whatever is showing
+@MainActor
+func presentShareSheet(for urls: [URL]) {
+    guard !urls.isEmpty, let presenter = UIApplication.shared.topViewController else { return }
+    let controller = UIActivityViewController(activityItems: urls, applicationActivities: nil)
     // iPad shows the share sheet as a popover, which needs somewhere to point
     controller.popoverPresentationController?.sourceView = presenter.view
     controller.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)

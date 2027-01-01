@@ -290,11 +290,35 @@ interface DataAccess {
         setModified(entry.playlistId)
     }
 
-    /** [entry]'s current links are read here, since the caller's copy may be from before a move */
+    /**
+     * Returns the removed entry as it was, for [restoreEntry], or null if it was already gone. Its current links
+     * are read here, since the caller's copy may be from before a move.
+     */
     @Transaction
-    suspend fun removeEntryFromPlaylist(entry: PlaylistEntry) {
-        unlinkAndDelete(getEntryById(entry.entryId) ?: return)
+    suspend fun removeEntryFromPlaylist(entry: PlaylistEntry): PlaylistEntry? =
+        getEntryById(entry.entryId)?.also { unlinkAndDelete(it) }
+
+    /**
+     * Puts back an entry [removeEntryFromPlaylist] removed, beside a neighbour it had, or at the end if both are gone.
+     * Does nothing if its playlist was deleted, or if it's a favorite that was added again.
+     */
+    @Transaction
+    suspend fun restoreEntry(removed: PlaylistEntry) {
+        if (getEntryById(removed.entryId) != null) return
+        val previous = removed.prevEntryId?.let { getEntryById(it) }
+        val next = removed.nextEntryId?.let { getEntryById(it) }
+        if (!appendToPlaylist(removed.playlistId, removed.tabId, removed.transpose)) return
+        val added = getLastEntryInPlaylist(removed.playlistId) ?: return
+        updateDateAdded(added.entryId, removed.dateAdded)
+        when {
+            previous != null -> moveEntry(added.entryId, previous.entryId, after = true)
+            next != null -> moveEntry(added.entryId, next.entryId, after = false)
+        }
     }
+
+    /** Sets when the entry was added, in milliseconds since the epoch */
+    @Query("UPDATE playlist_entry SET date_added = :dateAdded WHERE entry_id = :entryId")
+    suspend fun updateDateAdded(entryId: Int, dateAdded: Long)
 
     /** Removes the entries with [entryIds] from their playlists, skipping ones that are already gone */
     @Transaction

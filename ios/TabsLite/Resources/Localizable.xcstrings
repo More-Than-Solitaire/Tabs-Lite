@@ -5254,14 +5254,26 @@
         }
       }
     },
-    "ios_create_section": {
-      "comment": "Heading in the settings above the buttons that create a tab or import one from a file",
+    "ios_edit_playlist_details": {
+      "comment": "Menu item of a playlist, and the title of the sheet it opens",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create"
+            "value": "Edit title and description"
+          }
+        }
+      }
+    },
+    "ios_export_playlist_files": {
+      "comment": "Under the formats a playlist's songs can be exported in, each with the options Share and Save to Files",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each song becomes a file. In Files, they go in a new folder named after the playlist."
           }
         }
       }
@@ -5506,6 +5518,18 @@
         }
       }
     },
+    "ios_save_to_files": {
+      "comment": "Option for an exported playlist, beside Share: saves it in Apple's Files app",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Files"
+          }
+        }
+      }
+    },
     "ios_search_description": {
       "comment": "Under the title in the middle of the Search tab, above a Create tab button",
       "extractionState": "manual",
@@ -5556,6 +5580,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search Tabs Lite"
+          }
+        }
+      }
+    },
+    "ios_select": {
+      "comment": "Menu item above a list of songs that lets the user pick several, to add them to a playlist for example",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        }
+      }
+    },
+    "ios_select_or_move_songs": {
+      "comment": "Menu item of a playlist that lets the user pick several of its songs, or drag them into another order",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select or move songs"
           }
         }
       }
@@ -8691,6 +8739,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No songs found. Add it as a new song."
+          }
+        }
+      }
+    },
+    "message_song_removed_from_favorites": {
+      "comment": "Short confirmation shown after a song was removed from Favorites, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed from favorites"
           }
         }
       }

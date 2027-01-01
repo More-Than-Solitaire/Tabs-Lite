@@ -302,8 +302,11 @@ class PlaylistRepository(
     /** Moves the entry to just after the entry [targetEntryId] if [after], otherwise to just before it */
     suspend fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) = dataAccess.moveEntry(entryId, targetEntryId, after)
 
-    /** Removes [entry] from its playlist, linking its neighbours to each other */
-    suspend fun removeEntry(entry: PlaylistEntry) = dataAccess.removeEntryFromPlaylist(entry)
+    /** Removes [entry] from its playlist, and returns it as it was, for [restoreEntry]; null if it was already gone */
+    suspend fun removeEntry(entry: PlaylistEntry): PlaylistEntry? = dataAccess.removeEntryFromPlaylist(entry)
+
+    /** Puts back an entry [removeEntry] returned, where it was in its playlist */
+    suspend fun restoreEntry(removed: PlaylistEntry) = dataAccess.restoreEntry(removed)
 
     /** Removes the entries with [entryIds] from their playlists, all or none of them */
     suspend fun removeEntries(entryIds: Collection<Int>) = dataAccess.removeEntries(entryIds)

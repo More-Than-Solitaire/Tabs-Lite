@@ -152,7 +152,7 @@ private struct NewTagSheet: View {
     }
 }
 
-/// The user's tags with how many songs each has, to change and delete (`ManageTagsDialog.kt`)
+/// The user's tags with how many songs each has, to change with a tap and delete with a swipe (`ManageTagsDialog.kt`)
 struct ManageTagsSheet: View {
     let viewModel: any ManageTagsViewModeling
     @Environment(\.dismiss) private var dismiss
@@ -166,20 +166,26 @@ struct ManageTagsSheet: View {
             List {
                 if state.tags.isEmpty && !state.isLoading { Text(L.s("tags_about")).foregroundStyle(.secondary) }
                 ForEach(state.tags) { item in
-                    HStack(spacing: 20) {
-                        VStack(alignment: .leading) {
-                            TagLabel(name: item.tag.name, color: item.tag.color)
-                            Text(L.plural("tag_song_count", item.songCount)).font(.caption).foregroundStyle(.secondary)
+                    Button { editing = item.tag } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                TagLabel(name: item.tag.name, color: item.tag.color)
+                                Text(L.plural("tag_song_count", item.songCount)).font(.caption).foregroundStyle(Color.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary).accessibilityHidden(true)
                         }
-                        .accessibilityElement(children: .combine)
-                        Spacer()
-                        Button { editing = item.tag } label: { Image(systemName: "pencil") }
-                            .accessibilityLabel(L.s("action_edit_tag", item.tag.name))
-                        Button(role: .destructive) { deleting = item.tag } label: { Image(systemName: "trash") }
-                            .accessibilityLabel(L.s("action_delete_tag", item.tag.name))
+                        .contentShape(Rectangle())
                     }
-                    // each button is its own: in a list, a plain row would send a tap to all of them
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
+                    .accessibilityHint(L.s("action_edit_tag", item.tag.name))
+                    // not `role: .destructive`, which would take the row away before the user has confirmed
+                    .swipeActions {
+                        Button(L.s("generic_action_delete"), systemImage: "trash") { deleting = item.tag }.tint(.red)
+                    }
+                    .contextMenu {
+                        Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { deleting = item.tag }
+                    }
                 }
             }
             .navigationTitle(L.s("action_manage_tags"))

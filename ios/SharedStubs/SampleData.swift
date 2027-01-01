@@ -181,7 +181,7 @@ public enum SampleData {
     /// The user's playlists
     public static let playlists: [Playlist] = [
         Playlist(playlistId: 1, title: "Campfire", dateCreated: now - 90 * day, dateModified: now - 2 * day, description: "Easy songs everyone knows", syncId: campfireId),
-        Playlist(playlistId: 2, title: "Sunday practice", dateCreated: now - 30 * day, dateModified: now - 10 * day, description: "Fingerpicking warm-ups", syncId: sundayPracticeId),
+        Playlist(playlistId: 2, title: "Sunday practice with the whole band", dateCreated: now - 30 * day, dateModified: now - 10 * day, description: "Fingerpicking warm-ups", syncId: sundayPracticeId),
         Playlist(playlistId: 3, title: "Wedding set", dateCreated: now - 10 * day, dateModified: now - day, description: "", syncId: weddingSetId),
     ]
 
