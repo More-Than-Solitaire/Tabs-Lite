@@ -201,8 +201,8 @@ final class MainFlowsUITests: XCTestCase {
 
         screen = "a playlist shared with the user"
         openNextRoute()
-        waitFor(text(containing: "Choir practice"), "it didn't open")
-        waitFor(text(containing: "Home on the Range"), "it shows no songs")
+        waitFor(text(containing: "Band setlist"), "it didn't open")
+        waitFor(text(containing: "Scarborough Fair"), "it shows no songs")
         keepScreenshot("23-playlist-shared-with-you")
     }
 
