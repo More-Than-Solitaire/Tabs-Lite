@@ -68,6 +68,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [881](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/881) | tab | `onUnlocked` in the chord settings, readable page dots, a test that keeps a picture of an exported PDF | fix for the blue accent reviewed at 2ec7ae98c. Conflicts with 882 in `TabsLiteTests.swift` (keep both test classes); its session merges `master`. Then merge when green, `04-tab` is brown and the dot visible. The exported PDF is right |
 | [882](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/882) | account | 2.29, 2.36, 2.38, 2.40, 3.13, 3.16–3.19 (own files), Appearance (3.22), R2 1.5, 3.1, the delete account question at its button | **merged** (0b5a8cba0). Recent searches get a screenshot in PR 4. Still small: tag chips, and the artist, Details, versions and copy link on the tab and playlist screens (3.19), which nobody has |
 | [883](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/883) | account | signing a TV in from a link (R2 2.6), a screenshot of recent searches | reviewed at 6cf8289d0, nothing to change; needs CI and the `15c-tv-approval` and `29b-recent-searches` screenshots |
+| [884](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/884) | editor | dragging chords (1.8), 2.18–2.23, 3.12, R2 3.2 (editor), the discard question at its button | reviewed at 4c6008bb1, nothing blocking. Its first run has a temporary commit in `ios.yml` and proves the drag: if it doesn't lift, dragging comes out (and out of iOS's hint), and the menu stays open after Move. Before merging: `ios.yml` back to normal, screenshots. Left out: the tab under the editor keeps the screen on |
 
 None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
 
@@ -93,6 +94,7 @@ None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in 
 - Opening again after iOS ends the app by itself, and several windows on an iPad (877).
 - On an iPad in dark mode, whether the key and version popovers are dark; they came out light in CI's screenshots (878).
 - Signing in a real TV from its QR code, which also needs the team ID (883).
+- The editor: holding a chord for its menu and dragging it, scrolling at the text's edge while dragging, and VoiceOver's actions on a chord (884).
 - The cast picker after refusing access to the local network (882).
 - The tuner: other apps' music keeps playing, plugging in another microphone doesn't stop it, and how VoiceOver's readings sound (871).
 - Following chords after scrolling by hand, and the microphone alert and coming back from Settings (869).
