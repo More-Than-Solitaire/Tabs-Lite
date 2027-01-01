@@ -858,7 +858,12 @@ final class MainFlowsUITests: XCTestCase {
     /// Following chords asks for the microphone, unless the simulator already allowed it
     private func allowMicrophoneIfAsked() {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        guard allow.waitForExistence(timeout: 5) else { return }
+        // iOS can ignore a tap while the question is still appearing, and it would then cover the next try too
+        for _ in 0..<3 where allow.exists {
+            allow.tap()
+            if allow.waitForNonExistence(timeout: 3) { return }
+        }
     }
 
     /// Keeps a screenshot of the iPhone's tab with this icon, which was just opened, and of the tuner's settings and tunings, which stay
@@ -877,6 +882,9 @@ final class MainFlowsUITests: XCTestCase {
                 allow.tap()
                 allowMicrophoneIfAsked()
                 waitUntilGone(allow, "the tuner still asks for the microphone")
+                // the button is under what fits on the screen, so tapping it scrolled the tuner down
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
             }
             _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
             keepScreenshot("11-tuner", moves: true)

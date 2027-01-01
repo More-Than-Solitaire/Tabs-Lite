@@ -1,0 +1,70 @@
+name: Test the built iOS app on an iPhone
+description: Runs the unit and UI tests on the simulator apple-test-setup booted, and uploads the screenshots they keep, and the results when one fails
+
+inputs:
+  ui-tests:
+    description: The only UI test to run, like "MainFlowsUITests/testMainScreens". All of them by default.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # As screenshots.sh does, so the two's pictures can be compared, and without the keyboard's tip about sliding to type over them
+    - name: Set up the simulator for screenshots
+      shell: bash
+      run: |
+        xcrun simctl spawn "$SIMULATOR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+        xcrun simctl status_bar "$SIMULATOR" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+
+    # On iOS 26.2, because the StoreKit tests (which only run on the iPhone) can't load their products on iOS 26.3 to 26.5:
+    # SKTestSession fails with SKInternalErrorDomain Code=3 when xcodebuild runs the tests (Apple's FB22237318,
+    # https://github.com/flutter/flutter/issues/184678). Use the newest iOS again once that's fixed. The iPad has the newest.
+    - name: Test
+      shell: bash
+      working-directory: ios
+      env:
+        UI_TESTS: ${{ inputs.ui-tests }}
+      run: |
+        # A test that fails is run up to twice more: the CI simulators are slow enough that a UI query sometimes times out
+        # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job.
+        # Run from the build's .xctestrun file: given the project, xcodebuild resolves the package graph first, which
+        # took minutes
+        only=()
+        if [ -n "$UI_TESTS" ]; then
+          # a name that doesn't exist would run nothing, and pass
+          grep -q "func ${UI_TESTS##*/}()" TabsLiteUITests/*.swift || { echo "::error::There's no UI test $UI_TESTS"; exit 1; }
+          only=(-only-testing:TabsLiteTests "-only-testing:TabsLiteUITests/$UI_TESTS")
+        fi
+        xcodebuild test-without-building \
+          -xctestrun "$XCTESTRUN" \
+          -destination "id=$SIMULATOR" \
+          ${only[@]+"${only[@]}"} \
+          -resultBundlePath build/TestResults.xcresult \
+          -retry-tests-on-failure -test-iterations 3
+
+    # the ones the UI tests keep (`keepScreenshot`), by name, also when a test failed
+    - name: Screenshots from the UI tests
+      if: ${{ !cancelled() }}
+      shell: bash
+      working-directory: ios
+      run: |
+        if [ -d build/TestResults.xcresult ]; then
+          xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/attachments
+          node scripts/ui-test-screenshots.mjs build/attachments screenshots
+        fi
+
+    - name: Upload screenshots
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ios-screenshots-ui-tests
+        path: ios/screenshots/
+        if-no-files-found: ignore
+
+    - name: Upload test results
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ios-test-results-iphone
+        path: ios/build/TestResults.xcresult
+        if-no-files-found: ignore

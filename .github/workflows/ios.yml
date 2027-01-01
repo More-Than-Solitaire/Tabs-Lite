@@ -1,11 +1,11 @@
 name: iOS
 
-# On a PR: one macOS job builds the app, then another runs the unit tests on an iPhone, one UI test that goes through the main
-# screens and takes screenshots of them, and the shared module's Apple-only tests. No more jobs than that, since GitHub runs at
-# most five macOS jobs at once for the whole organization and PRs queue for them.
-# Nightly, and when this is run by hand, it also runs what PRs leave out: the other UI tests, those for an iPad on one, the
-# screenshots of every main screen, the free edition's build, and the rest of the shared tests, which PRs only run on Linux
-# (ci.yml), as Kotlin/Native can behave differently.
+# On a PR: one macOS job builds the app, runs the unit tests and one UI test on an iPhone, which goes through the main screens and
+# takes screenshots of them, and then the shared module's Apple-only tests. One job, since each waits for a runner: GitHub runs at
+# most five macOS jobs at once for the whole organization.
+# Nightly, and when this is run by hand, jobs that run at the same time share one build, and also do what PRs leave out: the other UI
+# tests, those for an iPad on one, the screenshots of every main screen, the free edition's build, and the rest of the shared tests,
+# which PRs only run on Linux (ci.yml), as Kotlin/Native can behave differently.
 # Nothing here builds the Apple TV app.
 # On master, a push only saves the caches PRs restore, as its PR ran the rest. What merged is tested together at night.
 on:
@@ -23,6 +23,7 @@ on:
       - 'app/src/main/res/values-*/strings.xml'
       - '.github/workflows/ios.yml'
       - '.github/actions/apple-build-setup/**'
+      - '.github/actions/apple-iphone-tests/**'
       - '.github/actions/apple-swift-packages/**'
       - '.github/actions/apple-test-setup/**'
   push:
@@ -104,7 +105,7 @@ jobs:
               ios shared testing apple gradle '*.gradle.kts' gradle.properties \
               app/src/main/res/values/strings.xml 'app/src/main/res/values-*/strings.xml' \
               .github/workflows/ios.yml .github/actions/apple-build-setup .github/actions/apple-swift-packages \
-              .github/actions/apple-test-setup; then
+              .github/actions/apple-test-setup .github/actions/apple-iphone-tests; then
               build=false
               tests=false
               screenshots=false
@@ -200,7 +201,7 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPhone job runs those that Linux can't.
+  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the build job runs those that Linux can't.
   shared:
     name: shared tests
     needs: plan
@@ -228,13 +229,13 @@ jobs:
           if-no-files-found: ignore
 
   build:
-    name: build
+    name: ${{ github.event_name == 'pull_request' && 'build and test on an iPhone' || 'build the app' }}
     needs: plan
     if: needs.plan.outputs.build == 'true'
     # its default Xcode is the newest 26.x
     runs-on: macos-26
-    # about 7 minutes, or 40 without the saved Kotlin/Native and Swift packages
-    timeout-minutes: 60
+    # about 7 minutes, or 40 without the saved Kotlin/Native and Swift packages, and on a PR the tests' 10 to 15
+    timeout-minutes: 90
     env:
       # whether to build and check the free edition too
       FREE: ${{ needs.plan.outputs.full }}
@@ -293,6 +294,7 @@ jobs:
       # the same sources without StoreKit or casting. That build also runs the app's own Gradle build phase, which a PR's
       # skips (TABSLITE_BUILT_FRAMEWORK, see build-shared-framework.sh), so that it's tested nightly.
       - name: Build
+        id: build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
           # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes,
@@ -372,12 +374,14 @@ jobs:
       # Only what the tests and screenshots run: the rest of the products, like the libraries' objects, is much larger.
       # A tar, since artifacts lose the executable permission.
       - name: Pack the app and its tests
+        if: github.event_name != 'pull_request'
         run: |
           cd build/Build/Products
           tar -czf "$RUNNER_TEMP/ios-app.tar.gz" ./*.xctestrun Debug-iphonesimulator/TabsLite.app Debug-iphonesimulator/TabsLiteUITests-Runner.app
           ls -lh "$RUNNER_TEMP/ios-app.tar.gz"
 
       - name: Upload the app and its tests
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-app
@@ -386,91 +390,38 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  iphone:
-    name: iPhone tests
-    needs: [plan, build]
-    if: needs.plan.outputs.tests == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runner has 7 GB of memory, which Gradle's daemons would share with the simulator
+      - name: Stop Gradle
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          ./gradlew --stop
+          pkill -f KotlinCompileDaemon || true
+          df -h /
+          memory_pressure | tail -n 1
 
-      # iOS 26.2 because the StoreKit tests (which only run on the iPhone) can't load their products on iOS
-      # 26.3 to 26.5: SKTestSession fails with SKInternalErrorDomain Code=3 when xcodebuild runs the tests
-      # (Apple's FB22237318, https://github.com/flutter/flutter/issues/184678). Use the newest iOS again once
-      # that's fixed. The iPad has the newest.
-      - name: Set up the app and a simulator
+      # an iOS that the StoreKit tests work on, see apple-iphone-tests
+      - name: Set up a simulator
+        if: github.event_name == 'pull_request'
         uses: ./.github/actions/apple-test-setup
         with:
           simulator: iphone 26.2
+          download: false
 
-      # As screenshots.sh does, so the two's pictures can be compared, and without the keyboard's tip about sliding to type over them
-      - name: Set up the simulator for screenshots
-        run: |
-          xcrun simctl spawn "$SIMULATOR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-          xcrun simctl status_bar "$SIMULATOR" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
-
-      - name: Test
-        run: |
-          # unit tests, then the UI tests of the main flows (on the fakes), of which a PR only runs the one through the main
-          # screens. A test that fails is run up to twice more: the CI simulators are slow enough that a UI query sometimes times out
-          # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job.
-          # Run from the build's .xctestrun file: given the project, xcodebuild resolves the package graph first, which
-          # took minutes
-          only=()
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # a name that doesn't exist would run nothing, and pass
-            grep -q 'func testMainScreens()' TabsLiteUITests/MainFlowsUITests.swift || { echo "::error::The UI test that PRs run was renamed"; exit 1; }
-            only=(-only-testing:TabsLiteTests -only-testing:TabsLiteUITests/MainFlowsUITests/testMainScreens)
-          fi
-          xcodebuild test-without-building \
-            -xctestrun "$XCTESTRUN" \
-            -destination "id=$SIMULATOR" \
-            ${only[@]+"${only[@]}"} \
-            -resultBundlePath build/TestResults.xcresult \
-            -retry-tests-on-failure -test-iterations 3
-
-      # the ones the UI tests keep (`keepScreenshot`), by name, also when a test failed
-      - name: Screenshots from the UI tests
-        if: ${{ !cancelled() }}
-        run: |
-          if [ -d build/TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/attachments
-            node scripts/ui-test-screenshots.mjs build/attachments screenshots
-          fi
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Unit tests, and a UI test through the main screens
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/apple-iphone-tests
         with:
-          name: ios-screenshots-ui-tests
-          path: ios/screenshots/
-          if-no-files-found: ignore
+          ui-tests: MainFlowsUITests/testMainScreens
 
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-test-results-iphone
-          path: ios/build/TestResults.xcresult
-          if-no-files-found: ignore
-
-      # The shared module's Apple-only tests, which the rest of this job doesn't need to have passed. The runner has 7 GB of memory,
-      # which Gradle and the simulator it starts need.
+      # These run when the tests above failed too, but not without a build. Gradle and the simulator it starts need the memory.
       - name: Stop the simulator
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build.outcome == 'success' }}
         run: xcrun simctl shutdown all || true
 
-      # Not while the UI tests run: getting the caches then took 5 minutes instead of 1.5, and the tests started later
-      - name: Set up the JDK, Gradle and the caches
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: ./.github/actions/apple-build-setup
-
       - name: Shared module's Apple-only tests
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        id: apple-only
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build.outcome == 'success' }}
         working-directory: .
         run: |
           # every test class in appleTest (and iosTest, if there is one), by its file's name
@@ -481,13 +432,35 @@ jobs:
           ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
 
       - name: Upload the shared module's test reports
-        if: ${{ failure() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.apple-only.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shared-ios-test-reports
           path: shared/build/reports/tests
           retention-days: 7
           if-no-files-found: ignore
+
+  # All the unit and UI tests. On a PR the build job runs its share of them.
+  iphone:
+    name: iPhone tests
+    needs: [plan, build]
+    if: needs.plan.outputs.tests == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # an iOS that the StoreKit tests work on, see apple-iphone-tests
+      - name: Set up the app and a simulator
+        uses: ./.github/actions/apple-test-setup
+        with:
+          simulator: iphone 26.2
+
+      - name: Unit and UI tests on an iPhone
+        uses: ./.github/actions/apple-iphone-tests
 
   ipad:
     name: iPad tests

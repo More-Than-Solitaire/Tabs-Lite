@@ -215,8 +215,9 @@ the app's associated domains.
 The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only compile them. `.github/workflows/ios.yml` does both on
 `macos-26` runners, with their default Xcode 26. One job checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing`, and checks that the app has no
-WebRTC library in it. It uploads the full app and its tests, and other jobs run them at the same time with
-`xcodebuild test-without-building`, each with one simulator (`.github/actions/apple-test-setup`):
+WebRTC library in it. On a PR the same job then tests the app on an iPhone. Nightly and by hand it uploads the full app and its
+tests instead, and other jobs run them at the same time. Both use `xcodebuild test-without-building`, on one simulator for each job
+(`.github/actions/apple-test-setup`):
 
 - the unit and UI tests (`TabsLiteUITests`, on the fakes; on a PR only `testMainScreens`) on an iPhone (with iOS 26.2, since StoreKit's test sessions
   don't work on 26.3 to 26.5);
@@ -224,12 +225,12 @@ WebRTC library in it. It uploads the full app and its tests, and other jobs run 
 - the screenshots of every main screen: `ios/scripts/screenshots.sh` opens each with `-tab`/`-route tabslite://...` launch
   arguments, first those on the fakes, then those that load data on the real backends.
 
-PRs don't run that last job. Their screenshots are the ones `testMainScreens` keeps (`keepScreenshot`) as it goes through the main
+PRs only run the first of these. Their screenshots are the ones `testMainScreens` keeps (`keepScreenshot`) as it goes through the main
 screens in one launch. The other UI tests keep some too, also of what only a test gets to. They all have the same names where
 `screenshots.sh` takes the screen too. They're in the `ios-screenshots-ui-tests` artifact (`-ipad` for the iPad's), also when a test
 failed, with what Xcode recorded of failed tries in `failed-tries`. The job's are of each screen once, on an iPhone in light mode, in
 `ios-screenshots-iphone`. A manual run can take just some of them, in dark mode too or on an iPad (the inputs of `ios.yml`; then
-`ios-screenshots-ipad`). Download any of them with `gh run download <run> -p 'ios-screenshots*'`. On PRs the iPhone's job
+`ios-screenshots-ipad`). Download any of them with `gh run download <run> -p 'ios-screenshots*'`. On PRs the job
 then runs the shared module's tests in `appleTest`, which Linux can't run. A push to `master` only compiles the Kotlin and saves the caches PRs restore.
 
 PRs leave out what few changes break by themselves, which runs nightly on `master` if something changed:
