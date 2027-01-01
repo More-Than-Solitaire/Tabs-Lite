@@ -253,7 +253,7 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("easier-keys")
         easier.tap()
         waitUntilGone(easier, "picking a key didn't close the list")
-        XCTAssertNotEqual(key.label, written, "the tab still says the key it's written in")
+        XCTAssertTrue(waitUntil { key.label != written }, "the tab still says the key it's written in")
         keepScreenshot("easier-key-picked")
 
         let menu = app.navigationBars.buttons["More"].firstMatch
