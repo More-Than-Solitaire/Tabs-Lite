@@ -1,7 +1,29 @@
 import SharedStubs
 import SwiftUI
 
-/// The tab screen's More menu: tags, sharing, exporting, editing, and how the tab is shown
+/// Shares a tab's link, or opens the share sheet of a private tab, which is shared with people rather than with its link. Nothing for
+/// a private tab whose share sheet would be empty.
+struct ShareTabButton: View {
+    let tab: SharedStubs.Tab
+    let state: TabUiState
+    /// Whether a private tab's share sheet can be opened
+    let canShare: Bool
+    let onSharePrivateTab: () -> Void
+
+    var body: some View {
+        if state.sharesPrivateTab && canShare {
+            if state.offersPrivateSharing {
+                Button(action: onSharePrivateTab) { Label(L.s("generic_action_share"), systemImage: "person.badge.plus") }
+            }
+        } else {
+            ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
+                Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+}
+
+/// The tab screen's More menu: playlists, tags, exporting, editing, and how the tab is shown
 struct TabMoreMenu: View {
     let tab: SharedStubs.Tab
     let viewModel: any TabViewModeling
@@ -25,23 +47,12 @@ struct TabMoreMenu: View {
                         systemImage: state.isFavorite ? "heart.fill" : "heart"
                     )
                 }
-                Button { sheets.playlists = true } label: {
-                    Label(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus")
-                }
+                ShareTabButton(tab: tab, state: state, canShare: canShare) { sheets.share = true }
+            }
+            Button { sheets.playlists = true } label: {
+                Label(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus")
             }
             Button { sheets.tags = true } label: { Label(L.s("title_tags"), systemImage: "tag") }
-            if state.sharesPrivateTab && canShare {
-                // a private tab is shared with people rather than with its link
-                if state.offersPrivateSharing {
-                    Button { sheets.share = true } label: {
-                        Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
-                    }
-                }
-            } else {
-                ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
-                    Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
-                }
-            }
             Menu {
                 Button { export(as: .pdf) } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }
                 Button { export(as: .chordPro) } label: { Label(L.s("action_export_chordpro"), systemImage: "doc.plaintext") }
@@ -76,6 +87,7 @@ struct TabMoreMenu: View {
                 Button { sheets.editChoice = true } label: { Label(L.s("action_edit_tab"), systemImage: "square.and.pencil") }
             }
             Divider()
+            if state.showsChords { PinChordsToggle(chords: state.chords, landscape: landscape, viewModel: viewModel) }
             Button { sheets.textAndLayout = true } label: { Label(L.s("tab_text_and_layout"), systemImage: "textformat.size") }
             ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { sheets.proNeeded = $0 }
             viewModeMenu

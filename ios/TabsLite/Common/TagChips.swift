@@ -84,18 +84,6 @@ struct TagLabelLine: View {
     }
 }
 
-/// The tags of the open song, on as many lines as they need
-struct TagLabels: View {
-    let tags: [SongTag]
-
-    var body: some View {
-        FlowLayout(spacing: 4, lineSpacing: 4) {
-            ForEach(tags) { TagLabel(name: $0.name, color: $0.color) }
-        }
-        .tagsAccessibility(tags)
-    }
-}
-
 private extension View {
     /// Has VoiceOver read the names of `tags` at once
     func tagsAccessibility(_ tags: [SongTag]) -> some View {
