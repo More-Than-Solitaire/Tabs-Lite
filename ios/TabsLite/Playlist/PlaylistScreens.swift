@@ -18,6 +18,8 @@ struct PlaylistScreen: View {
     @State private var choosingTags = false
     @State private var confirmingRemove = false
     @State private var editingDetails = false
+    /// Whether the title above the songs is on screen, so the bar leaves it out
+    @State private var titleShown = true
     /// What's typed in the field that finds songs
     @State private var findText = ""
     /// Whether that field is open
@@ -84,8 +86,7 @@ struct PlaylistScreen: View {
             }
         }
         .modifier(PlaylistFilter(viewModel: viewModel, findText: $findText, finding: $finding, isEditing: editMode.isEditing))
-        .navigationTitle(state.title)
-        .navigationBarTitleDisplayMode(.large)
+        .barTitle(state.title, isHidden: titleShown && filter == nil)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if editMode.isEditing {
@@ -218,11 +219,12 @@ struct PlaylistScreen: View {
         .userMessage(showingShare ? nil : state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
     }
 
-    /// The description, and whether the playlist is shared; nothing if it has none and isn't
+    /// The title and description, and whether the playlist is shared
     @ViewBuilder private var details: some View {
         // the keyboard leaves room for little else than the songs
-        if filter == nil && (!state.description.isEmpty || state.shareLink != nil || state.memberCount > 0) {
+        if filter == nil {
             Section {
+                PlaylistTitle(title: state.title, isShown: $titleShown)
                 if !state.description.isEmpty { Text(state.description).foregroundStyle(.secondary) }
                 if let link = state.shareLink {
                     Label(L.s("playlist_shared_status"), systemImage: "link")
@@ -300,6 +302,34 @@ struct PlaylistScreen: View {
                 for id in state.selection.selectedEntryIds.symmetricDifference(newValue) { viewModel.toggleSongSelected(entryId: id) }
             }
         )
+    }
+}
+
+/// A playlist's title above its songs, on as many lines as it needs, where the bar has room for a word or two
+private struct PlaylistTitle: View {
+    let title: String
+    /// Set to whether it's on screen
+    @Binding var isShown: Bool
+
+    var body: some View {
+        Text(title)
+            .font(.title2.bold())
+            .accessibilityAddTraits(.isHeader)
+            .onAppear { isShown = true }
+            .onDisappear { isShown = false }
+    }
+}
+
+private extension View {
+    /// Names the screen, and shows the name in the middle of the bar unless it `isHidden`
+    func barTitle(_ title: String, isHidden: Bool) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title).font(.headline).lineLimit(1).opacity(isHidden ? 0 : 1).accessibilityHidden(isHidden)
+                }
+            }
     }
 }
 
@@ -430,6 +460,8 @@ struct SharedPlaylistScreen: View {
     @State private var findText = ""
     /// Whether that field is open
     @State private var finding = false
+    /// Whether the title above the songs is on screen, so the bar leaves it out
+    @State private var titleShown = false
 
     private var state: SharedPlaylistUiState { viewModel.state }
     /// What the songs are filtered by, or nil if they aren't
@@ -477,8 +509,7 @@ struct SharedPlaylistScreen: View {
                 ))
             }
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        .barTitle(title, isHidden: titleShown && filter == nil)
         .toolbar {
             if case .loaded(let playlist, _, _) = state.status, !playlist.entries.isEmpty {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -511,6 +542,7 @@ struct SharedPlaylistScreen: View {
     private func about(_ playlist: SharedPlaylist.Snapshot, isJoiningTabs: Bool) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
+                PlaylistTitle(title: title, isShown: $titleShown)
                 if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
                 // only Pro subscribers can share playlists; an edition without Pro doesn't mention it
                 if state.showSharedByPro {

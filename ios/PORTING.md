@@ -21,7 +21,8 @@ screen on one platform, change the other too, or add the difference here.
 
 ## Done another way
 
-- **A playlist's title and description** are text, changed in a sheet from its … menu, and the title is the navigation bar's.
+- **A playlist's title and description** are text, changed in a sheet from its … menu. The
+  navigation bar only shows the title once the one above the songs has scrolled away.
 - **Exporting a playlist** offers the share sheet as well as a place in Files. Shared files are written to a temporary folder,
   which the next export deletes.
 - **Viewing a tab.** How much of it is shown (`ViewModeSheet`) is a submenu of the tab's menu. Each column of a song shown in

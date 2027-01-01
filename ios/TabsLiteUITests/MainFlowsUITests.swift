@@ -111,6 +111,12 @@ final class MainFlowsUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(waitUntil { tabBarIsShown }, "it didn't close")
 
+        screen = "a playlist with a long title"
+        app.navigationBars["Campfire"].buttons.firstMatch.tap()
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sunday practice")).firstMatch, "it isn't on the Playlists page")
+        waitFor(text(containing: "Greensleeves"), "it didn't open, or shows no songs")
+        keepScreenshot("playlist-long-title")
+
         screen = "the tuner"
         tap(tabs.element(boundBy: 3), "the tab bar has no button for it")
         keepScreenshotOfTab("tuningfork")
