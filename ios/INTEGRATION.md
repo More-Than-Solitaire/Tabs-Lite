@@ -215,24 +215,34 @@ the app's associated domains.
 
 The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only compile them. `.github/workflows/ios.yml` does both on
 `macos-26` runners, with their default Xcode 26. One job checks
-the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
-`TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit
-or Google Cast in it, and neither app a WebRTC library. It uploads the full app and its tests, and three jobs run them at the
-same time with `xcodebuild test-without-building`, each with one simulator (`.github/actions/apple-test-setup`):
+the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing`, and checks that the app has no
+WebRTC library in it. It uploads the full app and its tests, and other jobs run them at the same time with
+`xcodebuild test-without-building`, each with one simulator (`.github/actions/apple-test-setup`):
 
 - the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone (with iOS 26.2, since StoreKit's test sessions
   don't work on 26.3 to 26.5);
-- the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`),
-  then on PRs the shared module's tests in `appleTest`, which Linux can't run;
+- the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`);
 - the screenshots: `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch
   arguments, first those on the fakes, then those that load data on the real backends.
 
 Each screen is taken once, on an iPhone in light mode, and only when `ios/` or `shared/` changed. A manual run can take just some
 of them, in dark mode too or on an iPad (the inputs of `ios.yml`). They're in the `ios-screenshots-iphone` and
 `ios-screenshots-ipad` artifacts, and the ones the UI tests keep in `ios-screenshots-ui-tests` and `ios-screenshots-ui-tests-ipad`
-(`gh run download <run> -p 'ios-screenshots*'`). All this runs on PRs, and but for the screenshots nightly on `master` if
-something changed, with all of `:shared:iosSimulatorArm64Test` and `:shared` compiled for devices in a job of their own; a push to `master` only compiles the Kotlin and saves the caches PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
-(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up.
+(`gh run download <run> -p 'ios-screenshots*'`). On PRs the iPhone's job
+then runs the shared module's tests in `appleTest`, which Linux can't run. A push to `master` only compiles the Kotlin and saves the caches PRs restore.
+
+PRs leave out what few changes break by themselves, which runs nightly on `master` if something changed:
+
+- building the free edition (the `TabsLite CI` scheme has both) and checking that it has no StoreKit or Google Cast;
+- the iPad's tests;
+- all of the shared module's tests on the iOS simulator, and compiling it for devices.
+
+If a change could break one of these (`#if FREE`, code that uses `StoreKitService` or `GoogleCast`, or an iPad's layout), run
+everything on its branch: `gh workflow run ios.yml --ref <branch>`.
+
+Both app targets build the `Shared` framework themselves in a pre-build script
+(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up. On a PR the script uses the
+framework the job has already built (`TABSLITE_BUILT_FRAMEWORK`) rather than running Gradle again.
 
 On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.

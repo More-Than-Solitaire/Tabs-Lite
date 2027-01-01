@@ -1,0 +1,29 @@
+name: Get the Xcode project and its Swift packages
+description: Generates ios/TabsLite.xcodeproj with XcodeGen, and gets its Swift packages from the cache or the internet. The build job runs this in the background, next to the shared framework's build.
+
+runs:
+  using: composite
+  steps:
+    # Saved by ios.yml's kotlin-cache job, only from master: a PR's entry can only be used by that PR, and at 1.5 GB it would push
+    # master's out of the repository's 10 GB of cache
+    - name: Restore Swift packages
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ios/build/SourcePackages
+        key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+        restore-keys: spm-${{ runner.os }}-
+
+    - name: Generate the Xcode project
+      shell: bash
+      working-directory: ios
+      run: |
+        brew install xcodegen
+        xcodegen generate
+
+    # Download the Swift packages that aren't in the cache. This writes the project's Package.resolved, and the build uses
+    # it as it is (-disableAutomaticPackageResolution): otherwise each xcodebuild looked for newer versions online again,
+    # up to 3.5 minutes each.
+    - name: Resolve the Swift packages
+      shell: bash
+      working-directory: ios
+      run: xcodebuild -resolvePackageDependencies -project TabsLite.xcodeproj -scheme TabsLite -derivedDataPath build
