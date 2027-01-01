@@ -9,7 +9,7 @@ struct PlaylistNavigationBar: View {
     var body: some View {
         HStack {
             Button { if let id = playlist.previousEntryId { onOpen(id) } } label: {
-                Image(systemName: "chevron.backward")
+                Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .disabled(playlist.previousEntryId == nil)
             .accessibilityLabel(L.s("shortcut_previous_song"))
@@ -19,14 +19,14 @@ struct PlaylistNavigationBar: View {
                 .lineLimit(1)
             Spacer()
             Button { if let id = playlist.nextEntryId { onOpen(id) } } label: {
-                Image(systemName: "chevron.forward")
+                Image(systemName: "chevron.forward").frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .disabled(playlist.nextEntryId == nil)
             .accessibilityLabel(L.s("shortcut_next_song"))
         }
         .font(.title3)
-        .padding(.horizontal)
-        .padding(.vertical, 10)
+        // the arrows are in the middle of their buttons, so about as far in as the tab's text
+        .padding(.horizontal, 4)
         .background(.bar)
     }
 }

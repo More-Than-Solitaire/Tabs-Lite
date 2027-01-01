@@ -236,13 +236,16 @@ private struct MonospacedLine: View {
     /// The dots under the row's simplified chords, each after as many spaces as the row has before it
     @ViewBuilder private var simplifiedDots: some View {
         #if !os(tvOS)
-        ForEach(TabLineLayout.chordRow(line.chords, display: notation.display).filter { $0.original != nil }, id: \.self) { chord in
-            HStack(spacing: 0) {
-                Text(String(repeating: "\u{00A0}", count: chord.column)).hidden()
-                Text(notation.display(chord.name)).hidden().simplifiedChordDots()
+        // an overlay only aligns its views as a group, which would center each chord's dots on the others'
+        ZStack(alignment: .bottomLeading) {
+            ForEach(TabLineLayout.chordRow(line.chords, display: notation.display).filter { $0.original != nil }, id: \.self) { chord in
+                HStack(spacing: 0) {
+                    Text(String(repeating: "\u{00A0}", count: chord.column)).hidden()
+                    Text(notation.display(chord.name)).hidden().simplifiedChordDots()
+                }
+                .font(font.bold())
+                .fixedSize()
             }
-            .font(font.bold())
-            .fixedSize()
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
