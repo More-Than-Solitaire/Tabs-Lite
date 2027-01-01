@@ -17,14 +17,14 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 
 | Stream | Owns (`ios/TabsLite/`) | Items | Session | State |
 | --- | --- | --- | --- | --- |
-| [866](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/866) | tuner | first PR | reviewed, waiting for the iPhone job and screenshots |
+| [866](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/866) | tuner | 1.10, 1.15 (tuner), 2.24, 2.26 | **merged** (03be22f3e). Its UI test `testTuningA12StringGuitarThenMakingATuning` has never run: check it in the run on `master` |
 | [867](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/867) | account | first PR | reviewed, waiting for the iPhone job and screenshots |
 | [868](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/868) | editor | first PR | reviewed, waiting for the iPhone job and screenshots |
 | [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | first PR | reviewed, waiting for the iPhone job and screenshots |
 | [870](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/870) | lists | first PR | reviewed, waiting for the iPhone job and screenshots |
 | tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 open (869), not reported ready |
 | editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 open (868), not reported ready |
-| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 open (866), not reported ready |
+| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 (2.25, 2.27, R2 1.2, 1.3, 3.2, 3.3, and `plurals.xml` in the string generator) in progress, then PR 3 (R2 3.5) |
 | lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 open (870), not reported ready |
 | account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 open (867), not reported ready |
 | review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | done |
