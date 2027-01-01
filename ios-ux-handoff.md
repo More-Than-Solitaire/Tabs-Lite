@@ -71,6 +71,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [883](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/883) | account | signing a TV in from a link (R2 2.6), a screenshot of recent searches | **merged** (9c068a73a) |
 | [884](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/884) | editor | dragging chords (1.8), 2.18–2.23, 3.12, R2 3.2 (editor), the discard question at its button | **merged** (33b0ba057) |
 | [885](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/885) | tab | the controls and the … menu stay open while in use during autoscroll | reviewed at ffb13fe53, nothing to change. **Merge when its iPhone job is green** |
+| [886](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/886) | tuner | the strings and modes stay in view with 12 strings and favorites, upright and sideways | diff reviewed at 6980eef7e, nothing to change. Merge once its pictures (run 53219395744) are seen, its session says so and it's green. The test PR adds the check, so it goes in after this |
 
 None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
 
