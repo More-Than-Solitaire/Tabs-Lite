@@ -213,11 +213,13 @@ struct TunerScreen: View {
 
 /// Shown instead of the gauge without the microphone: what's wrong, and the button that may fix it
 private struct MicrophoneCard: View {
-    /// Nil for none
+    /// The headline, or nil for none
     let title: String?
+    /// What's wrong, or what the microphone is for
     let message: String
     /// The button's text
     let action: String
+    /// Called when the button is tapped
     let onAction: () -> Void
 
     var body: some View {
