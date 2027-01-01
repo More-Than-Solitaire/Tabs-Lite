@@ -215,9 +215,11 @@ the app's associated domains.
 
 The Windows machine can't run Xcode or link Kotlin/Native iOS binaries, only compile them. `.github/workflows/ios.yml` does both on
 `macos-26` runners, with their default Xcode 26. One job checks
-the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
-`TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit
-or Google Cast in it, and neither app a WebRTC library. It uploads the full app and its tests, and three jobs run them at the
+the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing`, and checks that the app has no
+WebRTC library in it. A PR only builds the full edition and the tests (the `TabsLite` scheme). The nightly run and one started by
+hand build the free edition too (the `TabsLite CI` scheme), and check that it has no StoreKit or Google Cast. So a PR
+doesn't show whether the free edition still builds: if a change could break it (`#if FREE`, or code that uses `StoreKitService` or
+`GoogleCast`), run everything on its branch with `gh workflow run ios.yml --ref <branch>`. The job uploads the full app and its tests, and three jobs run them at the
 same time with `xcodebuild test-without-building`, each with one simulator (`.github/actions/apple-test-setup`):
 
 - the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone (with iOS 26.2, since StoreKit's test sessions
@@ -232,7 +234,8 @@ of them, in dark mode too or on an iPad (the inputs of `ios.yml`). They're in th
 `ios-screenshots-ipad` artifacts, and the ones the UI tests keep in `ios-screenshots-ui-tests` and `ios-screenshots-ui-tests-ipad`
 (`gh run download <run> -p 'ios-screenshots*'`). All this runs on PRs, and but for the screenshots nightly on `master` if
 something changed, with all of `:shared:iosSimulatorArm64Test` and `:shared` compiled for devices in a job of their own; a push to `master` only compiles the Kotlin and saves the caches PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
-(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up.
+(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up. On a PR the script uses the
+framework the job has already built (`TABSLITE_BUILT_FRAMEWORK`) rather than running Gradle again.
 
 On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.

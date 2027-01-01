@@ -1,9 +1,9 @@
 name: Set up an Apple app's build
-description: The JDK and Gradle for building the shared Kotlin framework, and the saved Kotlin/Native compiler and Swift packages
+description: The JDK and Gradle for building the shared Kotlin framework, and the saved Kotlin/Native compiler
 
 inputs:
-  swift-packages:
-    description: Whether to restore the Swift packages (1.5 GB), which only building the app needs
+  kotlin-native:
+    description: Whether to restore Kotlin/Native. The build job does it itself, at the same time as this.
     default: 'true'
 
 runs:
@@ -22,22 +22,14 @@ runs:
       with:
         cache-read-only: true
 
-    # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. This cache (saved by the kotlin-cache
-    # job) and the Swift packages' (saved by the iPhone app's job) are only saved from master: a PR's entries can only be used by
-    # that PR, and at 0.4 and 1.4 GB they push master's out of the repository's 10 GB of cache.
+    # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. Only ios.yml's kotlin-cache job saves
+    # this cache, from master: a PR's entry can only be used by that PR, and would push master's out of the repository's 10 GB.
     - name: Restore Kotlin/Native
+      if: inputs.kotlin-native == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.konan
-        key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
-        restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
-
-    # Swift packages (Firebase)
-    - name: Restore Swift packages
-      id: spm
-      if: inputs.swift-packages == 'true'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ios/build/SourcePackages
-        key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
-        restore-keys: spm-${{ runner.os }}-
+        key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: |
+          konan-v2-${{ runner.os }}-${{ runner.arch }}-
+          konan-${{ runner.os }}-${{ runner.arch }}-

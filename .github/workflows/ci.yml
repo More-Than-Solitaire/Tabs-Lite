@@ -81,6 +81,8 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ matrix.gradle-cache != 'write' || github.ref != 'refs/heads/master' }}
+          # JDKs Gradle downloaded: it uses the one above, and one in the cache is never removed by itself (1 GB of them)
+          gradle-home-cache-excludes: jdks
 
       # The Android framework Robolectric runs the tests on (250 MB). Robolectric downloads it itself, to
       # ~/.m2, which the Gradle cache doesn't include. Which one it needs depends on these two versions.
