@@ -139,7 +139,8 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(ChordTuning.standard(.banjo)?.stringLabels, ["D", "B", "G", "D", "g"])
     }
 
-    func testAutoscrollDelaysAsPointsPerSecond() {
+    /// The delay between pixels that Kotlin works out, as points per second
+    func testAutoscrollSpeed() {
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: nil), 0)
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: 15), 1000 / 15 / 2.75, accuracy: 0.001)
     }
@@ -238,8 +239,8 @@ final class TabPdfLayoutTests: XCTestCase {
     }
 }
 
-/// What the screens work out in Swift
-final class ScreenLogicTests: XCTestCase {
+/// The layout, texts and gestures of the screens
+final class ScreenPartsTests: XCTestCase {
     func testColumnsShowTheSongOneAfterTheOther() {
         func layout(_ chosen: SongColumns, width: CGFloat, height: CGFloat = 700, textSize: CGFloat = 14) -> TabColumnsLayout {
             TabColumnsLayout(chosen: chosen, page: CGSize(width: width, height: height), textSize: textSize, longestFixedLine: 0, overlap: 40)

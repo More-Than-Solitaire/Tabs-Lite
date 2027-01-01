@@ -148,6 +148,8 @@ shoot 15-account-pro -fakes -pro -route tabslite://account
 shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+# an admin publishes their own tab rather than submitting it
+shoot 22b-private-tab-admin -fakes -admin -route tabslite://tab/sample-wayfaring-stranger
 # calibrating chord following: the message offering it while following
 WAIT=9 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
 # what the UI tests show on the iPhone, for an iPad or dark mode
