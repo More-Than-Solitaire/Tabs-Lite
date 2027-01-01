@@ -42,17 +42,12 @@ struct DraftsScreen: View {
 
     var body: some View {
         List(state.drafts) { draft in
-            HStack(spacing: 12) {
-                // a button rather than a link, which would open the editor inside the settings
-                Button { router.openDraft(draft) } label: { details(draft) }
-                    .buttonStyle(.plain)
-                Button(role: .destructive) { delete(draft) } label: { Image(systemName: "trash") }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(L.s("action_delete_draft", draft.title))
-            }
-            .swipeActions {
-                Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { delete(draft) }
-            }
+            // a button rather than a link, which would open the editor inside the settings
+            Button { router.openDraft(draft) } label: { details(draft) }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { delete(draft) }
+                }
         }
         .overlay {
             if state.drafts.isEmpty && !state.isLoading {

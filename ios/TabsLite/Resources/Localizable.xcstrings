@@ -5386,6 +5386,18 @@
         }
       }
     },
+    "ios_save_draft_message": {
+      "comment": "Text of the question asked when leaving the tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft. The + menu is the button with a plus above the lists of songs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A draft stays on this device. To go on with it, open Drafts in the + menu."
+          }
+        }
+      }
+    },
     "ios_save_to_files": {
       "comment": "Option for an exported playlist, beside Share: saves it in Apple's Files app",
       "extractionState": "manual",

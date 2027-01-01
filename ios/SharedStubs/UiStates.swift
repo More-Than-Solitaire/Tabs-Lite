@@ -993,6 +993,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var replacesEarlierFix = false
     /// What's written is in a saved draft, which the list of drafts opens
     public var isSavedDraft = false
+    /// The draft was just saved with `saveDraft`, so the screen closes
+    public var draftSaved = false
     /// How many drafts to offer instead of a new tab: 0 once something is written, and for anything but a new tab
     public var draftsToOffer = 0
     /// The tab has changed since the draft was written; `loadLatestVersion` starts again from it as it is now

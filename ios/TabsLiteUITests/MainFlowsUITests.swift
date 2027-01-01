@@ -489,7 +489,7 @@ final class MainFlowsUITests: XCTestCase {
     func testTheListBesideTheTab() throws {
         try XCTSkipUnless(isPad)
         XCUIDevice.shared.orientation = .landscapeLeft
-        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13")
+        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13", "-laterRoutes", "tabslite://create/song-amazing-grace/sample-amazing-grace")
         waitForVerse { $0 > 300 }
         keepScreenshot("ipad-landscape-list-and-tab")
         app.buttons["Hide the list"].firstMatch.tap()
@@ -505,6 +505,16 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons["Next song in playlist"].firstMatch.tap()
         waitFor(text(containing: "Simple open chords"), "the next song didn't open")
         XCTAssertFalse(text(containing: "Home on the Range").exists, "the first song is still open")
+
+        // the editor covers both columns, and is left for them
+        openNextRoute()
+        let editor = app.navigationBars["New version"].firstMatch
+        waitFor(editor, "the editor didn't open")
+        XCTAssertEqual(editor.frame.width, app.windows.firstMatch.frame.width, accuracy: 1, "the editor doesn't cover the window")
+        keepScreenshot("ipad-landscape-editor")
+        editor.buttons["Cancel"].firstMatch.tap()
+        waitUntilGone(editor, "the editor didn't close")
+        waitFor(text(containing: "Simple open chords"), "the song isn't there any more")
     }
 
     // MARK: a tab
@@ -759,7 +769,7 @@ final class MainFlowsUITests: XCTestCase {
         launch(
             "-fretPad", "-songLoadFails", "-simplifyLevel", "0", "-drafts", "-tabChangedSinceDraft",
             "-route", "tabslite://create/song-greensleeves/sample-greensleeves",
-            "-laterRoutes", "tabslite://tab/sample-scarborough tabslite://settings/drafts"
+            "-laterRoutes", "tabslite://tab/sample-scarborough tabslite://settings/drafts tabslite://create/song-greensleeves/no-such-tab"
         )
         let clearNote = app.buttons["Clear note"].firstMatch
         waitFor(clearNote, "the fret pad didn't open")
@@ -794,12 +804,17 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
         waitFor(cancel, "the editor didn't open")
-        tap(app.steppers.buttons["Increment"].firstMatch, "the editor has no capo")
+        // which moves the details down as it appears
+        waitFor(app.buttons["Read the guide"].firstMatch, "the editor doesn't offer the guide")
+        tap(app.buttons["Difficulty, Set difficulty"].firstMatch, "the editor has no difficulty")
+        tap(app.buttons["Intermediate"].firstMatch, "the difficulties didn't open")
+        waitFor(app.buttons["Difficulty, Intermediate"].firstMatch, "the difficulty didn't change")
         cancel.tap()
-        let discardChanges = app.buttons["Discard"].firstMatch
-        waitFor(discardChanges, "leaving with changes didn't ask first")
+        waitFor(text(containing: "Save as a draft?"), "leaving with changes didn't ask first")
         keepScreenshot("editor-leave")
-        discardChanges.tap()
+        // the first is the editor's own, which only ⌘S presses
+        let saveDraft = app.buttons.matching(identifier: "Save draft")
+        saveDraft.element(boundBy: saveDraft.count - 1).tap()
         waitUntilGone(cancel, "the editor didn't close")
         waitFor(play, "the tab went on scrolling under the editor")
 
@@ -820,6 +835,14 @@ final class MainFlowsUITests: XCTestCase {
         let draft = text(containing: "Fix to a tab")
         waitFor(draft, "the drafts didn't open")
         keepScreenshot("25f-drafts")
+        // the one just saved
+        let version = text(containing: "Scarborough Fair · Traditional")
+        waitFor(version, "leaving didn't save a draft")
+        version.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        // a long enough swipe deletes it by itself
+        if delete.waitForExistence(timeout: 3) { delete.tap() }
+        waitUntilGone(version, "the draft wasn't deleted")
         draft.tap()
         let load = app.buttons["Load latest version"].firstMatch
         waitFor(load, "the draft didn't say its tab changed")
@@ -831,6 +854,10 @@ final class MainFlowsUITests: XCTestCase {
         discard.tap()
         waitUntilGone(load, "the latest version didn't load")
         keepScreenshot("16-visual-editor")
+
+        openNextRoute()
+        waitFor(text(containing: "Couldn't prefill tab"), "the editor doesn't say it couldn't fill in the tab")
+        keepScreenshot("editor-not-filled-in")
     }
 
     // MARK: sharing with people
