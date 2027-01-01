@@ -129,6 +129,8 @@ struct TabHeader: View {
                     showingKeys = false
                     viewModel.onKeyChosen(steps: choice.transpose)
                 }
+                // it would take the gray of the facts around it, as if its keys couldn't be picked. `.primary` would be that gray too.
+                .foregroundStyle(Color.primary)
             }
             .onAppear { if LaunchArguments.current.sheet == .keys { showingKeys = true } }
         }
