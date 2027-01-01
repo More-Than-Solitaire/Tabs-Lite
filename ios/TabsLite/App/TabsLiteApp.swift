@@ -17,6 +17,13 @@ struct TabsLiteApp: App {
         KeyWindow.startTracking()
     }
 
+    /// Makes the current page's dot readable on a light sheet, where it's white by default. SwiftUI has no setting for it.
+    /// Not in `init`: before UIKit has started, this makes the whole app's accent color the system's blue.
+    private static func colorPageDots() {
+        UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(named: "AccentColor")
+        UIPageControl.appearance().pageIndicatorTintColor = .tertiaryLabel
+    }
+
     #if DEBUG
     /// Fills the fakes' store with what the launch arguments ask for
     private static func setUpFakes() {
@@ -58,6 +65,7 @@ struct TabsLiteApp: App {
         // a window's value is the link it was opened with ("Open in New Window"), nil for the others
         WindowGroup(for: URL.self) { $link in
             WindowRoot(factory: factory, link: link)
+                .onAppear { Self.colorPageDots() }
         }
         .commands { AppCommands() }
         .onChange(of: scenePhase) { _, phase in

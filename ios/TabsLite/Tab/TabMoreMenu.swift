@@ -89,7 +89,10 @@ struct TabMoreMenu: View {
             Divider()
             if state.showsChords { PinChordsToggle(chords: state.chords, landscape: landscape, viewModel: viewModel) }
             Button { sheets.textAndLayout = true } label: { Label(L.s("tab_text_and_layout"), systemImage: "textformat.size") }
-            ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { sheets.proNeeded = $0 }
+            ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { message, pick in
+                sheets.onUnlocked = pick
+                sheets.proNeeded = message
+            }
             viewModeMenu
             if state.keyCalculator != nil {
                 Button { sheets.keyCalculator = true } label: { Label(L.s("key_calculator"), systemImage: "plus.forwardslash.minus") }

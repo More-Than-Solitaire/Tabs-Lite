@@ -18,6 +18,8 @@ struct ChordSheet: View {
     @State private var showsMissingNote = false
     /// What was just picked that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
+    /// Picks it, once the user signs in to an account with Pro
+    @State private var onUnlocked: () -> Void = {}
 
     /// How wide the docked panel is where the tab has `width`: enough for the instrument and tuning's names, if that leaves the tab most of it
     static func panelWidth(beside width: CGFloat) -> CGFloat { min(max((width * 0.36).rounded(), 264), 320) }
@@ -26,11 +28,14 @@ struct ChordSheet: View {
         Group {
             if docked { panel } else { sheet }
         }
-        .proNeededAlert($proNeeded, onGetPro: onGetPro)
+        .proNeededAlert($proNeeded, onGetPro: onGetPro, onUnlocked: { onUnlocked() })
     }
 
     private var settingsMenu: some View {
-        ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet) { proNeeded = $0 }
+        ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet) { message, pick in
+            onUnlocked = pick
+            proNeeded = message
+        }
     }
 
     private var panel: some View {
@@ -179,20 +184,23 @@ struct ChordSettingsMenu: View {
     let landscape: Bool
     let viewModel: any TabViewModeling
     let from: UseFlatsToggleLocation
-    /// Given the key of the string that says what needs Pro. The screen shows it, as a menu can't show an alert.
-    let onProNeeded: (String) -> Void
+    /// Given the key of the string that says what needs Pro, and what picks it once the account has Pro. The screen shows it, as a menu
+    /// can't show an alert.
+    let onProNeeded: (_ message: String, _ pick: @escaping () -> Void) -> Void
 
     var body: some View {
         Menu {
             InstrumentTuningPickers(
                 instruments: chords.instrumentOptions.map { InstrumentPickerOption(value: $0, label: $0.label, isPro: $0.isPlus) },
                 instrument: Binding(get: { chords.instrument }, set: { instrument in
-                    if instrument.isPlus && !chords.isPlus { onProNeeded("message_instrument_pro_needed") } else { viewModel.onInstrumentSelected(instrument: instrument) }
+                    let pick = { viewModel.onInstrumentSelected(instrument: instrument) }
+                    if instrument.isPlus && !chords.isPlus { onProNeeded("message_instrument_pro_needed", pick) } else { pick() }
                 }),
                 tunings: chords.tuningOptions.map { InstrumentPickerOption(value: $0, label: $0.label, isPro: $0.isPlus) },
                 tuning: Binding(get: { chords.tuning ?? chords.tuningOptions.first }, set: { tuning in
                     guard let tuning else { return }
-                    if tuning.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: tuning) } else { onProNeeded("message_tuning_pro_needed") }
+                    let pick = { viewModel.onTuningSelected(tuning: tuning) }
+                    if tuning.isAvailable(isPlus: chords.isPlus) { pick() } else { onProNeeded("message_tuning_pro_needed", pick) }
                 }),
                 isPlus: chords.isPlus
             )
