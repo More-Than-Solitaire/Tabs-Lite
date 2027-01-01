@@ -69,7 +69,9 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
 
 `TabsLiteTV` (INTEGRATION.md, "The Apple TV app") needs the developer team above, and then:
 
-- [ ] **Try it on a real Apple TV** with an Android phone that has Pro and the full build, on the same Wi-Fi. CI only runs it
+- [ ] **Test it again.** CI doesn't build it since January 2027. Run its UI tests and `ios/scripts/tv-cast-test.sh` on a Mac, or bring
+  back the `tvos` job of `.github/workflows/ios.yml` from the git history.
+- [ ] **Try it on a real Apple TV** with an Android phone that has Pro and the full build, on the same Wi-Fi. It has only run
   in a simulator, with a scripted phone. Check swiping and pressing on the remote's touch pad, whether text and tablature
   are easy to read from a sofa, that the phone lists the TV and casts to it, and that a phone waiting for the app ("Open
   Tabs Lite on this TV first") connects when it's opened, also after the Apple TV has slept.
@@ -78,8 +80,8 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
   `TabsLiteTV Free` if the iPhone app released is the free edition.
 - [ ] **Pro.** The TV sells the iPhone app's subscription, so it needs the App Store and backend items above first. Buy and
   restore it on an Apple TV with a Sandbox account, and check that it unlocks Pro on the iPhone too.
-- [ ] **Signing in.** Sign in on a real Apple TV with a code approved at tabslite.com/tv, with production Firebase: CI only
-  tests it with fakes, as the emulators there have no functions.
+- [ ] **Signing in.** Sign in on a real Apple TV with a code approved at tabslite.com/tv, with production Firebase: its UI
+  tests use fakes, as the emulators have no functions.
 - [ ] **Review notes.** Say that everything works with the remote alone. Give the reviewer an account and how to approve
   the TV's code. Only the Android app can cast to it so far, and that needs Tabs Lite Pro. The app must not name Android either (guideline 2.3.10).
 - [ ] **Once it's in the App Store**, set `APPLE_TV_APP_RELEASED` in the Android app's `ui/cast/CastPicker.kt`, so its Cast

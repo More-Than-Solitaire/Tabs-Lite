@@ -18,6 +18,13 @@ struct LaunchArguments {
     /// `-fakes`: use the fake ViewModels over sample data instead of the Kotlin ones; does nothing in a release build
     var fakes: Bool { has("-fakes") }
 
+    /// `-noAnimations`: UIKit's animations, like sheets and screens sliding in, end at once; does nothing in a release build
+    var noAnimations: Bool { has("-noAnimations") }
+
+    /// `-readyFile <path>`: create this file once the first screen has appeared (the simulator lets apps write the Mac's
+    /// files); does nothing in a release build
+    var readyFile: String? { value(after: "-readyFile") }
+
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 

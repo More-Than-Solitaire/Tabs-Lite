@@ -1,0 +1,36 @@
+name: Set up the built iOS app and a simulator
+description: The app and tests that the build job of ios.yml uploaded, and a booted simulator to run them on. Sets XCTESTRUN, APP and SIMULATOR (its UDID) for the steps after it.
+
+inputs:
+  simulator:
+    description: What to pass to ios/scripts/pick-simulator.py, like "iphone 26.2"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download the app and its tests
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ios-app
+        path: ${{ runner.temp }}/ios-app
+
+    - name: Unpack the app and its tests
+      shell: bash
+      run: |
+        mkdir -p ios/build/Build/Products
+        tar -xzf "$RUNNER_TEMP/ios-app/ios-app.tar.gz" -C ios/build/Build/Products
+        XCTESTRUN=$(ls "$PWD"/ios/build/Build/Products/*.xctestrun)
+        echo "XCTESTRUN=$XCTESTRUN" >> "$GITHUB_ENV"
+        echo "APP=$PWD/ios/build/Build/Products/Debug-iphonesimulator/TabsLite.app" >> "$GITHUB_ENV"
+
+    # bootstatus -b boots it and waits until it's ready. In a step of its own, so the time it takes shows.
+    - name: Boot the simulator
+      shell: bash
+      env:
+        WANTED: ${{ inputs.simulator }}
+      run: |
+        # WANTED is split into the script's arguments
+        UDID=$(xcrun simctl list devices available -j | python3 ios/scripts/pick-simulator.py $WANTED)
+        echo "SIMULATOR=$UDID" >> "$GITHUB_ENV"
+        xcrun simctl bootstatus "$UDID" -b > /dev/null

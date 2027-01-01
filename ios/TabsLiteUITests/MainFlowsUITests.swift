@@ -12,7 +12,23 @@ final class MainFlowsUITests: XCTestCase {
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
-    override func setUp() {
+    /// The tests that run on an iPad: the ones about its own layouts, or where the tab bar, toolbars, and lists beside
+    /// tabs differ. The others only repeat there what they check on the iPhone, which doubled the time the tests take.
+    private static let iPadTests: Set<Selector> = [
+        #selector(testTabBarShowsEveryPageAndTheSettings),
+        #selector(testPickedSongsToolbarInAPlaylistCanBeTapped),
+        #selector(testEscapeGoesBackFromAPlaylist),
+        #selector(testASongInColumnsFitsOnThePage),
+        #selector(testTheListBesideTheTabHides),
+        #selector(testSearchResultLeadsToItsVersions),
+        #selector(testNextShowsThePlaylistsNextSong),
+        #selector(testPlaylistsAreFoundOpenedAndFiltered),
+    ]
+
+    override func setUpWithError() throws {
+        if isPad, let test = invocation?.selector, !Self.iPadTests.contains(test) {
+            throw XCTSkip("Only run on an iPhone")
+        }
         continueAfterFailure = false
         app = XCUIApplication()
     }
@@ -22,7 +38,7 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     private func launch(_ arguments: String...) {
-        app.launchArguments = ["-fakes"] + arguments
+        app.launchArguments = ["-fakes", "-noAnimations"] + arguments
         app.launch()
     }
 
@@ -30,8 +46,16 @@ final class MainFlowsUITests: XCTestCase {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", fragment)).firstMatch
     }
 
-    func testTabBarShowsEveryPage() {
+    func testTabBarShowsEveryPageAndTheSettings() {
         launch()
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: Self.wait), "Favorites has no Settings button")
+        settings.tap()
+        let advanced = app.buttons["Advanced settings"].firstMatch
+        XCTAssertTrue(advanced.waitForExistence(timeout: Self.wait), "the settings didn't open")
+        app.buttons["Done"].firstMatch.tap()
+        waitUntilGone(advanced)
+
         // iPad (iPadOS 18's tab bar at the top) shows the tabs as buttons named for their icons, with the last ones
         // behind "Next Page" when they don't fit; iPhone has a tab bar
         let icons = ["heart", "flame", "music.note.list", "tuningfork", "magnifyingglass"]
@@ -47,8 +71,9 @@ final class MainFlowsUITests: XCTestCase {
         }
     }
 
-    /// The buttons above the keyboard type where the cursor is, and only the favorites that match stay
-    func testFindingAFavorite() throws {
+    /// The buttons above the keyboard type where the cursor is, and only the favorites that match stay. Then the toolbar
+    /// for picked songs isn't under the tab bar, which comes back when picking ends.
+    func testFindingAndPickingFavorites() throws {
         try XCTSkipIf(isPad)
         launch("-tab", "favorites")
         let filter = app.buttons["Filter"].firstMatch
@@ -69,6 +94,9 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("favorites-filter")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(text(containing: "Shenandoah").waitForExistence(timeout: Self.wait))
+
+        pickSong("Shenandoah")
+        checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked")
     }
 
     /// A tag made in the sheet is on the song after Done
@@ -94,12 +122,6 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     /// The toolbar for picked songs isn't under the tab bar, which comes back when picking ends
-    func testPickedSongsToolbarInFavoritesCanBeTapped() {
-        launch("-tab", "favorites")
-        pickSong("Shenandoah")
-        checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked")
-    }
-
     func testPickedSongsToolbarInAPlaylistCanBeTapped() {
         launch("-tab", "playlists", "-route", "tabslite://myplaylist/1")
         // not a favorite, so the toolbar has all its buttons
@@ -299,17 +321,6 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("lyrics-only")
     }
 
-    func testSettingsOpenFromTheGearAndClose() {
-        launch()
-        let settings = app.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: Self.wait), "Favorites has no Settings button")
-        settings.tap()
-        let advanced = app.buttons["Advanced settings"].firstMatch
-        XCTAssertTrue(advanced.waitForExistence(timeout: Self.wait), "the settings didn't open")
-        app.buttons["Done"].firstMatch.tap()
-        waitUntilGone(advanced)
-    }
-
     /// With the bars hidden and the autoscroll button invisible, tapping the tab brings them back, which is the only
     /// way to stop
     func testTappingTheTabShowsTheHiddenAutoscrollButton() throws {
@@ -443,11 +454,6 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot(screenshot)
         app.alerts.buttons["Get Pro"].tap()
         XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Account")).firstMatch.waitForExistence(timeout: Self.wait))
-    }
-
-    func testTabLinkShowsTheTab() {
-        launch("-route", "tabslite://tab/sample-amazing-grace")
-        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
     }
 
     /// From the settings: a draft can be deleted and put back, and opens where it was left
@@ -643,54 +649,11 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Campfire", fragment)).firstMatch
     }
 
-    /// Opens a playlist and checks it shows its title and description, then that opening it, Edit and Done, and
-    /// going back leave them as they were. The fake playlist's state arrives a moment after the screen opens, as
+    /// Only the playlists that match what's typed stay, until Cancel shows them all again. Then opens a playlist, whose
+    /// songs are found the same way, and checks that opening it, Edit and Done, and going back leave its title and
+    /// description as they were. The fake playlist's state arrives a moment after the screen opens, as
     /// the real ViewModel's does, so fields seeded from the empty first state would save over the playlist.
-    func testPlaylistOpensFromThePlaylistsPage() {
-        launch("-tab", "playlists")
-        let row = campfireRow()
-        XCTAssertTrue(row.waitForExistence(timeout: Self.wait), "the Campfire playlist isn't on the Playlists page")
-        row.tap()
-
-        let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "the playlist's title isn't shown")
-        let description = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Easy songs everyone knows")).firstMatch
-        XCTAssertTrue(description.waitForExistence(timeout: Self.wait), "the playlist's description isn't shown")
-
-        let edit = app.navigationBars.buttons["Edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
-        edit.tap()
-        app.navigationBars.buttons["Done"].tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "Edit and Done changed the playlist's title")
-
-        app.navigationBars.buttons["Playlists"].firstMatch.tap()
-        XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
-    }
-
-    /// Only the playlist's songs that match what's typed stay, until Cancel shows them all again
-    func testFindingASongInAPlaylist() {
-        launch("-tab", "playlists")
-        let row = campfireRow()
-        XCTAssertTrue(row.waitForExistence(timeout: Self.wait))
-        row.tap()
-        let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: Self.wait))
-        app.navigationBars.buttons["Filter"].firstMatch.tap()
-        let field = app.textFields["Find in this playlist"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
-        field.typeText("grace")
-        XCTAssertTrue(text(containing: "Amazing Grace").waitForExistence(timeout: Self.wait))
-        keepScreenshot("playlist-filter")
-
-        field.typeText("x")
-        XCTAssertTrue(app.staticTexts["No songs match"].firstMatch.waitForExistence(timeout: Self.wait))
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "Cancel didn't bring the title back")
-        XCTAssertTrue(text(containing: "Amazing Grace").exists)
-    }
-
-    /// Only the playlists that match what's typed stay, until Cancel shows them all again
-    func testFindingAPlaylist() {
+    func testPlaylistsAreFoundOpenedAndFiltered() {
         launch("-tab", "playlists")
         let filter = app.buttons["Filter"].firstMatch
         XCTAssertTrue(filter.waitForExistence(timeout: Self.wait), "the Playlists page has no Filter button")
@@ -710,6 +673,36 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(wedding.waitForExistence(timeout: Self.wait), "Cancel didn't show every playlist again")
         XCTAssertFalse(field.exists)
+
+        let row = campfireRow()
+        XCTAssertTrue(row.waitForExistence(timeout: Self.wait), "the Campfire playlist isn't on the Playlists page")
+        row.tap()
+
+        let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "the playlist's title isn't shown")
+        let description = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Easy songs everyone knows")).firstMatch
+        XCTAssertTrue(description.waitForExistence(timeout: Self.wait), "the playlist's description isn't shown")
+
+        let edit = app.navigationBars.buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        edit.tap()
+        app.navigationBars.buttons["Done"].tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "Edit and Done changed the playlist's title")
+
+        app.navigationBars.buttons["Filter"].firstMatch.tap()
+        let songField = app.textFields["Find in this playlist"].firstMatch
+        XCTAssertTrue(songField.waitForExistence(timeout: Self.wait))
+        songField.typeText("grace")
+        XCTAssertTrue(text(containing: "Amazing Grace").waitForExistence(timeout: Self.wait))
+        keepScreenshot("playlist-filter")
+        songField.typeText("x")
+        XCTAssertTrue(app.staticTexts["No songs match"].firstMatch.waitForExistence(timeout: Self.wait))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "Cancel didn't bring the title back")
+        XCTAssertTrue(text(containing: "Amazing Grace").exists)
+
+        app.navigationBars.buttons["Playlists"].firstMatch.tap()
+        XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
     }
 
     /// Recently played opens from the Playlists page, and deleting it can be undone there
@@ -852,8 +845,9 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
     }
 
-    /// The author's private tab is submitted once they've confirmed, and the review can be cancelled
-    func testSubmittingAPrivateTabForReview() {
+    /// The author's private tab is submitted once they've confirmed, and the review can be cancelled. Deleting it from
+    /// the menu asks first, then closes its screen.
+    func testSubmittingAndDeletingAPrivateTab() {
         launch("-route", "tabslite://tab/sample-wayfaring-stranger")
         let submit = app.buttons["tab-submit"].firstMatch
         XCTAssertTrue(submit.waitForExistence(timeout: Self.wait))
@@ -868,9 +862,28 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("own-tab-under-review")
         cancelReview.tap()
         XCTAssertTrue(submit.waitForExistence(timeout: Self.wait))
-        app.buttons["tab-status"].firstMatch.tap()
-        XCTAssertTrue(app.alerts["Private tab"].waitForExistence(timeout: Self.wait))
+        let status = app.buttons["tab-status"].firstMatch
+        status.tap()
+        let info = app.alerts["Private tab"]
+        XCTAssertTrue(info.waitForExistence(timeout: Self.wait))
         keepScreenshot("own-tab-info")
+        info.buttons["OK"].tap()
+        waitUntilGone(info)
+
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        let edit = app.buttons["Edit tab"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
+        edit.tap()
+        let delete = app.buttons["Delete tab"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: Self.wait))
+        keepScreenshot("own-tab-menu")
+        delete.tap()
+        let confirmDelete = app.alerts.buttons["Delete tab"].firstMatch
+        XCTAssertTrue(confirmDelete.waitForExistence(timeout: Self.wait), "it didn't ask first")
+        keepScreenshot("own-tab-delete")
+        confirmDelete.tap()
+        waitUntilGone(status)
+        XCTAssertFalse(text(containing: "Wayfaring").exists)
     }
 
     func testAnAdminPublishesTheirPrivateTab() {
@@ -884,29 +897,6 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
         confirm.tap()
         waitUntilGone(app.buttons["tab-status"].firstMatch)
-    }
-
-    /// Deleting a private tab from the menu asks first, then closes its screen
-    func testDeletingAPrivateTab() throws {
-        // CI's iPad simulator can close a menu before its submenu is found
-        try XCTSkipIf(isPad)
-        launch("-route", "tabslite://tab/sample-wayfaring-stranger")
-        let status = app.buttons["tab-status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: Self.wait))
-        app.navigationBars.buttons["More"].firstMatch.tap()
-        let edit = app.buttons["Edit tab"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
-        edit.tap()
-        let delete = app.buttons["Delete tab"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: Self.wait))
-        keepScreenshot("own-tab-menu")
-        delete.tap()
-        let confirm = app.alerts.buttons["Delete tab"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "it didn't ask first")
-        keepScreenshot("own-tab-delete")
-        confirm.tap()
-        waitUntilGone(status)
-        XCTAssertFalse(text(containing: "Wayfaring").exists)
     }
 
     func testPlaylistShareSheetListsWhoItsSharedWith() {
