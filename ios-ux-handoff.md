@@ -21,7 +21,7 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 | editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 merged; PR 2 open (876); PR 3: 2.18–2.23, 3.12, R2 3.2 |
 | tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 merged; PR 3 merged (875); PR 4 after 872: `onUnlocked` |
 | lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 and 2 merged; PR 3 merged (877); PR 4 after 872: where its dialogs point, and `onUnlocked` |
-| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 and 2 merged; PR 3 (settings and search, R2 1.5, 3.1) and PR 4 (R2 2.6) written |
+| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 and 2 merged; PR 3 open (882); PR 4 (R2 2.6) after it |
 | review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | done |
 
 Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`, `strings.xml` and the generated `Localizable.xcstrings`
@@ -65,8 +65,9 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [879](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/879) | tuner | `onUnlocked` in the tuning picker | reviewed, nothing to change; needs CI, no screenshots |
 | [880](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/880) | lists | questions before deleting point at what was tapped, `onUnlocked` for sharing a playlist | reviewed, nothing to change; needs CI and the `playlist-delete-question` screenshot. In the run on `master`, look at the swipe-to-delete in the Playlists page test |
 | [881](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/881) | tab | `onUnlocked` in the chord settings, readable page dots, a test that keeps a picture of an exported PDF | reviewed, nothing to change; needs CI and pictures of the PDF and the page dots, light and dark |
+| [882](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/882) | account | 2.29, 2.36, 2.38, 2.40, 3.13, 3.16–3.19 (own files), Appearance (3.22), R2 1.5, 3.1, the delete account question at its button | reviewed, nothing blocking; needs CI and screenshots (delete question, cast picker, song versions, recent searches, settings). Rate Tabs Lite left out (3.22). Still small: tag chips, and the artist, Details, versions and copy link on the tab and playlist screens (3.19), which nobody has |
 
-876 conflicts with nothing on `master`.
+None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
 
 **Applying what was tapped after signing in with Pro** (`onUnlocked`, added by 872): told tab (PR 4), lists (PR 4) and tuner (PR 4) to open theirs now that 872 is in. Account was told to open its PR 3. Someone who signs in without Pro and then buys it still has to tap again.
 
@@ -87,6 +88,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 - The tab: VoiceOver reading a line at a time with its chords as actions, AirDrop and printing of an exported tab, and Smart Scroll while casting (878).
 - Opening again after iOS ends the app by itself, and several windows on an iPad (877).
 - On an iPad in dark mode, whether the key and version popovers are dark; they came out light in CI's screenshots (878).
+- The cast picker after refusing access to the local network (882).
 - The tuner: other apps' music keeps playing, plugging in another microphone doesn't stop it, and how VoiceOver's readings sound (871).
 - Following chords after scrolling by hand, and the microphone alert and coming back from Settings (869).
 - A failing Sign in with Apple, and the delete account dialog with a real App Store subscription (867).
