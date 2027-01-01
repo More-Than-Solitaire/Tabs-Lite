@@ -1,5 +1,8 @@
 import CryptoKit
 import SharedStubs
+#if !FREE
+import StoreKit
+#endif
 import SwiftUI
 
 /// Advanced settings (`AdvancedSettingsScreen.kt`).
@@ -9,6 +12,8 @@ struct AdvancedSettingsScreen: View {
 
     /// What was just tapped that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
+    /// Does what was just tapped, once the user signs in to an account with Pro
+    @State private var onUnlocked: () -> Void = {}
     /// Whether the question whether to clear the play history is shown
     @State private var asksToClearHistory = false
 
@@ -91,15 +96,26 @@ struct AdvancedSettingsScreen: View {
         .readableWidth()
         .navigationTitle(L.s("advanced_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .proNeededAlert($proNeeded) { router.push(.account) }
+        .proNeededAlert($proNeeded, onGetPro: { router.push(.account) }, onUnlocked: { onUnlocked() })
         .signInPrompt(Binding(get: { state.asksToSignIn ? "smart_scroll_sign_in_prompt" : nil }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }))
+        .onAppear { if LaunchArguments.current.sheet == .proNeeded { askForPro("message_page_turner_pro_needed") } }
+    }
+
+    /// Says that what was tapped needs Pro (`message`, the key of a string), and does `action` if the user signs in to an account that has it
+    private func askForPro(_ message: String, then action: @escaping () -> Void = {}) {
+        onUnlocked = action
+        proNeeded = message
     }
 
     /// When the status bar and the toolbars are hidden on the tab screen; always needs Pro, and is left out of an edition without it
     private var immersiveModeSection: some View {
         Section {
             Picker(L.s("immersive_mode_title"), selection: Binding(get: { state.immersiveMode }, set: { mode in
-                if mode.needsPro && !state.isPlus { proNeeded = "message_immersive_pro_needed" } else { viewModel.setImmersiveMode(mode: mode) }
+                if mode.needsPro && !state.isPlus {
+                    askForPro("message_immersive_pro_needed") { viewModel.setImmersiveMode(mode: mode) }
+                } else {
+                    viewModel.setImmersiveMode(mode: mode)
+                }
             })) {
                 ForEach(ImmersiveMode.allCases.filter { state.proAvailable || !$0.needsPro }, id: \.self) { mode in
                     let locked = !state.isPlus && mode.needsPro
@@ -134,7 +150,7 @@ struct AdvancedSettingsScreen: View {
                     .overlay {
                         // a disabled slider takes no taps, so this says why it's locked
                         if !state.isPlus {
-                            Button { proNeeded = "message_button_opacity_pro_needed" } label: { Color.clear.contentShape(Rectangle()) }
+                            Button { askForPro("message_button_opacity_pro_needed") } label: { Color.clear.contentShape(Rectangle()) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(L.s("autoscroll_button_opacity_title") + ", " + L.s("plus_setting_locked"))
                         }
@@ -148,7 +164,11 @@ struct AdvancedSettingsScreen: View {
     private var pageTurnerSection: some View {
         Section {
             Picker(selection: Binding(get: { state.pageTurnerMode }, set: { mode in
-                if mode.needsPro && !state.isPlus { proNeeded = "message_page_turner_pro_needed" } else { viewModel.setPageTurnerMode(mode: mode) }
+                if mode.needsPro && !state.isPlus {
+                    askForPro("message_page_turner_pro_needed") { viewModel.setPageTurnerMode(mode: mode) }
+                } else {
+                    viewModel.setPageTurnerMode(mode: mode)
+                }
             })) {
                 ForEach(PageTurnerMode.allCases, id: \.self) { mode in
                     let locked = !state.isPlus && mode.needsPro
@@ -179,7 +199,8 @@ struct AccountScreen: View {
     var onSignedIn: (() -> Void)?
     @Environment(\.openURL) private var openURL
     @State private var confirmingDelete = false
-    @State private var showingBenefits = false
+    /// Whether the system's sheet to change or cancel the subscription is shown
+    @State private var managingSubscription = false
     @State private var contactingSupport = false
     @State private var removingPasskey: PasskeyItem?
 
@@ -188,13 +209,11 @@ struct AccountScreen: View {
     /// Whether there's an App Store subscription, which deleting the account wouldn't cancel. An edition without Pro can't say so.
     private var paysAppStore: Bool { state.proAvailable && (state.hasStoreSubscription || state.hasUnlinkedPurchase) }
 
-    /// Opens the App Store's subscriptions, where one is cancelled
-    private func manageSubscription() {
-        if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
-    }
-
     var body: some View {
         Form {
+            if let email = state.signedInEmail {
+                Section { Label(L.s("account_signed_in_as", email), systemImage: "person.crop.circle") }
+            }
             if state.proAvailable {
                 // signing in comes first, since subscribing needs it and the list of what Pro has would hide it
                 if !state.isSignedIn {
@@ -208,7 +227,7 @@ struct AccountScreen: View {
                 if !state.isSignedIn { signInSection }
             }
             if state.isSignedIn && state.arePasskeysAvailable { passkeysSection }
-            if state.isSignedIn { signedInSection }
+            if state.isSignedIn { accountActionsSection }
         }
         .readableWidth()
         .navigationTitle(L.s(state.proAvailable ? "ios_account_and_pro_title" : "ios_account_title"))
@@ -229,7 +248,7 @@ struct AccountScreen: View {
         }
         .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
-            if paysAppStore { Button(L.s("account_action_manage_subscription"), action: manageSubscription) }
+            if paysAppStore { Button(L.s("account_action_manage_subscription")) { managingSubscription = true } }
         } message: {
             Text(L.s(paysAppStore ? "ios_account_delete_confirm_message_app_store" : "ios_account_delete_confirm_message"))
         }
@@ -239,15 +258,12 @@ struct AccountScreen: View {
         } message: { passkey in
             Text(L.s("passkeys_remove_message", passkey.name))
         }
-        .alert(L.s("plus_title"), isPresented: $showingBenefits) {
-            Button(L.s("generic_action_close"), role: .cancel) {}
-        } message: {
-            Text(SponsorNoticeModifier.benefits)
-        }
+        .subscriptionsSheet(isPresented: $managingSubscription)
         .sheet(isPresented: $contactingSupport) {
             FeedbackSheet(title: L.s("account_action_contact_support"), defaultEmail: state.signedInEmail) { viewModel.sendFeedback(message: $0, email: $1) }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+        .onAppear { if LaunchArguments.current.sheet == .deleteAccount { confirmingDelete = true } }
     }
 
     /// What the screen starts with in an edition without Pro: what an account is for, or for a Pro subscriber, that
@@ -273,6 +289,25 @@ struct AccountScreen: View {
                 }
                 .padding(.vertical, 4)
             }
+            if let until = state.proSponsoredUntil {
+                Text(L.s("sponsor_sign_in_to_get", until.formatted(date: .long, time: .omitted))).font(.subheadline)
+            }
+        }
+    }
+
+    /// That Pro is sponsored until `until`, for everyone or for this account, and by whom, if there are names to show
+    private func sponsored(until: Date) -> String {
+        let end = until.formatted(date: .long, time: .omitted)
+        if state.proSponsors.isEmpty { return L.s(state.isProSponsoredForAccount ? "sponsor_active_account" : "sponsor_active", end) }
+        return L.s(state.isProSponsoredForAccount ? "sponsor_active_account_by" : "sponsor_active_by", SponsorNoticeModifier.names(state.proSponsors), end)
+    }
+
+    /// What Pro adds, a line each
+    private var benefits: some View {
+        ForEach(PlusBenefits.keys, id: \.self) { key in
+            Label(L.s(key), systemImage: "checkmark.circle.fill")
+                .font(.subheadline)
+                .labelStyle(BenefitLabelStyle())
         }
     }
 
@@ -284,7 +319,9 @@ struct AccountScreen: View {
                     if state.isPlus { ProBadge(isPlus: true) }
                 }
                 if state.isPlus {
-                    if state.plusHasNoEndDate {
+                    if let until = state.proSponsoredUntil {
+                        Text(sponsored(until: until))
+                    } else if state.plusHasNoEndDate {
                         Text(L.s("account_plus_active_no_end_date"))
                     } else if let expires = state.plusExpiresAt {
                         Text(L.s("account_plus_active", expires.formatted(date: .long, time: .omitted)))
@@ -297,17 +334,13 @@ struct AccountScreen: View {
                         Text(L.s("account_plus_inactive")).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Text(L.s("plus_intro")).font(.subheadline)
-                    ForEach(PlusBenefits.keys, id: \.self) { key in
-                        Label(L.s(key), systemImage: "checkmark.circle.fill")
-                            .font(.subheadline)
-                            .labelStyle(BenefitLabelStyle())
-                    }
+                    benefits
                 }
             }
             .padding(.vertical, 4)
 
             if state.isPlus {
-                Button(L.s("sponsor_notice_whats_included")) { showingBenefits = true }
+                DisclosureGroup(L.s("sponsor_notice_whats_included")) { benefits }
             }
 
             // subscribing happens after signing in, so the purchase belongs to the account
@@ -339,7 +372,7 @@ struct AccountScreen: View {
             }
             // a manual grant has nothing for the App Store to manage
             if state.hasStoreSubscription || (state.isSignedIn && !state.isPlus && state.hasUnlinkedPurchase) {
-                Button(L.s("account_action_manage_subscription"), action: manageSubscription)
+                Button(L.s("account_action_manage_subscription")) { managingSubscription = true }
             }
             switch state.linkState {
             case .linking: Label(L.s("account_linking"), systemImage: "arrow.triangle.2.circlepath")
@@ -387,15 +420,13 @@ struct AccountScreen: View {
         Section {
             if state.passkeysFailed { Text(L.s("passkeys_load_failed")).foregroundStyle(.red) }
             ForEach(state.passkeys ?? []) { passkey in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(passkey.name)
-                        Text(passkeyDates(passkey)).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button(role: .destructive) { removingPasskey = passkey } label: { Image(systemName: "trash") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(L.s("passkeys_remove", passkey.name))
+                VStack(alignment: .leading) {
+                    Text(passkey.name)
+                    Text(passkeyDates(passkey)).font(.caption).foregroundStyle(.secondary)
+                }
+                .swipeActions {
+                    // not `.destructive`, which takes the row away before the question is answered
+                    Button(L.s("generic_action_delete"), systemImage: "trash") { removingPasskey = passkey }.tint(.red)
                 }
             }
             Button(L.s("passkeys_action_add")) { viewModel.addPasskey() }
@@ -412,11 +443,9 @@ struct AccountScreen: View {
         return L.s("passkeys_added_and_used", added, used.formatted(date: .long, time: .omitted))
     }
 
-    private var signedInSection: some View {
+    /// Priority support, signing out and deleting the account
+    private var accountActionsSection: some View {
         Section {
-            if let email = state.signedInEmail {
-                Text(L.s("account_signed_in_as", email))
-            }
             // priority support is a Pro benefit, so only Pro accounts get the buttons (as on Android)
             if state.isPlus {
                 Button(L.s("account_action_contact_support")) { contactingSupport = true }
@@ -427,6 +456,17 @@ struct AccountScreen: View {
             Button(L.s("account_action_sign_out")) { viewModel.signOut() }
             Button(L.s("account_action_delete"), role: .destructive) { confirmingDelete = true }
         }
+    }
+}
+
+private extension View {
+    /// The system's sheet to change or cancel the App Store subscription; the free edition has none, or StoreKit
+    @ViewBuilder func subscriptionsSheet(isPresented: Binding<Bool>) -> some View {
+        #if FREE
+        self
+        #else
+        manageSubscriptionsSheet(isPresented: isPresented)
+        #endif
     }
 }
 
