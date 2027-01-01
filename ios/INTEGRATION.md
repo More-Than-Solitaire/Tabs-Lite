@@ -223,7 +223,7 @@ WebRTC library in it. It uploads the full app and its tests, and other jobs run 
   don't work on 26.3 to 26.5);
 - the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`);
 - the screenshots: `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch
-  arguments, first those that load data on the real backends, then those on the fakes.
+  arguments, first those on the fakes, then those that load data on the real backends.
 
 Each screen is taken once, on an iPhone in light mode, and only when `ios/` or `shared/` changed. A manual run can take just some
 of them, in dark mode too or on an iPad (the inputs of `ios.yml`). They're in the `ios-screenshots-iphone` and
@@ -270,7 +270,7 @@ Kotlin classes over them (`BridgedTabsBackend`, ...) turn them into the suspend 
 `GoogleService-Info.plist` is committed in `ios/TabsLite` (public client config, like `app/src/firebase/res/values/firebase.xml`).
 CI builds with `TABSLITE_FIREBASE_USE_PLIST=NO`, which makes `FirebaseSetup` use the `TABSLITE_FIREBASE_*` build
 settings instead: the `demo-tabslite` project on the local Firestore and Auth emulators, which `ios.yml` starts and
-seeds (`ios/scripts/seed-emulator.mjs`), so CI never touches production.
+`screenshots.sh` fills (`ios/scripts/seed-emulator.mjs`), so CI never touches production.
 
 ### Firestore calls the iOS app makes
 
