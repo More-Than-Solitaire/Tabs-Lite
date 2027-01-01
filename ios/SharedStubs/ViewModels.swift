@@ -36,6 +36,7 @@ public protocol HomeViewModeling: AnyObject, Observable {
     var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
 
     func onStorageFullTryAgain()
+    func setAppTheme(theme: ThemeSelection)
     func setTextStyle(style: FontStyle)
     /// The lists came on screen, so Favorites can be sorted by the latest plays if they weren't for hours
     func onShown()
@@ -538,6 +539,10 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
     func setAdminMode(on: Bool)
+    /// Turns the emails about moderators' answers on or off
+    func setReviewEmails(on: Bool)
+    /// The user was told that the review emails couldn't be changed
+    func onReviewEmailsFailureShown()
     func setKeepPlayHistory(on: Bool)
     /// Forgets every tab that was opened and played
     func clearPlayHistory()

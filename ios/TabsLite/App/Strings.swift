@@ -143,7 +143,6 @@ extension TabViewMode {
 
 extension AutoscrollMode {
     var label: String { self == .timed ? L.s("autoscroll_mode_timed") : L.s("autoscroll_mode_follow_chords") }
-    var detail: String { self == .timed ? L.s("autoscroll_mode_timed_description") : L.s("autoscroll_mode_follow_chords_description") }
 }
 
 extension ImmersiveMode {

@@ -533,6 +533,9 @@ struct SettingsScreen: View {
             }
 
             Section {
+                Picker(L.s("ios_appearance_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
+                    ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
                 Picker(L.s("font_style_selection_title"), selection: Binding(get: { state.fontStyle }, set: { viewModel.setTextStyle(style: $0) })) {
                     ForEach(FontStyle.allCases, id: \.self) { Text($0.label).tag($0) }
                 }

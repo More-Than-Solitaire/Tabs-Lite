@@ -9,23 +9,80 @@ enum SearchPurpose: Hashable {
     case artist(name: String)
 }
 
-/// The Search tab's first screen: the search field, with its suggestions while the user types
+/// The searches made last, newest first, which the Search tab lists. Kept on this device, a line each.
+enum RecentSearches {
+    /// Where they are in the user defaults
+    static let key = "recentSearches"
+    /// How many are kept
+    static let most = 10
+
+    /// `stored` with `query` first, and without what's then too much
+    static func adding(_ query: String, to stored: String) -> String {
+        let others = list(stored).filter { $0.caseInsensitiveCompare(query) != .orderedSame }
+        return ([query] + others).prefix(most).joined(separator: "\n")
+    }
+
+    /// The searches in `stored`
+    static func list(_ stored: String) -> [String] { stored.split(separator: "\n").map(String.init) }
+}
+
+/// The Search tab's first screen: the search field, with its suggestions while the user types, and the searches made last
 struct SearchHomeScreen: View {
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
+    @AppStorage(RecentSearches.key) private var recentSearches = ""
 
     var body: some View {
-        ContentUnavailableView {
-            Label(L.s("ios_search_title"), systemImage: "magnifyingglass")
-        } description: {
-            Text(L.s("ios_search_description"))
-        } actions: {
-            Button(L.s("menu_action_create_tab")) { router.push(.createTab(importUri: nil)) }
+        Group {
+            if recentSearches.isEmpty { introduction } else { recents }
         }
         .navigationTitle(L.s("app_action_description_search"))
         // on a phone the system puts the field in the tab bar; beside a tab on an iPad it would only be an icon
         .tabSearch(viewModel.tabSearchBarViewModel, placement: router.isSplit ? .navigationBarDrawer(displayMode: .always) : .automatic) { router.push(.results(of: $0)) }
         .toolbar { ToolbarItem(placement: .topBarLeading) { SettingsButton() } }
+    }
+
+    /// What the tab is for, until something was searched for
+    private var introduction: some View {
+        ContentUnavailableView {
+            Label(L.s("ios_search_title"), systemImage: "magnifyingglass")
+        } description: {
+            Text(L.s("ios_search_description"))
+        } actions: {
+            createButton
+        }
+    }
+
+    /// The searches made last, to make again, and a button that forgets them
+    private var recents: some View {
+        let queries = RecentSearches.list(recentSearches)
+        return List {
+            Section {
+                ForEach(queries, id: \.self) { query in
+                    Button { router.push(.results(of: SearchDefinition(query: query))) } label: { ActionRowLabel(query, systemImage: "clock") }
+                }
+                .onDelete { deleted in
+                    var left = queries
+                    left.remove(atOffsets: deleted)
+                    recentSearches = left.joined(separator: "\n")
+                }
+            } header: {
+                HStack {
+                    Text(L.s("ios_recent_searches"))
+                    Spacer()
+                    Button(L.s("generic_action_clear")) { recentSearches = "" }
+                        .font(.subheadline)
+                        .accessibilityLabel(L.s("ios_recent_searches_clear"))
+                }
+                .textCase(nil)
+            }
+            Section { createButton }
+        }
+        .readableWidth(listMaxWidth)
+    }
+
+    private var createButton: some View {
+        Button(L.s("menu_action_create_tab")) { router.push(.createTab(importUri: nil)) }
     }
 }
 
@@ -38,6 +95,7 @@ struct SearchResultsScreen: View {
     @State private var visibleIds: Set<String> = []
     /// Asking what to call this search, to save it
     @State private var isNaming = false
+    @AppStorage(RecentSearches.key) private var recentSearches = ""
 
     private var state: SearchUiState { viewModel.state }
 
@@ -98,8 +156,16 @@ struct SearchResultsScreen: View {
         // a page can add no rows (all of another type) or the last row can already be on screen, so its onAppear
         // doesn't run again: check again whenever the results or loading change (`SearchScreen.kt` does too)
         .onChange(of: state.loadingState) { loadMoreIfAtEnd() }
+        .onChange(of: state.loadingState, initial: true) { _, loading in if loading == .success { rememberSearch() } }
         .onChange(of: state.results.map(\.id)) { loadMoreIfAtEnd() }
         .onChange(of: state.localResults.map(\.id)) { loadMoreIfAtEnd() }
+    }
+
+    /// Adds what was searched for to the Search tab's list, unless the user doesn't want a history kept
+    private func rememberSearch() {
+        let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard purpose == .search, state.saved == nil, !state.isLocal, state.keepPlayHistory, !query.isEmpty else { return }
+        recentSearches = RecentSearches.adding(query, to: recentSearches)
     }
 
     private func loadMoreIfAtEnd() { viewModel.loadMore(ifAtEndOf: visibleIds) }
@@ -112,7 +178,7 @@ struct SearchResultsScreen: View {
                     HStack(spacing: 8) { chips }
                         .padding(.horizontal)
                 }
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowInsets(EdgeInsets())
             }
             if state.canSave { saveButtons }
             if state.saved?.hasMissingTag == true, !state.hasNothingToFind {
@@ -156,7 +222,7 @@ struct SearchResultsScreen: View {
             Button { isNaming = true } label: { Label(L.s("search_save"), systemImage: "bookmark") }
         } else {
             HStack(spacing: 16) {
-                Button(L.s("saved_search_update")) { viewModel.updateSaved() }.buttonStyle(.borderedProminent)
+                Button(L.s("saved_search_update")) { viewModel.updateSaved() }.buttonStyle(.tintProminent)
                 Button(L.s("saved_search_save_as_new")) { isNaming = true }.buttonStyle(.bordered)
             }
         }
@@ -218,7 +284,7 @@ struct SearchResultsScreen: View {
         } else if state.results.isEmpty {
             if let error = L.error(state.loadingState) {
                 ContentUnavailableView {
-                    Label(L.s("error"), systemImage: "wifi.exclamationmark")
+                    Label(L.s("ios_search_failed_title"), systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(error)
                 } actions: {
@@ -228,7 +294,9 @@ struct SearchResultsScreen: View {
                 ProgressView()
             } else {
                 ContentUnavailableView {
-                    Label(L.s("message_no_search_results"), systemImage: "magnifyingglass")
+                    Label(L.s("ios_no_results_title"), systemImage: "magnifyingglass")
+                } description: {
+                    Text(L.s("ios_no_results_message"))
                 } actions: {
                     if state.canSearchAllTypes { searchAllTypesButton }
                     if canWriteTab { writeTabButton }
@@ -305,10 +373,13 @@ private struct TypeChip: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(isOn ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: Capsule())
+                .contentShape(.hoverEffect, Capsule())
+                .hoverEffect()
+                // the capsule is smaller than what a finger needs, so the room above and below it takes taps too
+                .frame(minHeight: 44)
+                .contentShape(.interaction, Rectangle())
         }
         .buttonStyle(.plain)
-        .contentShape(.hoverEffect, Capsule())
-        .hoverEffect()
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -318,31 +389,23 @@ struct SongVersionScreen: View {
     let viewModel: any SongVersionViewModeling
     @Environment(Router.self) private var router
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var state: SongVersionUiState { viewModel.state }
 
     var body: some View {
         List {
             if state.typeCounts.count > 1, let selected = state.selectedType {
-                Picker(L.s("ios_tab_type"), selection: Binding(get: { selected }, set: { viewModel.onTypeSelected(type: $0) })) {
-                    ForEach(TabType.allCases.filter { state.typeCounts[$0] != nil }, id: \.self) { type in
-                        Text(L.s("song_versions_type_tab", type.label, state.typeCounts[type] ?? 0)).tag(type)
-                    }
+                // more names with their counts than this are cut off in segments on a phone, as are large letters
+                if state.typeCounts.count > 3 || dynamicTypeSize.isAccessibilitySize {
+                    typePicker(selected).pickerStyle(.menu)
+                } else {
+                    typePicker(selected).pickerStyle(.segmented).listRowSeparator(.hidden)
                 }
-                .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
             }
             ForEach(state.versions) { version in
                 NavigationLink(value: Route.tab(tabId: version.tabId)) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        SongRow(tab: version, showVersion: true, hasNewResponse: state.newResponseTabIds.contains(version.tabId))
-                            .tabMenu(version)
-                        if !version.versionDescription.isEmpty {
-                            Text(version.versionDescription)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                    }
+                    VersionRow(version: version, hasNewResponse: state.newResponseTabIds.contains(version.tabId)).tabMenu(version)
                 }
                 .highlightedWhenOpen(.tab(tabId: version.tabId))
             }
@@ -354,14 +417,14 @@ struct SongVersionScreen: View {
             if state.versions.isEmpty {
                 if let error = L.error(state.loadingState) {
                     ContentUnavailableView {
-                        Label(L.s("error"), systemImage: "wifi.exclamationmark")
+                        Label(L.s("ios_search_failed_title"), systemImage: "wifi.exclamationmark")
                     } description: {
                         Text(error)
                     } actions: {
                         Button(L.s("generic_action_try_again")) { viewModel.onRetry() }
                     }
                 } else if state.loadingState == .success {
-                    ContentUnavailableView(L.s("message_no_search_results"), systemImage: "magnifyingglass")
+                    ContentUnavailableView(L.s("ios_no_results_title"), systemImage: "magnifyingglass", description: Text(L.s("ios_no_results_message")))
                 } else {
                     ProgressView()
                 }
@@ -370,5 +433,54 @@ struct SongVersionScreen: View {
         .navigationTitle(state.songName)
         .navigationBarTitleDisplayMode(.inline)
         .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.results(of: $0)) }
+    }
+    /// Which kind of tab is listed, each with how many the song has
+    private func typePicker(_ selected: TabType) -> some View {
+        Picker(L.s("ios_tab_type"), selection: Binding(get: { selected }, set: { viewModel.onTypeSelected(type: $0) })) {
+            ForEach(TabType.allCases.filter { state.typeCounts[$0] != nil }, id: \.self) { type in
+                Text(L.s("song_versions_type_tab", type.label, state.typeCounts[type] ?? 0)).tag(type)
+            }
+        }
+    }
+}
+
+/// One version of a song: its number and part, what sets it apart, and its rating (`SongVersionListItem`). The screen's title has the song's name.
+private struct VersionRow: View {
+    let version: Tab
+    /// Moderators answered about it, and the user hasn't seen that yet
+    let hasNewResponse: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// "Version 2 · Intro"
+    private var title: String {
+        [L.s("tab_version_number", version.version), version.part].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Whichever of its capo, key and difficulty it has
+    private var details: String {
+        [version.capo > 0 ? L.s("song_version_capo", version.capo) : "", version.tonalityName, version.difficultyLabel]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        // at the accessibility sizes there's no room for the stars beside the text
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                if !details.isEmpty { Text(details).font(.subheadline).foregroundStyle(.secondary) }
+                if !version.versionDescription.isEmpty {
+                    Text(version.versionDescription).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if let status = version.reviewStatus { status.labelStyle(CompactLabelStyle()).font(.caption).foregroundStyle(.secondary) }
+            }
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            if hasNewResponse { NewReviewResponseIcon() }
+            RatingStars(rating: version.rating, votes: version.votes)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

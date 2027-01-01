@@ -71,6 +71,8 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { router.castPickerOpen }, set: { router.castPickerOpen = $0 })) {
             WithViewModel(make: { factory.castPicker() }) { CastPickerSheet(viewModel: $0) }
         }
+        // after the sheets, since one only gets what's set outside it
+        .environment(\.accountEmail, home.state.accountEmail)
         .onAppear {
             if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
             #if DEBUG

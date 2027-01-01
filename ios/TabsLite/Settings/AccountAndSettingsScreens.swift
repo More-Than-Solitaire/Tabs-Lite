@@ -17,26 +17,24 @@ struct AdvancedSettingsScreen: View {
     /// Whether the question whether to clear the play history is shown
     @State private var asksToClearHistory = false
 
+    /// The searches the Search tab lists (`RecentSearches`), cleared with the play history
+    @AppStorage(RecentSearches.key) private var recentSearches = ""
+
     private var state: AdvancedSettingsUiState { viewModel.state }
+
+    /// Whether there's anything to clear
+    private var hasHistory: Bool { state.hasPlayHistory || !recentSearches.isEmpty }
 
     var body: some View {
         Form {
             Section {
-                Picker(L.s("ios_appearance_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
-                    ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                // chord following is a beta that needs an account, which picking it asks for
-                Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
-                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(L.s("autoscroll_mode_selection_title"))
-                        // what the chosen mode does; the beta's name says it's one
-                        Text(state.autoscrollMode == .followChords ? L.s("smart_scroll_description") : state.autoscrollMode.detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                // it needs an account, which turning it on asks for
+                Toggle(L.s("smart_scroll_title"), isOn: Binding(
+                    get: { state.autoscrollMode == .followChords },
+                    set: { viewModel.setAutoscrollMode(mode: $0 ? .followChords : .timed) }
+                ))
+            } footer: {
+                Text(L.s("smart_scroll_description"))
             }
 
             immersiveModeSection
@@ -62,18 +60,33 @@ struct AdvancedSettingsScreen: View {
                 // turning it off asks whether to forget what's remembered too
                 Toggle(L.s("play_history_title"), isOn: Binding(get: { state.keepPlayHistory }, set: { on in
                     viewModel.setKeepPlayHistory(on: on)
-                    if !on, state.hasPlayHistory { asksToClearHistory = true }
+                    if !on, hasHistory { asksToClearHistory = true }
                 }))
                 Button(L.s("play_history_clear")) { asksToClearHistory = true }
-                    .disabled(!state.hasPlayHistory)
+                    .disabled(!hasHistory)
             } footer: {
-                Text(L.s("play_history_description"))
+                Text(L.s("ios_play_history_description"))
             }
             .alert(L.s("play_history_clear_confirm_title"), isPresented: $asksToClearHistory) {
-                Button(L.s("generic_action_clear"), role: .destructive) { viewModel.clearPlayHistory() }
+                Button(L.s("generic_action_clear"), role: .destructive) {
+                    viewModel.clearPlayHistory()
+                    recentSearches = ""
+                }
                 Button(L.s("play_history_keep"), role: .cancel) {}
             } message: {
-                Text(L.s("play_history_clear_confirm_message"))
+                Text(L.s("ios_play_history_clear_confirm_message"))
+            }
+
+            if state.showReviewEmails {
+                Section {
+                    Toggle(L.s("review_emails_title"), isOn: Binding(get: { state.reviewEmails == true }, set: { viewModel.setReviewEmails(on: $0) }))
+                        .disabled(state.reviewEmails == nil)
+                } footer: {
+                    Text(L.s("review_emails_description"))
+                }
+                .alert(L.s("message_review_emails_failed"), isPresented: Binding(get: { state.reviewEmailsFailed }, set: { if !$0 { viewModel.onReviewEmailsFailureShown() } })) {
+                    Button(L.s("generic_action_ok")) {}
+                }
             }
 
             if state.showAdminMode {
@@ -81,15 +94,6 @@ struct AdvancedSettingsScreen: View {
                     Toggle(L.s("admin_mode_title"), isOn: Binding(get: { state.adminMode }, set: { viewModel.setAdminMode(on: $0) }))
                 } footer: {
                     Text(L.s("admin_mode_description"))
-                }
-            }
-
-            Section {
-                Link(destination: URL(string: "https://tabslite.com/dmca")!) {
-                    VStack(alignment: .leading) {
-                        Text(L.s("advanced_settings_copyright")).foregroundStyle(Color.primary)
-                        Text(L.s("advanced_settings_copyright_description")).font(.caption).foregroundStyle(Color.secondary)
-                    }
                 }
             }
         }
@@ -110,7 +114,7 @@ struct AdvancedSettingsScreen: View {
     /// When the status bar and the toolbars are hidden on the tab screen; always needs Pro, and is left out of an edition without it
     private var immersiveModeSection: some View {
         Section {
-            Picker(L.s("immersive_mode_title"), selection: Binding(get: { state.immersiveMode }, set: { mode in
+            Picker(L.s("ios_full_screen_title"), selection: Binding(get: { state.immersiveMode }, set: { mode in
                 if mode.needsPro && !state.isPlus {
                     askForPro("message_immersive_pro_needed") { viewModel.setImmersiveMode(mode: mode) }
                 } else {
@@ -260,7 +264,7 @@ struct AccountScreen: View {
         }
         .subscriptionsSheet(isPresented: $managingSubscription)
         .sheet(isPresented: $contactingSupport) {
-            FeedbackSheet(title: L.s("account_action_contact_support"), defaultEmail: state.signedInEmail) { viewModel.sendFeedback(message: $0, email: $1) }
+            FeedbackSheet(title: L.s("account_action_contact_support")) { viewModel.sendFeedback(message: $0, email: $1) }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
         .onAppear { if LaunchArguments.current.sheet == .deleteAccount { confirmingDelete = true } }
@@ -433,7 +437,7 @@ struct AccountScreen: View {
         } header: {
             Text(L.s("passkeys_title"))
         } footer: {
-            Text(L.s("passkeys_about"))
+            Text(L.s("ios_passkeys_about"))
         }
     }
 

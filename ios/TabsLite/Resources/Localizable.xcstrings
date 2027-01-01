@@ -5218,6 +5218,30 @@
         }
       }
     },
+    "ios_cast_no_tvs_message": {
+      "comment": "Under the title No TVs found, above a button that opens the Settings app. Local Network is the name of a permission in iOS.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that the TV is on and uses the same Wi-Fi. If it does, allow Tabs Lite to use the local network in Settings."
+          }
+        }
+      }
+    },
+    "ios_cast_no_tvs_title": {
+      "comment": "Shown in the list of TVs to cast to when none was found for a while",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No TVs found"
+          }
+        }
+      }
+    },
     "ios_create_section": {
       "comment": "Heading in the settings above the buttons that create a tab or import one from a file",
       "extractionState": "manual",
@@ -5242,6 +5266,30 @@
         }
       }
     },
+    "ios_full_screen_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro picks Always in the Full screen setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always hiding the status bar needs Tabs Lite Pro."
+          }
+        }
+      }
+    },
+    "ios_full_screen_title": {
+      "comment": "Name of the setting that hides the status bar and the toolbars while a tab is open. Its options are Off, While autoscrolling and Always.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full screen"
+          }
+        }
+      }
+    },
     "ios_hide_list": {
       "comment": "Accessibility label of the button that hides the list of songs beside a tab on an iPad",
       "extractionState": "manual",
@@ -5255,13 +5303,37 @@
       }
     },
     "ios_immersive_mode_description": {
-      "comment": "Explanation under the Immersive mode setting",
+      "comment": "Explanation under the Full screen setting",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Hide the status bar and the toolbars while a tab autoscrolls. Always hides the status bar the rest of the time too. Tap the tab to show them for a moment."
+          }
+        }
+      }
+    },
+    "ios_no_results_message": {
+      "comment": "Under the title No songs found",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the spelling, or try fewer words."
+          }
+        }
+      }
+    },
+    "ios_no_results_title": {
+      "comment": "Title shown when a search finds nothing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No songs found"
           }
         }
       }
@@ -5278,6 +5350,18 @@
         }
       }
     },
+    "ios_passkeys_about": {
+      "comment": "Explains what passkeys are for, under the list of them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with Face ID, Touch ID or your passcode, with nothing to type."
+          }
+        }
+      }
+    },
     "ios_pin_chords": {
       "comment": "Menu toggle that shows the tab's chord diagrams in a strip above it",
       "extractionState": "manual",
@@ -5286,6 +5370,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pin chords"
+          }
+        }
+      }
+    },
+    "ios_play_history_clear_confirm_message": {
+      "comment": "Text of the question asked before clearing the play history",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The lists of songs you've opened and played and of your recent searches will be deleted. Your playlists and favorites aren't affected."
+          }
+        }
+      }
+    },
+    "ios_play_history_description": {
+      "comment": "Explanation under the Keep play history setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember which songs you open, play and search for, so you can find them again. Your history stays on this device."
           }
         }
       }
@@ -5322,6 +5430,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your account has Tabs Lite Pro, but this version of the app doesn't include Pro features. Your playlists here stay on this device. Pro still works everywhere else you're signed in."
+          }
+        }
+      }
+    },
+    "ios_recent_searches": {
+      "comment": "Heading on the Search tab above the searches the user made last",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent searches"
+          }
+        }
+      }
+    },
+    "ios_recent_searches_clear": {
+      "comment": "Accessibility label of the Clear button beside the heading Recent searches",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear recent searches"
           }
         }
       }
@@ -5370,6 +5502,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find a song or an artist, or write a tab of your own."
+          }
+        }
+      }
+    },
+    "ios_search_failed_title": {
+      "comment": "Title over the reason why a search, or the versions of a song, could not be loaded, such as no internet connection",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load songs"
           }
         }
       }
@@ -5501,13 +5645,13 @@
       }
     },
     "ios_terms_of_use": {
-      "comment": "Link to the terms of use, beside the button to subscribe",
+      "comment": "Link to Apple's standard terms for apps (EULA), which apply to the subscription, under the buttons to subscribe. Not Tabs Lite's own terms of use, which the same screen links to.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terms of use"
+            "value": "App Store terms of use (EULA)"
           }
         }
       }

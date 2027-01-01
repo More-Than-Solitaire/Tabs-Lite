@@ -5,7 +5,6 @@ import UIKit
 /// A song in a list: name, artist, kind of tab and rating (`SongListItem.kt`)
 struct SongRow: View {
     let tab: Tab
-    var showVersion = false
     /// Moderators answered about the tab, and the user hasn't seen that yet
     var hasNewResponse = false
     /// The user's tags on the song
@@ -46,10 +45,9 @@ struct SongRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The kind of tab, and its version, capo and review status if there's one to show
+    /// The kind of tab, and its capo and review status if there's one to show
     @ViewBuilder private var facts: some View {
         if let type = tab.tabType { TabTypeLabel(type: type) }
-        if showVersion { Text(L.s("tab_version_number", tab.version)).font(.caption).foregroundStyle(.secondary) }
         if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
         if let status = tab.reviewStatus { status.labelStyle(CompactLabelStyle()).font(.caption).foregroundStyle(.secondary) }
     }
@@ -57,7 +55,7 @@ struct SongRow: View {
 
 /// An icon right beside its title. A list's own style puts a wide gap between them that its width leaves out, so
 /// the title is broken where there's room for it, and starts the line between rows at the title.
-private struct CompactLabelStyle: LabelStyle {
+struct CompactLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {
             configuration.icon
@@ -225,9 +223,10 @@ struct RatingStars: View {
         .accessibilityLabel(summary)
     }
 
-    /// The average and how many rated it, "4.3 (120)", as the tab's version menu shows them (`TabSummary.kt`)
+    /// "Rated 4.3 out of 5, 120 votes", or that nobody has
     private var summary: String {
-        rating.formatted(.number.precision(.fractionLength(1))) + " (" + votes.formatted() + ")"
+        if votes == 0 { return L.s("tab_not_rated") }
+        return L.s("tab_rating_description", rating.formatted(.number.precision(.fractionLength(1))), L.plural("tab_votes", votes))
     }
 
     private func symbol(for index: Int) -> String {

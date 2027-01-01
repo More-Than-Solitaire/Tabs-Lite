@@ -369,6 +369,11 @@ class HomeViewModel(
         }
     }
 
+    /** Saves the app's theme, which iOS has in the settings themselves rather than the advanced ones */
+    fun setAppTheme(theme: ThemeSelection) {
+        viewModelScope.launch { settings.setAppTheme(theme) }
+    }
+
     /** Saves [style] as the font tab content is shown in */
     fun setTextStyle(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
