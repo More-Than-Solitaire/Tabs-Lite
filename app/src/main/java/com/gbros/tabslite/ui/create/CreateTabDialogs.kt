@@ -1,7 +1,10 @@
 package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -9,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.LoadingState
@@ -16,6 +20,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.rememberNotificationRequest
 
 /** What the user is asked before a draft is lost */
 internal enum class DraftQuestion { SaveBeforeLeaving, Discard, LoadLatest }
@@ -39,20 +44,56 @@ internal fun DraftQuestionDialog(
 
 /** Says that the tab or fix was submitted, once it is. Shows nothing for an edit of the user's own tab, which closes the editor instead. */
 @Composable
-internal fun SubmittedDialog(state: CreateTabUiState, onBack: () -> Unit, onOpenTab: (String) -> Unit) {
+internal fun SubmittedDialog(state: CreateTabUiState, actions: CreateTabActions, onBack: () -> Unit, onOpenTab: (String) -> Unit) {
     var suppressed by rememberSaveable { mutableStateOf(false) }
     if (state.submissionStatus !is LoadingState.Success || suppressed) return
+    val openTab = {
+        suppressed = true
+        state.createdTabId?.let(onOpenTab) ?: onBack()
+    }
     when (state.mode) {
         CreateTabMode.EditOwn -> {}
-        CreateTabMode.SuggestFix -> FixSubmittedDialog(state, onClose = onBack)
-        CreateTabMode.NewTab, CreateTabMode.NewVersion -> TabSubmittedDialog(
-            state,
-            onOpenTab = {
-                suppressed = true
-                state.createdTabId?.let(onOpenTab) ?: onBack()
-            },
-        )
+        CreateTabMode.SuggestFix ->
+            if (state.offersNotification) NotificationOfferDialog(state, actions, onClose = onBack) else FixSubmittedDialog(state, onClose = onBack)
+        CreateTabMode.NewTab, CreateTabMode.NewVersion ->
+            if (state.offersNotification) NotificationOfferDialog(state, actions, onClose = openTab) else TabSubmittedDialog(state, onOpenTab = openTab)
     }
+}
+
+/** Says that the tab or fix was submitted, and asks whether to tell the user on this device when it's reviewed. Whatever they answer, it closes. */
+@Composable
+private fun NotificationOfferDialog(state: CreateTabUiState, actions: CreateTabActions, onClose: () -> Unit) {
+    val notify = rememberNotificationRequest(
+        onAllowed = {
+            actions.turnOnNotifications()
+            onClose()
+        },
+        onDenied = {
+            actions.onNotificationsDenied()
+            onClose()
+        },
+    )
+    val isFix = state.mode == CreateTabMode.SuggestFix
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(id = R.string.title_notify_when_reviewed)) },
+        text = {
+            val submitted = stringResource(id = if (isFix) R.string.message_notify_fix_submitted else R.string.message_notify_tab_submitted)
+            val offer = stringResource(id = if (state.getsReviewEmails) R.string.message_notify_besides_email else R.string.message_notify)
+            // too tall for a phone held sideways
+            Text("$submitted\n\n$offer", modifier = Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = {
+            Button(onClick = notify) {
+                Text(stringResource(id = R.string.action_notify_me))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose) {
+                Text(stringResource(id = R.string.generic_action_not_now))
+            }
+        },
+    )
 }
 
 /** Says whether the submitted fix was published or waits for review */

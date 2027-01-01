@@ -605,6 +605,12 @@ class TestAdvancedSettingsScreen internal constructor(
     /** Turn admin mode on or off */
     fun setAdminMode(on: Boolean) = viewModel.setAdminMode(on)
 
+    /** Turn notifications about reviews on (having allowed them) or off */
+    fun setReviewNotifications(on: Boolean) = viewModel.setReviewNotifications(on)
+
+    /** Turn emails about reviews on or off */
+    fun setReviewEmails(on: Boolean) = viewModel.setReviewEmails(on)
+
     /** Turn changing the autoscroll speed with the volume keys on or off */
     fun setVolumeKeysSetSpeed(on: Boolean) = viewModel.setVolumeKeysSetSpeed(on)
 

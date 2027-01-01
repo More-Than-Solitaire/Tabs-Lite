@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Tabs Lite is an app for viewing guitar tabs/chords (package `com.gbros.tabslite`): an Android app in Kotlin + Jetpack Compose, Room, Firebase Firestore, Sentry, and a SwiftUI iOS app and Apple TV app in `ios/` on the same Kotlin code. JVM target 25, minSdk 24, compile/targetSdk 37. Dependency versions live in `gradle/libs.versions.toml`.
 
-Details for each area are in files that load when you read a file they cover: `.claude/rules/*.md` (matched by the `paths` at their top) and the `CLAUDE.md` in `web/`, `roku/` and `ios/`. If you're planning or adding something in an area before reading any of its files, read its rules first: `editions`, `ui` (navigation, ViewModels, tab rendering), `data` (Room, settings, repositories, backends), `cast`, `accounts` (sponsored Pro, admins, passkeys), `diagnostics` (Sentry, metrics), `testing`, `chord-following`. Put new guidance in the file for its area, and here only if it applies to most tasks.
+Details for each area are in files that load when you read a file they cover: `.claude/rules/*.md` (matched by the `paths` at their top) and the `CLAUDE.md` in `web/`, `roku/` and `ios/`. If you're planning or adding something in an area before reading any of its files, read its rules first: `editions`, `ui` (navigation, ViewModels, tab rendering), `data` (Room, settings, repositories, backends), `cast`, `accounts` (sponsored Pro, admins, passkeys, review notifications), `diagnostics` (Sentry, metrics), `testing`, `chord-following`. Put new guidance in the file for its area, and here only if it applies to most tasks.
 
 It has four Gradle modules, all with the same package names:
 - `:shared` (`shared/`, Kotlin Multiplatform: Android, `iosArm64`, `tvosArm64` and their simulators): everything the apps use. The data models, Room database and repositories, the tabslite.com API client, the audio analysis, the ViewModels and the `AppContainer` core are in `commonMain`. `androidMain` and `appleMain` (iOS and tvOS; `iosMain` and `tvosMain` for what only one needs) hold the few platform pieces (`expect`/`actual`: logging, the Ktor engine, network errors, how the database is opened).
@@ -64,7 +64,7 @@ Releases are built in CI from a `v<versionName>` tag; the process and signing ar
 - A Room schema change needs a version bump, a `Migration` and the exported schema in `shared/schemas`.
 - Every Firestore query needs a `limit`, in the app, the web or a one-off check, since every document returned is a billed read.
 - Report unexpected failures with `ErrorReports` (`reportError` on the web) and log with `AppLog`. Never put emails or account IDs in log messages, exception messages, tags or metrics.
-- Update the privacy policy (`web/src/content/privacy.md`) when what's sent changes, and `METRICS.md` when adding a metric.
+- Update the privacy policy (`web/src/content/privacy.md`) when what's sent no longer fits what it says (a new kind of data, use, recipient or retention). It's short on purpose, so don't list individual fields or features. Update `METRICS.md` when adding a metric.
 - Logic ported between `:shared`, `web/` and `roku/` keeps the same tests on each side: change them together.
 - Only edit `res/values/*.xml`, not the `values-xx/` translation folders, which Crowdin syncs.
 - The backend (Firestore rules and Cloud Functions) is the private repo `More-Than-Solitaire/tabslite-backend`.

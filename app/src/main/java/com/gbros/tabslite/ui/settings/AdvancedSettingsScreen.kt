@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.settings
 
+import android.widget.Toast
 import com.gbros.tabslite.ui.common.ClearPlayHistoryDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +69,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ImmersiveMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.ReviewPushStatus
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
@@ -79,7 +82,9 @@ import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.openNotificationSettings
 import com.gbros.tabslite.utilities.openWebPage
+import com.gbros.tabslite.utilities.rememberNotificationRequest
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
@@ -115,7 +120,16 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onAdminModeChange = viewModel::setAdminMode,
             onKeepPlayHistoryChange = viewModel::setKeepPlayHistory,
             onClearPlayHistory = viewModel::clearPlayHistory,
+            onReviewNotificationsChange = viewModel::setReviewNotifications,
+            onNotificationsDenied = viewModel::onNotificationsDenied,
+            onReviewEmailsChange = viewModel::setReviewEmails,
         )
+        if (state.reviewEmailsFailed) {
+            LaunchedEffect(Unit) {
+                Toast.makeText(context, R.string.message_review_emails_failed, Toast.LENGTH_LONG).show()
+                viewModel.onReviewEmailsFailureShown()
+            }
+        }
         if (state.asksToSignIn) {
             SignInPrompt(text = R.string.smart_scroll_sign_in_prompt, onNavigateToSignIn = onNavigateToSignIn, onDismiss = viewModel::onSignInPromptClosed)
         }
@@ -141,6 +155,9 @@ fun AdvancedSettingsScreen(
     onAdminModeChange: (Boolean) -> Unit,
     onKeepPlayHistoryChange: (Boolean) -> Unit,
     onClearPlayHistory: () -> Unit,
+    onReviewNotificationsChange: (Boolean) -> Unit,
+    onNotificationsDenied: () -> Unit,
+    onReviewEmailsChange: (Boolean) -> Unit,
 ) {
     // the Pro setting tapped without Pro, and what picking it would have done
     var proNeeded by rememberSaveable { mutableStateOf<ProFeature?>(null) }
@@ -230,6 +247,24 @@ fun AdvancedSettingsScreen(
                 onClear = onClearPlayHistory,
                 modifier = Modifier.padding(top = 24.dp)
             )
+            state.reviewNotifications?.let { status ->
+                ReviewNotificationsSetting(
+                    status = status,
+                    onChange = onReviewNotificationsChange,
+                    onDenied = onNotificationsDenied,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
+            if (state.showReviewEmails) {
+                SwitchSetting(
+                    title = stringResource(id = R.string.review_emails_title),
+                    description = stringResource(id = R.string.review_emails_description),
+                    checked = state.reviewEmails == true,
+                    onCheckedChange = onReviewEmailsChange,
+                    enabled = state.reviewEmails != null,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
             if (state.showAdminMode) {
                 // whether an admin's account does what only admins can
                 SwitchSetting(
@@ -352,6 +387,41 @@ private fun SmartScrollSetting(
     }
 }
 
+/** Whether a notification says when moderators answer. Turning it on asks for Android's permission, or opens its settings if it won't ask. */
+@Composable
+private fun ReviewNotificationsSetting(
+    status: ReviewPushStatus,
+    onChange: (Boolean) -> Unit,
+    onDenied: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    // turned on already, for when the user comes back from Android's settings having allowed them
+    val allowInSettings = {
+        onChange(true)
+        context.openNotificationSettings()
+    }
+    val request = rememberNotificationRequest(
+        onAllowed = { onChange(true) },
+        onDenied = { withoutAsking -> if (withoutAsking) allowInSettings() else onDenied() },
+    )
+    SwitchSetting(
+        title = stringResource(id = R.string.review_notifications_title),
+        description = stringResource(
+            id = if (status == ReviewPushStatus.Blocked) R.string.review_notifications_blocked_description else R.string.review_notifications_description
+        ),
+        checked = status == ReviewPushStatus.On,
+        onCheckedChange = { on ->
+            when {
+                !on -> onChange(false)
+                status == ReviewPushStatus.Blocked -> allowInSettings()
+                else -> request()
+            }
+        },
+        modifier = modifier,
+    )
+}
+
 /** A setting that's on or off, with [description] under its title */
 @Composable
 private fun SwitchSetting(
@@ -360,13 +430,14 @@ private fun SwitchSetting(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
@@ -378,7 +449,7 @@ private fun SwitchSetting(
             )
         }
         // the whole row toggles it, so the switch itself takes no clicks
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -632,6 +703,9 @@ private fun AdvancedSettingsScreenPreview() {
             onAdminModeChange = {},
             onKeepPlayHistoryChange = {},
             onClearPlayHistory = {},
+            onReviewNotificationsChange = {},
+            onNotificationsDenied = {},
+            onReviewEmailsChange = {},
         )
     }
 }
@@ -641,7 +715,7 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, immersiveMode = ImmersiveMode.Always, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, showAdminMode = true),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, immersiveMode = ImmersiveMode.Always, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, reviewNotifications = ReviewPushStatus.Off, showReviewEmails = true, reviewEmails = true, showAdminMode = true),
             hasMicrophone = true,
             onNavigateBack = {},
             onAppThemeChange = {},
@@ -655,6 +729,9 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onAdminModeChange = {},
             onKeepPlayHistoryChange = {},
             onClearPlayHistory = {},
+            onReviewNotificationsChange = {},
+            onNotificationsDenied = {},
+            onReviewEmailsChange = {},
         )
     }
 }

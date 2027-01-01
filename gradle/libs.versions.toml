@@ -78,6 +78,7 @@ compose-reorderable = { group = "sh.calvin.reorderable", name = "reorderable", v
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" } # no version needed because of firebase-bom below
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-functions = { module = "com.google.firebase:firebase-functions" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 firebase-config = { module = "com.google.firebase:firebase-config" }
 firebase-storage = { module = "com.google.firebase:firebase-storage" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }

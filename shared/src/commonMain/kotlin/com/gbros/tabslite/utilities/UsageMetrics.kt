@@ -613,6 +613,22 @@ object UsageMetrics {
         count("account.sign_in", null, outcomeAttributes(outcome) + ("method" to method))
     }
 
+    /** What came of the user wanting a notification when their tab or fix is reviewed */
+    enum class OptInOutcome(
+        /** The `outcome` attribute's value */
+        val value: String,
+    ) {
+        GRANTED("granted"),
+        DENIED("denied"),
+        /** They allowed it, but the device couldn't be registered then */
+        FAILED("failed"),
+    }
+
+    /** The user turned review notifications on, on [platform] ([com.gbros.tabslite.AppPlatform.metricName]; the website reports `web`) */
+    fun reviewNotificationsOptIn(platform: String, outcome: OptInOutcome) {
+        count("review_notifications.opt_in", null, mapOf("platform" to platform, "outcome" to outcome.value))
+    }
+
     /** An admin's submission was published without review ([Outcome.PENDING] if it waits for one after all, as a fix to a tab that does) */
     fun submissionPublished(isFix: Boolean, outcome: Outcome) {
         count("tab.publish", null, outcomeAttributes(outcome) + ("kind" to if (isFix) "fix" else "tab"))

@@ -167,6 +167,12 @@ data class Preference(
         /** Stores [Settings.recentlyPlayedAdded] */
         const val RECENTLY_PLAYED_ADDED: String = "RECENTLY_PLAYED_ADDED"
 
+        /** Stores [Settings.reviewNotifications] */
+        const val REVIEW_NOTIFICATIONS: String = "REVIEW_NOTIFICATIONS"
+
+        /** The Firebase installation ID the backend may send this device's push messages to; missing if there's none */
+        const val PUSH_DEVICE: String = "PUSH_DEVICE"
+
         /** Stores [Settings.savesNotesOnDevice] */
         const val SAVES_NOTES_ON_DEVICE: String = "SAVES_NOTES_ON_DEVICE"
 
