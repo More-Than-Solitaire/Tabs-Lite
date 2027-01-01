@@ -63,6 +63,9 @@ extension SharedStubs.SignInPromptUiState {
     init(_ state: Shared.SignInPromptUiState) {
         self.init()
         isSignedIn = state.isSignedIn
+        isPlus = state.isPlus
+        isCheckingPro = state.isCheckingPro
+        proSponsoredUntil = state.proSponsoredUntil.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
         arePasskeysAvailable = state.arePasskeysAvailable
         emailLinkSentTo = state.emailLinkSentTo
         isBusy = state.isBusy
@@ -80,6 +83,9 @@ extension SharedStubs.AccountUiState {
         hasUnavailablePro = state.hasUnavailablePro
         plusExpiresAt = state.plusExpiresAt.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
         plusHasNoEndDate = state.plusHasNoEndDate
+        proSponsoredUntil = state.proSponsoredUntil.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
+        proSponsors = state.proSponsors
+        isProSponsoredForAccount = state.isProSponsoredForAccount
         hasStoreSubscription = state.hasAppStoreSubscription
         plusPrice = state.plusPrice
         plusMonthlyPrice = state.plusMonthlyPrice

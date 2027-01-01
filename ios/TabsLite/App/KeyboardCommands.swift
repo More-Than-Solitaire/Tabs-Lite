@@ -56,7 +56,7 @@ extension FocusedValues {
 /// The app's keyboard shortcuts, listed when ⌘ is held (and in the menu bar on iPadOS 26), with the same keys
 /// as on Android: ⌘F searches, and on a tab ⌘+ / ⌘− / ⌘0 change the text size, ⌥↑ / ⌥↓ transpose, ⌘↩ starts or
 /// pauses autoscroll, ⌘↑ / ⌘↓ change its speed, ⌘D adds it to Favorites, and ⌘← / ⌘→ open the previous or next song in
-/// the playlist. ⌘, opens the settings, as in every app.
+/// the playlist. ⌘, opens the settings, and ⌘1 to ⌘5 the tab bar's tabs, as in other apps.
 struct AppCommands: Commands {
     @FocusedValue(\.windowRouter) private var router
     @FocusedValue(\.tabCommands) private var tab
@@ -71,6 +71,17 @@ struct AppCommands: Commands {
             Button(L.s("menu_section_settings")) { router?.showingSettings = true }
                 .keyboardShortcut(",", modifiers: .command)
                 .disabled(router == nil)
+        }
+        CommandGroup(before: .toolbar) {
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                Button(RootView.title(tab)) {
+                    router?.showingSettings = false
+                    router?.showTab(tab)
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                .disabled(router == nil)
+            }
+            Divider()
         }
         CommandMenu(L.s("shortcut_group_tab")) {
             Button(L.s("shortcut_text_bigger")) { tab?.biggerText() }

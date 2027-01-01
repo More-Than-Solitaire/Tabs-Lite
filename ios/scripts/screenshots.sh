@@ -155,6 +155,8 @@ shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search
 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
+shoot 30b-pro-needed-signed-out -fakes -signedOut -route tabslite://settings/advanced -openSheet proNeeded
+shoot 15b-delete-account -fakes -route tabslite://account -openSheet deleteAccount
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start
 xcrun simctl ui "$DEVICE" content_size accessibility-medium

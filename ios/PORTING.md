@@ -37,6 +37,7 @@ screen on one platform, change the other too, or add the difference here.
   button), for a moment.
 - **Signing in.** Sign in with Apple is added, as App Store rules require alongside Google sign-in. An email link is a Universal Link
   to the Firebase auth domain, which `SignInLinks` finishes signing in with before opening the account screen.
+- **Managing the subscription** is the App Store's own sheet over the account screen, and passkeys are removed with a swipe.
 
 ## Not on iOS
 

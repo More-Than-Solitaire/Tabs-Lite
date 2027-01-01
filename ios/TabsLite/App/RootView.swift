@@ -120,7 +120,8 @@ struct RootView: View {
         }
     }
 
-    private static func title(_ tab: AppTab) -> String {
+    /// What a tab is called
+    static func title(_ tab: AppTab) -> String {
         switch tab {
         case .favorites: L.s("title_favorites_playlist")
         case .popular: L.s("title_popular_playlist")

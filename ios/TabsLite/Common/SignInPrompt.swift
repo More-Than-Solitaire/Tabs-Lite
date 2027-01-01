@@ -11,7 +11,12 @@ extension View {
     /// Says what was just tapped needs a free account (`message`, the key of a string, or nil) and signs in right there
     /// (`SignInPrompt.kt`), then calls `onSignedIn`
     func signInPrompt(_ message: Binding<String?>, alternative: SignInAlternative? = nil, onSignedIn: @escaping () -> Void = {}) -> some View {
-        modifier(SignInPromptModifier(message: message, alternative: alternative, onSignedIn: onSignedIn))
+        modifier(AccountPromptModifier(message: message, needsPro: false, alternative: alternative, onGetPro: {}, onReady: onSignedIn))
+    }
+
+    /// The popup of `proNeededAlert`, which also counts it: use that one
+    func proNeededPrompt(_ message: Binding<String?>, onGetPro: @escaping () -> Void, onUnlocked: @escaping () -> Void) -> some View {
+        modifier(AccountPromptModifier(message: message, needsPro: true, alternative: nil, onGetPro: onGetPro, onReady: onUnlocked))
     }
 }
 
@@ -22,65 +27,108 @@ struct SignInAlternative {
 }
 
 /// Shows the popup over the screen while there's a message
-private struct SignInPromptModifier: ViewModifier {
+private struct AccountPromptModifier: ViewModifier {
+    /// How the popup closed, other than by the user giving up
+    private enum Outcome {
+        /// The account has what's needed
+        case ready
+        /// The user wants to get Pro
+        case getPro
+    }
+
     @Binding var message: String?
+    /// Whether it takes Pro rather than any account
+    let needsPro: Bool
     let alternative: SignInAlternative?
-    let onSignedIn: () -> Void
+    let onGetPro: () -> Void
+    let onReady: () -> Void
     @Environment(\.makeSignInPrompt) private var makeSignInPrompt
-    /// Whether the popup closed because the user signed in; what they were doing waits until it's gone, since it may open another
-    @State private var signedIn = false
+    /// What to do once the popup is gone, since that may open another; nil if the user closed it
+    @State private var outcome: Outcome?
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }), onDismiss: {
-            if signedIn { onSignedIn() }
-            signedIn = false
+            let closedFor = outcome
+            self.outcome = nil
+            switch closedFor {
+            case .ready: onReady()
+            case .getPro: onGetPro()
+            case nil: break
+            }
         }) {
             if let makeSignInPrompt, let message {
                 WithViewModel(make: makeSignInPrompt) { viewModel in
-                    SignInPromptSheet(viewModel: viewModel, message: message, alternative: alternative) {
-                        signedIn = true
-                        self.message = nil
-                    }
+                    AccountPromptSheet(
+                        viewModel: viewModel, message: message, needsPro: needsPro, alternative: alternative,
+                        onGetPro: { close(.getPro) }, onReady: { close(.ready) }
+                    )
                 }
             }
         }
     }
+
+    private func close(_ outcome: Outcome) {
+        self.outcome = outcome
+        message = nil
+    }
 }
 
-/// What the account is needed for, and the ways to sign in
-private struct SignInPromptSheet: View {
+/// What the account or Pro is needed for, then the ways to sign in, or once signed in to an account without Pro a button to get it
+private struct AccountPromptSheet: View {
     let viewModel: any SignInPromptViewModeling
     let message: String
+    /// Whether it takes Pro rather than any account
+    let needsPro: Bool
     let alternative: SignInAlternative?
-    let onSignedIn: () -> Void
+    let onGetPro: () -> Void
+    /// Called once the account has what's needed
+    let onReady: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var state: SignInPromptUiState { viewModel.state }
+
+    /// Whether the account has what's needed; not while it's still busy, as closing would cancel the end of signing in
+    private var isReady: Bool { state.isSignedIn && !state.isBusy && (!needsPro || state.isPlus) }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Text(L.s(message))
+                    if needsPro && !state.isSignedIn { Text(signInFirst) }
                     if let alternative { Button(alternative.label, action: alternative.action) }
+                    if needsPro && state.isSignedIn && !state.isCheckingPro && !state.isPlus {
+                        Button(action: onGetPro) { Text(L.s("plus_action_get")).frame(maxWidth: .infinity) }
+                            .buttonStyle(.tintProminent)
+                            .listRowSeparator(.hidden)
+                    }
                 }
                 if let error = state.errorMessage {
                     Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 }
-                SignInSection(viewModel: viewModel, arePasskeysAvailable: state.arePasskeysAvailable, emailLinkSentTo: state.emailLinkSentTo)
+                if !state.isSignedIn {
+                    SignInSection(viewModel: viewModel, arePasskeysAvailable: state.arePasskeysAvailable, emailLinkSentTo: state.emailLinkSentTo)
+                }
             }
             .disabled(state.isBusy)
-            .overlay { if state.isBusy { ProgressView() } }
-            .navigationTitle(L.s("account_free_title"))
+            .overlay { if state.isBusy || (needsPro && state.isCheckingPro) { ProgressView() } }
+            .navigationTitle(L.s(needsPro ? "plus_title" : "account_free_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_cancel")) { dismiss() } }
             }
         }
-        // closing it would cancel the end of signing in
+        // signed in, there's only a sentence and a button
+        .presentationDetents(needsPro && state.isSignedIn ? [.medium, .large] : [.large])
         .interactiveDismissDisabled(state.isBusy)
-        .onChange(of: state.isSignedIn && !state.isBusy) { _, isDone in if isDone { onSignedIn() } }
+        .onChange(of: isReady) { _, isReady in if isReady { onReady() } }
         .onDisappear { viewModel.onDismiss() }
+    }
+
+    /// That accounts are free, or if someone pays for everyone's Pro, that signing in is all it takes
+    private var signInFirst: String {
+        guard let until = state.proSponsoredUntil else { return L.s("pro_prompt_sign_in_first") }
+        return L.s("sponsor_sign_in_to_get", until.formatted(date: .long, time: .omitted))
     }
 }
 
@@ -119,8 +167,9 @@ struct SignInSection: View {
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
             // the style is only read when the button is made
             .id(colorScheme)
-            .frame(height: 48)
-            .listRowInsets(EdgeInsets())
+            .frame(height: 50)
+            .clipShape(Capsule())
+            .listRowSeparator(.hidden)
 
             Button { viewModel.signInWithGoogle() } label: {
                 Label {
@@ -130,13 +179,13 @@ struct SignInSection: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .signInButtonStyle()
 
             if arePasskeysAvailable {
                 Button { viewModel.signInWithPasskey() } label: {
                     Label(L.s("account_action_sign_in_passkey"), systemImage: "person.badge.key.fill").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .signInButtonStyle()
             }
 
             if let emailLinkSentTo {
@@ -159,5 +208,15 @@ struct SignInSection: View {
         } header: {
             Text(L.s("action_sign_in"))
         }
+    }
+}
+
+private extension View {
+    /// The shape and size of Apple's button, so none of the ways to sign in stands out
+    func signInButtonStyle() -> some View {
+        buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .listRowSeparator(.hidden)
     }
 }
