@@ -1,51 +1,88 @@
 import SharedStubs
 import SwiftUI
 
-/// The field to find songs or playlists in, over the list, with a button that closes the filter (`FindField` in `SongFilter.kt`)
-struct FindField: View {
+/// Filters a list of songs: the system's search field, pulled down from under the title, and the row of filters while it's open
+private struct SongSearchModifier: ViewModifier {
     /// What the empty field says it finds
-    let hint: String
+    let prompt: String
+    /// What the songs are filtered by, or nil while they aren't
+    let filter: SongFilterUiState?
     /// The screen's, as the ViewModel's text comes back too late to type into
     @Binding var text: String
-    let focused: FocusState<Bool>.Binding
-    let onClose: () -> Void
+    @Binding var isPresented: Bool
+    /// Whether songs are being picked, which Esc then ends first
+    let isEditing: Bool
+    let actions: SongSearchActions
 
-    var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField(hint, text: $text)
-                    .focused(focused)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                if !text.isEmpty {
-                    Button { text = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel(L.s("generic_action_clear"))
+    func body(content: Content) -> some View {
+        content
+            .searchable(text: $text, isPresented: $isPresented, placement: .navigationBarDrawer(displayMode: .automatic), prompt: prompt)
+            .keepsToolbarWhileSearching()
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            // above the keyboard while it's open, and otherwise above the tab bar
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isPresented, let filter {
+                    SongFilterRow(
+                        filter: filter, text: $text, onToggle: actions.onToggle, onTextButtonUsed: actions.onTextButtonUsed,
+                        onMoreFilters: actions.onMoreFilters
+                    )
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-            Button(L.s("generic_action_cancel"), action: onClose)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
+            .onChange(of: isPresented) { _, open in
+                if open {
+                    actions.onOpen()
+                } else {
+                    text = ""
+                    actions.onClose()
+                }
+            }
+            .onChange(of: text) { _, text in actions.onText(text) }
+            .onAppear {
+                // the ViewModel can outlive this view (an iPad window made narrower rebuilds it), and would go on filtering with no field
+                if let filter, !isPresented {
+                    text = filter.text
+                    isPresented = true
+                }
+            }
+            .onEscape(when: isPresented && !isEditing) { isPresented = false }
+    }
+}
+
+/// What `songSearch` does with the ViewModel's filter
+struct SongSearchActions {
+    let onOpen: () -> Void
+    let onClose: () -> Void
+    let onText: (String) -> Void
+    let onToggle: (FilterValue) -> Void
+    /// A button typed search syntax, for the usage metrics
+    let onTextButtonUsed: (SearchTextButton) -> Void
+    /// Gets the filters that aren't there yet, or nil if they all are
+    var onMoreFilters: (() -> Void)?
+}
+
+extension View {
+    /// Lets the user find songs in the list, and filter it, while `isPresented`
+    func songSearch(
+        _ prompt: String, filter: SongFilterUiState?, text: Binding<String>, isPresented: Binding<Bool>, isEditing: Bool = false, actions: SongSearchActions
+    ) -> some View {
+        modifier(SongSearchModifier(prompt: prompt, filter: filter, text: text, isPresented: isPresented, isEditing: isEditing, actions: actions))
+    }
+
+    /// Leaves the title and the toolbar above an open search field, so songs that were found can be picked
+    @ViewBuilder func keepsToolbarWhileSearching() -> some View {
+        if #available(iOS 17.1, *) { searchPresentationToolbarBehavior(.avoidHidingContent) } else { self }
     }
 }
 
 /// The row to filter a list of songs with, above the keyboard
 struct SongFilterRow: View {
     let filter: SongFilterUiState
-    /// The text of the `FindField`
+    /// The text of the search field
     @Binding var text: String
     let onToggle: (FilterValue) -> Void
     /// A button typed search syntax, for the usage metrics
     let onTextButtonUsed: (SearchTextButton) -> Void
-    let focused: FocusState<Bool>.Binding
     /// Gets the groups that aren't there yet, or nil if they all are
     var onMoreFilters: (() -> Void)?
     @State private var managingTags = false
@@ -72,10 +109,9 @@ struct SongFilterRow: View {
     private func type(_ button: SearchTextButton) {
         onTextButtonUsed(button)
         if FocusedTextField.type(button) { return }
-        // the keyboard was closed: at the end of the text, where the cursor goes when the field gets the keyboard
+        // the keyboard was closed: at the end of the text
         let end = text.utf16.count
         text = button.type(in: text, selection: end..<end).text
-        focused.wrappedValue = true
     }
 }
 
@@ -122,18 +158,6 @@ struct MoreInPlaylistRow: View {
                 .foregroundStyle(.secondary)
             Spacer()
             Button(L.s("action_open_playlist"), action: onOpen).buttonStyle(.borderless)
-        }
-    }
-}
-
-/// The toolbar's button that opens and closes the filter of a list, filled in while it's open
-struct FilterButton: View {
-    let isOpen: Bool
-    let onToggle: () -> Void
-
-    var body: some View {
-        Button(action: onToggle) {
-            Label(L.s("action_filter"), systemImage: isOpen ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
     }
 }

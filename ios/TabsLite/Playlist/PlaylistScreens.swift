@@ -1,8 +1,8 @@
 import SharedStubs
 import SwiftUI
 
-/// A playlist (`PlaylistScreen.kt`): its title and description to edit, its songs to reorder with Edit and
-/// remove with a swipe, sharing it with a link or with people (Pro), and deleting it
+/// A playlist (`PlaylistScreen.kt`): its title and description, its songs to pick or reorder from the
+/// menu and remove with a swipe, sharing it with a link or with people (Pro), and deleting it
 struct PlaylistScreen: View {
     let viewModel: any PlaylistViewModeling
     @Environment(Router.self) private var router
@@ -17,17 +17,13 @@ struct PlaylistScreen: View {
     @State private var choosingPlaylists = false
     @State private var choosingTags = false
     @State private var confirmingRemove = false
-    /// The song the user is asked about removing, from its own menu, or nil
-    @State private var removing: PlaylistTab?
-    @State private var title = EditedText()
-    @State private var description = EditedText()
-    @Environment(\.scenePhase) private var scenePhase
-    /// Whether the title or the description has the keyboard, whose keys are then for the text
-    @FocusState private var typing: Bool
+    @State private var editingDetails = false
+    /// Whether the title above the songs is on screen, so the bar leaves it out
+    @State private var titleShown = true
     /// What's typed in the field that finds songs
     @State private var findText = ""
-    /// Whether that field has the keyboard
-    @FocusState private var finding: Bool
+    /// Whether that field is open
+    @State private var finding = false
 
     private var state: PlaylistUiState { viewModel.state }
     /// What the songs are filtered by, or nil if they aren't
@@ -65,6 +61,10 @@ struct PlaylistScreen: View {
                     .highlightedWhenOpen(.playlistEntry(entryId: song.entry.entryId))
                     // where a song would go isn't clear in another order, or while some are left out
                     .moveDisabled(!state.canReorder)
+                    // not `onDelete`, which adds a minus to each row beside the circle that picks it
+                    .swipeActions {
+                        Button(L.s("playlist_song_remove"), systemImage: "trash", role: .destructive) { viewModel.removeSong(entry: song.entry) }
+                    }
                 }
                 .onMove { from, to in
                     // by entry IDs, as Android does, since the ViewModel's list may already be newer than `songs`.
@@ -74,9 +74,6 @@ struct PlaylistScreen: View {
                     let targetIndex = after ? to - 1 : to
                     guard songs.indices.contains(targetIndex) else { return }
                     viewModel.moveEntry(entryId: songs[fromIndex].entry.entryId, targetEntryId: songs[targetIndex].entry.entryId, after: after)
-                }
-                .onDelete { offsets in
-                    for entry in offsets.filter(songs.indices.contains).map({ songs[$0].entry }) { viewModel.entryRemoved(entry: entry) }
                 }
             }
         }
@@ -89,52 +86,21 @@ struct PlaylistScreen: View {
             }
         }
         .modifier(PlaylistFilter(viewModel: viewModel, findText: $findText, finding: $finding, isEditing: editMode.isEditing))
-        .navigationTitle(state.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .barTitle(state.title, isHidden: titleShown && filter == nil)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if state.canExport {
-                    FilterButton(isOpen: filter != nil) {
-                        if filter == nil {
-                            saveEdits()  // the title and description are hidden while the filter is open
-                            viewModel.openFilter()
-                        } else {
-                            viewModel.closeFilter()
-                        }
+                if editMode.isEditing {
+                    Button(L.s("generic_action_done")) { editMode = .inactive }.bold()
+                } else {
+                    // an edition without Pro can't share playlists
+                    if state.canShare {
+                        Button(L.s("playlist_action_share"), systemImage: "square.and.arrow.up", action: share)
                     }
+                    moreMenu
                 }
-                // an edition without Pro can't share playlists
-                if state.canShare {
-                    Button(L.s("playlist_action_share"), systemImage: "square.and.arrow.up", action: share)
-                }
-                Menu {
-                    // in here, as an iPhone has no room for another button beside the title
-                    if state.canExport {
-                        SortMenu(options: state.list.sortOptions, selected: state.list.sortBy, label: \.label) { viewModel.sort(sortBy: $0) }
-                    }
-                    if state.canExport {
-                        Button {
-                            // saves an edited title first, which names the files' folder
-                            saveEdits()
-                            exportHidden = false
-                            choosingExport = true
-                        } label: {
-                            Label(L.s("action_export_playlist"), systemImage: "square.and.arrow.up.on.square")
-                        }
-                    }
-                    Button(role: .destructive) { confirmingDelete = true } label: {
-                        Label(L.s("generic_action_delete"), systemImage: "trash")
-                    }
-                } label: {
-                    Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
-                }
-                EditButton()
             }
             if showsSelectionToolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
-                    // an icon, since the text pushes the others off the edges of the narrow list beside a tab (iPad)
-                    Button(L.s("song_selection_action_clear"), systemImage: "xmark") { viewModel.clearSongSelection() }
-                    Spacer()
                     // iOS 26 cuts it short even where there's room, without a fixed size
                     Text(L.s("ios_songs_selected", state.selection.selectedEntryIds.count)).font(.footnote).fixedSize()
                     Spacer()
@@ -154,39 +120,46 @@ struct PlaylistScreen: View {
         }
     }
 
+    /// Everything there is to do with the playlist, apart from sharing it
+    private var moreMenu: some View {
+        Menu {
+            Button(L.s("ios_edit_playlist_details"), systemImage: "pencil") { editingDetails = true }
+            if state.canExport {
+                Button(L.s("ios_select_or_move_songs"), systemImage: "checkmark.circle") { editMode = .active }
+                Button(L.s("action_filter"), systemImage: "line.3.horizontal.decrease") { finding = true }
+                SortMenu(options: state.list.sortOptions, selected: state.list.sortBy, label: \.label) { viewModel.sort(sortBy: $0) }
+                Button(L.s("action_export_playlist"), systemImage: "square.and.arrow.up.on.square") {
+                    exportHidden = false
+                    choosingExport = true
+                }
+            }
+            Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { confirmingDelete = true }
+        } label: {
+            Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
+        }
+    }
+
     var body: some View {
         list
         .hidesTabBar(forSelectionToolbar: showsSelectionToolbar)
         .songSelectionShortcuts(
-            isSelecting: editMode.isEditing && !typing && !finding,
+            isSelecting: editMode.isEditing,
             canRemove: state.selection.isSelecting && state.selection.canRemove,
             onSelectAll: { selection.wrappedValue = Set(state.songs.map(\.entry.entryId)) },
             onRemove: { confirmingRemove = true },
             onDone: { editMode = .inactive }
         )
         .environment(\.editMode, $editMode)
-        .onChange(of: state.title, initial: true) { takeSaved() }
-        .onChange(of: state.description, initial: true) { takeSaved() }
-        .onChange(of: typing) {
-            saveEdits()
-            takeSaved()
-        }
-        // after a pause in typing too, so little is lost if iOS ends the app
-        .task(id: [title.text, description.text]) {
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            saveEdits()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { saveEdits() }
-        }
         .onAppear {
             if LaunchArguments.current.sheet == .sharePlaylist && state.canShare { showingShare = true }
         }
-        .onDisappear(perform: saveEdits)
         .onChange(of: editMode.isEditing) { _, editing in
-            if !editing {
-                viewModel.clearSongSelection()
-                saveEdits()
+            if !editing { viewModel.clearSongSelection() }
+        }
+        .sheet(isPresented: $editingDetails) {
+            PlaylistDetailsSheet(heading: L.s("ios_edit_playlist_details"), title: state.title, description: state.description) { title, description in
+                if title != state.title { viewModel.titleChanged(newTitle: title) }
+                if description != state.description { viewModel.descriptionChanged(newDescription: description) }
             }
         }
         .confirmationDialog(L.s("playlist_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -223,16 +196,6 @@ struct PlaylistScreen: View {
         } message: {
             Text(L.plural("song_selection_remove_confirm_message", state.selection.selectedEntryIds.count))
         }
-        .confirmationDialog(
-            L.s("playlist_entry_remove_confirm_title"),
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible,
-            presenting: removing
-        ) { song in
-            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.entryRemoved(entry: song.entry) }
-        } message: { _ in
-            Text(L.s("playlist_entry_remove_confirm_message"))
-        }
         .sheet(isPresented: $choosingPlaylists, onDismiss: clearMenuSelection) {
             PlaylistChecklistSheet(
                 checklist: state.selection.checklist,
@@ -253,24 +216,16 @@ struct PlaylistScreen: View {
         }
         .playlistExportSheet(state, choosing: $choosingExport, hidden: $exportHidden, viewModel: viewModel)
         // while the share sheet is open, it shows the messages (sharing errors)
-        .userMessage(showingShare ? nil : state.userMessage, onShown: viewModel.onUserMessageShown)
+        .userMessage(showingShare ? nil : state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
     }
 
-    /// The title and description to edit, and whether the playlist is shared
+    /// The title and description, and whether the playlist is shared
     @ViewBuilder private var details: some View {
         // the keyboard leaves room for little else than the songs
         if filter == nil {
             Section {
-                TextField(L.s("placeholder_playlist_title"), text: Binding(get: { title.text }, set: { title.edit($0) }))
-                    .font(.title2.bold())
-                    .focused($typing)
-                    .onSubmit(saveEdits)
-                TextField(L.s("placeholder_playlist_description"), text: Binding(get: { description.text }, set: { description.edit($0) }), axis: .vertical)
-                    // a longer one scrolls in the field, so it leaves room for the songs
-                    .lineLimit(...4)
-                    .foregroundStyle(.secondary)
-                    .focused($typing)
-                    .onSubmit(saveEdits)
+                PlaylistTitle(title: state.title, isShown: $titleShown)
+                if !state.description.isEmpty { Text(state.description).foregroundStyle(.secondary) }
                 if let link = state.shareLink {
                     Label(L.s("playlist_shared_status"), systemImage: "link")
                         .font(.footnote)
@@ -288,29 +243,9 @@ struct PlaylistScreen: View {
         }
     }
 
-    /// Saves what the user changed in the title and description. A playlist can't have an empty title, so the field
-    /// gets its title back, once the user isn't typing another.
-    private func saveEdits() {
-        if !title.text.isEmpty {
-            if let edit = title.takeEdit(over: state.title) { viewModel.titleChanged(newTitle: edit) }
-        } else if !typing {
-            title = EditedText(text: state.title)
-        }
-        if let edit = description.takeEdit(over: state.description) { viewModel.descriptionChanged(newDescription: edit) }
-    }
-
-    /// Shows the playlist's title and description, unless the user is typing in them
-    private func takeSaved() {
-        if typing { return }
-        title.takeSaved(state.title)
-        description.takeSaved(state.description)
-    }
-
     /// Opens the share sheet. Sharing needs Pro, which this says instead to an account without it, unless the playlist is
     /// already shared, whose owner can still see and remove the people it's shared with.
     private func share() {
-        // an edited title is what the people it's shared with see
-        saveEdits()
         if !state.isPlus && !state.isCheckingPro && state.shareLink == nil && state.memberCount == 0 {
             proNeeded = "message_playlist_share_pro_needed"
         } else {
@@ -348,7 +283,7 @@ struct PlaylistScreen: View {
                     }
                 }
             }
-            Button(L.s("playlist_song_remove"), systemImage: "trash", role: .destructive) { removing = song }
+            Button(L.s("playlist_song_remove"), systemImage: "trash", role: .destructive) { viewModel.removeSong(entry: song.entry) }
         }
     }
 
@@ -370,81 +305,60 @@ struct PlaylistScreen: View {
     }
 }
 
-/// The text of a field that edits a value the ViewModel holds (`EditedText` in `PlaylistHeader.kt`): the value, until the
-/// user edits it. The value arrives a moment after the screen opens, so only what the user typed is ever saved.
-private struct EditedText {
-    /// What the field shows
-    private(set) var text = ""
-    /// Whether the user changed the text since it was last saved or taken from the ViewModel
-    private var isEdited = false
-    /// What the ViewModel's value was when an edit was last saved, until the ViewModel has the edit; nil otherwise
-    private var savedBeforeEdit: String?
+/// A playlist's title above its songs, on as many lines as it needs, where the bar has room for a word or two
+private struct PlaylistTitle: View {
+    let title: String
+    /// Set to whether it's on screen
+    @Binding var isShown: Bool
 
-    init(text: String = "") { self.text = text }
-
-    /// The user typed `newText`. A field also sets its text when it's only tapped.
-    mutating func edit(_ newText: String) {
-        guard newText != text else { return }
-        text = newText
-        isEdited = true
-    }
-
-    /// The edit to save over `saved`, the ViewModel's value, or nil if there's none since this was last called
-    mutating func takeEdit(over saved: String) -> String? {
-        guard isEdited else { return nil }
-        isEdited = false
-        guard text != saved else { return nil }
-        savedBeforeEdit = saved
-        return text
-    }
-
-    /// Shows `saved`, the ViewModel's value, unless there's an edit to save or the ViewModel doesn't have the last one yet
-    mutating func takeSaved(_ saved: String) {
-        if isEdited || saved == savedBeforeEdit { return }
-        savedBeforeEdit = nil
-        text = saved
+    var body: some View {
+        Text(title)
+            .font(.title2.bold())
+            .accessibilityAddTraits(.isHeader)
+            .onAppear { isShown = true }
+            .onDisappear { isShown = false }
     }
 }
 
-/// The field and row a playlist's songs are filtered with, while the filter is open
+private extension View {
+    /// Names the screen, and shows the name in the middle of the bar unless it `isHidden`
+    func barTitle(_ title: String, isHidden: Bool) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title).font(.headline).lineLimit(1).opacity(isHidden ? 0 : 1).accessibilityHidden(isHidden)
+                }
+            }
+    }
+}
+
+/// Finds and filters a playlist's songs, and says when its screen is in front
 private struct PlaylistFilter: ViewModifier {
     let viewModel: any PlaylistSongsViewModeling
     /// What's typed in the field
     @Binding var findText: String
-    /// Whether the field has the keyboard
-    let finding: FocusState<Bool>.Binding
+    /// Whether the field is open
+    @Binding var finding: Bool
     /// Whether songs are being picked, which Esc then ends first
     var isEditing = false
     /// Gets the filters that aren't there yet, or nil if they all are
     var onMoreFilters: (() -> Void)?
     @Environment(\.scenePhase) private var scenePhase
 
-    private var filter: SongFilterUiState? { viewModel.songList.filter }
-
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if filter != nil { FindField(hint: L.s("playlist_find_hint"), text: $findText, focused: finding, onClose: viewModel.closeFilter) }
-            }
-            // above the keyboard while it's open, and otherwise above the tab bar
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let filter {
-                    SongFilterRow(
-                        filter: filter, text: $findText, onToggle: viewModel.toggleFilter,
-                        onTextButtonUsed: viewModel.onFilterTextButtonUsed, focused: finding, onMoreFilters: onMoreFilters
-                    )
-                }
-            }
-            .onChange(of: filter != nil) { _, open in
-                findText = ""
-                finding.wrappedValue = open
-            }
-            .onChange(of: findText) { _, text in viewModel.setFilterText(text: text) }
+            .songSearch(
+                L.s("playlist_find_hint"), filter: viewModel.songList.filter, text: $findText, isPresented: $finding, isEditing: isEditing,
+                actions: SongSearchActions(
+                    onOpen: { viewModel.openFilter() }, onClose: { viewModel.closeFilter() }, onText: { viewModel.setFilterText(text: $0) },
+                    onToggle: viewModel.toggleFilter, onTextButtonUsed: viewModel.onFilterTextButtonUsed, onMoreFilters: onMoreFilters
+                )
+            )
             .onAppear(perform: viewModel.onShown)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { viewModel.onShown() }
             }
-            .onEscape(when: filter != nil && !isEditing) { viewModel.closeFilter() }
     }
 }
 
@@ -517,7 +431,7 @@ private struct SharePlaylistSheet: View {
             .navigationTitle(L.s("playlist_action_share"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
             }
         }
         .onChange(of: state.memberCount, initial: true) { _, count in
@@ -544,8 +458,10 @@ struct SharedPlaylistScreen: View {
     @State private var showingJoin = true
     /// What's typed in the field that finds songs
     @State private var findText = ""
-    /// Whether that field has the keyboard
-    @FocusState private var finding: Bool
+    /// Whether that field is open
+    @State private var finding = false
+    /// Whether the title above the songs is on screen, so the bar leaves it out
+    @State private var titleShown = false
 
     private var state: SharedPlaylistUiState { viewModel.state }
     /// What the songs are filtered by, or nil if they aren't
@@ -593,14 +509,10 @@ struct SharedPlaylistScreen: View {
                 ))
             }
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .barTitle(title, isHidden: titleShown && filter == nil)
         .toolbar {
             if case .loaded(let playlist, _, _) = state.status, !playlist.entries.isEmpty {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    FilterButton(isOpen: filter != nil) {
-                        if filter == nil { viewModel.openFilter() } else { viewModel.closeFilter() }
-                    }
                     SortMenu(options: state.list.sortOptions, selected: state.list.sortBy, label: \.label) { viewModel.sort(sortBy: $0) }
                 }
             }
@@ -630,7 +542,7 @@ struct SharedPlaylistScreen: View {
     private func about(_ playlist: SharedPlaylist.Snapshot, isJoiningTabs: Bool) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text(playlist.title).font(.title2.bold())
+                PlaylistTitle(title: title, isShown: $titleShown)
                 if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
                 // only Pro subscribers can share playlists; an edition without Pro doesn't mention it
                 if state.showSharedByPro {

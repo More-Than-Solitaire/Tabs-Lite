@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -315,6 +316,25 @@ class PlaylistViewModel(
     /** Removes [entry] from the playlist */
     override fun entryRemoved(entry: PlaylistEntry) {
         playlists.edit { removeEntry(entry) }
+    }
+
+    /** The song [removeSong] removed last, for its message's Undo; null once it's back */
+    private val removedSong = MutableStateFlow<PlaylistEntry?>(null)
+
+    /** Removes [entry] from the playlist without having asked, so a message offers to undo it */
+    fun removeSong(entry: PlaylistEntry) {
+        val title = state.value.title
+        playlists.edit {
+            removedSong.value = removeEntry(entry) ?: return@edit
+            userMessage.value = UserMessage(Message.SongsRemovedFromPlaylist, listOf(title), action = UserMessage.Action.UndoDelete)
+        }
+    }
+
+    /** Does what the message's button says */
+    fun onUserMessageAction(action: UserMessage.Action) {
+        if (action != UserMessage.Action.UndoDelete) return
+        val removed = removedSong.getAndUpdate { null } ?: return
+        playlists.edit { restoreEntry(removed) }
     }
 
     /** Deletes the playlist and its entries */

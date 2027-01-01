@@ -117,6 +117,7 @@
     <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
     <string name="message_add_to_playlist_failed" translation_description="Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$s is the playlist's title">Couldn\'t add to %1$s</string>
     <string name="song_playlists_some" translation_description="Screen reader state of a playlist that has only some of the songs the user picked">Some of these songs</string>
+    <string name="message_song_removed_from_favorites" translation_description="Short confirmation shown after a song was removed from Favorites, with an Undo button">Removed from favorites</string>
     <string name="message_songs_removed_from_playlist" translation_description="Short confirmation shown after a song, or the songs the user picked from a list, were removed from a playlist. %1$s is the playlist's title">Removed from %1$s</string>
     <string name="message_playlists_changed" translation_description="Short confirmation shown after the user changed which of their playlists have a song, when it was more than one playlist">Playlists updated</string>
     <string name="message_playlists_change_failed" translation_description="Error shown when saving which of the user's playlists have a song failed">Couldn\'t change your playlists</string>
