@@ -82,7 +82,8 @@ struct KeyPickerState {
     }
 
     /// `halfSteps` with a plus if it's up, as the transpose control shows it
-    private static func signed(_ halfSteps: Int) -> String { halfSteps > 0 ? "+\(halfSteps)" : "\(halfSteps)" }
+    /// Half steps with a plus if it's up
+    static func signed(_ halfSteps: Int) -> String { halfSteps > 0 ? "+\(halfSteps)" : "\(halfSteps)" }
 }
 
 /// What a row of the menu says about `choice`: the key, its chords with the harder ones only outlined, and the capo for

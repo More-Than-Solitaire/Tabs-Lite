@@ -51,7 +51,8 @@ struct TabKeyHandling: ViewModifier {
     private func onKey(_ key: HeldKey, isRepeat: Bool) -> Bool {
         switch key {
         case .escape:
-            if !isRepeat { router.escape() }
+            // it only gets here while a chord is open if that's in the panel beside the tab
+            if !isRepeat { if state.chordDetails != nil { viewModel.onChordDetailsDismiss() } else { router.escape() } }
             return true
         case .forward, .pageDown, .back, .pageUp:
             return takesPageTurner && pageTurner(key, isRepeat: isRepeat)
