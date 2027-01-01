@@ -414,7 +414,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: ./.github/actions/apple-iphone-tests
         with:
-          ui-tests: MainFlowsUITests/testTypingFretsThenASimplifiedChordThenAnOldDraft
+          ui-tests: MainFlowsUITests/testMainScreens
 
       # These run when the tests above failed too, but not without a build. Gradle and the simulator it starts need the memory.
       - name: Stop the simulator
