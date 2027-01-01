@@ -425,7 +425,7 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("editor-song-not-loaded")
         tryAgain.tap()
         waitUntilGone(tryAgain, "the song's details didn't load")
-        let review = app.navigationBars["Ready to submit?"].firstMatch
+        let review = app.navigationBars["Ready to save?"].firstMatch
         review.buttons["Close"].firstMatch.tap()
         waitUntilGone(review, "the review didn't close")
 
