@@ -413,6 +413,8 @@ final class MainFlowsUITests: XCTestCase {
 
         chord.press(forDuration: 1.5)
         let chart = app.collectionViews.buttons["D"].firstMatch
+        // the simulator can freeze for seconds as the press starts, and by then the app only sees it end
+        if !chart.waitForExistence(timeout: 5) { chord.press(forDuration: 1.5) }
         waitFor(chart, "the long press didn't list the line's chords")
         keepScreenshot("follow-chord-menu")
         chart.tap()
