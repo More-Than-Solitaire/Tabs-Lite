@@ -378,7 +378,8 @@ class SampleAppTest {
 
         picker.deleteCustomTuning(custom)
         withTimeout(15_000) { while (saved.customTunings.isNotEmpty() || saved.tunerTuningId != "guitar_standard") delay(10) }
-        withTimeout(15_000) { picker.state.first { it.userMessage != null } }
+        // undoing adds the tuning to the ones the picker shows, so it has to show it's gone first
+        withTimeout(15_000) { picker.state.first { it.userMessage != null && it.customTunings.isEmpty() } }
         picker.onUserMessageAction(UserMessage.Action.UndoDelete)
         withTimeout(15_000) { while (saved.customTunings != listOf(custom) || saved.tunerTuningId != custom.id) delay(10) }
     }
