@@ -44,7 +44,7 @@ struct TabDetails: View {
                 Label(L.s("message_own_tab_slow_review"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
             }
             TabStatusRow(tab: tab, state: state, viewModel: viewModel)
-            if state.sharesPrivateTab && tab.isSharedWithOthers {
+            if state.offersPrivateSharing && tab.isSharedWithOthers {
                 // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
                 Button { sheets.share = true } label: {
                     Label(L.plural("label_shared_with_count", tab.readers.count - 1), systemImage: "person.2.fill")

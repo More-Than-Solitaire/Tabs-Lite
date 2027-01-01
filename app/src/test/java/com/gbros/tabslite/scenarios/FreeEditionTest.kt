@@ -109,6 +109,26 @@ class FreeEditionTest {
     }
 
     @Test
+    fun aPrivateTabOffersShareOnlyWhileItsDialogHasSomethingToShow() = app.scenario {
+        val shared = backend.addPrivateTab(songName = "Secret Song", author = "alice", readers = listOf("alice", "bob"))
+        val unshared = backend.addPrivateTab(songName = "Another Secret", author = "alice")
+        signInWithPro("alice")
+        assertTrue(newTabScreen(shared.tabId).state.shown().offersPrivateSharing)
+        assertTrue(newTabShareDialog(shared.tabId).state.shown().showsPeople)
+        assertFalse(newTabScreen(unshared.tabId).state.shown().offersPrivateSharing)
+
+        accountServer.endPro("alice")
+        settle()
+        assertFalse(newTabScreen(shared.tabId).state.shown().offersPrivateSharing)
+
+        // someone it's shared with can leave it, whether or not they have Pro
+        accountServer.grantPro("alice")
+        signIn("bob")
+        assertTrue(newTabScreen(shared.tabId).state.shown().offersPrivateSharing)
+        assertFalse(newTabShareDialog(shared.tabId).state.shown().isAuthor)
+    }
+
+    @Test
     fun theNoteIsOnlyForAccountsWithPro() = app.scenario {
         signInWithPro("alice")
         val account = newAccountScreen()
