@@ -6,8 +6,8 @@ import Observation
 import Shared
 import SharedStubs
 
-/// Makes Kotlin ViewModels in a `SampleApp` filled with what's in a `FakeStore`, for every screen but the tab, sharing, the account and
-/// casting, which are still faked in Swift. From then on each side is told what the other changes.
+/// Makes Kotlin ViewModels in a `SampleApp` filled with what's in a `FakeStore`, for every screen but the tab and casting, which are
+/// still faked in Swift. From then on each side is told what the other changes.
 final class SampleViewModelFactory: FakeViewModelFactory {
     static let shared = SampleViewModelFactory(store: .shared)
 
@@ -23,6 +23,7 @@ final class SampleViewModelFactory: FakeViewModelFactory {
     private func makeApp() -> SampleApp {
         let app = CreateSampleAppKt.createSampleApp(
             edition: store.proAvailable ? .full : .free,
+            account: Shared.AccountUser(uid: SampleData.youUid, email: SampleData.youEmail, displayName: SampleData.youName),
             onTabSaved: { [weak self] tab in self?.take(\.tabs) { $0.tabs[tab.tabId] = SharedStubs.Tab(tab) } },
             onDraftsChanged: { [weak self] drafts in self?.take(\.tabs) { $0.drafts = drafts.map { SharedStubs.DraftSummary($0) } } },
             onTagsChanged: { [weak self] tags, tabsByTag in
@@ -42,6 +43,12 @@ final class SampleViewModelFactory: FakeViewModelFactory {
                     $0.playlists = playlists.map { SharedStubs.Playlist($0) }
                     $0.entries = entries.map { SharedStubs.PlaylistEntry($0).unlinked }
                 }
+            },
+            onAccountChanged: { [weak self] isSignedIn, hasPro in
+                self?.take(\.account) {
+                    $0.isSignedIn = isSignedIn.boolValue
+                    $0.isPlus = hasPro.boolValue
+                }
             }
         )
         app.seed(
@@ -51,16 +58,17 @@ final class SampleViewModelFactory: FakeViewModelFactory {
             },
             topTabIds: SampleData.entries.filter { $0.0 == SharedStubs.Playlist.topTabsPlaylistId }.map { $0.1 },
             newlyAddedTabIds: SampleData.newlyAddedTabIds,
-            searches: SampleData.searches,
-            syncedUid: SampleData.youUid
+            searches: SampleData.searches
         )
         putPlaylistsOnline(in: app)
-        store.onPlaylistJoined = { [weak app] id in app?.joinPlaylist(id: id, person: Self.you) }
+        app.putTabAccessOnline(tabId: SampleData.myPrivateTabId, people: SampleData.myPrivateTabReaders.map(\.kotlin))
+        app.putInviteOnline(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret, by: "uid-ada")
+        app.putInviteOnline(target: .playlist, id: SampleData.choirPracticeId, secret: SampleData.inviteSecret, by: "uid-grace")
         return app
     }
 
-    /// The signed-in account, as the owners of the playlists it joined see it
-    private static let you = SharedStubs.SharingRules.Access(uid: SampleData.youUid, name: "Sam", joinedAtMs: 1).kotlin
+    /// The signed-in account, as the owner of the playlist it joined sees it
+    private static let you = SharedStubs.SharingRules.Access(uid: SampleData.youUid, name: SampleData.youName, joinedAtMs: 1).kotlin
 
     /// The sample playlists that are shared: two of the user's, and three that others share
     private func putPlaylistsOnline(in app: SampleApp) {
@@ -86,7 +94,7 @@ final class SampleViewModelFactory: FakeViewModelFactory {
 
     init(store: FakeStore) {
         #if os(iOS)
-        super.init(store: store, services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()))
+        super.init(store: store, pdf: UIKitTabPdfRenderer())
         #else
         super.init(store: store)
         #endif
@@ -170,6 +178,34 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         return SharedPlaylistAdapter(app.viewModels.sharedPlaylist(shareId: shareId))
     }
 
+    override func signInPrompt() -> any SignInPromptViewModeling {
+        updateApp()
+        return SignInPromptAdapter(app.viewModels.signInPrompt())
+    }
+
+    override func account() -> any AccountViewModeling {
+        updateApp()
+        return AccountAdapter(app.viewModels.account())
+    }
+
+    override func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
+        updateApp()
+        switch target {
+        case .tab: return JoinAdapter(app.viewModels.joinTab(id: id, secret: secret), target: target)
+        case .playlist: return JoinAdapter(app.viewModels.joinPlaylist(id: id, secret: secret), target: target)
+        }
+    }
+
+    override func tabSharing(tabId: String) -> any TabSharingViewModeling {
+        updateApp()
+        return TabSharingAdapter(app.viewModels.tabSharing(tabId: tabId))
+    }
+
+    override func sponsorNotice() -> any SponsorNoticeViewModeling {
+        updateApp()
+        return SponsorNoticeAdapter(app.viewModels.sponsorNotice())
+    }
+
     /// Gives Kotlin what changed in the store, before each of its ViewModels is made
     private func updateApp() {
         if followsStore {
@@ -204,7 +240,7 @@ final class SampleViewModelFactory: FakeViewModelFactory {
         // last, as signing in with Pro syncs the playlists
         send(\.account) { app, part in
             app.updateReviewResponses(responses: part.reviewResponses.map(\.kotlin))
-            app.updateAccount(uid: part.uid, hasPro: part.isPlus, isAdmin: part.isAdmin)
+            app.updateAccount(isSignedIn: part.isSignedIn, hasPro: part.isPlus, isAdmin: part.isAdmin)
         }
     }
 
@@ -219,9 +255,12 @@ final class SampleViewModelFactory: FakeViewModelFactory {
     /// Puts a part that Kotlin changed in the store
     private func take<Part: SavedStorePart>(_ path: WritableKeyPath<Known, Part?>, change: (inout Part) -> Void) {
         // not all of the store's part, which can have a change that's still to be sent
-        if var sent = known[keyPath: path] {
-            change(&sent)
-            known[keyPath: path] = sent
+        if let sent = known[keyPath: path] {
+            var changed = sent
+            change(&changed)
+            // it can also be told of what the store sent, which mustn't undo what the store changed since
+            if changed == sent { return }
+            known[keyPath: path] = changed
         }
         let old = Part(store)
         var part = old
@@ -319,17 +358,22 @@ private struct PlaylistsPart: SavedStorePart {
 }
 
 /// Who is signed in, what the account has, and what moderators answered it
-private struct AccountPart: StorePart {
-    let uid: String?
-    let isPlus: Bool
+private struct AccountPart: SavedStorePart {
+    var isSignedIn: Bool
+    var isPlus: Bool
     let isAdmin: Bool
     let reviewResponses: [SharedStubs.ReviewResponse]
 
     init(_ store: FakeStore) {
-        uid = store.uid
+        isSignedIn = store.isSignedIn
         isPlus = store.isPlus
         isAdmin = store.hasAdminRole
         reviewResponses = store.reviewResponses
+    }
+
+    func save(in store: FakeStore) {
+        store.isPlus = isPlus
+        if isSignedIn && !store.isSignedIn { store.signIn() } else { store.isSignedIn = isSignedIn }
     }
 }
 

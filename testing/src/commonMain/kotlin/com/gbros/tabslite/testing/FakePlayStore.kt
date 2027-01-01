@@ -17,17 +17,22 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * The device's app store, selling Tabs Lite Pro. The user completes every purchase sheet that's
  * shown, unless [userCancels] or [purchasesFail].
  */
-class FakePlayStore : ProPurchases {
+class FakePlayStore(
+    /** The store Pro is bought in, which decides how a purchase is linked to the account */
+    private val store: ProPurchases.Store = ProPurchases.Store.GooglePlay,
+    yearlyPrice: String = "$9.99",
+    monthlyPrice: String = "$1.99",
+) : ProPurchases {
     override var sellsPro = true
         private set
 
     override var isStoreInstalled = true
         private set
 
-    private val _product = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(formattedPrice = "$9.99"))
+    private val _product = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(yearlyPrice))
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
 
-    private val _monthlyProduct = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(formattedPrice = "$1.99"))
+    private val _monthlyProduct = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(monthlyPrice))
     override val monthlyProduct: StateFlow<ProPurchases.Product?> = _monthlyProduct.asStateFlow()
 
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
@@ -169,7 +174,7 @@ class FakePlayStore : ProPurchases {
             }
             else -> {
                 obfuscatedAccountIds += obfuscatedAccountId
-                val purchase = ProPurchases.Purchase("purchase-${nextToken++}", plan = plan)
+                val purchase = ProPurchases.Purchase("purchase-${nextToken++}", store, plan)
                 if (paysInAShop) pendingPurchase = purchase else _purchase.value = purchase
                 if (paysInAShop) UsageMetrics.Outcome.PENDING else UsageMetrics.Outcome.SUCCESS
             }

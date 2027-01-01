@@ -9,18 +9,22 @@ import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.IosViewModels
 import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.data.AccountAuth
+import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ImmersiveMode
-import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.data.UiHost
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.filter.SearchScope
 import com.gbros.tabslite.data.history.Play
@@ -48,6 +52,7 @@ import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.TabSharingBackend
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -72,6 +77,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.native.ObjCName
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 /**
  * The real app over the fakes and a database in memory, for the iOS and Apple TV apps' `-fakes`, previews and tests, which fill it with [seed]
@@ -83,7 +89,9 @@ import kotlin.time.Clock
 class SampleApp(
     /** The edition the screens are for */
     private val edition: Edition = Edition.FULL,
-    /** Gets each tab that's saved, before the ViewModel that saved it knows it was */
+    /** The user's account, which every way of signing in signs in to */
+    private val account: AccountUser = AccountUser("you", "you@example.com", "Sam"),
+    /** Gets each tab that's saved, joined or left, or that someone was removed from, before the ViewModel that did it knows it was */
     private val onTabSaved: (Tab) -> Unit = {},
     /** Gets every draft */
     onDraftsChanged: (List<DraftSummary>) -> Unit = {},
@@ -93,12 +101,14 @@ class SampleApp(
     onSettingsChanged: (Settings) -> Unit = {},
     /** Gets the user's playlists, and every entry of those, Favorites and Popular, each playlist's in its order */
     onPlaylistsChanged: (List<Playlist>, List<PlaylistEntry>) -> Unit = { _, _ -> },
+    /** Gets whether the user is signed in, and whether the account has Pro (also while signed out); called when signing in before a ViewModel knows */
+    private val onAccountChanged: (isSignedIn: Boolean, hasPro: Boolean) -> Unit = { _, _ -> },
 ) {
     /** The tabs online */
     private val backend = FakeTabsBackend()
 
-    /** Who is signed in */
-    private val accounts = FakeAccountServer()
+    /** Who is signed in, and the account's Pro and passkeys: at first the one [SamplePasskeys] signs in with */
+    private val accounts = FakeAccountServer().also { it.addPasskeyElsewhere(account.uid, SamplePasskeys.COMPUTER, "Chrome on Windows") }
 
     /** The playlists online: the account's, and those other people share */
     private val remotePlaylists = FakeRemotePlaylistStore().also {
@@ -142,14 +152,17 @@ class SampleApp(
                 onPlaylistsChanged(playlists, ids.flatMap { dataAccess.getOrderedEntriesInPlaylist(it) })
             }
         }
+        MainScope().launch {
+            // as they are now rather than what's collected, which can be a mix of old and new
+            combine(accounts.currentUser, accounts.observe(account.uid)) { _, _ -> }.collect { onAccountChanged(accounts.currentUser.value != null, accounts.hasPro(account.uid)) }
+        }
     }
 
     /**
      * What the app starts with, besides what the `update` functions change: the play history [plays], "Recently played", the IDs of the tabs in
-     * Popular ([topTabIds]) and Newly added, the [searches] to suggest, and [syncedUid], the account the playlists here belong to.
-     * Call once, before making a ViewModel.
+     * Popular ([topTabIds]) and Newly added, and the [searches] to suggest. Call once, before making a ViewModel.
      */
-    fun seed(plays: List<Play>, topTabIds: List<String>, newlyAddedTabIds: List<String>, searches: List<String>, syncedUid: String) {
+    fun seed(plays: List<Play>, topTabIds: List<String>, newlyAddedTabIds: List<String>, searches: List<String>) {
         backend.topTabIds = topTabIds
         backend.newlyAddedTabIds = newlyAddedTabIds
         this.searches = searches
@@ -161,7 +174,7 @@ class SampleApp(
             dataAccess.upsertPreferences(
                 listOf(
                     // so signing in doesn't take the playlists for another account's and give them new IDs
-                    Preference(Preference.SYNC_ACCOUNT_UID, syncedUid),
+                    Preference(Preference.SYNC_ACCOUNT_UID, account.uid),
                     // so screenshots of a saved search don't start with the explanation
                     Preference(Preference.SAVED_SEARCHES_EXPLAINED, true.toString()),
                 ),
@@ -173,8 +186,17 @@ class SampleApp(
     fun putPlaylistOnline(id: String, ownerUid: String, playlist: SharedPlaylist.Snapshot, people: List<SharingRules.Access>?) =
         remotePlaylists.putOnline(id, ownerUid, playlist, people)
 
-    /** Shares the playlist online as [id] with [person] */
-    fun joinPlaylist(id: String, person: SharingRules.Access) = remotePlaylists.addMember(id, person)
+    /** Says how the [people] the private tab [tabId] is shared with joined it */
+    fun putTabAccessOnline(tabId: String, people: List<SharingRules.Access>) = people.forEach { backend.putAccess(tabId, it) }
+
+    /** Puts an invite online that [by] just made to their private tab, or to the playlist online as [id], for whoever has its [secret] */
+    fun putInviteOnline(target: SharingRules.Target, id: String, secret: String, by: String) {
+        val invite = SharingRules.newInvite(by, Clock.System.now().toEpochMilliseconds())
+        when (target) {
+            SharingRules.Target.Tab -> backend.putInvite(id, secret, invite)
+            SharingRules.Target.Playlist -> remotePlaylists.putInvite(id, secret, invite)
+        }
+    }
 
     /**
      * Makes [tabs] the ones online and on the device, and [drafts] the unfinished ones (one it doesn't have yet is made up from its summary).
@@ -295,18 +317,42 @@ class SampleApp(
         container.reviews.refreshNow()
     }
 
-    /** Signs in to the account [uid], or out if it's null, and gives the account Pro and makes it an admin, or no longer */
-    fun updateAccount(uid: String?, hasPro: Boolean = false, isAdmin: Boolean = false) {
-        if (uid != null) {
-            if (hasPro && !accounts.hasPro(uid)) accounts.grantPro(uid)
-            if (!hasPro) accounts.endPro(uid)
-            accounts.makeAdmin(uid, isAdmin)
-            if (isAdmin) backend.admins += uid else backend.admins -= uid
+    /** Signs in or out, and gives the account Pro from the App Store and makes it an admin, or no longer, signed in or not */
+    fun updateAccount(isSignedIn: Boolean, hasPro: Boolean = false, isAdmin: Boolean = false) {
+        val uid = account.uid
+        if (hasPro && !accounts.hasPro(uid)) accounts.grantPro(uid, (Clock.System.now() + 30.days).toEpochMilliseconds(), source = "app_store")
+        if (!hasPro) accounts.endPro(uid)
+        accounts.makeAdmin(uid, isAdmin)
+        if (isAdmin) backend.admins += uid else backend.admins -= uid
+        signIn(if (isSignedIn) account else null)
+    }
+
+    /** Signs in as [user], or out if it's null, on every server */
+    private fun signIn(user: AccountUser?) {
+        if (accounts.currentUser.value == user) return
+        backend.signedInUid = user?.uid
+        remotePlaylists.signedInUid = user?.uid
+        accounts.signIn(user)
+    }
+
+    /** [accounts], with only [account] to sign in to */
+    private inner class SampleAuth : AccountAuth by accounts {
+        override suspend fun signInWithGoogleIdToken(idToken: String) = signIn()
+
+        override suspend fun signInWithAppleIdToken(idToken: String, rawNonce: String) = signIn()
+
+        override suspend fun signInWithCustomToken(token: String) = signIn()
+
+        override suspend fun signInWithEmailLink(email: String, link: String) = signIn()
+
+        override fun signOut() = signIn(null)
+
+        /** Signs in to [account] */
+        private suspend fun signIn() = withContext(Dispatchers.Main) {
+            // first, as the popup that asked to sign in closes once its ViewModel knows, which drops what it was for
+            onAccountChanged(true, accounts.hasPro(account.uid))
+            signIn(account)
         }
-        if (backend.signedInUid == uid && accounts.currentUser.value?.uid == uid) return
-        backend.signedInUid = uid
-        remotePlaylists.signedInUid = uid
-        accounts.signInAs(uid)
     }
 
     /**
@@ -354,6 +400,8 @@ class SampleApp(
 
     /** [backend], which says when a tab was saved, suggests [searches], and can fail to load a song or find anything */
     private inner class SavingBackend : TabsBackend by backend {
+        override val sharing: TabSharingBackend = SavingSharing()
+
         override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = backend.createTab(tab, isPrivate).also { saved(it.tabId) }
 
         override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean, forgetAnswer: Boolean) {
@@ -380,12 +428,25 @@ class SampleApp(
 
         /** Fails as without internet */
         private fun offline(): Nothing = throw TabsBackend.NoInternetException("The sample $OFFLINE can't be loaded")
+    }
 
-        /** Tells [onTabSaved] about the tab [tabId] as it is online */
-        private suspend fun saved(tabId: String) {
-            val tab = backend.tab(tabId) ?: return
-            withContext(Dispatchers.Main) { onTabSaved(tab) }
+    /** [backend]'s sharing, which says when who can read a tab changed */
+    private inner class SavingSharing : TabSharingBackend by backend {
+        override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>) {
+            backend.joinTab(tabId, uid, access)
+            saved(tabId)
         }
+
+        override suspend fun removeTabReader(tabId: String, uid: String) {
+            backend.removeTabReader(tabId, uid)
+            saved(tabId)
+        }
+    }
+
+    /** Tells [onTabSaved] about the tab [tabId] as it is online */
+    private suspend fun saved(tabId: String) {
+        val tab = backend.tab(tabId) ?: return
+        withContext(Dispatchers.Main) { onTabSaved(tab) }
     }
 
     /** The app's container */
@@ -394,11 +455,12 @@ class SampleApp(
         platform = AppPlatform.IOS,
         database = database,
         backend = SavingBackend(),
-        auth = accounts,
-        googleSignIn = NoGoogleSignIn,
+        auth = SampleAuth(),
+        googleSignIn = FakeGoogleSignIn(),
+        passkeys = SamplePasskeys(),
         entitlements = accounts,
         accountFunctions = accounts,
-        purchases = { NoProPurchases },
+        purchases = { if (edition.proAvailable) FakePlayStore(ProPurchases.Store.AppStore, yearlyPrice = "$8.99", monthlyPrice = "$0.99") else NoProPurchases },
         remotePlaylists = remotePlaylists,
         remoteTags = FakeRemoteTagStore(),
         remoteSavedSearches = FakeRemoteSavedSearchStore(),
@@ -417,6 +479,25 @@ class SampleApp(
     private companion object {
         /** The search, and the ID of the song, that can't be loaded, for screenshots of that */
         const val OFFLINE = "offline"
+    }
+}
+
+/** Passkeys the user always picks one of: the one made on their computer to sign in, and a new one to add */
+private class SamplePasskeys : Passkeys {
+    /** How many were made here */
+    private var made = 0
+
+    override val isAvailable: Boolean = true
+
+    override val deviceName: String = "iPhone"
+
+    override suspend fun create(host: UiHost, optionsJson: String): Passkeys.Result = Passkeys.Result.Answer("iphone-${made++}")
+
+    override suspend fun get(host: UiHost, optionsJson: String): Passkeys.Result = Passkeys.Result.Answer(COMPUTER)
+
+    companion object {
+        /** The ID of the passkey made on the user's computer */
+        const val COMPUTER = "computer"
     }
 }
 

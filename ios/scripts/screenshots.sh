@@ -101,7 +101,7 @@ shoot 14b-settings-responses-drafts -fakes -responses -drafts -tab settings
 shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 shoot 14c-responses -fakes -responses -tab settings -route tabslite://settings/responses
 shoot 14d-tab-declined -fakes -responses -route tabslite://tab/sample-wayfaring-stranger
-shoot 15-account -fakes -route tabslite://account
+WAIT=3 shoot 15-account -fakes -route tabslite://account
 shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
@@ -123,7 +123,7 @@ shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet 
 shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search
-shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
+WAIT=3 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start
 xcrun simctl ui "$DEVICE" content_size accessibility-medium
@@ -131,12 +131,12 @@ shoot 32-large-text-favorites -fakes -tab favorites
 shoot 33-large-text-tab -fakes -route tabslite://tab/sample-amazing-grace
 xcrun simctl ui "$DEVICE" content_size large
 # sharing private tabs and playlists with people
-shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
-shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
+WAIT=3 shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
+WAIT=3 shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
 # with a Pro account (the shots above have a free one)
-shoot 15-account-pro -fakes -pro -route tabslite://account
-shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
-shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
-shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+WAIT=3 shoot 15-account-pro -fakes -pro -route tabslite://account
+WAIT=3 shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
+WAIT=3 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+WAIT=3 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 # calibrating chord following: the message offering it while following
 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace

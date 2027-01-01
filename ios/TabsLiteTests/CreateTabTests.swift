@@ -215,9 +215,60 @@ final class SampleViewModelFactoryTests: XCTestCase {
     func testAJoinedPlaylistOpens() async throws {
         let shared = factory.sharedPlaylist(shareId: SampleData.choirPracticeId)
         try await waitUntil("was closed to others") { shared.state.status == .notFound }
-        factory.join(target: .playlist, id: SampleData.choirPracticeId, secret: SampleData.inviteSecret).join()
+        let join = factory.join(target: .playlist, id: SampleData.choirPracticeId, secret: SampleData.inviteSecret)
+        try await waitUntil("could join") { join.state.canJoin }
+        join.join()
+        try await waitUntil("joined") { join.state.status == .joined }
         shared.retry()
         try await waitUntil("opened") { if case .loaded(let playlist, _, _) = shared.state.status { playlist.title == "Choir practice" && playlist.isMember } else { false } }
+    }
+
+    func testAJoinedPrivateTabOpens() async throws {
+        let tab = factory.tab(tabId: SampleData.invitedTabId, openedWithInvite: true, openedFromLink: true)
+        XCTAssertEqual(tab.state.loadingState, .error(message: .messageTabJoinToOpen))
+        let join = factory.join(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
+        try await waitUntil("suggested the account's name") { join.state.canJoin && join.state.name == "Sam" }
+        join.join()
+        try await waitUntil("joined") { join.state.status == .joined }
+        XCTAssertEqual(tab.state.loadingState, .success)
+    }
+
+    func testSomeoneRemovedFromATabLeavesItsReaders() async throws {
+        store.isPlus = true
+        let sharing = factory.tabSharing(tabId: SampleData.myPrivateTabId)
+        try await waitUntil("knew the author") { sharing.state.showsPeople }
+        sharing.loadPeople()
+        try await waitUntil("listed the people") { sharing.state.people?.map(\.name) == ["Ada", "Grace"] }
+        var link: String?
+        sharing.createInvite { link = $0 }
+        try await waitUntil("made an invite") { link?.contains("/tab/\(SampleData.myPrivateTabId)?invite=") == true }
+        sharing.askToRemovePerson(uid: "uid-ada")
+        try await waitUntil("found the invite") { sharing.state.confirmingRemoval?.hasLiveInvites == true }
+        sharing.onRemovePersonConfirmed(links: .cancel) { _ in XCTFail("the links were cancelled") }
+        try await waitUntil("removed Ada") { sharing.state.people?.map(\.name) == ["Grace"] }
+        XCTAssertEqual(store.tabs[SampleData.myPrivateTabId]?.readers, [SampleData.youUid, "uid-grace"])
+    }
+
+    func testBuyingProAndSigningOutReachTheStore() async throws {
+        let account = factory.account()
+        try await waitUntil("showed the account") { account.state.signedInEmail == SampleData.youEmail && account.state.passkeys?.count == 1 && account.state.plusPrice == "$8.99" }
+        account.subscribe(monthly: false)
+        try await waitUntil("bought Pro") { account.state.isPlus && account.state.hasStoreSubscription && store.hasPro }
+        account.signOut()
+        try await waitUntil("signed out") { !account.state.isSignedIn && !store.isSignedIn }
+        XCTAssertFalse(store.hasPro)
+    }
+
+    /// What a signed out user did on a tab, which is still a Swift fake, is done once the popup's ViewModel signed them in
+    func testARatingIsGivenOnceSignedIn() async throws {
+        store.isSignedIn = false
+        let tab = factory.tab(tabId: "sample-amazing-grace", openedWithInvite: false, openedFromLink: false)
+        tab.onRate(stars: 4)
+        XCTAssertEqual(tab.state.signInPrompt, "sign_in_prompt_rate")
+        let prompt = factory.signInPrompt()
+        prompt.signInWithGoogle()
+        try await waitUntil("signed in") { prompt.state.isSignedIn }
+        XCTAssertEqual(store.ratings, ["sample-amazing-grace": 4])
     }
 
     /// The trail was empty for a while, as its floats were read as doubles
@@ -255,12 +306,14 @@ final class SampleViewModelFactoryTests: XCTestCase {
     }
 
     func testSmartScrollTurnsOnOnceSignedIn() async throws {
-        store.signedInEmail = nil
+        store.isSignedIn = false
         let settings = factory.advancedSettings()
         settings.setAutoscrollMode(mode: .followChords)
         try await waitUntil("asked to sign in") { settings.state.asksToSignIn }
         XCTAssertEqual(store.settings.autoscrollMode, .timed)
-        factory.signInPrompt().signInWithGoogle()
+        let prompt = factory.signInPrompt()
+        prompt.signInWithGoogle()
+        try await waitUntil("signed in") { prompt.state.isSignedIn }
         try await waitUntil("turned on Smart Scroll") { settings.state.autoscrollMode == .followChords && store.settings.autoscrollMode == .followChords }
     }
 
@@ -271,6 +324,11 @@ final class SampleViewModelFactoryTests: XCTestCase {
         try await waitUntil("signed in") { settings.state.signedIn }
         XCTAssertFalse(settings.state.showProSettings)
         XCTAssertFalse(settings.state.isPlus)
+
+        let account = factory.account()
+        try await waitUntil("said Pro is unavailable") { account.state.hasUnavailablePro }
+        XCTAssertFalse(account.state.proAvailable)
+        XCTAssertFalse(factory.join(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret).state.showSharedByPro)
     }
 
     func testAnAnswerTakenOutElsewhereLeavesTheOpenList() async throws {
@@ -284,7 +342,7 @@ final class SampleViewModelFactoryTests: XCTestCase {
     func testSigningOutReachesAnOpenEditor() async throws {
         let new = factory.editor(songId: nil)
         try await waitUntil("signed in") { new.state.isSignedIn }
-        store.signedInEmail = nil
+        store.isSignedIn = false
         try await waitUntil("signed out") { !new.state.isSignedIn }
     }
 

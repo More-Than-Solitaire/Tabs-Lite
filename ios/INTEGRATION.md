@@ -6,7 +6,7 @@ mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, t
 `SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
 fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
 fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
-command line of a debug build, see `ViewModelSource`). Only the tab, sharing, the account and casting are still faked in Swift:
+command line of a debug build, see `ViewModelSource`). Only the tab and casting are still faked in Swift:
 for every other screen `-fakes` opens the Kotlin ViewModels, over fake servers and a database in memory (section 3, "The Kotlin ViewModels of `-fakes`").
 
 In the iPhone app, `Bindings` and `Platform` import `Shared`, and so do some tests and the few files in `Tab` that run
@@ -142,12 +142,12 @@ What keeps the mirrors honest:
 
 ### The Kotlin ViewModels of `-fakes`
 
-`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes the fakes of the tab, sharing, the account and casting, and
+`SampleViewModelFactory` (`ios/TabsLite/Bindings`, debug builds only) makes the fakes of the tab and casting, and
 for every other screen the Kotlin ViewModel in a `SampleApp` (`testing/src/appleMain`): the real `AppContainer` over `FakeTabsBackend`,
 `FakeAccountServer`, `FakeRemotePlaylistStore` and a Room database in memory. The sample data stays in `SampleData.swift`. What only
-Kotlin's screens show (the play history, Popular, the searches to suggest, the playlists online) is given to `SampleApp` once. The rest
+Kotlin's screens show (the play history, Popular, the searches to suggest, the playlists online, invites, who has access) is given to `SampleApp` once. The rest
 is in the `FakeStore` too, for the ViewModels still faked in Swift: the factory sends Kotlin the parts of it that change, and puts what
-Kotlin's screens change back. To move another screen, override its method there, and delete its Swift fake.
+Kotlin's screens change back. Every way of signing in signs in to the sample account. To move another screen, override its method there, and delete its Swift fake.
 
 Unlike the Swift fakes, Kotlin's ViewModels load in the background, so tests and screenshots wait for what they expect. The Apple TV app
 uses the factory too. `SharedStubs/Editor` only has the types the editor's screens draw.
@@ -175,7 +175,7 @@ uses the factory too. `SharedStubs/Editor` only has the types the editor's scree
 | TV browsers: `WebRtcCastTransport` with `TinyWebRtcPeerChannel` (Kotlin, `iosMain`) | none: [tiny-webrtc](https://github.com/More-Than-Solitaire/tiny-webrtc) runs WebRTC in a `WKWebView` nobody sees; the code is exchanged through `FirestoreBridge` |
 
 Storage isn't watched on iOS: `IosViewModels.home()` passes `StorageStatus.Available`, so the storage-full
-banner never shows. `SharedStubs/Services.swift` has Swift protocols of a few of these for the fakes only.
+banner never shows.
 
 ## 5. Universal Links
 

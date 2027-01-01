@@ -29,7 +29,7 @@ struct TabsLiteApp: App {
         if LaunchArguments.current.drafts { FakeStore.shared.addDrafts() }
         FakeStore.shared.tabsChangedSinceDrafts = LaunchArguments.current.tabChangedSinceDraft
         FakeStore.shared.songLoadFails = LaunchArguments.current.songLoadFails
-        if LaunchArguments.current.signedOut { FakeStore.shared.signedInEmail = nil }
+        if LaunchArguments.current.signedOut { FakeStore.shared.isSignedIn = false }
         if LaunchArguments.current.casting {
             FakeStore.shared.castingTo = "Living Room TV"
             FakeStore.shared.tvTabId = LaunchArguments.current.tvTab

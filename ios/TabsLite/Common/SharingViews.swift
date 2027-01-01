@@ -371,10 +371,12 @@ struct TabShareSheet: View {
     }
 }
 
+#if DEBUG
 #Preview("Join") {
-    JoinSheet(viewModel: FakeJoinViewModel(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)) {}
+    JoinSheet(viewModel: SampleViewModelFactory.shared.join(target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)) {}
 }
 
 #Preview("Share private tab") {
-    TabShareSheet(viewModel: FakeTabSharingViewModel(tabId: SampleData.myPrivateTabId), onGetPro: {}, onLeft: {})
+    TabShareSheet(viewModel: SampleViewModelFactory.shared.tabSharing(tabId: SampleData.myPrivateTabId), onGetPro: {}, onLeft: {})
 }
+#endif

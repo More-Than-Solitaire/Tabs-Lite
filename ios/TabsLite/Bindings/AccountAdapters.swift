@@ -27,7 +27,8 @@ final class AccountAdapter: ViewModelAdapter<Shared.AccountViewModel, Shared.Acc
     func signOut() { kotlin.signOut() }
     func deleteAccount() {
         #if !os(tvOS)
-        if FirebaseAuthBridge.usesApple {
+        // the sample account isn't the one Firebase has signed in
+        if !ViewModelSource.useFakes && FirebaseAuthBridge.usesApple {
             guard !isRevokingApple else { return }
             isRevokingApple = true
             Task { @MainActor in

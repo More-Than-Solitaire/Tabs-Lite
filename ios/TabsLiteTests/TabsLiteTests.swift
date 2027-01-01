@@ -560,18 +560,6 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/tab/abc?invite=short")!), .tab(tabId: "abc"))
     }
 
-    func testInviteLinksRoundTrip() {
-        let link = SharingRules.inviteLink(target: .tab, id: "a b", secret: SampleData.inviteSecret)
-        XCTAssertEqual(link, "https://tabslite.com/tab/a%20b?invite=\(SampleData.inviteSecret)")
-        XCTAssertEqual(SharingRules.inviteSecret(in: URL(string: link)!), SampleData.inviteSecret)
-    }
-
-    func testJoinNamesAreTidied() {
-        XCTAssertEqual(SharingRules.normalizeName("  Ada \n  Lovelace "), "Ada Lovelace")
-        XCTAssertFalse(SharingRules.isValidName("   "))
-        XCTAssertEqual(SharingRules.normalizeName(String(repeating: "a", count: 150)).count, SharingRules.maxNameLength)
-    }
-
     func testCreateLinksOpenTheEditor() {
         XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/create")!), .createTab(importUri: nil, songQuery: nil))
         XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/create?q=Amazing%20Grace")!), .createTab(importUri: nil, songQuery: "Amazing Grace"))
@@ -808,7 +796,7 @@ final class ProGatingTests: XCTestCase {
 
     func testSmartScrollSignedOutAsksToSignInFirst() {
         let store = FakeStore()
-        store.signedInEmail = nil
+        store.isSignedIn = false
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
         XCTAssertTrue(tab.state.autoscroll.offersFollowChords)
         tab.onAutoscrollButtonClick()
@@ -816,15 +804,17 @@ final class ProGatingTests: XCTestCase {
         XCTAssertEqual(tab.state.signInPrompt, "smart_scroll_sign_in_prompt")
         XCTAssertTrue(tab.state.autoscroll.paused)
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
-        let prompt = FakeSignInPromptViewModel(store: store)
-        prompt.onDismiss()
         tab.onSignInPromptClosed()
         XCTAssertNil(tab.state.signInPrompt)
         XCTAssertEqual(tab.state.autoscroll.mode, .timed)
         XCTAssertFalse(tab.state.autoscroll.paused)
+        // the popup was closed, so signing in later doesn't turn it on
+        store.signIn()
+        XCTAssertEqual(tab.state.autoscroll.mode, .timed)
 
+        store.isSignedIn = false
         tab.onAutoscrollModeChange(mode: .followChords)
-        prompt.signInWithGoogle()
+        store.signIn()
         XCTAssertEqual(tab.state.autoscroll.mode, .followChords)
     }
 
@@ -846,16 +836,6 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
-    func testInvitingPeopleNeedsPro() {
-        for pro in [false, true] {
-            let sharing = FakeTabSharingViewModel(store: store(pro: pro), tabId: SampleData.myPrivateTabId)
-            var created: String?
-            sharing.createInvite { created = $0 }
-            XCTAssertEqual(created != nil, pro)
-            XCTAssertEqual(sharing.state.message?.message, pro ? nil : .messageInviteProNeeded)
-        }
-    }
-
     func testTheSponsorNoticeNamesEverySponsor() {
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam"]), "Sam")
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam", "Kim"]), "Sam and Kim")
@@ -865,62 +845,6 @@ final class ProGatingTests: XCTestCase {
         let forAccount = SponsorNotice(names: ["Sam"], until: notice.until, isForAccount: true)
         XCTAssertTrue(SponsorNoticeModifier.message(forAccount).hasPrefix("Pro has been sponsored for you by Sam, until "))
         XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites, playlists, tags and saved searches\n• "))
-    }
-
-    func testProCostsEightNinetyNineAYearOrNinetyNineCentsAMonth() {
-        let account = FakeAccountViewModel(store: store(pro: false), billing: FakeStoreBilling())
-        XCTAssertEqual(account.state.plusPrice, "$8.99")
-        XCTAssertEqual(account.state.plusMonthlyPrice, "$0.99")
-    }
-}
-
-/// Sharing tabs with people on the fakes, which follow the shared ViewModels: joining with an invite, and the author
-/// seeing and removing who has access
-final class SharingTests: XCTestCase {
-    func testJoiningAPrivateTabOpensIt() {
-        let store = FakeStore()
-        let tab = FakeTabViewModel(store: store, tabId: SampleData.invitedTabId, openedWithInvite: true)
-        XCTAssertEqual(tab.state.loadingState, .error(message: .messageTabJoinToOpen))
-        let join = FakeJoinViewModel(store: store, target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
-        XCTAssertEqual(join.state.name, "Sam")
-        XCTAssertTrue(join.state.canJoin)
-        join.join()
-        XCTAssertEqual(join.state.status, .joined)
-        XCTAssertEqual(tab.state.loadingState, .success)
-    }
-
-    func testAnExpiredInviteSaysSo() {
-        let join = FakeJoinViewModel(store: FakeStore(), target: .tab, id: SampleData.invitedTabId, secret: "expired" + String(repeating: "x", count: 36))
-        join.join()
-        XCTAssertEqual(join.state.status, .failed(message: .messageInviteExpired))
-    }
-
-    func testJoiningNeedsANameAndAnAccount() {
-        let store = FakeStore()
-        let join = FakeJoinViewModel(store: store, target: .playlist, id: SampleData.choirPracticeId, secret: SampleData.inviteSecret)
-        join.onNameChange(name: "  ")
-        XCTAssertFalse(join.state.canJoin)
-        store.signedInEmail = nil
-        join.onNameChange(name: "Sam")
-        XCTAssertFalse(join.state.canJoin)
-    }
-
-    func testTheAuthorSeesAndRemovesPeople() {
-        let store = FakeStore()
-        let sharing = FakeTabSharingViewModel(store: store, tabId: SampleData.myPrivateTabId)
-        XCTAssertTrue(sharing.state.isAuthor)
-        XCTAssertNil(sharing.state.people)
-        sharing.loadPeople()
-        XCTAssertEqual(sharing.state.people?.map(\.name), ["Ada", "Grace"])
-        sharing.askToRemovePerson(uid: "uid-ada")
-        XCTAssertEqual(sharing.state.confirmingRemoval?.person.name, "Ada")
-        sharing.onRemovePersonDismissed()
-        XCTAssertNil(sharing.state.confirmingRemoval)
-        XCTAssertEqual(sharing.state.people?.count, 2)
-        sharing.askToRemovePerson(uid: "uid-ada")
-        sharing.onRemovePersonConfirmed(links: .keep) { _ in XCTFail("the links were kept") }
-        XCTAssertEqual(sharing.state.people?.map(\.name), ["Grace"])
-        XCTAssertFalse(store.tabs[SampleData.myPrivateTabId]!.readers.contains("uid-ada"))
     }
 }
 
@@ -935,19 +859,6 @@ final class EditionTests: XCTestCase {
         return store
     }
 
-    func testAccountSaysProIsUnavailable() {
-        for pro in [false, true] {
-            let state = FakeAccountViewModel(store: store(pro: pro)).state
-            XCTAssertTrue(state.isSignedIn)
-            XCTAssertEqual(state.proAvailable, pro)
-            XCTAssertEqual(state.isPlus, pro)
-            XCTAssertEqual(state.hasUnavailablePro, !pro)
-        }
-        let free = store(pro: false)
-        free.isPlus = false
-        XCTAssertFalse(FakeAccountViewModel(store: free).state.hasUnavailablePro)
-    }
-
     func testProFeaturesAreLeftOut() {
         let store = store(pro: false)
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state
@@ -956,15 +867,5 @@ final class EditionTests: XCTestCase {
         XCTAssertFalse(tab.chords.instrumentOptions.contains { $0.isPlus })
         XCTAssertFalse(tab.chords.tuningOptions.contains { $0.isPlus })
         XCTAssertFalse(tab.chords.simplify.showCustomize)
-    }
-
-    func testJoiningWorksWithoutPro() {
-        for pro in [false, true] {
-            let store = store(pro: pro)
-            let join = FakeJoinViewModel(store: store, target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
-            XCTAssertEqual(join.state.showSharedByPro, pro)
-            join.join()
-            XCTAssertEqual(join.state.status, .joined)
-        }
     }
 }
