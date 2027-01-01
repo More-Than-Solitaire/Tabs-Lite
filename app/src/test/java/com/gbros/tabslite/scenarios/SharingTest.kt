@@ -116,6 +116,18 @@ class SharingTest {
     }
 
     @Test
+    fun joiningNeedsAName() = app.scenario {
+        val (_, link) = alicesInviteToAPrivateTab()
+        signIn("bob")
+
+        val sheet = newJoin(link)
+        sheet.typeName("  ")
+        assertFalse(sheet.state.shown().canJoin)
+        sheet.typeName("Bobby")
+        assertTrue(sheet.state.shown().canJoin)
+    }
+
+    @Test
     fun aMemberOfAPlaylistCanOpenItsPrivateTabs() = app.scenario {
         signInWithPro("alice")
         val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
