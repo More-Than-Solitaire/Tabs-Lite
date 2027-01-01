@@ -8,6 +8,8 @@ struct TabDetails: View {
     /// Whether the share sheet can be opened
     let canShare: Bool
     @Binding var sheets: TabScreenSheets
+    /// Whether the song's name is on the screen, rather than scrolled away
+    @Binding var titleShown: Bool
     @Environment(Router.self) private var router
 
     private var state: TabUiState { viewModel.state }
@@ -22,7 +24,8 @@ struct TabDetails: View {
                 onVersion: { router.swapToTab(tabId: $0.tabId) },
                 onDraft: { router.openDraft($0) },
                 onEditNote: { sheets.note = true },
-                onEditTags: { sheets.tags = true }
+                onEditTags: { sheets.tags = true },
+                titleShown: $titleShown
             )
             if let card = state.reviewCard {
                 ReviewResponseCard(

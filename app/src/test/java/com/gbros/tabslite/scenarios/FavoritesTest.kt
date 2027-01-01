@@ -8,6 +8,7 @@ import com.gbros.tabslite.ui.common.Message
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -146,6 +147,14 @@ class FavoritesTest {
         settle()
 
         assertEquals(listOf("Wonderwall"), home.state.shown().favorites.songs.map { it.tab.songName })
+
+        // its message says it was shown before Undo can be tapped
+        assertEquals(Message.SongRemovedFromFavorites, home.state.shown().userMessage?.message)
+        home.messageShown()
+        home.tapUndo()
+        settle()
+        assertEquals(setOf("Creep", "Wonderwall"), home.state.shown().favorites.songs.map { it.tab.songName }.toSet())
+        assertNull(home.state.shown().userMessage)
     }
 
     @Test

@@ -50,6 +50,7 @@ enum class Message(val key: String) {
     SearchUnexpectedError("message_search_unexpected_error"),
     SongsAddedToFavorites("message_songs_added_to_favorites"),
     SongsAddedToPlaylist("message_songs_added_to_playlist"),
+    SongRemovedFromFavorites("message_song_removed_from_favorites"),
     SongsRemovedFromPlaylist("message_songs_removed_from_playlist"),
     StorageStillFull("message_storage_still_full"),
     TablatureDeleted("message_tablature_deleted"),
