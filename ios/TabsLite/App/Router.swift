@@ -317,6 +317,19 @@ final class Router {
         push(.tab(tabId: tabId))
     }
 
+    /// Opens a link in a tab: another tab in place of this one, and anything else of Tabs Lite as a link from outside. Returns false for
+    /// any other link. Left to the system, one to tabslite.com opens in Safari, as it comes from this app.
+    func openFromTab(_ url: URL) -> Bool {
+        guard let route = Router.route(for: url) else { return false }
+        if case .tab(let tabId, nil) = route {
+            swapToTab(tabId: tabId)
+            linkRoute = route
+        } else {
+            open(url)
+        }
+        return true
+    }
+
     /// `navigateToPlaylistEntry`: the next or previous song in a playlist replaces the current one
     func openPlaylistEntry(entryId: Int) {
         if !opensBeside(.playlistEntry(entryId: entryId), in: selectedTab), case .playlistEntry = current.last { current.removeLast() }

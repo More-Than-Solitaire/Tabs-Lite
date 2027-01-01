@@ -18,6 +18,7 @@ screen on one platform, change the other too, or add the difference here.
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
 | The tab editor as a screen, left with Back | A full-screen cover (`EditorCover`), left with Cancel. Whatever opens meanwhile (signing in, drafts, links) opens over it |
 | A vertical slider for autoscroll's speed and two stacked buttons for its mode, over the pause button | A horizontal slider beside the pause button, and a segmented control above them |
+| A tab's export asks where to save it | It's written to a temporary file (`TabExportFile`) for the share sheet, which has Save to Files, AirDrop and Print |
 | Cast bar above the navigation | The tab bar's accessory (under each tab's stack before iOS 26.1) |
 | Navigation lambdas wired in `RootNavHost.kt` | `Router` with a typed `Route` per Kotlin route, one `NavigationStack` per tab, wired in `RootView.swift` |
 | The back stack Navigation restores after Android ends the app | `SavedScreens` in each window's `@SceneStorage`. Only the routes `SavedRoute` lists are kept, so not ones with an invite's secret, signing in or the tab editor |
@@ -31,6 +32,9 @@ screen on one platform, change the other too, or add the difference here.
 - **Viewing a tab.** How much of it is shown (`ViewModeSheet`) is a submenu of the tab's menu. Each column of a song shown in
   columns is the whole tab, further up. What's above the song is only in the first, so if that's taller than the screen, the next
   column starts empty.
+- **PDFs** are laid out as Android's, but on US Letter where that's the usual paper (`UIKitTabPdfRenderer.paper`), and A4 elsewhere.
+- **VoiceOver** reads a line of the tab as one element, with its chords as actions (`readsAsOneLine`), where each chord is an element of
+  its own without it.
 - **Chord following.** A long press on a line lists its chords to open, where Android's opens the chord pressed: a chord in a
   `Text` can't have a gesture of its own. Plain text outside `[tab]` moves a block at a time, since it wraps as one `Text`.
 - **The user's own tab.** Editing and deleting it are in the menu's Edit tab submenu, rather than in `EditTabChoiceDialog` and the

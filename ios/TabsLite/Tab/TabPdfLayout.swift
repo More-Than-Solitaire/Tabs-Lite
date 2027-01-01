@@ -1,7 +1,24 @@
 import Foundation
+import SharedStubs
 
-/// Fits a tab's lines to the width of a PDF page, which can't scroll (`layoutMonospaceBlock` and the functions with it
-/// in Android's `TabPdf.kt`). Columns are characters of the monospaced font the PDF is drawn in.
+/// A line of lyrics or plain text in a PDF (`PdfLine` in `TabPdf.kt`)
+struct TabPdfLine: Equatable {
+    /// A chord, by UTF-16 offsets in the line's text
+    struct Chord: Equatable {
+        var start: Int
+        /// The end of what it covers: the character it's above, or an inline one's name in the text
+        var end: Int
+        var name: String
+        /// Whether it's drawn in place of the text it covers, rather than above it
+        var inline = false
+    }
+
+    var text = ""
+    var chords: [Chord] = []
+}
+
+/// Fits a tab's lines to the width of a PDF page, which can't scroll (`layoutMonospaceBlock`, `wrapLine` and the functions with
+/// them in Android's `TabPdf.kt`). Columns are characters of the monospaced font tablature is drawn in.
 enum TabPdfLayout {
     /// How a block whose columns must line up is drawn: at `fontSize`, as one or more `chunks` one under the other,
     /// each a slice of the same columns of every line
@@ -44,24 +61,127 @@ enum TabPdfLayout {
         }
     }
 
-    /// Wrap a line of lyrics or plain text between words onto lines of at most `columns`, each chord staying above its
-    /// letter. Only a word longer than a line is split.
-    static func wrap(_ line: TabLine, columns: Int) -> [TabLine] {
-        let characters = Array(line.text)
-        var pieces: [TabLine] = []
+    /// The lines of a block whose columns don't have to line up. A chord on a line break goes with the line before it.
+    static func lines(_ block: TabContentBlock) -> [TabPdfLine] {
+        var lines: [TabPdfLine] = []
         var start = 0
-        while characters.count - start > columns {
-            // after the last space that fits, so it ends this line rather than starting the next; a space just past the
-            // end may hang over the margin
-            let end = (start + 1...start + columns).last { characters[$0] == " " }.map { $0 + 1 } ?? start + columns
-            pieces.append(slice(line, from: start, to: end))
-            start = end
+        for text in block.text.replacingOccurrences(of: "\r\n", with: " \n").components(separatedBy: "\n") {
+            let length = text.utf16.count
+            let chords = block.spans.compactMap { span -> TabPdfLine.Chord? in
+                guard case .chord(let name, let inline, _) = span.kind, (start...start + length).contains(span.start) else { return nil }
+                return TabPdfLine.Chord(start: span.start - start, end: min(span.end - start, length), name: name, inline: inline)
+            }
+            lines.append(TabPdfLine(text: text, chords: chords.sorted { $0.start < $1.start }))
+            start += length + 1
         }
-        // the last piece also takes any chord past the end of the text
-        if start < characters.count || pieces.isEmpty || line.chords.contains(where: { $0.column >= start }) {
-            pieces.append(slice(line, from: start, to: .max))
+        return lines
+    }
+
+    /// Wrap a line of lyrics or plain text onto lines of at most `availableWidth`, as `width` measures them with their chords, between words
+    /// where it can. Each chord goes with its character.
+    static func wrap(_ line: TabPdfLine, availableWidth: CGFloat, width: (TabPdfLine) -> CGFloat) -> [TabPdfLine] {
+        let text = line.text as NSString
+        var pieces: [TabPdfLine] = []
+        var from = 0
+        func piece(_ to: Int) -> TabPdfLine {
+            TabPdfLine(
+                text: text.substring(with: NSRange(location: from, length: to - from)),
+                // the last piece also has the chords past the end of the text
+                chords: line.chords.filter { $0.start >= from && ($0.start < to || to == text.length) }
+                    .map { TabPdfLine.Chord(start: $0.start - from, end: $0.end - from, name: $0.name, inline: $0.inline) }
+            )
         }
-        return pieces
+        func isSpace(_ i: Int) -> Bool { UnicodeScalar(text.character(at: i)).map(CharacterSet.whitespaces.contains) ?? false }
+        while width(piece(text.length)) > availableWidth {
+            var fitting: Int?
+            var betweenWords: Int?
+            for to in (from + 1)..<max(text.length, from + 1) {
+                // neither a chord nor an emoji is split
+                if line.chords.contains(where: { $0.start < to && to < $0.end }) || text.rangeOfComposedCharacterSequence(at: to).location != to { continue }
+                if width(piece(to)) > availableWidth { break }
+                fitting = to
+                if isSpace(to - 1) && !isSpace(to) { betweenWords = to }
+            }
+            guard let to = betweenWords ?? fitting else { break }
+            pieces.append(piece(to))
+            from = to
+        }
+        return pieces + [piece(text.length)]
+    }
+
+    /// A line of lyrics or plain text with a place for everything on it
+    struct LaidOutLine: Equatable {
+        /// Something to draw in one go
+        struct Run: Equatable {
+            var text: String
+            /// How far from the line's start it is
+            var x: CGFloat
+            var isChord = false
+            /// Whether it's above the line rather than on it
+            var isAbove = false
+        }
+
+        var runs: [Run] = []
+        /// Where it ends, with its chords but without spaces at the end
+        var width: CGFloat = 0
+    }
+
+    /// Place a line's text and chords: each chord above its character, or in place of its name if it's inline. Where chords would overlap, the
+    /// later one and the rest of the line move right.
+    static func layOut(
+        _ line: TabPdfLine, display: (String) -> String, textWidth: (String) -> CGFloat, chordWidth: (String) -> CGFloat
+    ) -> LaidOutLine {
+        let text = line.text as NSString
+        var laidOut = LaidOutLine()
+        var x: CGFloat = 0
+        /// Where the chord above furthest right ends, and where the next one may start
+        var chordsEnd: CGFloat = 0, nextChord: CGFloat = 0
+        /// The run that text right after it is added to, so that a line is drawn in as few as it can be
+        var open: Int?
+        func add(_ from: Int, _ to: Int) {
+            guard to > from else { return }
+            let piece = text.substring(with: NSRange(location: from, length: to - from))
+            if let open { laidOut.runs[open].text += piece } else { laidOut.runs.append(.init(text: piece, x: x)) }
+            let run = open ?? laidOut.runs.count - 1
+            open = run
+            x = laidOut.runs[run].x + textWidth(laidOut.runs[run].text)
+        }
+
+        var done = 0
+        for chord in line.chords {
+            // a chord on the line break has no character under it
+            let start = min(max(chord.start, done), text.length)
+            let end = min(max(chord.end, start), text.length)
+            add(done, start)
+            let name = display(chord.name)
+            if chord.inline {
+                laidOut.runs.append(.init(text: name, x: x, isChord: true))
+                // it covers the space that keeps it off the next word too
+                let covered = text.substring(with: NSRange(location: start, length: end - start))
+                x += chordWidth(covered.hasSuffix("\u{00A0}") ? name + "\u{00A0}" : name)
+                open = nil
+            } else {
+                if x < nextChord {
+                    x = nextChord
+                    open = nil
+                }
+                laidOut.runs.append(.init(text: name, x: x, isChord: true, isAbove: true))
+                chordsEnd = x + chordWidth(name)
+                nextChord = x + chordWidth(name + " ")
+                add(start, end)
+            }
+            done = end
+        }
+        add(done, text.length)
+
+        var textEnd = x
+        if let open {
+            var last = laidOut.runs[open].text
+            while last.last?.isWhitespace == true { last.removeLast() }
+            textEnd = laidOut.runs[open].x + textWidth(last)
+        }
+        laidOut.width = max(textEnd, chordsEnd)
+        return laidOut
     }
 
     /// The chord row above `line` as text. Chords that would reach past `maxColumns` are moved left, as little as they

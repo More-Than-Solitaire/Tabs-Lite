@@ -170,6 +170,13 @@ final class MainFlowsUITests: XCTestCase {
         let side = app.descendants(matching: .any).matching(identifier: "pinned-chords-width").firstMatch
         waitFor(side, "its chords aren't pinned at the side")
         keepScreenshot("pinned-chords-landscape")
+        tap(chord, "its chords can't be tapped")
+        let panel = app.descendants(matching: .any).matching(identifier: "chord-panel").firstMatch
+        waitFor(panel, "the chord's chart didn't open beside the tab")
+        keepScreenshot("chord-chart-landscape")
+        panel.buttons["Close"].firstMatch.tap()
+        waitUntilGone(panel, "the chord's chart didn't close")
+        waitFor(side, "the pinned chords didn't come back")
         // opening a sheet lays the tab out again, which went on forever beside the pinned chords
         simplify.tap()
         let slider = app.sliders.firstMatch
