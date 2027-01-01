@@ -166,6 +166,30 @@ final class TabPdfTests: XCTestCase {
         XCTAssertFalse(text.contains("–"))
     }
 
+    /// A short song fits on one page, with its chords. Keeps a picture of it for the PR, as the simulator can't show the file.
+    func testAShortSongIsOnePage() throws {
+        func chord(_ name: String, at start: Int, inline: Bool = false) -> TabSpan {
+            TabSpan(start: start, end: start + (inline ? 2 : 1), kind: .chord(name: name, inline: inline))
+        }
+        let data = UIKitTabPdfRenderer().pdf(title: "Amazing Grace - John Newton", artist: "", content: [
+            TabContentBlock(text: "Intro: G\u{00A0} C\u{00A0}", spans: [chord("G", at: 7, inline: true), chord("C", at: 10, inline: true)], tab: false),
+            TabContentBlock(
+                text: "Amazing grace, how sweet the sound\nThat saved a wretch like me",
+                spans: [chord("G", at: 1), chord("C", at: 19), chord("G", at: 29), chord("D", at: 60)], tab: true, spaceBefore: true
+            ),
+            TabContentBlock(text: "e|--3--0--|\nB|--0--1--|\nG|--0--0--|", spans: [], tab: true, monospace: true, spaceBefore: true),
+        ], notation: .english, paper: UIKitTabPdfRenderer.letter)
+        let document = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertEqual(document.pageCount, 1)
+        let page = try XCTUnwrap(document.page(at: 0))
+        XCTAssertEqual(page.string?.contains("That saved a wretch like me"), true)
+        let size = UIKitTabPdfRenderer.letter
+        let picture = XCTAttachment(image: page.thumbnail(of: CGSize(width: size.width * 2, height: size.height * 2), for: .mediaBox), quality: .original)
+        picture.name = "exported-pdf"
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     /// However much comes before it, a chord row is on the same page as the line under it
     func testAChordRowStaysOnItsLinesPage() {
         for padding in 50..<80 {

@@ -82,7 +82,6 @@ struct KeyPickerState {
     }
 
     /// `halfSteps` with a plus if it's up, as the transpose control shows it
-    /// Half steps with a plus if it's up
     static func signed(_ halfSteps: Int) -> String { halfSteps > 0 ? "+\(halfSteps)" : "\(halfSteps)" }
 }
 
