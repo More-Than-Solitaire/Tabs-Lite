@@ -712,6 +712,18 @@ final class RouterTests: XCTestCase {
     }
 }
 
+/// The app these tests run in
+final class AppColorTests: XCTestCase {
+    /// Using a UIKit appearance before the app has started (in `TabsLiteApp.init`) made every link, chord and button the system's blue
+    @MainActor func testTheAppHasItsOwnAccentColor() throws {
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let accent = try XCTUnwrap(UIColor(named: "AccentColor")).resolvedColor(with: light)
+        let window = UIWindow()
+        window.overrideUserInterfaceStyle = .light
+        XCTAssertEqual(window.tintColor.resolvedColor(with: light), accent)
+    }
+}
+
 final class SponsorNoticeTests: XCTestCase {
     func testTheSponsorNoticeNamesEverySponsor() {
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam"]), "Sam")
