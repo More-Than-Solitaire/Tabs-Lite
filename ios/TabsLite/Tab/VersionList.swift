@@ -15,6 +15,7 @@ struct VersionList: View {
     var drafts: [DraftSummary] = []
     /// The user picked a draft to go on with
     var onDraft: (DraftSummary) -> Void = { _ in }
+    @Environment(\.dismiss) private var dismiss
     /// The sections the user opened or closed; the others are open only if they're the first, the kind of the tab shown
     @State private var changed: [NewTabKind: Bool] = [:]
 
@@ -37,6 +38,9 @@ struct VersionList: View {
             }
             .navigationTitle(L.s("tab_tv_versions"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+            }
         }
         .frame(minWidth: 340, minHeight: 420)
         .presentationDetents([.medium, .large])

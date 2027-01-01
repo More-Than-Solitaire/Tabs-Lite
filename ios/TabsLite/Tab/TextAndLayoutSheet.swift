@@ -1,8 +1,8 @@
 import SharedStubs
 import SwiftUI
 
-/// How songs' text is shown (`TextAndLayoutSheet.kt`): in how many columns, fitted on the page, with how much space, and in
-/// which font. All of it is for every song.
+/// How songs' text is shown (`TextAndLayoutSheet.kt`): how big, in how many columns, fitted on the page, with how much
+/// space, and in which font. All but the size is for every song.
 struct TextAndLayoutSheet: View {
     let viewModel: any TabViewModeling
     /// The most columns there's room for
@@ -10,6 +10,9 @@ struct TextAndLayoutSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var state: TabUiState { viewModel.state }
+
+    /// The size the tab's text is shown at, which pinching the tab changes too
+    private var textSize: String { Int(state.fontSizeSp.rounded()).formatted() }
 
     /// The columns to pick from: those there's room for, and the one picked on a wider screen, which stays picked
     private var columnOptions: [SongColumns] {
@@ -19,6 +22,16 @@ struct TextAndLayoutSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Stepper {
+                        LabeledContent(L.s("tab_remote_text_size"), value: textSize)
+                    } onIncrement: {
+                        viewModel.stepTextSize(bigger: true)
+                    } onDecrement: {
+                        viewModel.stepTextSize(bigger: false)
+                    }
+                    .accessibilityValue(textSize)
+                }
                 Section {
                     LabeledContent(L.s("tab_columns")) {
                         Picker(L.s("tab_columns"), selection: Binding(get: { state.songColumns }, set: { viewModel.onSongColumnsChange(columns: $0) })) {

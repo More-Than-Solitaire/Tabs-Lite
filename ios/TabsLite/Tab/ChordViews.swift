@@ -30,23 +30,7 @@ struct ChordSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet) { proNeeded = $0 }
                 }
-                if !details.variations.isEmpty, let missingNote {
-                    ToolbarItem(placement: .principal) {
-                        HStack(spacing: 4) {
-                            Text(shownChord).font(.headline)
-                            Button { showsMissingNote = true } label: { Image(systemName: "info.circle") }
-                                .accessibilityLabel(L.s("chord_missing_info_description"))
-                                .popover(isPresented: $showsMissingNote) {
-                                    Text(missingNote)
-                                        .font(.subheadline)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .padding()
-                                        .frame(width: 280)
-                                        .presentationCompactAdaptation(.popover)
-                                }
-                        }
-                    }
-                }
+                ToolbarItem(placement: .principal) { titleView }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_done")) { dismiss() }
                 }
@@ -72,6 +56,37 @@ struct ChordSheet: View {
     private var shownChord: String { chords.chordNotation.display(details.simplerChord ?? details.chord) }
 
     private var missingNote: String? { chords.missingNote(details) }
+
+    /// The instrument and its tuning, which the shapes are for
+    private var instrumentAndTuning: String {
+        [chords.instrument.label, chords.tuning?.label].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The chord, what it's shown for, and a button that says what's missing of it
+    private var titleView: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text(shownChord).font(.headline)
+                if !details.variations.isEmpty, let missingNote {
+                    Button { showsMissingNote = true } label: { Image(systemName: "info.circle") }
+                        .accessibilityLabel(L.s("chord_missing_info_description"))
+                        .popover(isPresented: $showsMissingNote) {
+                            Text(missingNote)
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding()
+                                .frame(width: 280)
+                                .presentationCompactAdaptation(.popover)
+                        }
+                }
+            }
+            Text(instrumentAndTuning)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
 
     @ViewBuilder private var content: some View {
         switch details.loadingState {
@@ -143,16 +158,31 @@ struct ChordSettingsMenu: View {
                 isPlus: chords.isPlus
             )
             Toggle(L.s("tab_use_flats"), isOn: Binding(get: { chords.useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: from) }))
-            Toggle(L.s("ios_pin_chords"), isOn: Binding(
-                get: { chords.isPinned(landscape: landscape) },
-                set: { viewModel.onChordsPinnedToggled(pinChords: $0, landscape: landscape) }
-            ))
+            // the tab's menu has it itself
+            if from == .chordSheet { PinChordsToggle(chords: chords, landscape: landscape, viewModel: viewModel) }
             Picker(L.s("chord_notation_title"), selection: Binding(get: { chords.chordNotation }, set: { viewModel.onChordNotationChange(notation: $0) })) {
                 ForEach(ChordNotation.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.menu)
         } label: {
             Label(L.s("chord_settings_action"), systemImage: "guitars")
+        }
+    }
+}
+
+/// Pins the tab's chords on the screen, or unpins them, in the tab's menu and the chord sheet's
+struct PinChordsToggle: View {
+    let chords: TabChordsUiState
+    /// Whether the tab is landscape, whose chords are pinned or not apart from portrait
+    let landscape: Bool
+    let viewModel: any TabViewModeling
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { chords.isPinned(landscape: landscape) },
+            set: { viewModel.onChordsPinnedToggled(pinChords: $0, landscape: landscape) }
+        )) {
+            Label(L.s("ios_pin_chords"), systemImage: "pin")
         }
     }
 }

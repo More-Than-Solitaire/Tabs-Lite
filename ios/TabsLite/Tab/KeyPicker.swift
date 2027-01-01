@@ -7,6 +7,8 @@ struct KeyPickerState {
     let keys: KeyChoices
     /// The keys to choose from; empty for no menu
     let choices: [KeyChoice]
+    /// Whether none is easier than as written, which the list of keys says
+    let noEasierKey: Bool
     /// Whether the chords are for an instrument a capo goes on
     let showsCapo: Bool
     /// How key and chord names are written
@@ -19,10 +21,14 @@ struct KeyPickerState {
     init?(_ state: TabUiState) {
         guard let keys = state.keys else { return nil }
         self.keys = keys
-        choices = state.keyChoices
+        noEasierKey = !state.keysWithNoneEasier.isEmpty
+        choices = noEasierKey ? state.keysWithNoneEasier : state.keyChoices
         showsCapo = state.chords.tuning != nil
         notation = state.chords.chordNotation
     }
+
+    /// The rest of the twelve keys, which aren't in `choices`
+    var otherKeys: [KeyChoice] { keys.every.filter { key in !choices.contains { $0.isSameKey(as: key) } } }
 
     /// The key and the capo: the tab's own, or once transposed the one for its original key; may be empty
     var keyAndCapo: String {

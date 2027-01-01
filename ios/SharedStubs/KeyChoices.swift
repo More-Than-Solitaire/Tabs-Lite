@@ -31,11 +31,14 @@ public struct KeyChoices: Hashable, Sendable {
     public var current: KeyChoice
     /// Keys clearly easier than `written` on a guitar in standard tuning, the easiest first; can be empty
     public var easier: [KeyChoice]
+    /// All twelve keys, from the lowest transposition to the highest
+    public var every: [KeyChoice]
 
-    public init(written: KeyChoice, current: KeyChoice, easier: [KeyChoice]) {
+    public init(written: KeyChoice, current: KeyChoice, easier: [KeyChoice], every: [KeyChoice]) {
         self.written = written
         self.current = current
         self.easier = easier
+        self.every = every
     }
 
     /// Whether the tab is shown in another key than it's written in
