@@ -213,7 +213,15 @@ struct AccountScreen: View {
     /// Whether there's an App Store subscription, which deleting the account wouldn't cancel. An edition without Pro can't say so.
     private var paysAppStore: Bool { state.proAvailable && (state.hasStoreSubscription || state.hasUnlinkedPurchase) }
 
+    /// The ID of the row that deletes the account, to scroll to
+    private static let deleteRow = "deleteAccount"
+
     var body: some View {
+        ScrollViewReader { form(scroll: $0) }
+    }
+
+    /// The screen's content, which `scroll` can scroll
+    private func form(scroll: ScrollViewProxy) -> some View {
         Form {
             if let email = state.signedInEmail {
                 Section { Label(L.s("account_signed_in_as", email), systemImage: "person.crop.circle") }
@@ -250,12 +258,6 @@ struct AccountScreen: View {
         } message: {
             Text(L.s("ios_restore_nothing_message"))
         }
-        .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
-            if paysAppStore { Button(L.s("account_action_manage_subscription")) { managingSubscription = true } }
-        } message: {
-            Text(L.s(paysAppStore ? "ios_account_delete_confirm_message_app_store" : "ios_account_delete_confirm_message"))
-        }
         .alert(L.s("passkeys_remove_title"), isPresented: Binding(get: { removingPasskey != nil }, set: { if !$0 { removingPasskey = nil } }), presenting: removingPasskey) { passkey in
             Button(L.s("generic_action_delete"), role: .destructive) { viewModel.removePasskey(id: passkey.id) }
             Button(L.s("generic_action_close"), role: .cancel) {}
@@ -267,7 +269,14 @@ struct AccountScreen: View {
             FeedbackSheet(title: L.s("account_action_contact_support")) { viewModel.sendFeedback(message: $0, email: $1) }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
-        .onAppear { if LaunchArguments.current.sheet == .deleteAccount { confirmingDelete = true } }
+        .task {
+            guard LaunchArguments.current.sheet == .deleteAccount else { return }
+            // the dialog can't open before its row is built, which takes scrolling to it once the form is laid out
+            try? await Task.sleep(for: .milliseconds(500))
+            scroll.scrollTo(Self.deleteRow, anchor: .bottom)
+            try? await Task.sleep(for: .milliseconds(500))
+            confirmingDelete = true
+        }
     }
 
     /// What the screen starts with in an edition without Pro: what an account is for, or for a Pro subscriber, that
@@ -460,6 +469,14 @@ struct AccountScreen: View {
             }
             Button(L.s("account_action_sign_out")) { viewModel.signOut() }
             Button(L.s("account_action_delete"), role: .destructive) { confirmingDelete = true }
+                .id(Self.deleteRow)
+                // on the button rather than the form, since the dialog points at what it's attached to
+                .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
+                    if paysAppStore { Button(L.s("account_action_manage_subscription")) { managingSubscription = true } }
+                } message: {
+                    Text(L.s(paysAppStore ? "ios_account_delete_confirm_message_app_store" : "ios_account_delete_confirm_message"))
+                }
         }
     }
 }
