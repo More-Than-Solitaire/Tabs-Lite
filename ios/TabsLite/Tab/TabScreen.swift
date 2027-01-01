@@ -122,12 +122,15 @@ struct TabScreen: View {
             if LaunchArguments.current.sheet == .editTab { sheets.editChoice = true }
             if LaunchArguments.current.sheet == .tags { sheets.tags = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
-            if LaunchArguments.current.sheet == .shareTab && state.offersPrivateSharing { sheets.share = true }
         }
         .onDisappear {
             showing = false
             pause()
             castSync.stop()
+        }
+        // the tab is still loading as the screen appears
+        .onChange(of: state.offersPrivateSharing, initial: true) { _, offers in
+            if offers && LaunchArguments.current.sheet == .shareTab { sheets.share = true }
         }
         .onChange(of: state.castRemote?.isConnecting == true) { _, connecting in if connecting { remoteExpanded = true } }
         .onChange(of: state.castRemote) { _, _ in syncWithTv() }
@@ -484,17 +487,19 @@ struct TabScreen: View {
 
 }
 
+#if DEBUG
 #Preview("Tab") {
     NavigationStack {
-        TabScreen(viewModel: FakeTabViewModel(tabId: "sample-amazing-grace"))
+        TabScreen(viewModel: SampleViewModelFactory.shared.tab(tabId: "sample-amazing-grace"))
     }
     .environment(Router())
 }
 
 #Preview("Tablature, dark") {
     NavigationStack {
-        TabScreen(viewModel: FakeTabViewModel(tabId: "sample-greensleeves"))
+        TabScreen(viewModel: SampleViewModelFactory.shared.tab(tabId: "sample-greensleeves"))
     }
     .environment(Router())
     .preferredColorScheme(.dark)
 }
+#endif

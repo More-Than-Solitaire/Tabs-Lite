@@ -40,7 +40,7 @@ final class TVSharedApp {
     private var castListener: CastListener?
 
     /// Text read from a sofa: twice the iPhone app's
-    private static let defaultFontSize: Float = 32
+    static let defaultFontSize: Float = 32
 
     private init() {
         _ = FirebaseSetup.isConfigured
@@ -110,7 +110,7 @@ private final class CastListener: NSObject, Shared.TvCastListener {
     }
 }
 
-/// The screens' ViewModels: the shared Kotlin ones, or in debug builds with `-fakes` on the command line the fakes over sample data
+/// The screens' ViewModels: the shared Kotlin ones, or in debug builds with `-fakes` on the command line those over sample data
 /// (`SharedStubs`), for UI tests and screenshots
 @MainActor
 enum TVScreens {
@@ -122,7 +122,8 @@ enum TVScreens {
         #endif
     }
     /// Made, and the sample data with it, only when a screen of the fakes is
-    private static let fakes: FakeViewModelFactory = {
+    private static let fakes: any ViewModelFactory = {
+        #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         // `-free` shows the edition without Pro
         #if FREE
@@ -133,10 +134,9 @@ enum TVScreens {
         FakeStore.shared.isPlus = arguments.contains("-pro")
         if arguments.contains("-signedOut") { FakeStore.shared.isSignedIn = false }
         FakeStore.shared.tabs[wideTab.tabId] = wideTab
-        #if DEBUG
         return SampleViewModelFactory.shared
         #else
-        return FakeViewModelFactory()
+        preconditionFailure("The fakes are only in debug builds")
         #endif
     }()
     /// A staff 240 characters wide, which only fits the screen if it's shrunk

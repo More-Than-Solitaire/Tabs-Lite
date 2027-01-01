@@ -2,7 +2,7 @@
 # Install the app on a booted simulator and screenshot its main screens, each once and in light mode: first the
 # screens bound to the shared Kotlin code on the real backends (Ultimate Guitar, and Firestore on the local
 # emulator with ios/scripts/seed-emulator.mjs), then
-# screens on the fake ViewModels and sample data (-fakes). Screens the UI tests keep a screenshot of (keepScreenshot in
+# screens on sample data (-fakes). Screens the UI tests keep a screenshot of (keepScreenshot in
 # MainFlowsUITests.swift), or that only differ from another one here by a badge, are left out.
 # SCREENS, if set, has the names of the only ones to take, which can be patterns ("15-account* 18-simplify").
 # DARK=true takes each in dark mode too.
@@ -63,7 +63,8 @@ shoot_if_requested() {
 
 # Open a screen in light mode and screenshot it, then with DARK switch the simulator to dark mode and screenshot it again.
 # The running app follows the change, so each screen is launched and waited for once for both appearances.
-# WAIT is how many seconds to give a screen after it appears, for what the picture doesn't show is still coming.
+# WAIT is how many seconds to give a screen after it appears, for what the picture doesn't show is still coming: by
+# default the sample data, which loads in the background.
 shoot() {
   local name="$1" started=$SECONDS; shift
   if [ -n "$SCREENS" ] && ! requested "$name"; then return 0; fi
@@ -78,7 +79,7 @@ shoot() {
     if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::$name didn't appear in 30 s"; exit 1; fi
     sleep 0.2
   done
-  sleep "${WAIT:-1}"
+  sleep "${WAIT:-4}"
   shoot_settled "$OUT/light-$name.png"
   if [ "$DARK" = true ]; then
     xcrun simctl ui "$DEVICE" appearance dark
@@ -110,7 +111,7 @@ shoot 14b-settings-responses-drafts -fakes -responses -drafts -tab settings
 shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 shoot 14c-responses -fakes -responses -tab settings -route tabslite://settings/responses
 shoot 14d-tab-declined -fakes -responses -route tabslite://tab/sample-wayfaring-stranger
-WAIT=3 shoot 15-account -fakes -route tabslite://account
+shoot 15-account -fakes -route tabslite://account
 shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
@@ -132,7 +133,7 @@ shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet 
 shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search
-WAIT=3 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
+shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
 # text as large as the accessibility sizes start
 xcrun simctl ui "$DEVICE" content_size accessibility-medium
@@ -140,17 +141,17 @@ shoot 32-large-text-favorites -fakes -tab favorites
 shoot 33-large-text-tab -fakes -route tabslite://tab/sample-amazing-grace
 xcrun simctl ui "$DEVICE" content_size large
 # sharing private tabs and playlists with people
-WAIT=3 shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
-WAIT=3 shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
+shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
+shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/ba4d0000000000000000000000000005
 # with a Pro account (the shots above have a free one)
-WAIT=3 shoot 15-account-pro -fakes -pro -route tabslite://account
-WAIT=3 shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
-WAIT=3 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
-WAIT=3 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+shoot 15-account-pro -fakes -pro -route tabslite://account
+shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
+shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 # an admin publishes their own tab rather than submitting it
 shoot 22b-private-tab-admin -fakes -admin -route tabslite://tab/sample-wayfaring-stranger
 # calibrating chord following: the message offering it while following
-shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
+WAIT=9 shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
 # what the UI tests show on the iPhone, for an iPad or dark mode
 shoot_if_requested 09-search -fakes -route tabslite://search/amazing%20grace
 shoot_if_requested 18j-easier-keys -fakes -route tabslite://tab/sample-when-the-saints -openSheet keys
@@ -159,6 +160,6 @@ shoot_if_requested 25d-versions -fakes -route tabslite://tab/sample-amazing-grac
 shoot_if_requested 25f-drafts -fakes -drafts -route tabslite://settings/drafts
 shoot_if_requested 25i-tags -fakes -route tabslite://tab/sample-amazing-grace -openSheet tags
 shoot_if_requested 28-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
-shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
+shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/14
 
 if [ "$TAKEN" = 0 ]; then echo "::error::No screen here is called $SCREENS"; exit 1; fi

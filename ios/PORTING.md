@@ -4,7 +4,7 @@ The iOS app is a native SwiftUI screen layer over the shared Kotlin code (the `:
 Android screen has a SwiftUI counterpart that shows the same UI state and sends the same events, through a
 Swift protocol named after its Kotlin ViewModel (`ios/SharedStubs/ViewModels.swift`). The app implements the
 protocols with adapters over the Kotlin ViewModels; previews, UI tests and most screenshots run on
-sample data (`-fakes`), with Kotlin's ViewModels or, for a few screens, Swift fakes (`ios/SharedStubs/Fakes`). `INTEGRATION.md` describes the binding.
+Kotlin's ViewModels over sample data (`-fakes`). `INTEGRATION.md` describes the binding.
 
 It's the same app with the same features, laid out the iOS way rather than copying the Material layout:
 
@@ -80,8 +80,7 @@ navigate only through `Router`.
 ## Tabs Lite Pro
 
 iOS gates the same features as Android, the same way, and nothing else. Every gated screen reads `isPlus` from its
-UI state, and the fakes give each Pro setting its free value and ignore its changes without Pro, as the Kotlin
-ViewModels do (`FakeStore.isPlus`, off by default; the `-pro` launch argument turns it on). `ProBadge` is
+UI state. The account of `-fakes` is free unless launched with `-pro`. `ProBadge` is
 Android's: "Pro" with a star when the account has Pro, or a lock when it doesn't. Pro is **$8.99 a year or $0.99 a month**:
 the account screen shows `plus_action_subscribe` ("Subscribe for %1$@ / year") and `plus_action_subscribe_monthly` with
 StoreKit's prices, as Android does with Play's, and `SampleApp`'s store has those.

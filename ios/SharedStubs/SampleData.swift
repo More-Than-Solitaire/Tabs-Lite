@@ -209,6 +209,9 @@ public enum SampleData {
     /// The searches the search bar can suggest
     public static let searches = ["amazing grace", "amazing grace chords", "scarborough fair", "shenandoah", "greensleeves tab"]
 
+    /// The notes the sample account wrote, by their tabs' IDs
+    public static let notes = ["sample-amazing-grace": "Slow down on the last line."]
+
     /// The tabs in Newly added, by ID, latest first
     public static let newlyAddedTabIds = ["sample-when-the-saints", "sample-shenandoah", "sample-home-range"]
 

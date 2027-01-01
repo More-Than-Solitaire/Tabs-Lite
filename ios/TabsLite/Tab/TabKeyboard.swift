@@ -68,10 +68,16 @@ struct TabKeyHandling: ViewModifier {
         }
         // picking songs in the list beside the tab took the keyboard
         .onReceive(NotificationCenter.default.publisher(for: .keyHolderLeft)) { _ in
-            if takesPageTurner { focused = true }
+            if takesPageTurner { updateFocus() }
         }
         // the page turner mode is loaded after the screen appears, and can change in settings
-        .onChange(of: takesPageTurner, initial: true) { _, takes in focused = takes }
+        .onChange(of: takesPageTurner, initial: true) { updateFocus() }
+    }
+
+    /// Takes the keyboard for a page turner, or lets go of it. Not at once, as the update that makes this focusable, and
+    /// takes the `KeyHolder` away, has to end first or the keyboard goes to nothing.
+    private func updateFocus() {
+        Task { focused = takesPageTurner }
     }
 
     /// Whether a page turner press does something, if only saying that it needs Pro

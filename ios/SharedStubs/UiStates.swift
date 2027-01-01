@@ -1,7 +1,6 @@
 // Swift mirrors of each Kotlin `XxxUiState`, field by field, with the Kotlin defaults. What Kotlin works out
 // from the other fields (`showAccount`, `tuningOptions`, `delayMs`, ...) is a stored field here too, marked
-// "Kotlin's": the adapters copy it from the Kotlin state, so each rule is written once, in Kotlin. The fakes set
-// those fields with their own copy of the rules (`Fakes/FakeDerivedState.swift`).
+// "Kotlin's": the adapters copy it from the Kotlin state, so each rule is written once, in Kotlin.
 import Foundation
 
 // MARK: - Common

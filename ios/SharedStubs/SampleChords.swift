@@ -51,23 +51,6 @@ public enum SampleChords {
         "Am": [shape("Am", "2000", fingers: "2xxx", instrument: .ukulele, tuning: "G C E A")],
     ]
 
-    public static func variations(chord: String, instrument: Instrument) -> [ChordVariation] {
-        switch instrument {
-        case .guitar: guitar[chord] ?? []
-        case .ukulele: ukulele[chord] ?? []
-        default: []
-        }
-    }
-
-    /// Root position and inversions of a major or minor triad (a stand-in for Kotlin's `PianoChord`)
-    public static func pianoVoicings(chord: String) -> [PianoChordVoicing] {
-        guard let parsed = ChordTransposer.rootAndMinor(chord) else { return [] }
-        let root = parsed.root
-        let triad = [root, root + (parsed.minor ? 3 : 4), root + 7]
-        return (0..<3).map { inversion in
-            var keys = triad
-            for i in 0..<inversion { keys[i] += 12 }
-            return PianoChordVoicing(chordId: chord, keys: keys.sorted(), inversion: inversion)
-        }
-    }
+    /// Every shape here
+    public static var all: [ChordVariation] { [guitar, ukulele].flatMap { $0.values.flatMap { $0 } } }
 }
