@@ -637,7 +637,8 @@ extension SharedStubs.KeyChoice {
 extension SharedStubs.KeyChoices {
     init(_ keys: Shared.KeyChoices) {
         self.init(
-            written: SharedStubs.KeyChoice(keys.written), current: SharedStubs.KeyChoice(keys.current), easier: keys.easier.map(SharedStubs.KeyChoice.init)
+            written: SharedStubs.KeyChoice(keys.written), current: SharedStubs.KeyChoice(keys.current),
+            easier: keys.easier.map(SharedStubs.KeyChoice.init), every: keys.every.map(SharedStubs.KeyChoice.init)
         )
     }
 }
@@ -651,6 +652,7 @@ extension SharedStubs.TabUiState {
         castRemote?.transpose = Int(state.castTranspose)
         loadingState = SharedStubs.LoadingState(state.loadingState)
         canReportLink = state.canReportLink
+        isReloading = state.isReloading
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)
         viewMode = state.viewMode.sameCase(in: SharedStubs.TabViewMode.self)
@@ -660,6 +662,7 @@ extension SharedStubs.TabUiState {
         transpose = Int(state.transpose)
         keys = state.keys.map(SharedStubs.KeyChoices.init)
         keyChoices = state.keyChoices.map(SharedStubs.KeyChoice.init)
+        if state.hasNoEasierKey, let keys = state.keys { keysWithNoneEasier = keys.all.map(SharedStubs.KeyChoice.init) }
         isFavorite = state.isFavorite
         isCopyFromPhone = state.isCopyFromPhone
         versionGroups = state.versionGroups.map {

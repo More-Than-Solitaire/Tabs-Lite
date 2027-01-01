@@ -14,8 +14,8 @@ extension TabCommands {
                 nextEntryId: playlist?.nextEntryId,
                 previousEntryId: playlist?.previousEntryId
             ),
-            biggerText: { viewModel.onZoom(zoomFactor: 1.1); viewModel.onZoomFinished() },
-            smallerText: { viewModel.onZoom(zoomFactor: 1 / 1.1); viewModel.onZoomFinished() },
+            biggerText: { viewModel.stepTextSize(bigger: true) },
+            smallerText: { viewModel.stepTextSize(bigger: false) },
             resetText: { viewModel.onZoomReset() },
             transposeUp: state.showsChords ? { viewModel.onTransposeUpClick() } : nil,
             transposeDown: state.showsChords ? { viewModel.onTransposeDownClick() } : nil,

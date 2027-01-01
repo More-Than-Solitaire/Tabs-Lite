@@ -616,6 +616,8 @@ public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
     /// Whether to offer the feedback form because the tab's link couldn't be opened
     public var canReportLink = false
+    /// The tab is being downloaded again while its content stays on the screen
+    public var isReloading = false
     public var tab: Tab? = nil
     /// The tab as `viewMode` shows it; a block with nothing to show in it is empty
     public var content: [TabContentBlock] = []
@@ -631,6 +633,8 @@ public struct TabUiState: Hashable, Sendable {
     public var keys: KeyChoices? = nil
     /// Kotlin's: the keys to choose from; empty if none are easier, or for another instrument or tuning than a standard guitar's
     public var keyChoices: [KeyChoice] = []
+    /// Kotlin's: what to choose from when the keys were rated and none is easier than as written; empty otherwise
+    public var keysWithNoneEasier: [KeyChoice] = []
     public var isFavorite = false
     /// The tab came from the phone casting to this TV and isn't stored, so it can't go in Favorites or a playlist
     public var isCopyFromPhone = false
