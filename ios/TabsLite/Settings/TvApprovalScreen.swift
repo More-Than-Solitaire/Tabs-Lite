@@ -42,9 +42,9 @@ struct TvApprovalScreen: View {
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
             .keyboardType(.asciiCapable)
+            // Done only closes the keyboard: approving lets the TV into the account, so it takes the button that says so
             .submitLabel(.done)
             .focused($isTyping)
-            .onSubmit { if state.canApprove { approve() } }
             .disabled(state.isBusy)
         } header: {
             Text(L.s("tv_approve_code_label"))
