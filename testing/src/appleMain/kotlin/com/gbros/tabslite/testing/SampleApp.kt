@@ -257,7 +257,8 @@ class SampleApp(
             val online = tabs.map { it.tabId }.toSet()
             (tabIds - online).forEach { dataAccess.deleteTab(it) }
             tabIds = online
-            dataAccess.upsertAll(tabs)
+            // one stored that the user can't read would say they lost access to it, rather than to join it
+            dataAccess.upsertAll(tabs.filter { !it.isPrivate || account.uid in it.readers })
             val stored = container.tabs.drafts.first().map { it.editor }
             (stored - drafts.map { it.editor }.toSet()).forEach { dataAccess.deleteTabDraft(it) }
             drafts.filter { it.editor !in stored }.forEach { dataAccess.saveTabDraft(it.toDraft(tabsChangedSinceDrafts)) }
