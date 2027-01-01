@@ -70,6 +70,10 @@ class IosViewModels(
     /** The tab screen's ViewModel for the playlist entry [entryId] */
     fun playlistEntry(entryId: Int): TabViewModel = factory.tab(tabId = null, entryId, defaultFontSize)
 
+    /** The same for an entry of the tab that's open, which was just added to the playlist, so it isn't counted as opened again */
+    fun addedPlaylistEntry(entryId: Int): TabViewModel =
+        factory.tab(tabId = null, entryId, defaultFontSize, openedFrom = UsageMetrics.TabSource.ADDED_TO_PLAYLIST)
+
     /** The playlist screen's ViewModel for the playlist [playlistId] */
     fun playlist(playlistId: Int): PlaylistViewModel = factory.playlist(playlistId)
 

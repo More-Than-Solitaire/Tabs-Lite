@@ -30,8 +30,8 @@ final class AutoscrollDriver: NSObject, UIGestureRecognizerDelegate {
     private var animatingUntil: CFTimeInterval = 0
     /// Called when the user taps the tab or starts dragging it
     var onUserTouch: (() -> Void)?
-    /// When the user last dragged the tab (`CACurrentMediaTime`)
-    private(set) var lastUserScroll: CFTimeInterval?
+    /// Called when the user starts dragging the tab, with its offset before that
+    var onUserDrag: ((CGFloat) -> Void)?
 
     var isRunning: Bool { displayLink != nil }
 
@@ -45,8 +45,9 @@ final class AutoscrollDriver: NSObject, UIGestureRecognizerDelegate {
     }
 
     @objc private func userPanned(_ recognizer: UIPanGestureRecognizer) {
-        lastUserScroll = CACurrentMediaTime()
-        if recognizer.state == .began { onUserTouch?() }
+        guard recognizer.state == .began else { return }
+        onUserTouch?()
+        if let scrollView { onUserDrag?(scrollView.contentOffset.y) }
     }
 
     @objc private func userTapped() { onUserTouch?() }

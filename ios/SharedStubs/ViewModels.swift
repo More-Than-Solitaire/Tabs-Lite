@@ -275,6 +275,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// Loads the user's note again, after it failed to load
     func onRetryNote()
     func onPlaylistsChanged(add: [Playlist], remove: [Playlist])
+    /// The screen goes on as the playlist entry `TabUiState.openPlaylistEntry`
+    func onPlaylistEntryOpened()
     func onTagsChanged(change: TagChange)
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)

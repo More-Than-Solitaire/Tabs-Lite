@@ -22,7 +22,7 @@ final class TabContentMeasurerTests: XCTestCase {
                         guard let estimate = measurer.height(textSize: TabContentView.pointSize(size), fontSize: size, width: width) else { continue }
                         let view = TabContentView(
                             blocks: blocks, fontSize: size, fontStyle: .modern, notation: .english, onChordClick: { _, _ in },
-                            spacing: spacing, smallestTablature: TabContentMeasurer.smallestTablature, knownWidth: width
+                            spacing: spacing, knownWidth: width
                         )
                         let height = UIHostingController(rootView: view.frame(width: width)).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
                         XCTAssertEqual(estimate, height, accuracy: height * 0.12, "\(tabId) \(mode) at \(size), \(width) wide")
