@@ -218,14 +218,14 @@ the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build
 WebRTC library in it. It uploads the full app and its tests, and other jobs run them at the same time with
 `xcodebuild test-without-building`, each with one simulator (`.github/actions/apple-test-setup`):
 
-- the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone (with iOS 26.2, since StoreKit's test sessions
+- the unit and UI tests (`TabsLiteUITests`, on the fakes; on a PR only `testMainScreens`) on an iPhone (with iOS 26.2, since StoreKit's test sessions
   don't work on 26.3 to 26.5);
 - the UI tests whose layout differs there on an iPad with the newest iOS (`iPadTests` in `MainFlowsUITests.swift`);
 - the screenshots of every main screen: `ios/scripts/screenshots.sh` opens each with `-tab`/`-route tabslite://...` launch
   arguments, first those on the fakes, then those that load data on the real backends.
 
-PRs don't run that last job. Their screenshots are the ones the iPhone's UI tests keep of the screens they pass
-(`keepScreenshot`), about half of the main screens and some that only a test gets to, with the same names where
+PRs don't run that last job. Their screenshots are the ones `testMainScreens` keeps (`keepScreenshot`) as it goes through the main
+screens in one launch. The other UI tests keep some too, also of what only a test gets to. They all have the same names where
 `screenshots.sh` takes the screen too. They're in the `ios-screenshots-ui-tests` artifact (`-ipad` for the iPad's), also when a test
 failed, with what Xcode recorded of failed tries in `failed-tries`. The job's are of each screen once, on an iPhone in light mode, in
 `ios-screenshots-iphone`. A manual run can take just some of them, in dark mode too or on an iPad (the inputs of `ios.yml`; then
@@ -235,12 +235,12 @@ then runs the shared module's tests in `appleTest`, which Linux can't run. A pus
 PRs leave out what few changes break by themselves, which runs nightly on `master` if something changed:
 
 - building the free edition (the `TabsLite CI` scheme has both) and checking that it has no StoreKit or Google Cast;
-- the iPad's tests;
+- the other UI tests, on an iPhone, and the iPad's;
 - the screenshots of every main screen;
 - all of the shared module's tests on the iOS simulator, and compiling it for devices.
 
-If a change could break one of these (`#if FREE`, code that uses `StoreKitService` or `GoogleCast`, or an iPad's layout), run
-everything on its branch: `gh workflow run ios.yml --ref <branch>`.
+If a change could break one of these (`#if FREE`, code that uses `StoreKitService` or `GoogleCast`, an iPad's layout, or what a UI test
+other than `testMainScreens` checks), run everything on its branch: `gh workflow run ios.yml --ref <branch>`.
 
 Both app targets build the `Shared` framework themselves in a pre-build script
 (`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up. On a PR the script uses the
