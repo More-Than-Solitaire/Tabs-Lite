@@ -25,6 +25,8 @@ struct TabScreen: View {
     @State private var remoteExpanded = false
     /// Asking before deleting the user's own tab
     @State private var confirmingDelete = false
+    /// Whether the launch argument has opened the share sheet. Cancelling a review offers sharing again, which would reopen it.
+    @State private var openedShareAtLaunch = false
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
     /// The part of it the tab scrolls in, clear of the pinned chords and of the bars, even while those are hidden
@@ -130,7 +132,9 @@ struct TabScreen: View {
         }
         // the tab is still loading as the screen appears
         .onChange(of: state.offersPrivateSharing, initial: true) { _, offers in
-            if offers && LaunchArguments.current.sheet == .shareTab { sheets.share = true }
+            guard offers, !openedShareAtLaunch, LaunchArguments.current.sheet == .shareTab else { return }
+            openedShareAtLaunch = true
+            sheets.share = true
         }
         .onChange(of: state.castRemote?.isConnecting == true) { _, connecting in if connecting { remoteExpanded = true } }
         .onChange(of: state.castRemote) { _, _ in syncWithTv() }
