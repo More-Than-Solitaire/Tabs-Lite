@@ -75,10 +75,10 @@ shoot() {
   rm -f "$TEMP/ready"
   xcrun simctl launch --terminate-running-process "$DEVICE" "$BUNDLE" "$@" -noAnimations -readyFile "$TEMP/ready" >/dev/null
   # the launch screen doesn't change either, so wait for the app to say its own has appeared. The first launch after
-  # installing can take over 30 seconds on a slow runner.
-  local deadline=$((SECONDS + 120))
+  # installing has taken 93 seconds on a slow runner.
+  local deadline=$((SECONDS + 180))
   while [ ! -e "$TEMP/ready" ]; do
-    if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::$name didn't appear in 120 s"; exit 1; fi
+    if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::$name didn't appear in 180 s"; exit 1; fi
     sleep 0.2
   done
   local appeared=$((SECONDS - started))
@@ -184,9 +184,10 @@ shoot_if_requested 28-chord-calibration -fakes -chordCalibration calibrating -ro
 shoot_if_requested 34-tab-in-playlist -fakes -tab playlists -route tabslite://entry/14
 
 # real data: only the screens that load something, as the others look the same on the fakes. They're last, so the
-# emulators can start while the others are taken. WAIT gives the network time to answer.
-WAIT=5 shoot_live live-01-popular -tab popular
-WAIT=5 shoot_live live-02-search -route tabslite://search/wonderwall
+# emulators can start while the others are taken. WAIT gives the network time to answer, longer for the first two, which
+# ask real servers: Popular's empty page doesn't change while it loads, so it would be taken for settled.
+WAIT=12 shoot_live live-01-popular -tab popular
+WAIT=12 shoot_live live-02-search -route tabslite://search/wonderwall
 WAIT=5 shoot_live live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
 WAIT=5 shoot_live live-04-tab -route tabslite://tab/emulator-amazing-grace
 
