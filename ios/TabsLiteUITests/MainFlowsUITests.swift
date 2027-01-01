@@ -2,7 +2,7 @@ import UIKit
 import XCTest
 
 /// The main flows through the app, on the fake ViewModels and sample data (`-fakes`), so they don't depend on
-/// the network. `ios/scripts/screenshots.sh` covers the app on the real backends.
+/// the network. `ios/scripts/screenshots.sh` covers the app on the real backends, and the screens these don't pass.
 ///
 /// Launching takes about 10 seconds and each tap 1 to 3, so a test goes through several screens, opening other links without
 /// launching again (`openNextRoute`), and only checks what the unit tests can't: that the screens open and what's on them can be
@@ -43,9 +43,20 @@ final class MainFlowsUITests: XCTestCase {
     /// it's asked for all of them. A result leads to the song's versions, a version to its tab, and its artist to a search for their songs.
     func testTabBarAndSearchLeadToATabAndItsArtist() {
         launch("-laterRoutes", "tabslite://search/greensleeves")
+        waitFor(text(containing: "Wayfaring Stranger"), "Favorites shows no songs")
+        keepScreenshot("01-favorites")
         tap(app.buttons["Settings"].firstMatch, "Favorites has no Settings button")
         let advanced = app.buttons["Advanced settings"].firstMatch
         waitFor(advanced, "the settings didn't open")
+        keepScreenshot("13-settings")
+        if !isPad {
+            advanced.tap()
+            let advancedBar = app.navigationBars["Advanced settings"]
+            waitFor(advancedBar, "the advanced settings didn't open")
+            keepScreenshot("14-advanced-settings")
+            advancedBar.buttons.firstMatch.tap()
+            waitUntilGone(advancedBar, "the advanced settings didn't close")
+        }
         app.buttons["Done"].firstMatch.tap()
         waitUntilGone(advanced, "the settings didn't close")
 
@@ -60,6 +71,7 @@ final class MainFlowsUITests: XCTestCase {
                 app.buttons["Next Page"].tap()
             }
             tap(item, "no tab for \(icon)")
+            if !isPad { keepScreenshotOfTab(icon) }
         }
 
         openNextRoute()
@@ -69,17 +81,21 @@ final class MainFlowsUITests: XCTestCase {
         searchAll.tap()
         let song = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Greensleeves")).firstMatch
         waitFor(song, "the song wasn't found among all kinds of tab")
-        keepScreenshot("search-all-kinds")
+        keepScreenshot("09-search")
         song.tap()
         let version = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "version 1")).firstMatch
         // the iPad simulator can drop a tap while the app is still settling, so tap once more if nothing opened
         if !version.waitForExistence(timeout: Self.wait), song.exists { song.tap() }
         waitFor(version, "the song's versions didn't open")
+        keepScreenshot("10-song-versions")
         // what's after this is the same on an iPad
         if isPad { return }
 
         version.tap()
-        tap(app.buttons["Traditional"].firstMatch, "the tab didn't open, or doesn't say who the song is by")
+        let artist = app.buttons["Traditional"].firstMatch
+        waitFor(artist, "the tab didn't open, or doesn't say who the song is by")
+        keepScreenshot("06-tablature")
+        artist.tap()
         waitFor(app.searchFields.matching(NSPredicate(format: "value == %@", "artist:\"Traditional\"")).firstMatch, "the artist didn't open a search for them")
         waitFor(text(containing: "Shenandoah"), "the search shows no songs")
         keepScreenshot("artist-songs")
@@ -101,7 +117,7 @@ final class MainFlowsUITests: XCTestCase {
         phrase.tap()
         field.typeText("fair")
         XCTAssertEqual(field.value as? String, "scarborough \"fair\"", "Exact phrase didn't type quotes around the cursor")
-        keepScreenshot("favorites-filter")
+        keepScreenshot("favorites-filter", moves: true)
         app.buttons["Cancel"].firstMatch.tap()
 
         pickSong("Shenandoah")
@@ -136,7 +152,7 @@ final class MainFlowsUITests: XCTestCase {
             let field = app.textFields["Search playlists"].firstMatch
             waitFor(field, "the filter didn't open")
             field.typeText("easy")
-            keepScreenshot("playlists-filter")
+            keepScreenshot("playlists-filter", moves: true)
             app.buttons["Cancel"].firstMatch.tap()
             waitUntilGone(field, "Cancel didn't close the filter")
         }
@@ -149,7 +165,7 @@ final class MainFlowsUITests: XCTestCase {
             let songField = app.textFields["Find in this playlist"].firstMatch
             waitFor(songField, "the playlist's filter didn't open")
             songField.typeText("grace")
-            keepScreenshot("playlist-filter")
+            keepScreenshot("playlist-filter", moves: true)
             app.buttons["Cancel"].firstMatch.tap()
         }
 
@@ -160,7 +176,7 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(clear, "Clear selection didn't clear it")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back")
-        keepScreenshot("playlist-song-picked-done")
+        keepScreenshot("07-playlist")
         waitFor(title, "the playlist's title changed")
 
         if !isPad {
@@ -168,7 +184,7 @@ final class MainFlowsUITests: XCTestCase {
             tap(app.buttons["Next"].firstMatch, "the song has no button for the next one")
             let description = text(containing: "Simple open chords")
             waitFor(description, "the next song didn't open")
-            keepScreenshot("tab-in-playlist")
+            keepScreenshot("34-tab-in-playlist")
             pressEscape()
             waitUntilGone(description, "Esc didn't close the tab")
             waitFor(title, "Esc didn't go back to the playlist")
@@ -184,7 +200,9 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(recent, "Recently played isn't on the Playlists page")
         keepScreenshot("playlists-with-saved-search")
         recent.tap()
-        tap(app.navigationBars.buttons["More options"].firstMatch, "Recently played didn't open")
+        waitFor(text(containing: "Greensleeves"), "Recently played didn't open, or shows no songs")
+        keepScreenshot("09b-saved-search")
+        tap(app.navigationBars.buttons["More options"].firstMatch, "Recently played has no menu")
         tap(app.buttons["Delete"].firstMatch, "the menu has no Delete")
         tap(app.alerts.buttons["Delete"].firstMatch, "deleting doesn't ask first")
         let undo = app.buttons["Undo"].firstMatch
@@ -197,6 +215,8 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.navigationBars.buttons["More"].firstMatch, "the playlist has no menu")
         tap(app.buttons["Share playlist"].firstMatch, "the menu has no Share playlist")
         expectProNeeded("Sharing playlists needs Tabs Lite Pro.", screenshot: "pro-needed-share")
+        waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Subscribe for")).firstMatch, "the account screen has no prices")
+        keepScreenshot("15-account")
     }
 
     /// On an iPad in landscape: the tab beside the list, then with the list hidden, which leaves room for two columns. The next
@@ -250,7 +270,7 @@ final class MainFlowsUITests: XCTestCase {
         key.tap()
         let easier = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Key of A (-2)")).firstMatch
         waitFor(easier, "the easier keys didn't open")
-        keepScreenshot("easier-keys")
+        keepScreenshot("18j-easier-keys")
         easier.tap()
         waitUntilGone(easier, "picking a key didn't close the list")
         XCTAssertTrue(waitUntil { key.label != written }, "the tab still says the key it's written in")
@@ -306,6 +326,7 @@ final class MainFlowsUITests: XCTestCase {
         app.buttons["Simplify"].firstMatch.tap()
         let slider = app.sliders.firstMatch
         waitFor(slider, "the simplify sheet didn't open")
+        keepScreenshot("18-simplify-landscape")
         app.navigationBars.buttons["Done"].firstMatch.tap()
         waitUntilGone(slider, "the simplify sheet didn't close")
 
@@ -329,11 +350,13 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         let join = app.buttons["join-button"]
         waitFor(join, "the invite link didn't ask to join")
+        keepScreenshot("join-playlist")
         app.buttons["Close"].firstMatch.tap()
         waitUntilGone(join, "the join sheet didn't close")
         tap(app.buttons["Join"], "the playlist doesn't offer to join")
         tap(join, "the join sheet didn't open again")
         waitFor(text(containing: "Choir practice"), "the playlist didn't open after joining")
+        keepScreenshot("23-playlist-shared-with-you")
 
         openNextRoute()
         tap(app.buttons["tab-versions"].firstMatch, "the tab has no button for its versions")
@@ -342,7 +365,7 @@ final class MainFlowsUITests: XCTestCase {
         app.staticTexts["Guitar tabs (1)"].firstMatch.tap()
         let guitarTab = text(containing: "Intermediate")
         waitFor(guitarTab, "the section of guitar tabs didn't open")
-        keepScreenshot("versions")
+        keepScreenshot("25d-versions")
         guitarTab.tap()
         waitUntilGone(chords, "picking a version didn't close the list")
         waitUntilGone(text(containing: "Simple open chords"), "the version picked didn't replace the tab")
@@ -358,7 +381,7 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("tag-color")
         app.buttons["Create"].firstMatch.tap()
         waitUntilGone(teal, "the tag wasn't made")
-        keepScreenshot("tags")
+        keepScreenshot("25i-tags", moves: true)
         // the keyboard has a Done of its own, which leaves the sheet open
         app.navigationBars.buttons["Done"].firstMatch.tap()
         waitUntilGone(field, "the tags didn't close")
@@ -369,16 +392,20 @@ final class MainFlowsUITests: XCTestCase {
     /// there, and a long press lists the line's chords to open.
     func testCalibratingChordFollowing() {
         launch("-chordCalibration", "offered", "-route", "tabslite://tab/sample-amazing-grace")
-        tap(app.buttons["Calibrate"], "the message doesn't offer to calibrate")
+        let calibrate = app.buttons["Calibrate"]
+        waitFor(calibrate, "the message doesn't offer to calibrate")
+        keepScreenshot("27-chord-calibration-offered")
+        calibrate.tap()
         allowMicrophoneIfAsked()
         waitFor(text(containing: "Now: G"), "the calibration panel didn't open")
-        keepScreenshot("chord-calibration")
+        keepScreenshot("28-chord-calibration")
         let chord = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'C' AND (elementType == %lu OR elementType == %lu)", XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
         tap(chord, "the tab's chords can't be tapped")
         waitFor(text(containing: "Now: C"), "the tap didn't move the position")
         let tip = text(containing: "Long press a chord")
         waitFor(tip, "nothing says how to open a chord")
-        keepScreenshot("follow-tapped-chord")
+        // not waiting for the screen to settle, as the tip closes by itself after a while
+        keepScreenshot("follow-tapped-chord", moves: true)
         // it covers the panel's buttons until it's tapped
         tip.tap()
         waitUntilGone(tip, "the tip didn't close")
@@ -412,6 +439,7 @@ final class MainFlowsUITests: XCTestCase {
         )
         let clearNote = app.buttons["Clear note"].firstMatch
         waitFor(clearNote, "the fret pad didn't open")
+        keepScreenshot("17-fret-pad")
         app.typeKey("7", modifierFlags: [])
         waitFor(text(containing: "fret pad hidden"), "the key didn't reach the staff")
         XCTAssertFalse(clearNote.exists, "typing didn't hide the fret pad")
@@ -431,13 +459,14 @@ final class MainFlowsUITests: XCTestCase {
 
         openNextRoute()
         waitFor(text(containing: "arpeggios"), "the tab didn't open")
-        keepScreenshot("simplified-chord-in-text")
+        keepScreenshot("18g-simplified-tab")
         // "Fingerpick the A arpeggios" comes after every line of lyrics
         let chords = app.links.matching(NSPredicate(format: "label == 'A'"))
         let count = chords.count
         XCTAssertGreaterThan(count, 0, "no links for the simplified chords")
         chords.element(boundBy: count - 1).tap()
         waitFor(app.buttons["Am · In the tab"], "the chord sheet didn't open")
+        keepScreenshot("18h-simplified-chord")
 
         tap(app.buttons["Chord settings"].firstMatch, "the chord sheet has no settings")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Instrument")).firstMatch, "the settings have no instrument")
@@ -447,7 +476,7 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         let draft = text(containing: "Fix to a tab")
         waitFor(draft, "the drafts didn't open")
-        keepScreenshot("drafts")
+        keepScreenshot("25f-drafts")
         draft.tap()
         let load = app.buttons["Load latest version"].firstMatch
         waitFor(load, "the draft didn't say its tab changed")
@@ -458,6 +487,7 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("editor-load-latest")
         discard.tap()
         waitUntilGone(load, "the latest version didn't load")
+        keepScreenshot("16-visual-editor")
     }
 
     // MARK: sharing with people
@@ -472,14 +502,16 @@ final class MainFlowsUITests: XCTestCase {
             "-laterRoutes", "tabslite://tab/sample-amazing-grace"
         )
         let ada = app.buttons["Remove Ada"]
-        tap(ada, "the share sheet doesn't list who the tab is shared with")
+        waitFor(ada, "the share sheet doesn't list who the tab is shared with")
+        keepScreenshot("24-private-tab-share-pro")
+        ada.tap()
         tap(app.buttons["Remove"], "removing someone didn't ask first")
         waitUntilGone(ada, "Ada wasn't removed")
         app.buttons["Close"].firstMatch.tap()
 
         let submit = app.buttons["tab-submit"].firstMatch
         waitFor(submit, "the private tab can't be submitted")
-        keepScreenshot("own-private-tab")
+        keepScreenshot("22-private-tab")
         submit.tap()
         let confirm = app.alerts.buttons["Submit for review"].firstMatch
         waitFor(confirm, "submitting didn't ask first")
@@ -506,6 +538,7 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         let play = app.buttons["Play"].firstMatch
         waitFor(play, "the tab has no autoscroll button")
+        keepScreenshot("04-tab")
         let button = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: play.frame.midX, dy: play.frame.midY))
         play.tap()
         waitUntilGone(app.navigationBars.buttons.firstMatch, "the bars didn't hide")
@@ -517,12 +550,15 @@ final class MainFlowsUITests: XCTestCase {
 
         tap(app.buttons["castButton"].firstMatch, "the tab has no Cast button")
         let code = app.textFields["castCode"]
-        tap(code, "the picker has no field for a TV browser's code")
+        waitFor(code, "the picker has no field for a TV browser's code")
+        keepScreenshot("18f-cast-picker")
+        code.tap()
         XCTAssertTrue(app.buttons["Bedroom"].exists, "the picker doesn't list the TVs")
         code.typeText("ABC234")
         app.buttons["Connect"].tap()
         waitUntilGone(code, "connecting didn't close the picker")
         waitFor(text(containing: "Showing on TV"), "the remote doesn't say the tab is on the TV")
+        keepScreenshot("18b-cast-remote")
 
         XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists, "the toolbar leaves no room for the title")
         app.navigationBars.buttons["More"].firstMatch.tap()
@@ -653,10 +689,49 @@ final class MainFlowsUITests: XCTestCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 
-    /// Screenshots CI uploads with the others (`ios.yml`), for what `screenshots.sh` can't do, like turning the phone
-    private func keepScreenshot(_ name: String) {
+    /// Keeps a screenshot of the iPhone's tab with this icon, which was just opened, and of the tuner's settings and tunings, which stay
+    /// open. Playlists has one in its own test.
+    private func keepScreenshotOfTab(_ icon: String) {
+        switch icon {
+        case "flame":
+            waitFor(app.navigationBars["Popular"], "Popular didn't open")
+            waitFor(text(containing: "Greensleeves"), "Popular shows no songs")
+            keepScreenshot("popular")
+        case "tuningfork":
+            waitFor(app.navigationBars["Tuner"], "the tuner didn't open")
+            // only listens, and shows a note, once a test before has allowed the microphone
+            _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
+            keepScreenshot("11-tuner", moves: true)
+            app.navigationBars["Tuner"].buttons["Tuner settings"].firstMatch.tap()
+            let settings = app.navigationBars["Tuner settings"]
+            waitFor(settings, "the tuner's settings didn't open")
+            keepScreenshot("19-tuner-settings", moves: true)
+            settings.buttons["Done"].firstMatch.tap()
+            waitUntilGone(settings, "the tuner's settings didn't close")
+            tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Guitar · Standard")).firstMatch, "the tuner doesn't say its tuning")
+            waitFor(app.navigationBars["Choose tuning"], "the tunings didn't open")
+            keepScreenshot("12-tuning-picker")
+        case "magnifyingglass":
+            waitFor(app.navigationBars["Search"], "Search didn't open")
+            keepScreenshot("29-search-tab")
+        default: break
+        }
+    }
+
+    /// Keeps a screenshot for CI to upload, named as in `screenshots.sh` if that takes the screen too, once it stops changing (at most 4
+    /// seconds) or with `moves` at once. Wait for what the screen loads before this, as an empty one doesn't change either.
+    private func keepScreenshot(_ name: String, moves: Bool = false) {
         // the screen's, since the app's is cut off when the phone is turned
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        var screenshot = XCUIScreen.main.screenshot()
+        let deadline = Date().addingTimeInterval(4)
+        var settled = moves
+        while !settled, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let next = XCUIScreen.main.screenshot()
+            settled = next.pngRepresentation == screenshot.pngRepresentation
+            screenshot = next
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

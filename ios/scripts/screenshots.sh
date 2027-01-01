@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install the app on a booted simulator and screenshot its main screens, each once and in light mode: first the
 # screens on sample data (-fakes), then those on the real backends (search, and Firestore on
-# the local emulator, which this waits for and fills with ios/scripts/seed-emulator.mjs). Screens the UI tests keep a
-# screenshot of (keepScreenshot in MainFlowsUITests.swift), or that only differ from another one here by a badge, are
-# left out.
+# the local emulator, which this waits for and fills with ios/scripts/seed-emulator.mjs). On PRs the UI tests take the ones
+# they pass (keepScreenshot in MainFlowsUITests.swift), by the same names, and this runs nightly and by hand.
+# Screens that only differ from another one here by a badge are left out.
 # SCREENS, if set, has the names of the only ones to take, which can be patterns ("15-account* 18-simplify").
 # DARK=true takes each in dark mode too.
 #   [SCREENS="..."] [DARK=true] ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder>
