@@ -877,6 +877,9 @@ final class MainFlowsUITests: XCTestCase {
                 allow.tap()
                 allowMicrophoneIfAsked()
                 waitUntilGone(allow, "the tuner still asks for the microphone")
+                // the button is under what fits on the screen, so tapping it scrolled the tuner down
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
             }
             _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " Hz")).firstMatch.waitForExistence(timeout: 3)
             keepScreenshot("11-tuner", moves: true)
