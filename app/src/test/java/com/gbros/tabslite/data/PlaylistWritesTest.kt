@@ -81,6 +81,47 @@ class PlaylistWritesTest {
     }
 
     @Test
+    fun aRestoredEntryIsBackWhereItWas() = runBlocking {
+        for (removed in listOf("a", "b", "c")) {
+            val gig = newPlaylist("Gig")
+            for (id in listOf("a", "b", "c")) dataAccess.appendToPlaylist(gig, id, transpose = 2)
+            val before = storedLinks(gig)
+
+            val entry = dataAccess.removeEntryFromPlaylist(dataAccess.getAllEntriesInPlaylist(gig).first { it.tabId == removed })!!
+            dataAccess.restoreEntry(entry)
+
+            assertEquals(before, storedLinks(gig))
+            val restored = dataAccess.getAllEntriesInPlaylist(gig).single { it.tabId == removed }
+            assertEquals(entry.dateAdded to 2, restored.dateAdded to restored.transpose)
+        }
+    }
+
+    @Test
+    fun aRestoredEntryGoesBesideTheNeighbourThatIsLeft() = runBlocking {
+        val gig = newPlaylist("Gig")
+        for (id in listOf("a", "b", "c", "d")) dataAccess.appendToPlaylist(gig, id, transpose = 0)
+        val entries = dataAccess.getAllEntriesInPlaylist(gig).associateBy { it.tabId }
+
+        val removed = dataAccess.removeEntryFromPlaylist(entries.getValue("b"))!!
+        dataAccess.removeEntryFromPlaylist(entries.getValue("a"))
+        dataAccess.restoreEntry(removed)
+
+        assertEquals(listOf("b", "c", "d"), tabIdsIn(gig))
+    }
+
+    @Test
+    fun anEntryIsNotRestoredToADeletedPlaylist() = runBlocking {
+        val gig = newPlaylist("Gig")
+        dataAccess.appendToPlaylist(gig, "a", transpose = 0)
+        val removed = dataAccess.removeEntryFromPlaylist(dataAccess.getAllEntriesInPlaylist(gig).single())!!
+        dataAccess.deletePlaylist(gig)
+
+        dataAccess.restoreEntry(removed)
+
+        assertEquals(emptyList<String>(), tabIdsIn(gig))
+    }
+
+    @Test
     fun deletingAPlaylistDeletesItsEntries() = runBlocking {
         dataAccess.upsert(Tab(tabId = "1", songName = "Wonderwall", content = "[ch]Em7[/ch]"))
         val gig = newPlaylist("Gig")

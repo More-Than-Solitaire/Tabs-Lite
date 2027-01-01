@@ -127,8 +127,8 @@ shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
 MOVES=true shoot 11-tuner -fakes -tab tuner
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
 shoot 13-settings -fakes -tab settings
-# with the message about moderators' answers, and the drafts
-shoot 14b-settings-responses-drafts -fakes -responses -drafts -tab settings
+# with the message about moderators' answers
+shoot 14b-settings-responses -fakes -responses -tab settings
 shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 shoot 14c-responses -fakes -responses -tab settings -route tabslite://settings/responses
 shoot 14d-tab-declined -fakes -responses -route tabslite://tab/sample-wayfaring-stranger

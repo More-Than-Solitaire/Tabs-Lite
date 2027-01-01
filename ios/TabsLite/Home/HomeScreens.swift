@@ -16,11 +16,12 @@ struct SongListScreen: View {
     @State private var choosingPlaylists = false
     @State private var choosingTags = false
     @State private var confirmingRemove = false
-    @State private var importingTab = false
+    /// What the + menu was asked to import, until the picker opens
+    @State private var importRequest: TabImport?
     /// What's typed in the field that finds favorites
     @State private var findText = ""
-    /// Whether that field has the keyboard
-    @FocusState private var finding: Bool
+    /// Whether that field is open
+    @State private var finding = false
     /// The playlist entries whose rows are on screen
     @State private var visibleIds: Set<Int> = []
 
@@ -97,26 +98,8 @@ struct SongListScreen: View {
                 )
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if filter != nil {
-                FindField(hint: L.s("favorites_find_hint"), text: $findText, focused: $finding, onClose: viewModel.closeFavoritesFilter)
-            }
-        }
-        // above the keyboard while it's open, and otherwise above the tab bar
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let filter {
-                SongFilterRow(
-                    filter: filter, text: $findText, onToggle: viewModel.toggleFavoritesFilter,
-                    onTextButtonUsed: viewModel.onFavoritesTextButtonUsed, focused: $finding
-                )
-            }
-        }
-        .onChange(of: filter != nil) { _, open in
-            findText = ""
-            finding = open
-        }
-        .onChange(of: findText) { _, text in viewModel.setFavoritesFilterText(text: text) }
-        .onAppear { if list == .favorites && LaunchArguments.current.filtersFavorites { viewModel.openFavoritesFilter() } }
+        .modifier(FavoritesSearch(isOn: list == .favorites, viewModel: viewModel, text: $findText, isPresented: $finding, isEditing: editMode.isEditing))
+        .onAppear { if list == .favorites && LaunchArguments.current.filtersFavorites { finding = true } }
         .onAppear(perform: viewModel.onShown)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { viewModel.onShown() }
@@ -125,23 +108,27 @@ struct SongListScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { SettingsButton() }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                CreateTabMenu(
-                    onCreate: { router.push(.createTab(importUri: nil)) },
-                    onImport: { importingTab = true }
-                )
-                SortMenu(options: songList.sortOptions, selected: songList.sortBy, label: \.label) { sort in
-                    list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
+                if editMode.isEditing {
+                    Button(L.s("generic_action_done")) { editMode = .inactive }.bold()
+                } else {
+                    CreateTabMenu(draftCount: state.draftCount, onImport: { importRequest = $0 })
+                    Menu {
+                        Button(L.s("ios_select"), systemImage: "checkmark.circle") { editMode = .active }
+                            .disabled(songList.songs.isEmpty)
+                        if list == .favorites {
+                            Button(L.s("action_filter"), systemImage: "line.3.horizontal.decrease") { finding = true }
+                                .disabled(filter == nil && songList.songs.isEmpty)
+                        }
+                        SortMenu(options: songList.sortOptions, selected: songList.sortBy, label: \.label) { sort in
+                            list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
+                        }
+                    } label: {
+                        Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
+                    }
                 }
-                if list == .favorites && (filter != nil || !songList.songs.isEmpty) {
-                    FilterButton(isOpen: filter != nil) { filter == nil ? viewModel.openFavoritesFilter() : viewModel.closeFavoritesFilter() }
-                }
-                EditButton()
             }
             if showsSelectionToolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
-                    // an icon, since the text pushes the others off the edges of the narrow list beside a tab (iPad)
-                    Button(L.s("song_selection_action_clear"), systemImage: "xmark") { viewModel.clearSongSelection() }
-                    Spacer()
                     // iOS 26 cuts it short even where there's room, without a fixed size
                     Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote).fixedSize()
                     Spacer()
@@ -160,9 +147,8 @@ struct SongListScreen: View {
             }
         }
         .hidesTabBar(forSelectionToolbar: showsSelectionToolbar)
-        .onEscape(when: filter != nil && !editMode.isEditing) { viewModel.closeFavoritesFilter() }
         .songSelectionShortcuts(
-            isSelecting: editMode.isEditing && !finding,
+            isSelecting: editMode.isEditing,
             canRemove: !selectedHere.isEmpty && state.selection.canRemove,
             onSelectAll: { selection.wrappedValue = Set(songList.songs.map(\.entry.entryId)) },
             onRemove: { confirmingRemove = true },
@@ -213,9 +199,7 @@ struct SongListScreen: View {
                 editMode = .inactive
             }
         }
-        .fileImporter(isPresented: $importingTab, allowedContentTypes: [.plainText, .text, .data]) { result in
-            if case .success(let url) = result { router.push(.createTab(importUri: url)) }
-        }
+        .modifier(TabImporter(viewModel: viewModel, request: $importRequest, isShown: router.selectedTab == tab && !router.showingSettings))
         .userMessage(router.selectedTab == tab && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown) {
             viewModel.onUserMessageAction(action: $0)
         }
@@ -302,21 +286,126 @@ struct MoreSongsRow: View {
     }
 }
 
-/// Creating or importing a tab, from the home screens' toolbar
-struct CreateTabMenu: View {
-    let onCreate: () -> Void
-    /// Picks a tab file to import, or nil to only offer creating one (an edition without accounts)
-    let onImport: (() -> Void)?
-    var body: some View {
-        if let onImport {
-            Menu {
-                Button(action: onCreate) { Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil") }
-                Button(action: onImport) { Label(L.s("menu_action_import_tab"), systemImage: "square.and.arrow.down") }
-            } label: {
-                Label(L.s("menu_action_create_tab"), systemImage: "plus")
-            }
+/// `songSearch` for Favorites, which Popular goes without
+private struct FavoritesSearch: ViewModifier {
+    let isOn: Bool
+    let viewModel: any HomeViewModeling
+    @Binding var text: String
+    @Binding var isPresented: Bool
+    let isEditing: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.songSearch(
+                L.s("favorites_find_hint"), filter: viewModel.state.favorites.filter, text: $text, isPresented: $isPresented, isEditing: isEditing,
+                actions: SongSearchActions(
+                    onOpen: { viewModel.openFavoritesFilter() }, onClose: { viewModel.closeFavoritesFilter() },
+                    onText: { viewModel.setFavoritesFilterText(text: $0) }, onToggle: viewModel.toggleFavoritesFilter,
+                    onTextButtonUsed: viewModel.onFavoritesTextButtonUsed
+                )
+            )
         } else {
-            Button(action: onCreate) { Label(L.s("menu_action_create_tab"), systemImage: "plus") }
+            content
+        }
+    }
+}
+
+/// What the + menu can import
+enum TabImport {
+    case tab, folder
+
+    /// The files the picker offers
+    var contentTypes: [UTType] {
+        switch self {
+        case .tab: [.plainText, .text, .data]
+        case .folder: [.folder]
+        }
+    }
+}
+
+/// The home screens' + menu: creating a tab, importing one or a folder of them, and the tabs that aren't finished
+struct CreateTabMenu: View {
+    /// How many drafts there are; with none, the menu doesn't list them
+    let draftCount: Int
+    let onImport: (TabImport) -> Void
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        Menu {
+            Button(L.s("menu_action_create_tab"), systemImage: "square.and.pencil") { router.push(.createTab(importUri: nil)) }
+            Button(L.s("menu_action_import_tab"), systemImage: "square.and.arrow.down") { onImport(.tab) }
+            Button(L.s("menu_action_import_folder"), systemImage: "folder.badge.plus") { onImport(.folder) }
+            if draftCount > 0 {
+                Divider()
+                Button(L.s("menu_action_drafts", draftCount), systemImage: DraftSummary.systemImage) { router.push(.drafts) }
+            }
+        } label: {
+            Label(L.s("menu_action_create_tab"), systemImage: "plus")
+        }
+    }
+}
+
+/// Picks what the + menu was asked to import, and shows how importing a folder goes
+private struct TabImporter: ViewModifier {
+    let viewModel: any HomeViewModeling
+    /// What to import, set back to nil once it's been seen to
+    @Binding var request: TabImport?
+    /// Whether the screen is in front: the other tabs' stay alive, and can't show a sheet
+    let isShown: Bool
+    @Environment(Router.self) private var router
+    @State private var picking = false
+    /// Kept apart from `picking`, which the picker clears when it closes, possibly before it reports the file
+    @State private var kind = TabImport.tab
+    @State private var askingToSignIn = false
+    /// Whether the folder's import is this screen's to show, as Favorites and Popular both could
+    @State private var showsImport = false
+    /// Whether the user hid the progress of a folder's import, which carries on
+    @State private var importHidden = false
+
+    private var state: HomeUiState { viewModel.state }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: request) { _, requested in
+                guard let requested else { return }
+                request = nil
+                switch requested {
+                case .tab: pick(.tab)
+                case .folder: importFolder()
+                }
+            }
+            .fileImporter(isPresented: $picking, allowedContentTypes: kind.contentTypes) { result in
+                guard case .success(let url) = result else { return }
+                switch kind {
+                case .tab: router.push(.createTab(importUri: url))
+                case .folder:
+                    showsImport = true
+                    viewModel.scanFolder(folder: url)
+                }
+            }
+            .signInPrompt(Binding(get: { askingToSignIn ? "message_import_folder_sign_in" : nil }, set: { askingToSignIn = $0 != nil }), onSignedIn: importFolder)
+            .folderImportSheet(
+                isShown && showsImport ? state.folderImport : FolderImportState(),
+                // leaving the screen looks like the end of the import, which would show its progress again
+                hidden: Binding(get: { importHidden }, set: { if isShown { importHidden = $0 } }),
+                viewModel: viewModel
+            ) { router.push(.playlist(playlistId: $0)) }
+    }
+
+    private func pick(_ kind: TabImport) {
+        self.kind = kind
+        picking = true
+    }
+
+    /// Picks a folder to import, or asks to sign in first, or shows how the import there already is stands
+    private func importFolder() {
+        if !state.isSignedIn {
+            askingToSignIn = true
+        } else if state.folderImport.stage != .idle {
+            showsImport = true
+            importHidden = false
+        } else {
+            pick(.folder)
         }
     }
 }
@@ -348,12 +437,8 @@ struct PlaylistsScreen: View {
     @State private var filtering = false
     /// What's typed in that field
     @State private var findText = ""
-    /// Whether that field has the keyboard
-    @FocusState private var finding: Bool
 
     private var state: HomeUiState { viewModel.state }
-    /// Whether there's anything to filter. Not one saved search alone, which is the Recently played everyone starts with.
-    private var canFilter: Bool { state.playlistCount > 0 || state.savedSearchCount > 1 }
     /// Whether the saved data hasn't been read yet, which Favorites says for all of it
     private var isLoading: Bool { state.favorites.isLoading }
 
@@ -392,10 +477,10 @@ struct PlaylistsScreen: View {
                 ContentUnavailableView(L.s("title_playlists_page"), systemImage: "music.note.list", description: Text(L.s("playlists_empty_description")))
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if filtering { FindField(hint: L.s("playlist_search_label"), text: $findText, focused: $finding, onClose: closeFilter) }
-        }
-        .onChange(of: filtering) { _, open in finding = open }
+        .searchable(text: $findText, isPresented: $filtering, placement: .navigationBarDrawer(displayMode: .automatic), prompt: L.s("playlist_search_label"))
+        .autocorrectionDisabled()
+        .onChange(of: filtering) { _, open in if !open { findText = "" } }
+        .onEscape(when: filtering) { filtering = false }
         .onChange(of: findText) { _, text in viewModel.searchPlaylists(query: text) }
         .onAppear {
             // the ViewModel outlives this view (an iPad window made narrower rebuilds it), and would go on filtering with no field
@@ -409,16 +494,13 @@ struct PlaylistsScreen: View {
             ToolbarItem(placement: .topBarLeading) { SettingsButton() }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 SortMenu(options: PlaylistsSortBy.allCases, selected: state.playlistsSortBy, label: \.label) { viewModel.sortPlaylists(sortBy: $0) }
-                if filtering || canFilter {
-                    FilterButton(isOpen: filtering) { filtering ? closeFilter() : (filtering = true) }
-                }
                 Button { creating = true } label: {
                     Label(L.s("app_action_description_create_playlist"), systemImage: "plus")
                 }
             }
         }
         .sheet(isPresented: $creating) {
-            CreatePlaylistSheet { viewModel.createPlaylist(title: $0, description: $1) }
+            PlaylistDetailsSheet(heading: L.s("title_create_playlist_dialog")) { viewModel.createPlaylist(title: $0, description: $1) }
         }
         .confirmationDialog(
             L.s("saved_search_delete_confirm_title"),
@@ -433,12 +515,6 @@ struct PlaylistsScreen: View {
         .userMessage(router.selectedTab == .playlists && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown) {
             viewModel.onUserMessageAction(action: $0)
         }
-    }
-
-    /// Closes the field, which shows every playlist again
-    private func closeFilter() {
-        findText = ""
-        filtering = false
     }
 
     private func row(_ details: SavedSearchDetails) -> some View {
@@ -484,8 +560,8 @@ struct PlaylistsScreen: View {
     }
 }
 
-/// The settings and app menu (Android's `MainMenuDialog`): the font, backups, creating tabs,
-/// the account, advanced settings and feedback, in a sheet
+/// The settings and app menu (Android's `MainMenuDialog`): the font, backups, the account,
+/// advanced settings and feedback, in a sheet. What makes tabs is in the home screens' + menu instead.
 struct SettingsScreen: View {
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
@@ -495,26 +571,7 @@ struct SettingsScreen: View {
     @State private var askingToIncludeSettings = false
     @State private var includeSettings = true
     @State private var importing = false
-    /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view). Kept apart
-    /// from `importing`, which the importer clears when it closes, possibly before it reports the file.
-    @State private var importKind = ImportKind.tab
     @State private var sendingFeedback = false
-
-    @State private var askingToSignIn = false
-    /// Whether the user hid the progress of a folder's import, which carries on
-    @State private var importHidden = false
-
-    private enum ImportKind {
-        case playlists, tab, folder
-
-        var contentTypes: [UTType] {
-            switch self {
-            case .playlists: [.json]
-            case .tab: [.plainText, .text, .data]
-            case .folder: [.folder]
-            }
-        }
-    }
 
     private var state: HomeUiState { viewModel.state }
 
@@ -558,31 +615,11 @@ struct SettingsScreen: View {
                 }
             }
 
-            Section(L.s("ios_create_section")) {
-                Button {
-                    router.push(.createTab(importUri: nil))
-                } label: {
-                    ActionRowLabel(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
-                }
-                Button { importKind = .tab; importing = true } label: {
-                    ActionRowLabel(L.s("menu_action_import_tab"), systemImage: "square.and.arrow.down")
-                }
-                Button(action: importFolder) {
-                    ActionRowLabel(L.s("menu_action_import_folder"), detail: L.s("menu_description_import_folder"), systemImage: "folder.badge.plus")
-                }
-                if state.draftCount > 0 {
-                    NavigationLink(value: Route.drafts) {
-                        Label(L.s("menu_action_drafts", state.draftCount), systemImage: DraftSummary.systemImage)
-                    }
-                    .accessibilityIdentifier("settings-drafts")
-                }
-            }
-
             Section(L.s("menu_section_backup")) {
                 Button { askingToIncludeSettings = true } label: {
                     ActionRowLabel(L.s("app_action_export_playlists"), detail: L.s("menu_description_export_playlists"), systemImage: "square.and.arrow.up")
                 }
-                Button { importKind = .playlists; importing = true } label: {
+                Button { importing = true } label: {
                     ActionRowLabel(L.s("app_action_import_playlists"), detail: L.s("menu_description_import_playlists"), systemImage: "square.and.arrow.down.on.square")
                 }
                 if state.importProgress > 0 { ProgressView(value: state.importProgress) }
@@ -628,37 +665,15 @@ struct SettingsScreen: View {
         .fileExporter(isPresented: $exporting, document: JSONPlaceholderDocument(), contentType: .json, defaultFilename: "tabslite_backup.json") { result in
             if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url, includeSettings: includeSettings) }
         }
-        .fileImporter(
-            isPresented: $importing,
-            allowedContentTypes: importKind.contentTypes
-        ) { result in
-            guard case .success(let url) = result else { return }
-            switch importKind {
-            case .playlists: viewModel.importPlaylists(sourceFile: url)
-            case .tab: router.push(.createTab(importUri: url))
-            case .folder: viewModel.scanFolder(folder: url)
-            }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            if case .success(let url) = result { viewModel.importPlaylists(sourceFile: url) }
         }
-        .signInPrompt(Binding(get: { askingToSignIn ? "message_import_folder_sign_in" : nil }, set: { askingToSignIn = $0 != nil }), onSignedIn: importFolder)
-        .folderImportSheet(state.folderImport, hidden: $importHidden, viewModel: viewModel) { router.push(.playlist(playlistId: $0)) }
         .sheet(isPresented: $sendingFeedback) {
             FeedbackSheet(title: L.s("feedback_title")) { message, email in
                 viewModel.sendFeedback(message: message, email: email)
             }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
-    }
-
-    /// Picks a folder to import, or asks to sign in first, or shows how far the import that's running is
-    private func importFolder() {
-        if !state.isSignedIn {
-            askingToSignIn = true
-        } else if state.folderImport.stage == .running {
-            importHidden = false
-        } else {
-            importKind = .folder
-            importing = true
-        }
     }
 }
 

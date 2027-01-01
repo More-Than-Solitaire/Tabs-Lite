@@ -17,11 +17,11 @@ import SharedStubs
         return new.appending(path: name("\(tab.songName) - \(tab.artistName)") + "." + format.fileExtension, directoryHint: .notDirectory)
     }
 
-    /// `title` as the name of a file, without its extension
-    nonisolated static func name(_ title: String) -> String {
+    /// `title` as the name of a file, without its extension; `ifEmpty` if nothing in it can be used
+    nonisolated static func name(_ title: String, ifEmpty: String = "tab") -> String {
         let name = title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.newlines)).joined(separator: "_")
             .trimmingCharacters(in: CharacterSet(charactersIn: ".").union(.whitespaces))
-        return name.isEmpty ? "tab" : String(name.prefix(100))
+        return name.isEmpty ? ifEmpty : String(name.prefix(100))
     }
 }
 

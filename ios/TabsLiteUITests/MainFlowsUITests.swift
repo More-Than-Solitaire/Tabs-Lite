@@ -65,7 +65,7 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "Wayfaring Stranger"), "it shows no songs")
         keepScreenshot("01-favorites")
         pickSong("Shenandoah")
-        checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked").tap()
+        checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back after picking songs")
 
@@ -110,6 +110,12 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("34-tab-in-playlist")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(waitUntil { tabBarIsShown }, "it didn't close")
+
+        screen = "a playlist with a long title"
+        app.navigationBars["Campfire"].buttons.firstMatch.tap()
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sunday practice")).firstMatch, "it isn't on the Playlists page")
+        waitFor(text(containing: "Greensleeves"), "it didn't open, or shows no songs")
+        keepScreenshot("playlist-long-title")
 
         screen = "the tuner"
         tap(tabs.element(boundBy: 3), "the tab bar has no button for it")
@@ -301,9 +307,8 @@ final class MainFlowsUITests: XCTestCase {
     /// Esc. Then one opens, and Esc closes it, though its page turner has the keyboard.
     func testFavoritesAreFoundPickedAndPlayed() {
         launch("-backquoteIsEscape", "-tab", "favorites")
-        let filter = app.buttons["Filter"].firstMatch
-        tap(filter, "Favorites has no Filter button")
-        let field = app.textFields["Find in Favorites"].firstMatch
+        openFilterFromMenu()
+        let field = app.searchFields["Find in Favorites"].firstMatch
         waitFor(field, "the filter didn't open")
         field.typeText("scarborough")
         // past the edge of the screen, and only a list scrolls by itself to what's tapped
@@ -315,7 +320,7 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "scarborough \"fair\"", "Exact phrase didn't type quotes around the cursor")
         waitFor(text(containing: "1 of 5"), "the filter doesn't say one favorite matches")
         keepScreenshot("favorites-filter", moves: true)
-        app.buttons["Cancel"].firstMatch.tap()
+        closeSearch()
 
         pickSong("Shenandoah")
         checkPickedSongsToolbar(["Playlists", "Tags", "Remove from favorites"], screenshot: "favorites-song-picked")
@@ -325,7 +330,7 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "5 selected"), "⌘A didn't pick every song")
         keepScreenshot("all-songs-selected")
         pressEscape()
-        waitFor(app.buttons["Edit"].firstMatch, "Esc didn't stop picking songs")
+        waitFor(listMenu, "Esc didn't stop picking songs")
         XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back")
 
         tap(text(containing: "Amazing Grace"), "Amazing Grace isn't in Favorites")
@@ -346,7 +351,7 @@ final class MainFlowsUITests: XCTestCase {
         }, "a page turner's key didn't reach the tab")
         pressEscape()
         waitUntilGone(description, "Esc didn't close the tab")
-        waitFor(filter, "Esc didn't go back to Favorites")
+        waitFor(listMenu, "Esc didn't go back to Favorites")
     }
 
     /// The filters of the Playlists page and of a playlist open and close, and the playlist's songs can be picked and played in order. Also
@@ -358,32 +363,29 @@ final class MainFlowsUITests: XCTestCase {
         launch("-backquoteIsEscape", "-tab", "playlists")
         // the same on an iPad, where CI's simulator takes most of a minute to show the keyboard the first time
         if !isPad {
-            tap(app.buttons["Filter"].firstMatch, "the Playlists page has no Filter button")
-            let field = app.textFields["Search playlists"].firstMatch
-            waitFor(field, "the filter didn't open")
+            let field = app.searchFields["Search playlists"].firstMatch
+            if !field.exists || !field.isHittable { app.collectionViews.firstMatch.swipeDown() }
+            tap(field, "pulling the list down shows no search field")
             field.typeText("easy")
             keepScreenshot("playlists-filter", moves: true)
-            app.buttons["Cancel"].firstMatch.tap()
-            waitUntilGone(field, "Cancel didn't close the filter")
+            closeSearch()
         }
 
         tap(campfireRow(), "the Campfire playlist isn't on the Playlists page")
-        let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
+        let title = app.navigationBars["Campfire"]
         waitFor(title, "the playlist's title isn't shown")
         if !isPad {
-            tap(app.navigationBars.buttons["Filter"].firstMatch, "the playlist has no Filter button")
-            let songField = app.textFields["Find in this playlist"].firstMatch
+            openFilterFromMenu()
+            let songField = app.searchFields["Find in this playlist"].firstMatch
             waitFor(songField, "the playlist's filter didn't open")
             songField.typeText("grace")
             keepScreenshot("playlist-filter", moves: true)
-            app.buttons["Cancel"].firstMatch.tap()
+            closeSearch()
         }
 
         // not a favorite, so the toolbar has all its buttons
-        pickSong("Oh! Susanna")
-        let clear = checkPickedSongsToolbar(["Add to favorites", "Playlists", "Tags", "Remove from playlist"], screenshot: "playlist-song-picked")
-        clear.tap()
-        waitUntilGone(clear, "Clear selection didn't clear it")
+        pickSong("Oh! Susanna", with: "Select or move songs")
+        checkPickedSongsToolbar(["Add to favorites", "Playlists", "Tags", "Remove from playlist"], screenshot: "playlist-song-picked")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(waitUntil { tabBarIsShown }, "the tab bar didn't come back")
         keepScreenshot("07-playlist")
@@ -405,6 +407,24 @@ final class MainFlowsUITests: XCTestCase {
             keepScreenshot("playlist-song-menu")
             favorite.tap()
             waitFor(text(containing: "Added to favorites"), "nothing says the song was added to Favorites")
+
+            text(containing: "Home on the Range").swipeLeft()
+            let remove = app.buttons["Remove from playlist"].firstMatch
+            // a long enough swipe removes the song by itself
+            if remove.waitForExistence(timeout: 2) { remove.tap() }
+            let undo = app.buttons["Undo"].firstMatch
+            waitFor(undo, "nothing offers to put the song back")
+            keepScreenshot("playlist-song-removed")
+            undo.tap()
+            waitFor(text(containing: "Home on the Range"), "Undo didn't put the song back")
+
+            tap(listMenu, "the playlist has no menu")
+            tap(app.buttons["Edit title and description"].firstMatch, "the menu doesn't change the title")
+            let titleField = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
+            waitFor(titleField, "the sheet doesn't have the title")
+            keepScreenshot("playlist-details")
+            app.buttons["Cancel"].firstMatch.tap()
+            waitUntilGone(titleField, "Cancel didn't close the sheet")
         }
 
         pressEscape()
@@ -925,27 +945,42 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     /// Starts picking songs in the list on the screen, with this one, whose row stays a few lines high
-    private func pickSong(_ name: String) {
+    private func pickSong(_ name: String, with menuItem: String = "Select") {
         let song = text(containing: name)
         waitFor(song, "\(name) isn't in the list")
-        tap(app.buttons["Edit"].firstMatch, "the list has no Edit button")
-        waitFor(app.buttons["Done"].firstMatch, "Edit didn't start picking songs")
+        tap(listMenu, "the list has no menu")
+        tap(app.buttons[menuItem].firstMatch, "the menu has no \(menuItem)")
+        waitFor(app.buttons["Done"].firstMatch, "\(menuItem) didn't start picking songs")
         song.tap()
         // a name squeezed beside the rating has a line for each letter or two, hundreds of points in all
         XCTAssertTrue(waitUntil { song.frame.height < 150 }, "\(name) is too high")
     }
 
-    /// Checks the toolbar for picked songs has these buttons beside Clear, which it returns, and that all can be tapped, not under
-    /// the tab bar
-    @discardableResult
-    private func checkPickedSongsToolbar(_ names: [String], screenshot: String) -> XCUIElement {
-        let clear = app.buttons["Clear selection"].firstMatch
-        waitFor(clear, "picking a song didn't show the toolbar")
-        // other buttons have these names too, like the Playlists tab, so only those beside Clear count
+    /// The … menu above a list of songs
+    private var listMenu: XCUIElement { app.navigationBars.buttons["More"].firstMatch }
+
+    /// Opens the field that finds songs in the list on the screen
+    private func openFilterFromMenu() {
+        tap(listMenu, "the list has no menu")
+        tap(app.buttons["Filter"].firstMatch, "the menu has no Filter")
+    }
+
+    /// Closes the open search field, whose button is called Close from iOS 26
+    private func closeSearch() {
+        let close = app.buttons.matching(NSPredicate(format: "label == 'Cancel' OR label == 'Close'")).firstMatch
+        tap(close, "the search field has no button to close it")
+        waitUntilGone(close, "the search field didn't close")
+    }
+
+    /// Checks the toolbar for picked songs has these buttons beside how many there are, and that all can be tapped, not under the tab bar
+    private func checkPickedSongsToolbar(_ names: [String], screenshot: String) {
+        let count = text(containing: "1 selected")
+        waitFor(count, "picking a song didn't show the toolbar")
+        // other buttons have these names too, like the Playlists tab, so only those beside the count do
         func covered() -> [String] {
-            (["Clear selection"] + names).filter { name in
+            names.filter { name in
                 !app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
-                    .contains { abs($0.frame.midY - clear.frame.midY) < 30 && $0.isHittable }
+                    .contains { abs($0.frame.midY - count.frame.midY) < 30 && $0.isHittable }
             }
         }
         // the toolbar and the tab bar are animated
@@ -953,7 +988,6 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot(screenshot)
         XCTAssertTrue(canBeTapped, "some of the toolbar's buttons can't be tapped")
         if !isPad { XCTAssertFalse(tabBarIsShown, "the tab bar is over the toolbar") }
-        return clear
     }
 
     /// Whether the tab bar's Popular tab can be tapped (an iPad's tab bar has buttons named for their icons)

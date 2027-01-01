@@ -358,6 +358,10 @@ public protocol PlaylistViewModeling: PlaylistSongsViewModeling {
     /// By entry IDs, so it's right even before the state shows an earlier move or a sync.
     func moveEntry(entryId: Int, targetEntryId: Int, after: Bool)
     func entryRemoved(entry: PlaylistEntry)
+    /// Remove a song without having asked, which a message then offers to undo
+    func removeSong(entry: PlaylistEntry)
+    /// Do what the message's button says
+    func onUserMessageAction(action: UserMessage.Action)
     func playlistDeleted()
     func descriptionChanged(newDescription: String)
     func titleChanged(newTitle: String)

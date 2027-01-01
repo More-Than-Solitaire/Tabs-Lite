@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.testing.songsIn
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.playlistOf
+import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -152,5 +153,23 @@ class PlaylistsTest {
         settle()
 
         assertEquals(listOf("Wedding"), home.state.shown().playlists.map { it.title })
+    }
+
+    @Test
+    fun aSongSwipedOutComesBackToItsPlaceWithUndo() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Wonderwall", "Hallelujah")
+        val screen = newPlaylistScreen(gig)
+        screen.state.shown()
+
+        screen.swipeAway(1)
+        settle()
+        assertEquals(listOf("Creep", "Hallelujah"), songsIn(gig))
+        assertEquals(Message.SongsRemovedFromPlaylist to listOf("Gig"), screen.state.shown().userMessage?.let { it.message to it.formatArgs })
+
+        // iOS says a message was shown before its button can be tapped
+        screen.onUserMessageShown()
+        screen.tapUndo()
+        settle()
+        assertEquals(listOf("Creep", "Wonderwall", "Hallelujah"), songsIn(gig))
     }
 }
