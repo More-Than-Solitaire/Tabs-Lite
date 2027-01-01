@@ -177,7 +177,8 @@ struct PlaylistScreen: View {
                 if description != state.description { viewModel.descriptionChanged(newDescription: description) }
             }
         }
-        .proNeededAlert($proNeeded) { router.push(.account) }
+        // not `share`, as this screen's state may not have the account's Pro yet; the share sheet takes it once it comes
+        .proNeededAlert($proNeeded, onGetPro: { router.push(.account) }, onUnlocked: { showingShare = true })
         // the sheet shows sharing errors while it's open; one it showed is gone when it's opened again
         .sheet(isPresented: $showingShare, onDismiss: { if state.shareError != nil { viewModel.dismissShareError() } }) {
             SharePlaylistSheet(state: state, viewModel: viewModel) {
