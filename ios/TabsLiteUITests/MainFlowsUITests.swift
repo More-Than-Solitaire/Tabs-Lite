@@ -148,6 +148,8 @@ final class MainFlowsUITests: XCTestCase {
         app.navigationBars.buttons["More"].firstMatch.tap()
         let layout = app.buttons["Text and layout"].firstMatch
         waitFor(layout, "its menu didn't open")
+        // it came up a second after the menu did, and only once something had been typed
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "the keyboard opened under its menu")
         keepScreenshot("tab-menu")
         layout.tap()
         let layoutBar = app.navigationBars["Text and layout"]
@@ -304,6 +306,19 @@ final class MainFlowsUITests: XCTestCase {
         tap(text(containing: "Amazing Grace"), "Amazing Grace isn't in Favorites")
         let description = text(containing: "Simple open chords")
         waitFor(description, "the song didn't open")
+        // a page turner's key, and then Esc, after a sheet had the screen
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Text and layout"].firstMatch, "the tab's menu didn't open")
+        let layoutBar = app.navigationBars["Text and layout"]
+        waitFor(layoutBar, "the text and layout sheet didn't open")
+        layoutBar.buttons["Done"].tap()
+        waitUntilGone(layoutBar, "the text and layout sheet didn't close")
+        let needsPro = text(containing: "Page turner support is a Pro feature")
+        // the tab looks once a second whether the sheet is gone
+        XCTAssertTrue(waitUntil {
+            app.typeKey(.downArrow, modifierFlags: [])
+            return needsPro.waitForExistence(timeout: 1)
+        }, "a page turner's key didn't reach the tab")
         pressEscape()
         waitUntilGone(description, "Esc didn't close the tab")
         waitFor(filter, "Esc didn't go back to Favorites")
