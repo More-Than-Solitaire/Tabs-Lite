@@ -9,7 +9,7 @@ found, another to look for more, and for the coordinating session to **review an
 these PRs, and replaces CLAUDE.md's "never merge it yourself" for them.
 
 - Findings: [ios-ux-review.md](ios-ux-review.md), cited as section.number (1.2 is section 1, item 2).
-- Second review: `ios-ux-review-2.md`, once that session has written it.
+- Second review: [ios-ux-review-2.md](ios-ux-review-2.md), cited as R2 section.number.
 
 ## Streams
 
@@ -17,12 +17,17 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 
 | Stream | Owns (`ios/TabsLite/`) | Items | Session | State |
 | --- | --- | --- | --- | --- |
-| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 in progress |
-| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12 | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 in progress |
-| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 in progress |
-| lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 in progress |
-| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 in progress |
-| review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | looking |
+| [866](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/866) | tuner | first PR | open |
+| [867](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/867) | account | first PR | open |
+| [868](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/868) | editor | first PR | open |
+| [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | first PR | open |
+| [870](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/870) | lists | first PR | open |
+| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 open (869), not reported ready |
+| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 open (868), not reported ready |
+| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 open (866), not reported ready |
+| lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 open (870), not reported ready |
+| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 open (867), not reported ready |
+| review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | done |
 
 Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`, `strings.xml` and the generated `Localizable.xcstrings`
 (regenerate it rather than merging by hand), and `MainFlowsUITests.swift`.
@@ -50,4 +55,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 ## Needs the user or a real device
 
 - A real iPhone: the tuner's vibration (1.10), drafts after iOS ends the app (1.3), and everything marked 📱 in the review.
+- From the second review: other apps' music going on while tuning or following (R2 1.2), changing the audio input (R2 1.3), VoiceOver on lyrics (R2 1.4), the cast picker without local network access (R2 3.1).
+- The ideas in R2 section 4 (Shortcuts, Spotlight, Handoff and so on) are not handed out: the user decides.
+- Not checked by either review: iPhone in dark mode, the largest text sizes, small iPhones, iPad split view.
 - An APNs key, if review notifications are wanted on iOS.
