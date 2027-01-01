@@ -1,0 +1,18 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "comment": "Shown on an Apple TV, under its own question whether the app may find devices on the local network (Apple TV)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite lets phones on your Wi-Fi show tabs on this TV."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

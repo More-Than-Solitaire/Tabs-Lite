@@ -1,0 +1,30 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "comment": "Shown under iOS's own question whether the app may find devices on the local network, when the user first looks for a TV to show a song on (iOS)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite looks for TVs on your Wi-Fi to show tabs on them."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "comment": "Shown under iOS's own question whether the app may use the microphone (iOS)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite listens to your instrument to tune it and to follow the chords you play."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
