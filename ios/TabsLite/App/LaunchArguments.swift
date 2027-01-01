@@ -74,6 +74,9 @@ struct LaunchArguments {
     /// `-route <url>`: open this link's screen at launch
     var route: URL? { value(after: "-route").flatMap { URL(string: $0) } }
 
+    /// `-laterRoutes "<url> <url>"`: the links that open one after another, each time a UI test asks (`LaterRoutes`)
+    var laterRoutes: [URL] { value(after: "-laterRoutes")?.split(separator: " ").compactMap { URL(string: String($0)) } ?? [] }
+
     /// `-openChord <name>`: open the chord sheet for this chord when a tab opens
     var openChord: String? { value(after: "-openChord") }
 

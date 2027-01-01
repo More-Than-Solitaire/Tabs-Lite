@@ -193,6 +193,15 @@ final class Router {
 
     func popToRoot() { current = [] }
 
+    /// Goes back to the first screen of every tab, with the settings closed, as after launching
+    func closeEverything() {
+        showingSettings = false
+        settingsPath = []
+        paths = [:]
+        details = [:]
+        listHidden = false
+    }
+
     /// Closes the screen of `route` wherever it's open: what it showed was deleted
     func close(_ route: Route) {
         for tab in AppTab.allCases {

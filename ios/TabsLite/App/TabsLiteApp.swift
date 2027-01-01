@@ -12,6 +12,7 @@ struct TabsLiteApp: App {
         #if DEBUG
         if ViewModelSource.useFakes { Self.setUpFakes() }
         if LaunchArguments.current.noAnimations { UIView.setAnimationsEnabled(false) }
+        LaterRoutes.listen()
         #endif
         KeyWindow.startTracking()
     }
@@ -67,6 +68,27 @@ struct TabsLiteApp: App {
     }
 }
 
+#if DEBUG
+/// The links of `-laterRoutes`, which a UI test opens without launching the app again, which takes CI 10 seconds
+enum LaterRoutes {
+    /// Posted in the app when a test asks for the next link, and by the test as a Darwin notification, which reaches other apps
+    static let asked = Notification.Name("com.gbros.tabslite.openNextRoute")
+    /// The links that haven't been opened yet
+    @MainActor private static var left = LaunchArguments.current.laterRoutes
+
+    /// Posts `asked` here whenever a test does; only with `-laterRoutes`
+    static func listen() {
+        guard !LaunchArguments.current.laterRoutes.isEmpty else { return }
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { NotificationCenter.default.post(name: LaterRoutes.asked, object: nil) }
+        }, asked.rawValue as CFString, nil, .deliverImmediately)
+    }
+
+    /// The next link, which isn't returned again, or nil after the last
+    @MainActor static func next() -> URL? { left.isEmpty ? nil : left.removeFirst() }
+}
+#endif
+
 /// One window: its own selected tab and navigation stacks, and the links it's sent
 struct WindowRoot: View {
     let factory: any ViewModelFactory
@@ -84,6 +106,13 @@ struct WindowRoot: View {
             .onOpenURL { url in
                 if !SignInLinks.handle(url, router: router) { router.open(url) }
             }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: LaterRoutes.asked)) { _ in
+                guard let url = LaterRoutes.next() else { return }
+                router.closeEverything()
+                router.open(url)
+            }
+            #endif
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
             }

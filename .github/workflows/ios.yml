@@ -360,6 +360,7 @@ jobs:
         uses: ./.github/actions/apple-test-setup
         with:
           simulator: iphone 26.2
+          wait: false
 
       - name: Test
         run: |

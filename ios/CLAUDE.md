@@ -4,7 +4,7 @@ Windows and Linux can compile the Kotlin for iOS (`./gradlew :apple:compileKotli
 
 Don't test Kotlin behavior from Swift. A UI test checks what only SwiftUI can get wrong (a screen opens, a control does its action, navigation, layout, the keyboard, gestures), and a Swift unit test only Swift code, never a Swift fake's own logic. The rest goes in the Kotlin tests (`shared/src/commonTest`).
 
-Launching the app is a large part of a UI test's time, so add to a test that starts on the same screen rather than writing a new one when it can go on from where that ends. Don't add a screen to `screenshots.sh` that a UI test already keeps a screenshot of.
+Launching the app is a large part of a UI test's time, so add to a test that starts on the same screen rather than writing a new one when it can go on from where that ends, or open its own link with `openNextRoute` (`-laterRoutes`), which doesn't launch again. The launch arguments apply to the whole test, so join tests whose arguments don't affect each other. Don't add a screen to `screenshots.sh` that a UI test already keeps a screenshot of.
 
 The screenshots are of each screen once, on an iPhone in light mode. When a change needs others (dark mode, an iPad layout), ask for just those screens, by their names in `screenshots.sh`, which skips the tests: `gh workflow run ios.yml --ref <branch> -f screens='15-account* 18-simplify' -f dark=true -f device=both` (`device` is `iphone`, `ipad` or `both`). Download them with `gh run download <run> -p 'ios-screenshots*'`.
 
