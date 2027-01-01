@@ -540,7 +540,8 @@ final class MainFlowsUITests: XCTestCase {
         // it's a popover, which has no Cancel button: tapping outside it keeps editing
         app.descendants(matching: .any)["PopoverDismissRegion"].firstMatch.tap()
         waitUntilGone(discardNote, "tapping outside the question didn't close it")
-        XCTAssertEqual(field.value as? String, "Capo 2", "what was written is gone")
+        // `field` is found by its placeholder, which it only has while it's empty
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Capo 2")).firstMatch, "what was written is gone")
         app.buttons["Save"].firstMatch.tap()
         let onDevice = app.buttons["Save only on this device"].firstMatch
         waitFor(onDevice, "nothing offers to save the note on this device")
@@ -699,8 +700,9 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(teal, "the tag wasn't made")
         keepScreenshot("25i-tags", moves: true)
         // the keyboard has a Done of its own, which leaves the sheet open
-        app.navigationBars.buttons["Done"].firstMatch.tap()
-        waitUntilGone(field, "the tags didn't close")
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        done.tap()
+        waitUntilGone(done, "the tags didn't close")
         waitFor(app.buttons["Campfire"].firstMatch, "the tag isn't on the song")
     }
 
@@ -821,8 +823,8 @@ final class MainFlowsUITests: XCTestCase {
         let more = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: moreFrame.midX, dy: moreFrame.midY))
         play.tap()
         waitUntilGone(play, "the tab didn't start scrolling")
-        // the bars hide while it scrolls, and a tap shows them for a few seconds: in the margin, where there's no chord to open
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 8, dy: 0)).tap()
+        // the bars hide while it scrolls, and a tap shows them for a few seconds: below the end of the song, where there's no chord to open
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
         // by its place, as looking for it can take CI's simulator longer than it stays
         more.tap()
         tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
