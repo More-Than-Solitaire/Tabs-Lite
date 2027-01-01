@@ -27,15 +27,6 @@ struct ChordMark: Hashable {
         }
         return marks
     }
-
-    /// Where the `chordIndex`th of a line's chords (at `offsets`, in order) ends up after moving it `delta` columns:
-    /// `EditorContent.moveChord` keeps a line's chords sorted by offset (stably, and never before column 0), so
-    /// moving one past another changes its index
-    static func indexAfterMove(offsets: [Int], chordIndex: Int, delta: Int) -> Int {
-        guard let moved = offsetsAfterMovingChord(offsets, chordIndex: chordIndex, delta: delta) else { return chordIndex }
-        let order = moved.indices.sorted { (moved[$0], $0) < (moved[$1], $1) }
-        return order.firstIndex(of: chordIndex) ?? chordIndex
-    }
 }
 
 /// A section of text with its chords drawn in the room above each line. A tap only ever moves the cursor, on a chord
@@ -82,17 +73,12 @@ struct ChordTextEditor: UIViewRepresentable {
         view.editorUndoManager.history = history
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
         coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
-        view.setMarks(marks, selected: selectedChord) { [weak view] mark in
-            // the menu stays open to move the chord again, unless moving it re-sorted its line's chords: the menu
-            // would then act on whichever chord took its place
-            let move = { (delta: Int) in
-                view?.chordWillMove(mark, by: delta)
-                onMoveChord(mark, delta)
-            }
-            return UIMenu(title: mark.name, children: [
+        view.setMarks(marks, selected: selectedChord) { mark in
+            // moving it closes the menu, which blurs the text and so would hide where the chord went
+            UIMenu(title: mark.name, children: [
                 UIAction(title: L.s("action_change_chord"), image: UIImage(systemName: "pencil")) { _ in onChangeChord(mark) },
-                UIAction(title: L.s("action_move_chord_left"), image: UIImage(systemName: "arrow.left"), attributes: .keepsMenuPresented) { _ in move(-1) },
-                UIAction(title: L.s("action_move_chord_right"), image: UIImage(systemName: "arrow.right"), attributes: .keepsMenuPresented) { _ in move(1) },
+                UIAction(title: L.s("action_move_chord_left"), image: UIImage(systemName: "arrow.left")) { _ in onMoveChord(mark, -1) },
+                UIAction(title: L.s("action_move_chord_right"), image: UIImage(systemName: "arrow.right")) { _ in onMoveChord(mark, 1) },
                 UIAction(title: L.s("generic_action_delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in onDeleteChord(mark) },
             ])
         }
@@ -219,6 +205,7 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             let button = ChordButton(configuration: configuration)
             // a tap moves the cursor, so the menu opens when the chord is held
             button.addTarget(self, action: #selector(chordTapped(_:event:)), for: .touchUpInside)
+            button.heldMenu.add(to: button)
             let drag = UIDragInteraction(delegate: self)
             // off by default on an iPhone
             drag.isEnabled = true
@@ -235,20 +222,10 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             let isSelected = selected == ChordPlace(line: mark.line, chordIndex: mark.chordIndex)
             button.configuration?.background.backgroundColor = isSelected ? UIColor.tintColor.withAlphaComponent(0.25) : .clear
             button.accessibilityTraits = isSelected ? [.button, .selected] : .button
-            button.menu = menu(mark)
+            button.heldMenu.menu = menu(mark)
             button.accessibilityLabel = mark.name
         }
         setNeedsLayout()
-    }
-
-    /// `mark`'s menu moved it: close the menu if that re-sorts its line's chords, since the chord button it belongs
-    /// to will then show another chord
-    func chordWillMove(_ mark: ChordMark, by delta: Int) {
-        let line = marks.filter { $0.line == mark.line }.sorted { $0.chordIndex < $1.chordIndex }
-        guard ChordMark.indexAfterMove(offsets: line.map(\.offset), chordIndex: mark.chordIndex, delta: delta) != mark.chordIndex,
-              let index = marks.firstIndex(where: { $0.line == mark.line && $0.chordIndex == mark.chordIndex }),
-              buttons.indices.contains(index) else { return }
-        buttons[index].contextMenuInteraction?.dismissMenu()
     }
 
     override func layoutSubviews() {
@@ -437,11 +414,28 @@ extension ChordTextUIView: UIDragInteractionDelegate, UIDropInteractionDelegate 
     }
 }
 
+/// The menu of a chord, which gives way when the finger that opened it drags the chord. A button's own `menu` would
+/// keep the finger, so the chord couldn't be dragged.
+final class ChordHeldMenu: NSObject, UIContextMenuInteractionDelegate {
+    /// What opens when the chord is held, or nil for nothing
+    var menu: UIMenu?
+
+    /// Opens the menu when `view` is held
+    func add(to view: UIView) { view.addInteraction(UIContextMenuInteraction(delegate: self)) }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        guard let menu else { return nil }
+        return UIContextMenuConfiguration(actionProvider: { _ in menu })
+    }
+}
+
 /// A chord above the text, which `ChordTextUIView` also gives the touches just beside it
 final class ChordButton: UIButton {
     /// How far beside, and above or below, a chord it can still be held; any further below, a word under a chord
     /// couldn't be held to select it
     static let reach = CGSize(width: 20, height: 8)
+    /// What holding the chord opens
+    let heldMenu = ChordHeldMenu()
 
     /// A button keeps the taps on it from the views it's in, but one beside the chord is for the text
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

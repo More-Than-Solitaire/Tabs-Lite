@@ -5,36 +5,13 @@ import XCTest
 
 /// The create tab screen's Swift parts that have to agree with the Kotlin `CreateTabViewModel` they drive
 final class CreateTabKotlinAgreementTests: XCTestCase {
-    /// The chord menu stays open after moving a chord unless that re-sorts the line's chords, which it works out
-    /// as `EditorContent.moveChord` does
-    func testAMovedChordEndsUpWhereKotlinPutsIt() {
-        for markup in ["{ch:G}A{ch:C}m{ch:D}azing", "{ch:G}Amaz{ch:C}ing g{ch:D}race", "{ch:Em}A{ch:G}mazing"] {
-            let kotlin = Shared.EditorContent.companion.fromMarkup(content: markup)
-            let swift = SharedStubs.EditorContent(kotlin)
-            let marks = ChordMark.marks(swift, swift.sections[0])
-            XCTAssertFalse(marks.isEmpty, markup)
-            for mark in marks {
-                let offsets = marks.filter { $0.line == mark.line }.sorted { $0.chordIndex < $1.chordIndex }.map(\.offset)
-                for delta in [-3, -1, 1, 2, 5] {
-                    let moved = kotlin.moveChord(line: Int32(mark.line), chordIndex: Int32(mark.chordIndex), delta: Int32(delta))
-                    let names = ((moved.lines[mark.line].line as? Shared.ChordLine)?.chords ?? []).map(\.name)
-                    XCTAssertEqual(
-                        ChordMark.indexAfterMove(offsets: offsets, chordIndex: mark.chordIndex, delta: delta),
-                        names.firstIndex(of: mark.name),
-                        "\(markup): \(mark.name) by \(delta)"
-                    )
-                }
-            }
-        }
-    }
-
     func testTheCapoRangeIsKotlins() {
         let range = Shared.CreateTabViewModel.companion.CAPO_RANGE
         XCTAssertEqual(SharedStubs.CreateTabUiState.capoRange, Int(range.first)...Int(range.last))
     }
 }
 
-/// `ChordMark`'s offsets and where a moved chord goes, without the Kotlin side
+/// `ChordMark`'s offsets, without the Kotlin side
 final class ChordMarkTests: XCTestCase {
     func testMarksKnowTheirColumnPastTheEndOfTheLine() {
         let content = SharedStubs.EditorContent(lines: [
@@ -47,21 +24,6 @@ final class ChordMarkTests: XCTestCase {
         XCTAssertEqual(marks.map(\.offset), [0, 5])
         XCTAssertEqual(marks.map(\.anchor), [0, 2])
         XCTAssertEqual(marks.map(\.extraColumns), [0, 3])
-    }
-
-    func testMovingAChordPastAnotherChangesItsIndex() {
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 1), 0)
-        // pushes the chords it lands on along, so it keeps its place among them
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 5), 0)
-        // a chord that would be pushed before column 0 stops the move
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 2, delta: -9), 2)
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [1, 4, 8], chordIndex: 2, delta: -8), 2)
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [1, 4, 8], chordIndex: 2, delta: -2), 2)
-        // onto another chord's column: it pushes that chord on
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 0, delta: 1), 0)
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 1, delta: -1), 1)
-        // never before the start of the line
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 0, delta: -1), 0)
     }
 }
 
@@ -144,9 +106,9 @@ final class ChordTextTouchTests: XCTestCase {
         view.setStyledText(content.textOf(section))
         view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
 
-        let button = try XCTUnwrap(view.subviews.compactMap { $0 as? UIButton }.first)
-        XCTAssertFalse(button.showsMenuAsPrimaryAction)
-        XCTAssertNotNil(button.menu)
+        let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)
+        XCTAssertNotNil(button.heldMenu.menu)
+        XCTAssertNil(button.menu, "it would keep the chord from being dragged")
         var selected: ChordMark?
         view.onSelectChord = { selected = $0 }
         button.sendActions(for: .touchUpInside)

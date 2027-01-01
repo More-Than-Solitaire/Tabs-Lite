@@ -829,12 +829,19 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(load, "the latest version didn't load")
         keepScreenshot("16-visual-editor")
 
-        // a held chord is dragged along its line, with room for the text
+        // a held chord is moved from its menu, then dragged along its line, with room for the text
         app.buttons["Tab details"].firstMatch.tap()
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertFalse(undo.isEnabled, "there's something to undo already")
         let chord = app.textViews.buttons.firstMatch
         waitFor(chord, "the editor has no chord to drag")
+        chord.press(forDuration: 1)
+        tap(app.buttons["Move right"].firstMatch, "holding a chord didn't open its menu")
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: undo)
+        waitForExpectations(timeout: Self.wait)
+        undo.tap()
+        expectation(for: NSPredicate(format: "isEnabled == false"), evaluatedWith: undo)
+        waitForExpectations(timeout: Self.wait)
         let start = chord.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 1, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.5)
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: undo)
