@@ -27,7 +27,7 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 | editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 open (868), not reported ready |
 | tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 (2.25, 2.27, R2 1.2, 1.3, 3.2, 3.3, and `plurals.xml` in the string generator) in progress, then PR 3 (R2 3.5) |
 | lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 open (870), not reported ready |
-| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 merged; PR 2 open (872) |
+| account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 merged; PR 2 open (872); PR 3 (settings and search, R2 1.5, 3.1) written; then R2 2.6 |
 | review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | done |
 
 Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`, `strings.xml` and the generated `Localizable.xcstrings`
@@ -39,6 +39,9 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 - The tab toolbar gets Share; Playlists moves to the menu, as on Android.
 - Push notifications about reviews (part of 2.38) are left out: they need an APNs key, which only the user can make. The review emails switch is in.
 - Left alone: the needle tuner stays, with cents and flat or sharp added.
+
+- Approving a TV's sign-in (R2 2.6) gets its own account PR, after account's third. `/tv` (exactly, not `/tv/cast`) goes in the association file with it: the iOS app has never been released, so no version lacks the screen. A link only fills in the code and never approves by itself.
+- Returning to the last screen (3.1) leaves out routes with codes or secrets, signing in and file imports, and the editor unless its draft is restored too.
 
 ## Before merging a PR
 
@@ -64,4 +67,5 @@ Order: 868 before 872 (see its row) and before 869 (both add a row to the same t
 - The ideas in R2 section 4 (Shortcuts, Spotlight, Handoff and so on) are not handed out: the user decides.
 - Not checked by either review: iPhone in dark mode, the largest text sizes, small iPhones, iPad split view.
 - A failing Sign in with Apple, and the delete account dialog with a real App Store subscription (867).
+- The Apple team ID: until it replaces `TEAMID` in `web/public/.well-known/apple-app-site-association` (`ios/RELEASING.md`), no tabslite.com link opens the iOS app.
 - An APNs key, if review notifications are wanted on iOS.
