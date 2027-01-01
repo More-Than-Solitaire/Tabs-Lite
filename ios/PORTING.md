@@ -14,7 +14,7 @@ screen on one platform, change the other too, or add the difference here.
 | The Filter button above Favorites, Playlists and a playlist, and its field | `.searchable`, pulled down from under the title or opened with Filter in the … menu; its filter row is above the keyboard |
 | Long press to pick songs, then a top bar to add them to a playlist | Select in the … menu (edit mode with multiple selection) until Done, and a bottom toolbar (in place of the tab bar, except beside a tab on an iPad) |
 | Swipe to dismiss and drag handles in playlists | A swipe, with Undo in a message rather than a question first, and dragging while picking songs; the menu of Android's handle is in the song's long-press menu |
-| Dialogs and bottom sheets | Sheets with detents, confirmation dialogs, alerts |
+| Dialogs and bottom sheets | Sheets with detents, alerts, and confirmation dialogs, each on the button or row that opens it, which it points at on iOS 26 and iPads |
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
 | The tab editor as a screen, left with Back | A full-screen cover (`EditorCover`), left with Cancel. Whatever opens meanwhile (signing in, drafts, links) opens over it |
 | A vertical slider for autoscroll's speed and two stacked buttons for its mode, over the pause button | A horizontal slider beside the pause button, and a segmented control above them |
