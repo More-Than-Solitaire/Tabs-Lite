@@ -167,6 +167,7 @@ extension SharedStubs.CreateTabUiState {
         canChangeSong = state.canChangeSong
         songPicker = SharedStubs.SongPickerState(state.songPicker)
         type = state.type.sameCase(in: SharedStubs.TabType.self)
+        instrumentId = state.instrumentId
         kind = state.kind.sameCase(in: SharedStubs.NewTabKind.self)
         canChangeType = state.canChangeType
         difficulty = state.difficulty.sameCase(in: SharedStubs.TabDifficulty.self)

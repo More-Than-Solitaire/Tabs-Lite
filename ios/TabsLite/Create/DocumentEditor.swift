@@ -16,10 +16,16 @@ struct DocumentEditorView: View {
     @State private var wasTyping = true
     @State private var fretPadDisplay = FretPadDisplay.shown
     @Environment(Router.self) private var router
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var content: EditorContent { state.editor.content }
 
     private var selectedSection: Int? { state.editor.selection.flatMap { content.sectionIndexOf($0.start) } }
+
+    private var showsPad: Bool { state.editor.fretPadOpen && fretPadDisplay.showsPad }
+
+    /// A phone held sideways is too short for the pad under the staff
+    private var padBeside: Bool { showsPad && verticalSizeClass == .compact }
 
     private var history: EditorUndoRedo {
         EditorUndoRedo(
@@ -44,54 +50,67 @@ struct DocumentEditorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { viewport in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(L.s("message_visual_editor_hint_hold"))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.bottom, 8)
-                        ForEach(Array(content.sections.enumerated()), id: \.offset) { index, section in
-                            sectionView(index: index, section: section)
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                GeometryReader { viewport in
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(L.s("ios_editor_hint"))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.bottom, 8)
+                                ForEach(Array(content.sections.enumerated()), id: \.offset) { index, section in
+                                    sectionView(index: index, section: section)
+                                }
+                                // the text views are only as tall as their text, so the space below them needs its own tap
+                                Color.clear
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { actions.placeCursorAtEnd() }
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.horizontal)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: viewport.size.height, alignment: .top)
                         }
-                        // the text views are only as tall as their text, so the space below them needs its own tap
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture { actions.placeCursorAtEnd() }
-                            .accessibilityHidden(true)
+                        .scrollDismissesKeyboard(.interactively)
+                        // the pad and the keyboard take the room the staff with the cursor may be in
+                        .onChange(of: viewport.size) { showStaff(scroll) }
+                        .onChange(of: selectedSection, initial: true) { showStaff(scroll) }
                     }
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: viewport.size.height, alignment: .top)
                 }
-                .scrollDismissesKeyboard(.interactively)
-            }
 
-            Divider()
-            if state.editor.fretPadOpen && fretPadDisplay.showsPad {
-                FretPadView(history: history, onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
-                    .transition(.move(edge: .bottom))
-            } else if state.editor.fretPadOpen && fretPadDisplay == .replaced {
-                FretPadHiddenBar(history: history, onShow: { fretPadDisplay = .kept }, onClose: { fretPadDisplay = .hidden })
-            } else if let chord = state.editor.selectedChord, let name = content.nameOf(chord) {
-                SelectedChordBar(
-                    history: history,
-                    name: name,
-                    onMove: { actions.moveChord(line: chord.line, chordIndex: chord.chordIndex, delta: $0) },
-                    onChange: { chordPicker = .rename(line: chord.line, chordIndex: chord.chordIndex, current: name) },
-                    onDelete: { actions.removeChord(line: chord.line, chordIndex: chord.chordIndex) },
-                    onClose: { actions.deselectChord() }
-                )
-            } else {
-                EditorChordBar(
-                    history: history,
-                    usedChords: content.usedChords,
-                    onInsertChord: { actions.addChordAtCursor(name: $0) },
-                    onNewChord: { chordPicker = .addAtCursor },
-                    onInsertSection: { actions.insertSectionHeader(name: $0) },
-                    onInsertTablature: { actions.insertTablature() }
-                )
+                Divider()
+                if showsPad {
+                    if !padBeside { fretPad.transition(.move(edge: .bottom)) }
+                } else if state.editor.fretPadOpen && fretPadDisplay == .replaced {
+                    FretPadHiddenBar(history: history, onShow: { fretPadDisplay = .kept }, onClose: { fretPadDisplay = .hidden })
+                } else if let chord = state.editor.selectedChord, let name = content.nameOf(chord) {
+                    SelectedChordBar(
+                        history: history,
+                        name: name,
+                        onMove: { actions.moveChord(line: chord.line, chordIndex: chord.chordIndex, delta: $0) },
+                        onChange: { chordPicker = .rename(line: chord.line, chordIndex: chord.chordIndex, current: name) },
+                        onDelete: { actions.removeChord(line: chord.line, chordIndex: chord.chordIndex) },
+                        onClose: { actions.deselectChord() }
+                    )
+                } else {
+                    EditorChordBar(
+                        history: history,
+                        usedChords: content.usedChords,
+                        onInsertChord: { actions.addChordAtCursor(name: $0) },
+                        onNewChord: { chordPicker = .addAtCursor },
+                        onInsertSection: { actions.insertSectionHeader(name: $0) },
+                        onInsertTablature: { actions.insertTablature() }
+                    )
+                }
+            }
+            if padBeside {
+                Divider()
+                ScrollView { fretPad }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .background(Color(.systemGroupedBackground))
+                    .transition(.move(edge: .trailing))
             }
         }
         .animation(.snappy, value: state.editor.fretPadOpen)
@@ -134,6 +153,15 @@ struct DocumentEditorView: View {
                 actions.changeStaffTuning(sectionIndex: request.sectionIndex, kind: kind, tuning: tuning, wholeTab: wholeTab)
             }
         }
+    }
+
+    private var fretPad: some View {
+        FretPadView(history: history, onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
+    }
+
+    /// Scrolls to the staff the fret pad writes in, if it's out of sight
+    private func showStaff(_ scroll: ScrollViewProxy) {
+        if state.editor.fretPadOpen, let selectedSection { scroll.scrollTo(selectedSection) }
     }
 
     /// What a staff's menu calls changing its tuning, or nil if there's nothing to change

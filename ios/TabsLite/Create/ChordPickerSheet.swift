@@ -1,14 +1,24 @@
 import SharedStubs
 import SwiftUI
 
-/// Pick a chord (`ChordPickerDialog.kt`): the chords already in the tab, common chords, or any name typed in
+/// Pick a chord (`ChordPickerDialog.kt`): any name typed in, or a suggestion, from the chords already in the tab and
+/// common ones, that starts with it
 struct ChordPickerSheet: View {
     let title: String
-    var initialChord = ""
-    var usedChords: [String] = []
+    let usedChords: [String]
     let onPick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
+    @State private var name: String
+    @FocusState private var isTyping: Bool
+
+    init(title: String, initialChord: String = "", usedChords: [String] = [], onPick: @escaping (String) -> Void) {
+        self.title = title
+        self.usedChords = usedChords
+        self.onPick = onPick
+        _name = State(initialValue: initialChord)
+    }
+
+    private var suggestions: [String] { CommonChords.suggestions(typed: name, usedChords: usedChords) }
 
     var body: some View {
         NavigationStack {
@@ -17,32 +27,24 @@ struct ChordPickerSheet: View {
                     TextField(L.s("label_create_tab_chord"), text: $name)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .focused($isTyping)
                         .onSubmit(pick)
+                        // typing replaces the chord that's being changed
+                        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+                            (note.object as? UITextField)?.selectAll(nil)
+                        }
                 }
-                if !usedChords.isEmpty {
+                if !suggestions.isEmpty {
                     Section {
                         FlowLayout(spacing: 8, lineSpacing: 8) {
-                            ForEach(usedChords, id: \.self) { chord in
+                            ForEach(suggestions, id: \.self) { chord in
                                 Button(chord) {
                                     name = chord
                                     pick()
                                 }
                                 .buttonStyle(.bordered)
                                 .font(.callout.monospaced().bold())
-                            }
-                        }
-                    }
-                }
-                Section {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
-                        ForEach(CommonChords.kinds, id: \.self) { kind in
-                            ForEach(CommonChords.roots, id: \.self) { root in
-                                Button(root + kind) {
-                                    name = root + kind
-                                    pick()
-                                }
-                                .buttonStyle(.bordered)
-                                .font(.callout.monospaced())
                             }
                         }
                     }
@@ -56,7 +58,7 @@ struct ChordPickerSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .onAppear { name = initialChord }
+        .onAppear { isTyping = true }
     }
 
     private func pick() {

@@ -142,11 +142,17 @@ final class ChordTextTouchTests: XCTestCase {
         let section = content.sections[0]
         let view = ChordTextUIView()
         view.setStyledText(content.textOf(section))
-        view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
+        var moved: ChordMark?
+        view.setMarks(ChordMark.marks(content, section)) { mark in [ChordAction(title: "Move", systemImage: "arrow.left") { moved = mark }] }
 
-        let button = try XCTUnwrap(view.subviews.compactMap { $0 as? UIButton }.first)
+        let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)
         XCTAssertFalse(button.showsMenuAsPrimaryAction)
-        XCTAssertNotNil(button.menu)
+        XCTAssertEqual(button.menu?.children.first?.title, "Move")
+        // for VoiceOver, too
+        let action = try XCTUnwrap(button.accessibilityCustomActions?.first)
+        XCTAssertEqual(action.name, "Move")
+        XCTAssertEqual(action.actionHandler?(action), true)
+        XCTAssertEqual(moved?.name, "Am")
         var selected: ChordMark?
         view.onSelectChord = { selected = $0 }
         button.sendActions(for: .touchUpInside)
@@ -162,7 +168,7 @@ final class ChordTextTouchTests: XCTestCase {
         let view = ChordTextUIView()
         view.frame = CGRect(x: 0, y: 0, width: 360, height: 200)
         view.setStyledText(content.textOf(section))
-        view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
+        view.setMarks(ChordMark.marks(content, section)) { _ in [] }
         view.layoutIfNeeded()
 
         let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)

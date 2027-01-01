@@ -55,7 +55,6 @@ struct ReviewResponseCard: View {
     let onResubmit: () -> Void
     /// The tab is shown with the declined fix, which the card then says
     var showsOwnFix = false
-    @State private var confirmingDiscard = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -80,11 +79,6 @@ struct ReviewResponseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(card.outcome.isApproved ? Color.green.opacity(0.15) : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
         .onChange(of: card, initial: true) { viewModel.onReviewCardShown() }
-        .confirmationDialog(L.s("title_discard_fix"), isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button(L.s("action_discard_fix"), role: .destructive) { viewModel.onDiscardDeclinedFix() }
-        } message: {
-            Text(L.s("message_discard_fix"))
-        }
     }
 
     @ViewBuilder
@@ -99,10 +93,25 @@ struct ReviewResponseCard: View {
                 Button(L.s("action_keep_tab_private")) { viewModel.onCancelReview() }
                     .buttonStyle(.bordered)
             } else {
-                Button(L.s("action_discard_fix")) { confirmingDiscard = true }
-                    .buttonStyle(.bordered)
+                DiscardFixButton { viewModel.onDiscardDeclinedFix() }
             }
         }
+    }
+}
+
+/// Discards a declined fix, after asking in a question that points at the button
+private struct DiscardFixButton: View {
+    let onDiscard: () -> Void
+    @State private var isConfirming = false
+
+    var body: some View {
+        Button(L.s("action_discard_fix")) { isConfirming = true }
+            .buttonStyle(.bordered)
+            .confirmationDialog(L.s("title_discard_fix"), isPresented: $isConfirming, titleVisibility: .visible) {
+                Button(L.s("action_discard_fix"), role: .destructive, action: onDiscard)
+            } message: {
+                Text(L.s("message_discard_fix"))
+            }
     }
 }
 

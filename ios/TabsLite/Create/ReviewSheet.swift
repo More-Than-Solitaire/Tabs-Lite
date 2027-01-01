@@ -6,14 +6,17 @@ struct SignInToSubmitCard: View {
     let onSignIn: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(L.s("message_sign_in_to_submit"), systemImage: "person.crop.circle.badge.exclamationmark")
-            Button(L.s("action_sign_in_to_submit"), action: onSignIn).buttonStyle(.tintProminent)
+            Label(L.s("message_sign_in_to_submit"), systemImage: "person.crop.circle.badge.exclamationmark").font(.footnote)
+            Button(action: onSignIn) {
+                Text(L.s("action_sign_in_to_submit")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.tintProminent)
+            .controlSize(.large)
         }
-        .padding(.vertical, 4)
     }
 }
 
-/// What's left to fix before submitting, whether a new tab is kept private, the rights notice, and submitting
+/// What's left to fix before submitting, the tab's details, whether a new tab is kept private, the rights notice, and submitting
 /// (`CreateTabReviewSheet.kt`)
 struct ReviewSheet: View {
     let state: CreateTabUiState
@@ -27,16 +30,17 @@ struct ReviewSheet: View {
     @State private var submitTapped = false
 
     private var isFix: Bool { state.mode == .suggestFix }
+    /// It was submitted, which the sheet then says
+    private var isDone: Bool { state.submissionStatus == .success && state.mode != .editOwn }
     private var submitting: Bool { submitTapped || state.submissionStatus == .loading }
 
     var body: some View {
         NavigationStack {
             Form {
-                if state.submissionStatus == .success && state.mode != .editOwn {
+                if isDone {
                     Section {
-                        Label(L.s(successTitleKey), systemImage: "checkmark.seal.fill")
+                        statusLabel(successTitleKey, systemImage: "checkmark.seal.fill", color: .green)
                             .font(.headline)
-                            .foregroundStyle(.green)
                         Text(L.s(successMessageKey))
                         if let tabId = state.createdTabId {
                             Button(L.s("action_navigate_to_new_tab")) { onOpenTab(tabId) }
@@ -56,7 +60,7 @@ struct ReviewSheet: View {
                     }
                     Section {
                         if state.problems.isEmpty {
-                            Label(L.s("message_review_ready"), systemImage: "checkmark.circle").foregroundStyle(.green)
+                            statusLabel("message_review_ready", systemImage: "checkmark.circle", color: .green)
                         }
                         ForEach(state.problems, id: \.self) { problem in
                             if problem.canBeFixed {
@@ -68,6 +72,7 @@ struct ReviewSheet: View {
                             }
                         }
                     }
+                    details
                     if state.mode == .newTab || state.mode == .newVersion {
                         Section {
                             Toggle(isOn: Binding(get: { state.keepPrivate }, set: { viewModel.keepPrivateUpdated(keepPrivate: $0) })) {
@@ -106,28 +111,60 @@ struct ReviewSheet: View {
                     if state.replacesEarlierFix {
                         Section { Label(L.s("message_replaces_earlier_fix"), systemImage: "info.circle").font(.footnote) }
                     }
-                    Section {
-                        if state.isSignedIn {
-                            Button(action: submit) {
-                                HStack {
-                                    Text(submitLabel)
-                                    if submitting { Spacer(); ProgressView() }
-                                }
-                            }
-                            .disabled(!state.canSubmit || submitting || state.submissionStatus == .success)
-                        } else {
-                            Button(L.s("action_sign_in_to_submit"), action: onSignIn)
-                        }
-                    }
                 }
             }
+            .safeAreaInset(edge: .bottom) { if !isDone { submitBar } }
             .navigationTitle(L.s(state.publishes ? "title_review_tab_to_publish" : submits ? "title_review_tab" : "title_review_tab_to_save"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        // tall enough to show what submitting agrees to
+        .presentationDetents([.large])
+    }
+
+    /// What the tab will say about itself
+    private var details: some View {
+        Section {
+            LabeledContent(L.s("label_create_tab_type"), value: state.canChangeType ? state.kind.label : state.type.kindLabel(instrument: state.instrumentId))
+            if state.difficulty != .notSet { LabeledContent(L.s("label_create_tab_difficulty"), value: state.difficulty.label) }
+            if let tuning = state.tuning { LabeledContent(L.s("label_create_tab_tuning"), value: "\(tuning.label) (\(tuning.notes))") }
+            LabeledContent(L.s("label_create_tab_capo"), value: L.capo(state.capo))
+            if !state.versionDescription.isEmpty {
+                Text(state.versionDescription).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+    }
+
+    /// Submitting, or signing in first, always in reach under the review
+    private var submitBar: some View {
+        Group {
+            if state.isSignedIn {
+                Button(action: submit) {
+                    HStack(spacing: 8) {
+                        if submitting { ProgressView() }
+                        Text(submitLabel)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.tintProminent)
+                .controlSize(.large)
+                .disabled(!state.canSubmit || submitting || state.submissionStatus == .success)
+            } else {
+                SignInToSubmitCard(onSignIn: onSignIn)
+            }
+        }
+        .padding()
+        .frame(maxWidth: formMaxWidth)
+        .frame(maxWidth: .infinity)
+        // on a translucent bar, a disabled button's label could hardly be seen
+        .background(Color(.systemGroupedBackground))
+    }
+
+    /// The message with this key after an icon in `color`, in which text would be hard to read
+    private func statusLabel(_ key: String, systemImage: String, color: Color) -> some View {
+        Label { Text(L.s(key)) } icon: { Image(systemName: systemImage).foregroundStyle(color) }
     }
 
     /// What's wrong, with a button to do something about it
@@ -140,7 +177,7 @@ struct ReviewSheet: View {
     }
 
     private func problemLabel(_ problem: SubmitProblem) -> some View {
-        Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+        statusLabel(problem.messageKey, systemImage: "exclamationmark.circle", color: .orange)
     }
 
     private var successTitleKey: String {

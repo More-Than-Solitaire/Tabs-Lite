@@ -153,11 +153,6 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
-    func testChordPickerListsAreKotlins() {
-        XCTAssertEqual(SharedStubs.CommonChords.roots, Shared.CommonChords.shared.ROOTS)
-        XCTAssertEqual(SharedStubs.CommonChords.kinds, Shared.CommonChords.shared.KINDS)
-    }
-
     func testTheTunersLimitsAreKotlins() {
         let notes = Shared.Tuning.companion.CUSTOM_STRING_NOTES
         XCTAssertEqual(SharedStubs.Tuning.customStringNotes, Int(notes.first)...Int(notes.last))

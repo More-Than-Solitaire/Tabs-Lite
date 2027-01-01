@@ -64,7 +64,7 @@ struct ChordTextEditor: UIViewRepresentable {
     func makeUIView(context: Context) -> ChordTextUIView {
         let view = ChordTextUIView()
         view.delegate = context.coordinator
-        view.accessibilityHint = L.s("message_visual_editor_hint_hold")
+        view.accessibilityHint = L.s("ios_editor_hint")
         context.coordinator.restyle = { ($0 as? ChordTextUIView)?.restyle() }
         return view
     }
@@ -85,12 +85,12 @@ struct ChordTextEditor: UIViewRepresentable {
                 view?.chordWillMove(mark, by: delta)
                 onMoveChord(mark, delta)
             }
-            return UIMenu(title: mark.name, children: [
-                UIAction(title: L.s("action_change_chord"), image: UIImage(systemName: "pencil")) { _ in onChangeChord(mark) },
-                UIAction(title: L.s("action_move_chord_left"), image: UIImage(systemName: "arrow.left"), attributes: .keepsMenuPresented) { _ in move(-1) },
-                UIAction(title: L.s("action_move_chord_right"), image: UIImage(systemName: "arrow.right"), attributes: .keepsMenuPresented) { _ in move(1) },
-                UIAction(title: L.s("generic_action_delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in onDeleteChord(mark) },
-            ])
+            return [
+                ChordAction(title: L.s("action_change_chord"), systemImage: "pencil") { onChangeChord(mark) },
+                ChordAction(title: L.s("action_move_chord_left"), systemImage: "arrow.left", attributes: .keepsMenuPresented) { move(-1) },
+                ChordAction(title: L.s("action_move_chord_right"), systemImage: "arrow.right", attributes: .keepsMenuPresented) { move(1) },
+                ChordAction(title: L.s("generic_action_delete"), systemImage: "trash", attributes: .destructive) { onDeleteChord(mark) },
+            ]
         }
         coordinator.syncFocus(view, focus)
     }
@@ -198,7 +198,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
 
     // MARK: chords
 
-    func setMarks(_ marks: [ChordMark], selected: ChordPlace? = nil, menu: (ChordMark) -> UIMenu) {
+    /// Draws the chords, each with what can be done to it in the menu that holding it opens
+    func setMarks(_ marks: [ChordMark], selected: ChordPlace? = nil, actions: (ChordMark) -> [ChordAction]) {
         self.marks = marks
         while buttons.count < marks.count {
             var configuration = UIButton.Configuration.plain()
@@ -218,7 +219,7 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             let isSelected = selected == ChordPlace(line: mark.line, chordIndex: mark.chordIndex)
             button.configuration?.background.backgroundColor = isSelected ? UIColor.tintColor.withAlphaComponent(0.25) : .clear
             button.accessibilityTraits = isSelected ? [.button, .selected] : .button
-            button.menu = menu(mark)
+            button.setActions(actions(mark), title: mark.name)
             button.accessibilityLabel = mark.name
         }
         setNeedsLayout()
@@ -320,11 +321,33 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     }
 }
 
+/// Something to do to a chord
+struct ChordAction {
+    let title: String
+    let systemImage: String
+    /// How its menu item looks, and whether the menu stays open after it
+    var attributes: UIMenuElement.Attributes = []
+    let perform: () -> Void
+}
+
 /// A chord above the text, which `ChordTextUIView` also gives the touches just beside it
 final class ChordButton: UIButton {
     /// How far beside, and above or below, a chord it can still be held; any further below, a word under a chord
     /// couldn't be held to select it
     static let reach = CGSize(width: 20, height: 8)
+
+    /// Puts `actions` in the menu that holding the chord opens, and in VoiceOver's actions, as it may not offer a held menu's
+    func setActions(_ actions: [ChordAction], title: String) {
+        menu = UIMenu(title: title, children: actions.map { action in
+            UIAction(title: action.title, image: UIImage(systemName: action.systemImage), attributes: action.attributes) { _ in action.perform() }
+        })
+        accessibilityCustomActions = actions.map { action in
+            UIAccessibilityCustomAction(name: action.title) { _ in
+                action.perform()
+                return true
+            }
+        }
+    }
 
     /// A button keeps the taps on it from the views it's in, but one beside the chord is for the text
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

@@ -72,6 +72,14 @@ extension SharedStubs.Note {
     }
 }
 
+/// The chords the chord picker suggests
+enum CommonChords {
+    /// Those that start with what was `typed`, the tab's `usedChords` first
+    static func suggestions(typed: String, usedChords: [String]) -> [String] {
+        Shared.CommonChords.shared.suggestions(typed: typed, usedChords: usedChords)
+    }
+}
+
 /// What a tag's chip is drawn with, as 0xRRGGBB, readable on a light or dark screen
 struct TagChipColors {
     /// What the chip is filled with

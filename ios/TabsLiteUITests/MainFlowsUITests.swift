@@ -773,12 +773,12 @@ final class MainFlowsUITests: XCTestCase {
     /// song's details again after they failed to load. Then, on a tab: leaving the editor with changes asks first. Text that wraps
     /// draws the dots under its simplified chords itself, which mustn't keep them from being tapped. The menu in the chord's sheet that
     /// picks the instrument can't show the alert that one needs Pro itself, so the sheet does. Last, a draft of a tab that has changed
-    /// since can be replaced with the tab as it is now, once the user says so.
+    /// since can be replaced with the tab as it is now, once the user says so, and a tab is sent.
     func testTypingFretsThenASimplifiedChordThenAnOldDraft() {
         launch(
             "-fretPad", "-songLoadFails", "-simplifyLevel", "0", "-drafts", "-tabChangedSinceDraft",
             "-route", "tabslite://create/song-greensleeves/sample-greensleeves",
-            "-laterRoutes", "tabslite://tab/sample-scarborough tabslite://settings/drafts tabslite://create/song-greensleeves/no-such-tab"
+            "-laterRoutes", "tabslite://tab/sample-scarborough tabslite://settings/drafts tabslite://create/song-greensleeves/no-such-tab tabslite://create/song-greensleeves/sample-greensleeves"
         )
         let clearNote = app.buttons["Clear note"].firstMatch
         waitFor(clearNote, "the fret pad didn't open")
@@ -815,9 +815,9 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(cancel, "the editor didn't open")
         // which moves the details down as it appears
         waitFor(app.buttons["Read the guide"].firstMatch, "the editor doesn't offer the guide")
-        tap(app.buttons["Difficulty, Set difficulty"].firstMatch, "the editor has no difficulty")
+        tap(app.buttons["Difficulty: Set difficulty"].firstMatch, "the editor has no difficulty")
         tap(app.buttons["Intermediate"].firstMatch, "the difficulties didn't open")
-        waitFor(app.buttons["Difficulty, Intermediate"].firstMatch, "the difficulty didn't change")
+        waitFor(app.buttons["Difficulty: Intermediate"].firstMatch, "the difficulty didn't change")
         cancel.tap()
         waitFor(text(containing: "Save as a draft?"), "leaving with changes didn't ask first")
         keepScreenshot("editor-leave")
@@ -867,6 +867,48 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         waitFor(text(containing: "Couldn't prefill tab"), "the editor doesn't say it couldn't fill in the tab")
         keepScreenshot("editor-not-filled-in")
+        app.alerts.buttons["Close"].firstMatch.tap()
+        waitUntilGone(app.alerts.firstMatch, "the message didn't close")
+
+        // in landscape the fret pad is beside the staff
+        openNextRoute()
+        waitFor(clearNote, "the fret pad didn't open")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let firstKey = app.buttons["Previous column"].firstMatch
+        XCTAssertTrue(waitUntil { firstKey.exists && firstKey.frame.minX > app.windows.firstMatch.frame.width * 0.45 }, "the fret pad isn't beside the staff")
+        keepScreenshot("17-fret-pad-landscape")
+        XCUIDevice.shared.orientation = .portrait
+
+        // what's missing is set where the review says, and closing the review once the tab is sent closes the editor
+        // the last chip, which may be past the edge of the screen
+        let difficulty = app.buttons["Difficulty: Set difficulty"].firstMatch
+        waitFor(difficulty, "the details aren't back in portrait")
+        difficulty.swipeLeft()
+        tap(app.buttons["Add description"].firstMatch, "the editor has no description")
+        let details = app.navigationBars["Tab details"].firstMatch
+        waitFor(details, "the details didn't open")
+        waitFor(app.keyboards.firstMatch, "the description doesn't have the keyboard")
+        app.typeText("Easier to play")
+        keepScreenshot("editor-details")
+        details.buttons["Done"].firstMatch.tap()
+        waitUntilGone(details, "the details didn't close")
+        app.buttons["Review and submit"].firstMatch.tap()
+        tap(app.buttons["Fix"].firstMatch, "the review doesn't say the difficulty is missing")
+        tap(app.buttons["Difficulty, Set difficulty"].firstMatch, "Fix didn't open the details")
+        tap(app.buttons["Novice"].firstMatch, "the difficulties didn't open")
+        details.buttons["Done"].firstMatch.tap()
+        waitUntilGone(details, "the details didn't close")
+        app.buttons["Review and submit"].firstMatch.tap()
+        let save = app.buttons["Save private tab"].firstMatch
+        waitFor(save, "the review didn't open")
+        keepScreenshot("editor-review-ready")
+        save.tap()
+        let created = text(containing: "Tab created!")
+        waitFor(created, "the tab wasn't saved")
+        keepScreenshot("editor-submitted")
+        app.navigationBars.buttons["Close"].firstMatch.tap()
+        waitUntilGone(created, "the review didn't close")
+        waitUntilGone(cancel, "the editor of the tab that was sent is still open")
     }
 
     // MARK: sharing with people
