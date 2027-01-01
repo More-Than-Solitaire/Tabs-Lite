@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension L {
+    /// What the string `key` says needs Pro, in iOS's words where Android's are about its own screens
+    static func proNeeded(_ key: String) -> String {
+        s(key == "message_immersive_pro_needed" ? "ios_full_screen_pro_needed" : key)
+    }
+}
+
 extension View {
     /// Says what was just tapped needs Pro (`message`, the key of a string, or nil), signs in right there if nobody is, and offers
     /// Pro if the account doesn't have it (`ProNeededPrompt` on Android, in `SignInPrompt.kt`). `onUnlocked` does what was tapped,
@@ -16,7 +23,7 @@ extension View {
                 Button(L.s("plus_action_get"), action: onGetPro)
                 Button(L.s("generic_action_cancel"), role: .cancel) {}
             } message: { (key: String) in
-                Text(L.s(key))
+                Text(L.proNeeded(key))
             }
             #else
             proNeededPrompt(message, onGetPro: onGetPro, onUnlocked: onUnlocked)

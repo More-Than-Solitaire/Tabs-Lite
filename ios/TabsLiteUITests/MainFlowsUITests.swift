@@ -587,7 +587,7 @@ final class MainFlowsUITests: XCTestCase {
 
         // a Pro setting, for someone whose account has Pro but who is signed out
         openNextRoute()
-        let immersive = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Immersive mode")).firstMatch
+        let immersive = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Full screen")).firstMatch
         tap(immersive, "the advanced settings didn't open")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Always")).firstMatch, "the setting has no choices")
         let google = app.buttons["Sign in with Google"].firstMatch

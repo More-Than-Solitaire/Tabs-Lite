@@ -1,14 +1,19 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// The signed in account's email address, or nil if signed out (set by `RootView`)
+    @Entry var accountEmail: String?
+}
+
 /// Send feedback to the developer (`FeedbackSheet.kt`), without the screenshot Android can attach
 struct FeedbackSheet: View {
     /// The sheet's title, which says what the feedback is about
     let title: String
-    /// The address the email field starts with, or nil to leave it empty
-    var defaultEmail: String?
     /// Called with what was written and the address to answer, if one was given, before the sheet closes
     let onSend: (_ message: String, _ email: String?) -> Void
     @Environment(\.dismiss) private var dismiss
+    /// The address the email field starts with
+    @Environment(\.accountEmail) private var accountEmail
     @State private var message = ""
     @State private var email = ""
     /// Whether the question whether to throw away what was written is shown
@@ -38,7 +43,7 @@ struct FeedbackSheet: View {
                     Text(L.s("feedback_disclosure")).font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .onAppear { if email.isEmpty { email = defaultEmail ?? "" } }
+            .onAppear { if email.isEmpty { email = accountEmail ?? "" } }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

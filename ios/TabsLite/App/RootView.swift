@@ -73,6 +73,8 @@ struct RootView: View {
         }
         // here rather than on the Cast button, whose toolbar changes as casting starts
         .castPicker(isOpen: Binding(get: { router.castPickerOpen && router.editor == nil }, set: { router.castPickerOpen = $0 }), factory: factory)
+        // after the sheets, since one only gets what's set outside it
+        .environment(\.accountEmail, home.state.accountEmail)
         .onAppear {
             if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
             #if DEBUG

@@ -688,6 +688,17 @@ final class RouterTests: XCTestCase {
     }
 }
 
+final class RecentSearchesTests: XCTestCase {
+    func testTheLatestSearchIsFirstOnceAndTheOldestIsForgotten() {
+        var stored = ""
+        for query in ["oasis", "abba", "Oasis"] { stored = RecentSearches.adding(query, to: stored) }
+        XCTAssertEqual(RecentSearches.list(stored), ["Oasis", "abba"])
+        for number in 1...RecentSearches.most { stored = RecentSearches.adding("song \(number)", to: stored) }
+        XCTAssertEqual(RecentSearches.list(stored).count, RecentSearches.most)
+        XCTAssertEqual(RecentSearches.list(stored).last, "song 1")
+    }
+}
+
 final class SponsorNoticeTests: XCTestCase {
     func testTheSponsorNoticeNamesEverySponsor() {
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam"]), "Sam")

@@ -47,11 +47,16 @@ screen on one platform, change the other too, or add the difference here.
   keeps it in the screen's saved state; leaving still asks about it.
 - **Tuner.** A needle on a gauge, with the recent readings under it, rather than a bubble at the top of the pitch trail.
 - **Tuning picker.** The instrument is a menu, so there's no list of instruments (`showInstrumentList`).
-- **Immersive mode** hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and
+- **Immersive mode** is called Full screen, and hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and
   the menu) only while it autoscrolls. A tap on the tab shows them, and autoscroll's controls (otherwise only a faded pause
   button), for a moment.
 - **Signing in.** Sign in with Apple is added, as App Store rules require alongside Google sign-in. An email link is a Universal Link
   to the Firebase auth domain, which `SignInLinks` finishes signing in with before opening the account screen.
+- **Searching.** The Search tab lists the searches made last (`RecentSearches`), unless the play history is off. Clearing that clears them too.
+- **Settings.** Appearance is in the settings themselves, not the advanced ones, and Review emails has no switch for notifications beside
+  it, as there are none on iOS.
+- **Casting.** After 10 seconds without a TV, the picker says what to check, since iOS doesn't tell the app that it isn't allowed to use
+  the local network.
 - **Managing the subscription** is the App Store's own sheet over the account screen, and passkeys are removed with a swipe.
 
 ## Not on iOS

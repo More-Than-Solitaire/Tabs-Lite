@@ -23,7 +23,7 @@ struct FilterRow<Groups: View>: View {
             // each button is its own: in a list, a plain row would send a tap to all of them
             .buttonStyle(.borderless)
             .padding(.horizontal)
-            .padding(.vertical, 8)
+            .padding(.vertical, 3)
         }
     }
 }
@@ -55,6 +55,11 @@ struct FilterRowLabel: View {
     var tagColor: String?
 
     var body: some View {
+        // the capsule is smaller than what a finger needs, so the room above and below it takes taps too
+        capsule.frame(minHeight: 44).contentShape(.interaction, Rectangle())
+    }
+
+    @ViewBuilder private var capsule: some View {
         if let tagColor { content.tagChip(hex: tagColor).hoverable } else {
             content
                 .foregroundStyle(Color.primary)
