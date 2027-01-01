@@ -33,6 +33,8 @@ final class CreateTabAdapter: ViewModelAdapter<Shared.CreateTabViewModel, Shared
     }
     func newSongPicked() { kotlin.doNewSongPicked() }
     func submitTab() { kotlin.submitTab() }
+    func saveDraft() { kotlin.saveDraft() }
+    func keepDraftInBackground() { kotlin.keepDraftInBackground() }
     func keepDraftForSignIn() { kotlin.keepDraftForSignIn() }
     func saveDraftInPlace() { kotlin.saveDraftInPlace() }
     func discardDraft() { kotlin.discardDraft() }
@@ -189,6 +191,7 @@ extension SharedStubs.CreateTabUiState {
         declinedReason = state.declinedReason
         replacesEarlierFix = state.replacesEarlierFix
         isSavedDraft = state.isSavedDraft
+        draftSaved = state.draftSaved
         draftsToOffer = Int(state.draftsToOffer)
         tabChangedSinceDraft = state.tabChangedSinceDraft
         songLoadFailed = state.songLoadFailed

@@ -135,13 +135,19 @@ struct SongListScreen: View {
                     SongSelectionButtons(
                         selection: state.selection,
                         removeLabel: L.s("action_remove_from_favorites"),
+                        removeQuestion: L.s("favorites_remove_confirm_title"),
+                        removedCount: selectedHere.count,
+                        confirmingRemove: $confirmingRemove,
                         onAddToFavorites: {
                             viewModel.addSelectedSongsToFavorites()
                             editMode = .inactive
                         },
                         onPlaylists: { choosingPlaylists = true },
                         onTags: { choosingTags = true },
-                        onRemove: { confirmingRemove = true }
+                        onRemove: {
+                            viewModel.removeSelectedSongs()
+                            editMode = .inactive
+                        }
                     )
                 }
             }
@@ -166,14 +172,6 @@ struct SongListScreen: View {
         .onAppear {
             // a selection made elsewhere (the other page, left without ending its edit mode) isn't this page's
             if !editMode.isEditing && state.selection.isSelecting { viewModel.clearSongSelection() }
-        }
-        .confirmationDialog(L.s("favorites_remove_confirm_title"), isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button(L.s("generic_action_delete"), role: .destructive) {
-                viewModel.removeSelectedSongs()
-                editMode = .inactive
-            }
-        } message: {
-            Text(L.plural("song_selection_remove_confirm_message", selectedHere.count))
         }
         .sheet(isPresented: $choosingPlaylists, onDismiss: {
             // a song picked from its menu, whose sheet was closed without adding it
@@ -459,16 +457,6 @@ struct PlaylistsScreen: View {
             }
         }
         .listStyle(.plain)
-        .confirmationDialog(
-            L.s("playlist_delete_confirm_title"),
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible,
-            presenting: deleting
-        ) { playlist in
-            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deletePlaylist(playlistId: playlist.playlistId) }
-        } message: { _ in
-            Text(L.s("playlist_delete_confirm_message"))
-        }
         .readableWidth(listMaxWidth)
         .overlay {
             if state.playlistItems.isEmpty && state.playlistCount + state.savedSearchCount > 0 {
@@ -502,16 +490,6 @@ struct PlaylistsScreen: View {
         .sheet(isPresented: $creating) {
             PlaylistDetailsSheet(heading: L.s("title_create_playlist_dialog")) { viewModel.createPlaylist(title: $0, description: $1) }
         }
-        .confirmationDialog(
-            L.s("saved_search_delete_confirm_title"),
-            isPresented: Binding(get: { deletingSearch != nil }, set: { if !$0 { deletingSearch = nil } }),
-            titleVisibility: .visible,
-            presenting: deletingSearch
-        ) { details in
-            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deleteSavedSearch(id: details.id) }
-        } message: { _ in
-            Text(L.s("saved_search_delete_confirm_message"))
-        }
         .userMessage(router.selectedTab == .playlists && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown) {
             viewModel.onUserMessageAction(action: $0)
         }
@@ -519,6 +497,16 @@ struct PlaylistsScreen: View {
 
     private func row(_ details: SavedSearchDetails) -> some View {
         NavigationLink(value: Route.savedSearch(id: details.id)) { SavedSearchRow(details: details) }
+            // on the row, which iOS 26 and iPads point the question at
+            .confirmationDialog(
+                L.s("saved_search_delete_confirm_title"),
+                isPresented: Binding(get: { deletingSearch?.id == details.id }, set: { if !$0 { deletingSearch = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deleteSavedSearch(id: details.id) }
+            } message: {
+                Text(L.s("saved_search_delete_confirm_message"))
+            }
             // not `role: .destructive`, as for a playlist
             .swipeActions {
                 Button(L.s("generic_action_delete"), systemImage: "trash") { deletingSearch = details }.tint(.red)
@@ -549,6 +537,16 @@ struct PlaylistsScreen: View {
                 }
             }
             .accessibilityElement(children: .combine)
+        }
+        // on the row, as for a saved search
+        .confirmationDialog(
+            L.s("playlist_delete_confirm_title"),
+            isPresented: Binding(get: { deleting?.playlistId == playlist.playlistId }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deletePlaylist(playlistId: playlist.playlistId) }
+        } message: {
+            Text(L.s("playlist_delete_confirm_message"))
         }
         // not `role: .destructive`, which would take the row away before the user has confirmed
         .swipeActions {

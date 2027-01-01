@@ -14,7 +14,7 @@ screen on one platform, change the other too, or add the difference here.
 | The Filter button above Favorites, Playlists and a playlist, and its field | `.searchable`, pulled down from under the title or opened with Filter in the … menu; its filter row is above the keyboard |
 | Long press to pick songs, then a top bar to add them to a playlist | Select in the … menu (edit mode with multiple selection) until Done, and a bottom toolbar (in place of the tab bar, except beside a tab on an iPad) |
 | Swipe to dismiss and drag handles in playlists | A swipe, with Undo in a message rather than a question first, and dragging while picking songs; the menu of Android's handle is in the song's long-press menu |
-| Dialogs and bottom sheets | Sheets with detents, confirmation dialogs, alerts |
+| Dialogs and bottom sheets | Sheets with detents, alerts, and confirmation dialogs, each on the button or row that opens it, which it points at on iOS 26 and iPads |
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
 | The tab editor as a screen, left with Back | A full-screen cover (`EditorCover`), left with Cancel. Whatever opens meanwhile (signing in, drafts, links) opens over it |
 | A vertical slider for autoscroll's speed and two stacked buttons for its mode, over the pause button | A horizontal slider beside the pause button, and a segmented control above them |
@@ -41,7 +41,8 @@ screen on one platform, change the other too, or add the difference here.
   dialog about private tabs.
 - **Tab editor.** A segmented control picks the editor or the preview (a button on Android). Chords are added at the cursor from
   the bar, and holding one opens its menu. Shaking the phone, the three-finger swipe and ⌘Z use the editor's undo
-  (`EditorUndoManager`).
+  (`EditorUndoManager`). When the app goes to the background, what's written is saved as a draft (`keepDraftInBackground`), where
+  Android keeps it in the screen's saved state; leaving still asks about it.
 - **Tuner.** A needle on a gauge, with the recent readings under it, rather than a bubble at the top of the pitch trail.
 - **Tuning picker.** The instrument is a menu, so there's no list of instruments (`showInstrumentList`).
 - **Immersive mode** is called Full screen, and hides the status bar and home indicator while a tab is open, and the toolbars (which have Back and

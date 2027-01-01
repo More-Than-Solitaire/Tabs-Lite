@@ -452,6 +452,9 @@ class CreateTabViewModel(
         Tablature,
     }
 
+    /** A draft saved without the user choosing to ([keepDraftInBackground]); [previous] is the one of theirs it replaced, or null if there was none */
+    private data class BackgroundSave(val previous: Draft?)
+
     /** The form's fields and progress, apart from the text ([markup], [details]), the editor and the song picker */
     private data class Form(
         /** Null while none is picked, or the picked song is new and not added yet */
@@ -475,6 +478,8 @@ class CreateTabViewModel(
         val songLoadFailed: Boolean = false,
         /** The editor the draft the user saved of this is under, or null if this isn't in a saved draft */
         val savedDraftEditor: String? = null,
+        /** What the draft under [savedDraftEditor] was before the background save that wrote it, or null if the user saved it as it is */
+        val backgroundSave: BackgroundSave? = null,
         /** As [CreateTabUiState.draftSaved] */
         val draftSaved: Boolean = false,
 
@@ -954,6 +959,8 @@ class CreateTabViewModel(
                     declinedReason = null,
                     partlySent = !changesExistingTab && sameTab,
                 ),
+                // what was sent is newer than a draft the background save replaced
+                backgroundSave = it.backgroundSave?.copy(previous = null),
                 // a draft saved since has the later changes too
                 saved = it.saved?.takeIf { saved -> saved == written } ?: sent.snapshot,
             )
@@ -1336,6 +1343,7 @@ class CreateTabViewModel(
                         declinedReason = it.kept.declinedReason.takeIf { mode == CreateTabMode.EditOwn },
                     ),
                     savedDraftEditor = null,
+                    backgroundSave = null,
                     saved = null,
                     changedTab = null,
                 )
@@ -1408,19 +1416,40 @@ class CreateTabViewModel(
         if (isWritten) saveDraft(closes = false)
     }
 
+    /**
+     * Saves changes as a draft in case the system stops the app in the background, for a platform without a [savedState]
+     * that outlives it. Leaving the screen still asks about them, as the user didn't choose to save, and the draft goes
+     * again if they undo them all.
+     */
+    fun keepDraftInBackground() {
+        val current = form.value
+        if (current.submissionStatus is LoadingState.Success) return
+        if (isWritten && snapshotOf(current, markup.value, details.value) != current.saved) saveDraft(closes = false, chosen = false)
+    }
+
     /** Whether anything differs from what the screen opened with */
     private val isWritten: Boolean get() = snapshotOf(form.value, markup.value, details.value) != baseline.value
 
-    /** Saves what's written as a draft, and then closes the screen if it [closes], or shows that it's saved if it [saysSo] */
-    private fun saveDraft(closes: Boolean, saysSo: Boolean = false) {
+    /**
+     * Saves what's written as a draft, and then closes the screen if it [closes], or shows that it's saved if it [saysSo].
+     * Unless the user has [chosen] to, what's written still counts as unsaved.
+     */
+    private fun saveDraft(closes: Boolean, saysSo: Boolean = false, chosen: Boolean = true) {
         val draft = draftOf(form.value, markup.value, details.value, baseline.value).copy(isSavedDraft = true)
         viewModelScope.launch {
             try {
                 draftLock.withLock {
+                    val before = form.value
+                    val backgroundSave = when {
+                        chosen -> null
+                        before.savedDraftEditor == null -> BackgroundSave(previous = null)
+                        // null if it can't be read, so undoing the changes leaves the draft rather than deleting the user's
+                        else -> before.backgroundSave ?: savedDrafts.read(before.savedDraftEditor)?.let(::BackgroundSave)
+                    }
                     // a draft this didn't open with is another tab's (an imported file opens without a fix's draft), so both are kept
-                    val editor = savedDrafts.save(draft, form.value.savedDraftEditor)
+                    val editor = savedDrafts.save(draft, before.savedDraftEditor)
                     savedState[SAVED_DRAFT_KEY] = editor
-                    form.update { it.copy(savedDraftEditor = editor, draftSaved = closes, saved = draft.editing) }
+                    form.update { it.copy(savedDraftEditor = editor, backgroundSave = backgroundSave, draftSaved = closes, saved = if (chosen) draft.editing else it.saved) }
                     if (saysSo) userMessage.value = UserMessage(Message.TabDraftSaved)
                 }
             } catch (ex: CancellationException) {
@@ -1430,6 +1459,32 @@ class CreateTabViewModel(
                 userMessage.value = UserMessage(Message.TabSaveFailed, listOf(""), isError = true)
             }
         }
+    }
+
+    /** Once the changes a background save kept are gone again, leaving doesn't ask, so this deletes its draft, or puts back the user's own */
+    private suspend fun undoBackgroundSaves() {
+        combine(form, markup, details, baseline) { form, markup, details, baseline ->
+            form.backgroundSave != null && !form.isSendingOrSent && snapshotOf(form, markup, details).let { it == baseline || it == form.saved }
+        }.distinctUntilChanged().collect { changesAreGone ->
+            // the user may leave at once
+            if (changesAreGone) withContext(NonCancellable) { draftLock.withLock { undoBackgroundSave() } }
+        }
+    }
+
+    /** Deletes the draft a background save wrote, or puts back the one it replaced; does nothing if the user has saved it since */
+    private suspend fun undoBackgroundSave() {
+        val editor = form.value.savedDraftEditor ?: return
+        val previous = (form.value.backgroundSave ?: return).previous
+        if (previous == null) {
+            deleteSavedDraft()
+        } else {
+            try {
+                savedDrafts.save(previous, editor)
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't put back the draft of a tab", ex, "create_tab.save_draft")
+            }
+        }
+        form.update { it.copy(savedDraftEditor = editor.takeIf { previous != null }, backgroundSave = null) }
     }
 
     override fun makeNewVersion(openReview: Boolean) {
@@ -1574,6 +1629,7 @@ class CreateTabViewModel(
         }
         if (draft != null) restore(draft)
 
+        viewModelScope.launch { undoBackgroundSaves() }
         viewModelScope.launch {
             // the draft already has the tab and the file, and maybe changes to them
             val restored = draft != null || restoreSavedDraft(importing = importFile != null)

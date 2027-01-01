@@ -53,6 +53,8 @@ struct TabScreen: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
+    /// Whether the tab editor opened over this screen, which shows again once it closes
+    @State private var underEditor = false
     /// The pinch in progress, reset when it ends or is cancelled
     @GestureState private var pinch = PinchZoom()
     @Environment(\.scenePhase) private var scenePhase
@@ -174,10 +176,18 @@ struct TabScreen: View {
             if LaunchArguments.current.sheet == .tags { sheets.tags = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
         }
-        .onDisappear {
-            showing = false
-            pause()
-            castSync.stop()
+        .onDisappear { hide() }
+        // iOS doesn't count a screen under a full-screen cover as gone
+        .onChange(of: router.editor == nil) { _, closed in
+            if !closed && showing {
+                underEditor = true
+                hide()
+            } else if closed && underEditor {
+                underEditor = false
+                showing = true
+                viewModel.onScreenShown()
+                syncWithTv()
+            }
         }
         // the tab is still loading as the screen appears
         .onChange(of: state.offersPrivateSharing, initial: true) { _, offers in
@@ -616,6 +626,13 @@ struct TabScreen: View {
         } else {
             autoscroll.stop()
         }
+    }
+
+    /// The screen closed, or another covers it
+    private func hide() {
+        showing = false
+        pause()
+        castSync.stop()
     }
 
     /// The screen is hidden (closed, or the app is in the background): stop scrolling and listening

@@ -43,6 +43,10 @@
     "value": "Pin chords",
     "comment": "Menu toggle that shows the tab's chord diagrams in a strip above it"
   },
+  "ios_save_draft_message": {
+    "value": "A draft stays on this device. To go on with it, open Drafts in the + menu.",
+    "comment": "Text of the question asked when leaving the tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft. The + menu is the button with a plus above the lists of songs"
+  },
   "ios_tab_details": {
     "value": "Tab details",
     "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab"

@@ -418,12 +418,18 @@ extension View {
 /// The toolbar buttons for what can be done with the songs picked from a list (`SongSelectionTopBar.kt`)
 struct SongSelectionButtons: View {
     let selection: SongSelectionUiState
-    /// What `onRemove`'s button is called, which depends on the list
+    /// What the button to remove the songs is called, which depends on the list
     let removeLabel: String
+    /// The title of the question it asks first
+    let removeQuestion: String
+    /// How many songs the question says are removed
+    let removedCount: Int
+    /// Whether the question is open, which a keyboard shortcut opens too
+    @Binding var confirmingRemove: Bool
     let onAddToFavorites: () -> Void
     let onPlaylists: () -> Void
     let onTags: () -> Void
-    /// Should ask before removing the songs
+    /// The user said yes to removing the songs
     let onRemove: () -> Void
 
     var body: some View {
@@ -433,7 +439,13 @@ struct SongSelectionButtons: View {
         Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus", action: onPlaylists)
         Button(L.s("title_tags"), systemImage: "tag", action: onTags)
         if selection.canRemove {
-            Button(removeLabel, systemImage: "trash", role: .destructive, action: onRemove)
+            Button(removeLabel, systemImage: "trash", role: .destructive) { confirmingRemove = true }
+                // on the button, which iOS 26 and iPads point the question at
+                .confirmationDialog(removeQuestion, isPresented: $confirmingRemove, titleVisibility: .visible) {
+                    Button(L.s("generic_action_delete"), role: .destructive, action: onRemove)
+                } message: {
+                    Text(L.plural("song_selection_remove_confirm_message", removedCount))
+                }
         }
     }
 }
