@@ -35,9 +35,12 @@ Deletion cannot be undone. Your data may remain in Google Cloud's backups for a 
 ## What is not deleted
 
 - **Data on your devices.** Playlists and favorites already stored on your phone stay there until you remove them or uninstall the app.
+- **Tabs you submitted to be public.** They stay, with an account ID that no longer leads to an account.
+- **Private tabs and playlists you shared with other people.** They stay available to those people, without your account ID.
+- **Chord following measurements.** They aren't stored with your account, so they can't be deleted by account.
 - **Your subscription in a store.** Deleting your account does not cancel your subscription or refund a payment. If you have Tabs Lite Pro, cancel it in Google Play under *Payments & subscriptions > Subscriptions*, or if you bought it on a Roku, in your Roku account at my.roku.com, ideally before you delete your account. The store handles all payments and keeps its own billing records under its own privacy policy, such as [Google's](https://policies.google.com/privacy).
 - **Diagnostics.** Crash and error reports and logs sent to our diagnostics provider while you were signed in include your account ID (not your email address or name). They are deleted when their retention period ends, rather than with your account. Usage statistics and performance data don't include your account ID, so they can't be deleted by account.
 
 ## Questions
 
-See our [Privacy Policy](/Privacy) for the full details on what we collect and how long we keep it, or contact [support@tabslite.com](mailto:support@tabslite.com).
+See our [Privacy Policy](/Privacy) for what we collect and how long we keep it, or contact [support@tabslite.com](mailto:support@tabslite.com).

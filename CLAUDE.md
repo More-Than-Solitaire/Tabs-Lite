@@ -64,7 +64,7 @@ Releases are built in CI from a `v<versionName>` tag; the process and signing ar
 - A Room schema change needs a version bump, a `Migration` and the exported schema in `shared/schemas`.
 - Every Firestore query needs a `limit`, in the app, the web or a one-off check, since every document returned is a billed read.
 - Report unexpected failures with `ErrorReports` (`reportError` on the web) and log with `AppLog`. Never put emails or account IDs in log messages, exception messages, tags or metrics.
-- Update the privacy policy (`web/src/content/privacy.md`) when what's sent changes, and `METRICS.md` when adding a metric.
+- Update the privacy policy (`web/src/content/privacy.md`) when what's sent no longer fits what it says (a new kind of data, use, recipient or retention). It's short on purpose, so don't list individual fields or features. Update `METRICS.md` when adding a metric.
 - Logic ported between `:shared`, `web/` and `roku/` keeps the same tests on each side: change them together.
 - Only edit `res/values/*.xml`, not the `values-xx/` translation folders, which Crowdin syncs.
 - The backend (Firestore rules and Cloud Functions) is the private repo `More-Than-Solitaire/tabslite-backend`.
