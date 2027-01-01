@@ -1,8 +1,8 @@
 name: iOS
 
-# On a PR: one macOS job builds the app, then two use that build at the same time: for the tests on an iPhone, and the screenshots.
-# The screenshots take less time, so that job also runs the shared module's Apple-only tests. No more jobs than that, since GitHub
-# runs at most five macOS jobs at once for the whole organization and PRs queue for them.
+# On a PR: one macOS job builds the app, then two use that build at the same time: for the tests on an iPhone, followed by the
+# shared module's Apple-only tests, and the screenshots. No more jobs than that, since GitHub runs at most five macOS jobs at once
+# for the whole organization and PRs queue for them.
 # Nightly, and when this is run by hand, it also runs what PRs leave out: the tests on an iPad, the free edition's build, and the rest
 # of the shared tests, which PRs only run on Linux (ci.yml), as Kotlin/Native can behave differently.
 # Nothing here builds the Apple TV app.
@@ -206,7 +206,7 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the screenshots job runs those that Linux can't.
+  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPhone job runs those that Linux can't.
   shared:
     name: shared tests
     needs: plan
@@ -450,6 +450,37 @@ jobs:
           path: ios/build/TestResults.xcresult
           if-no-files-found: ignore
 
+      # The shared module's Apple-only tests, which the rest of this job doesn't need to have passed. The runner has 7 GB of memory,
+      # which Gradle and the simulator it starts need.
+      - name: Stop the simulator
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: xcrun simctl shutdown all || true
+
+      # Not while the UI tests run: getting the caches then took 5 minutes instead of 1.5, and the tests started later
+      - name: Set up the JDK, Gradle and the caches
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: ./.github/actions/apple-build-setup
+
+      - name: Shared module's Apple-only tests
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        working-directory: .
+        run: |
+          # every test class in appleTest (and iosTest, if there is one), by its file's name
+          tests=()
+          for class in $(find shared/src/appleTest shared/src/iosTest -name '*Test.kt' 2>/dev/null | sed -e 's#.*/kotlin/##' -e 's#\.kt$##' | tr / .); do
+            tests+=(--tests "$class")
+          done
+          ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
+
+      - name: Upload the shared module's test reports
+        if: ${{ failure() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shared-ios-test-reports
+          path: shared/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
   ipad:
     name: iPad tests
     needs: [plan, build]
@@ -503,10 +534,9 @@ jobs:
           if-no-files-found: ignore
 
   screenshots:
-    name: ${{ github.event_name == 'pull_request' && 'screenshots and Kotlin tests' || format('{0} screenshots', matrix.device) }}
+    name: ${{ matrix.device }} screenshots
     needs: [plan, build]
-    # on every PR, for the Kotlin tests: a change to testing/, apple/ or Gradle can break them, but needs no screenshots
-    if: needs.plan.outputs.screenshots == 'true' || github.event_name == 'pull_request'
+    if: needs.plan.outputs.screenshots == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -521,7 +551,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up the app and a simulator
-        if: needs.plan.outputs.screenshots == 'true'
         uses: ./.github/actions/apple-test-setup
         with:
           simulator: ${{ matrix.device == 'iphone' && 'iphone 26.2' || 'ipad' }}
@@ -529,58 +558,25 @@ jobs:
       # The app is built for the demo-tabslite project on the local emulators, never production. They start after the
       # simulator, which boots slower next to them, and screenshots.sh waits for them before the screens that need them.
       - name: Start the Firebase emulators
-        if: needs.plan.outputs.screenshots == 'true'
         working-directory: .
         run: |
           nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
 
       - name: Screenshots
-        if: needs.plan.outputs.screenshots == 'true'
         env:
           SCREENS: ${{ inputs.screens }}
           DARK: ${{ inputs.dark || false }}
         run: bash scripts/screenshots.sh "$SIMULATOR" "$APP" screenshots
 
       - name: Firebase emulators' log
-        if: ${{ failure() && needs.plan.outputs.screenshots == 'true' }}
+        if: failure()
         working-directory: .
         run: cat emulators.log
 
       - name: Upload screenshots
-        if: ${{ always() && needs.plan.outputs.screenshots == 'true' }}
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-screenshots-${{ matrix.device }}
           path: ios/screenshots/
-          if-no-files-found: ignore
-
-      # The runner has 7 GB of memory, which Gradle and the simulator it starts need
-      - name: Stop the simulator and the Firebase emulators
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.screenshots == 'true' }}
-        run: |
-          xcrun simctl shutdown all || true
-          pkill -f firebase || true
-
-      - name: Set up the JDK, Gradle and the caches
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: ./.github/actions/apple-build-setup
-
-      - name: Shared module's Apple-only tests
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        working-directory: .
-        run: |
-          # every test class in appleTest (and iosTest, if there is one), by its file's name
-          tests=()
-          for class in $(find shared/src/appleTest shared/src/iosTest -name '*Test.kt' 2>/dev/null | sed -e 's#.*/kotlin/##' -e 's#\.kt$##' | tr / .); do
-            tests+=(--tests "$class")
-          done
-          ./gradlew :shared:iosSimulatorArm64Test "${tests[@]}" --console=plain
-
-      - name: Upload the shared module's test reports
-        if: ${{ failure() && github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: shared-ios-test-reports
-          path: shared/build/reports/tests
-          retention-days: 7
           if-no-files-found: ignore

@@ -74,10 +74,28 @@ struct TabKeyHandling: ViewModifier {
         .onChange(of: takesPageTurner, initial: true) { updateFocus() }
     }
 
-    /// Takes the keyboard for a page turner, or lets go of it. Not at once, as the update that makes this focusable, and
-    /// takes the `KeyHolder` away, has to end first or the keyboard goes to nothing.
+    /// Takes the keyboard for a page turner, or lets go of it. Not at once, as the update that makes this focusable has to end
+    /// first, and again later, as the `KeyHolder` of the screen before goes on trying to take it for as long.
     private func updateFocus() {
-        Task { focused = takesPageTurner }
+        for delay in KeyHolder.retryDelays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { takeOrLeaveFocus() }
+        }
+    }
+
+    /// `updateFocus`, once; leaves the keyboard with a text field or a sheet over the tab
+    private func takeOrLeaveFocus() {
+        guard takesPageTurner else {
+            focused = false
+            return
+        }
+        if UIResponder.isTyping || KeyWindow.current?.rootViewController?.presentedViewController != nil { return }
+        guard focused, UIResponder.current is any HoldsKeyboard else {
+            focused = true
+            return
+        }
+        // SwiftUI doesn't know that a `KeyHolder` took the keyboard, and setting what it already has does nothing
+        focused = false
+        DispatchQueue.main.async { focused = true }
     }
 
     /// Whether a page turner press does something, if only saying that it needs Pro

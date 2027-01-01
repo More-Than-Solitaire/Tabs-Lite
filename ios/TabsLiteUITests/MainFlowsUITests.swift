@@ -4,9 +4,10 @@ import XCTest
 /// The main flows through the app, on the fake ViewModels and sample data (`-fakes`), so they don't depend on
 /// the network. `ios/scripts/screenshots.sh` covers the app on the real backends.
 ///
-/// Launching takes about 10 seconds and each tap 1 to 3, so a test goes through several screens, and only checks what the unit
-/// tests can't: that the screens open and what's on them can be used. What the shared Kotlin code does (what's found, saved, or
-/// needs Pro) is tested in Kotlin, and what the fakes do isn't worth testing.
+/// Launching takes about 10 seconds and each tap 1 to 3, so a test goes through several screens, opening other links without
+/// launching again (`openNextRoute`), and only checks what the unit tests can't: that the screens open and what's on them can be
+/// used. What the shared Kotlin code does (what's found, saved, or needs Pro) is tested in Kotlin, and what the fakes do isn't worth
+/// testing.
 final class MainFlowsUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -19,9 +20,8 @@ final class MainFlowsUITests: XCTestCase {
     /// The tests that run on an iPad: the ones about its own layouts, or where the tab bar, toolbars, and lists beside
     /// tabs differ. The others only repeat there what they check on the iPhone.
     private static let iPadTests: Set<Selector> = [
-        #selector(testTabBarShowsEveryPageAndTheSettings),
-        #selector(testPlaylistIsFoundFilteredAndPickedFrom),
-        #selector(testSearchLeadsToATabAndItsArtist),
+        #selector(testTabBarAndSearchLeadToATabAndItsArtist),
+        #selector(testPlaylistsAreFoundPickedFromDeletedAndShared),
         #selector(testTheListBesideTheTab),
     ]
 
@@ -39,8 +39,10 @@ final class MainFlowsUITests: XCTestCase {
 
     // MARK: lists of songs
 
-    func testTabBarShowsEveryPageAndTheSettings() {
-        launch()
+    /// The tab bar opens every page. Then search leaves out the kinds of tab that aren't picked, which are all but chords at first, until
+    /// it's asked for all of them. A result leads to the song's versions, a version to its tab, and its artist to a search for their songs.
+    func testTabBarAndSearchLeadToATabAndItsArtist() {
+        launch("-laterRoutes", "tabslite://search/greensleeves")
         tap(app.buttons["Settings"].firstMatch, "Favorites has no Settings button")
         let advanced = app.buttons["Advanced settings"].firstMatch
         waitFor(advanced, "the settings didn't open")
@@ -59,6 +61,28 @@ final class MainFlowsUITests: XCTestCase {
             }
             tap(item, "no tab for \(icon)")
         }
+
+        openNextRoute()
+        let searchAll = app.buttons["Search all kinds of tab"]
+        waitFor(searchAll, "nothing offers to search all kinds of tab")
+        keepScreenshot("search-no-results")
+        searchAll.tap()
+        let song = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Greensleeves")).firstMatch
+        waitFor(song, "the song wasn't found among all kinds of tab")
+        keepScreenshot("search-all-kinds")
+        song.tap()
+        let version = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "version 1")).firstMatch
+        // the iPad simulator can drop a tap while the app is still settling, so tap once more if nothing opened
+        if !version.waitForExistence(timeout: Self.wait), song.exists { song.tap() }
+        waitFor(version, "the song's versions didn't open")
+        // what's after this is the same on an iPad
+        if isPad { return }
+
+        version.tap()
+        tap(app.buttons["Traditional"].firstMatch, "the tab didn't open, or doesn't say who the song is by")
+        waitFor(app.searchFields.matching(NSPredicate(format: "value == %@", "artist:\"Traditional\"")).firstMatch, "the artist didn't open a search for them")
+        waitFor(text(containing: "Shenandoah"), "the search shows no songs")
+        keepScreenshot("artist-songs")
     }
 
     /// The buttons above the keyboard type in the field that finds favorites too. Songs are picked, all of them with ⌘A, until
@@ -102,7 +126,9 @@ final class MainFlowsUITests: XCTestCase {
     /// The filters of the Playlists page and of a playlist open and close, and the playlist's songs can be picked and played in order. Also
     /// checks that all of it, and going back with Esc, leave its title and description as they were. The playlist's state
     /// arrives a moment after the screen opens, so fields seeded from the empty first state would save over the playlist.
-    func testPlaylistIsFoundFilteredAndPickedFrom() {
+    /// Then Recently played is deleted once the user says so, and put back, and sharing a playlist that isn't shared yet says it needs
+    /// Pro: one that is opens its share sheet, with Pro or not.
+    func testPlaylistsAreFoundPickedFromDeletedAndShared() {
         launch("-backquoteIsEscape", "-tab", "playlists")
         // the same on an iPad, where CI's simulator takes most of a minute to show the keyboard the first time
         if !isPad {
@@ -151,12 +177,9 @@ final class MainFlowsUITests: XCTestCase {
         pressEscape()
         waitUntilGone(title, "Esc didn't go back")
         waitFor(campfireRow(containing: "Easy songs everyone knows"), "opening the playlist changed its title or description")
-    }
 
-    /// Recently played can be deleted once the user says so, and put back. Then sharing a playlist that isn't shared yet says it
-    /// needs Pro: one that is opens its share sheet, with Pro or not.
-    func testDeletingAPlaylistIsUndoneAndSharingOneNeedsPro() {
-        launch("-tab", "playlists")
+        // the rest is the same on an iPad
+        if isPad { return }
         let recent = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Recently played")).firstMatch
         waitFor(recent, "Recently played isn't on the Playlists page")
         keepScreenshot("playlists-with-saved-search")
@@ -174,32 +197,6 @@ final class MainFlowsUITests: XCTestCase {
         tap(app.navigationBars.buttons["More"].firstMatch, "the playlist has no menu")
         tap(app.buttons["Share playlist"].firstMatch, "the menu has no Share playlist")
         expectProNeeded("Sharing playlists needs Tabs Lite Pro.", screenshot: "pro-needed-share")
-    }
-
-    /// Search leaves out the kinds of tab that aren't picked, which are all but chords at first, until it's asked for all of
-    /// them. A result leads to the song's versions, a version to its tab, and the tab's artist to a search for their songs.
-    func testSearchLeadsToATabAndItsArtist() {
-        launch("-route", "tabslite://search/greensleeves")
-        let searchAll = app.buttons["Search all kinds of tab"]
-        waitFor(searchAll, "nothing offers to search all kinds of tab")
-        keepScreenshot("search-no-results")
-        searchAll.tap()
-        let song = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Greensleeves")).firstMatch
-        waitFor(song, "the song wasn't found among all kinds of tab")
-        keepScreenshot("search-all-kinds")
-        song.tap()
-        let version = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "version 1")).firstMatch
-        // the iPad simulator can drop a tap while the app is still settling, so tap once more if nothing opened
-        if !version.waitForExistence(timeout: Self.wait), song.exists { song.tap() }
-        waitFor(version, "the song's versions didn't open")
-        // what's after this is the same on an iPad
-        if isPad { return }
-
-        version.tap()
-        tap(app.buttons["Traditional"].firstMatch, "the tab didn't open, or doesn't say who the song is by")
-        waitFor(app.searchFields.matching(NSPredicate(format: "value == %@", "artist:\"Traditional\"")).firstMatch, "the artist didn't open a search for them")
-        waitFor(text(containing: "Shenandoah"), "the search shows no songs")
-        keepScreenshot("artist-songs")
     }
 
     /// On an iPad in landscape: the tab beside the list, then with the list hidden, which leaves room for two columns. The next
@@ -227,10 +224,26 @@ final class MainFlowsUITests: XCTestCase {
 
     // MARK: a tab
 
-    /// Picking an easier key transposes the tab, its song is fitted on the page from the sheet, and the menu's view modes leave
-    /// out the chords
-    func testChangingHowATabIsShown() {
-        launch("-route", "tabslite://tab/sample-when-the-saints")
+    /// Signed out, the popup that offers to sync a note opens once the note's sheet has closed, and can keep it on the device. On another
+    /// tab, picking an easier key transposes it, its song is fitted on the page from the sheet, and the menu's view modes leave out the chords.
+    func testNoteSignedOutThenChangingHowATabIsShown() {
+        launch("-signedOut", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints")
+        tap(app.buttons["tab-details"].firstMatch, "the tab has no Details button")
+        tap(app.buttons["Add note"].firstMatch, "the details have no button to add a note")
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
+        tap(field, "the note didn't open")
+        field.typeText("Capo 2")
+        app.buttons["Save"].firstMatch.tap()
+        let onDevice = app.buttons["Save only on this device"].firstMatch
+        waitFor(onDevice, "nothing offers to save the note on this device")
+        keepScreenshot("note-signed-out")
+        onDevice.tap()
+        waitUntilGone(onDevice, "the popup didn't close")
+        // the note is a button, which hides the text in it
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Capo 2")).firstMatch, "the note isn't on the tab")
+
+        openNextRoute()
+        waitFor(text(containing: "When the Saints"), "the next tab didn't open")
         let key = app.buttons["tab-key"].firstMatch
         waitFor(key, "the tab doesn't say its key")
         let written = key.label
@@ -240,7 +253,7 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("easier-keys")
         easier.tap()
         waitUntilGone(easier, "picking a key didn't close the list")
-        XCTAssertNotEqual(key.label, written, "the tab still says the key it's written in")
+        XCTAssertTrue(waitUntil { key.label != written }, "the tab still says the key it's written in")
         keepScreenshot("easier-key-picked")
 
         let menu = app.navigationBars.buttons["More"].firstMatch
@@ -268,62 +281,13 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("lyrics-only")
     }
 
-    /// The song's other kinds of tab are in closed sections under the versions of the tab's own kind, and replace the tab when
-    /// picked. A tag made in the tags sheet is on the song after Done.
-    func testSwitchingVersionsAndTaggingASong() {
-        launch("-route", "tabslite://tab/sample-amazing-grace")
-        tap(app.buttons["tab-versions"].firstMatch, "the tab has no button for its versions")
-        let chords = app.staticTexts["Chords (3)"].firstMatch
-        waitFor(chords, "the versions didn't open")
-        app.staticTexts["Guitar tabs (1)"].firstMatch.tap()
-        let guitarTab = text(containing: "Intermediate")
-        waitFor(guitarTab, "the section of guitar tabs didn't open")
-        keepScreenshot("versions")
-        guitarTab.tap()
-        waitUntilGone(chords, "picking a version didn't close the list")
-        waitUntilGone(text(containing: "Simple open chords"), "the version picked didn't replace the tab")
-
-        app.navigationBars.buttons["More"].firstMatch.tap()
-        tap(app.buttons["Tags"].firstMatch, "the menu has no Tags")
-        let field = app.textFields["Find or create a tag"].firstMatch
-        tap(field, "the tags didn't open")
-        field.typeText("Campfire")
-        app.buttons["New tag"].firstMatch.tap()
-        let teal = app.buttons["Teal"].firstMatch
-        tap(teal, "a new tag can't be given a color")
-        keepScreenshot("tag-color")
-        app.buttons["Create"].firstMatch.tap()
-        waitUntilGone(teal, "the tag wasn't made")
-        keepScreenshot("tags")
-        // the keyboard has a Done of its own, which leaves the sheet open
-        app.navigationBars.buttons["Done"].firstMatch.tap()
-        waitUntilGone(field, "the tags didn't close")
-        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch, "the tag isn't on the song")
-    }
-
-    /// Text that wraps draws the dots under its simplified chords itself, which mustn't keep them from being tapped. The menu in the
-    /// chord's sheet that picks the instrument can't show the alert that one needs Pro itself, so the sheet does.
-    func testASimplifiedChordInTextOpensItsSheetWhoseInstrumentsNeedPro() {
-        launch("-simplifyLevel", "0", "-route", "tabslite://tab/sample-scarborough")
-        waitFor(text(containing: "arpeggios"), "the tab didn't open")
-        keepScreenshot("simplified-chord-in-text")
-        // "Fingerpick the A arpeggios" comes after every line of lyrics
-        let chords = app.links.matching(NSPredicate(format: "label == 'A'"))
-        let count = chords.count
-        XCTAssertGreaterThan(count, 0, "no links for the simplified chords")
-        chords.element(boundBy: count - 1).tap()
-        waitFor(app.buttons["Am · In the tab"], "the chord sheet didn't open")
-
-        tap(app.buttons["Chord settings"].firstMatch, "the chord sheet has no settings")
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Instrument")).firstMatch, "the settings have no instrument")
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tenor banjo")).firstMatch, "the instruments didn't open")
-        expectProNeeded("This instrument needs Tabs Lite Pro.", screenshot: "pro-needed-instrument")
-    }
-
     /// Dragging the edge of the pinned chords shows more of them: above the tab, and in landscape down its side, where a sheet
-    /// opens over them and the tab still scrolls. Dragged shut, they're unpinned.
-    func testPinnedChordsAreResizedAndUnpinned() {
-        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace")
+    /// opens over them and the tab still scrolls. Dragged shut, they're unpinned. Then an invite link asks to join the playlist, which
+    /// can't be read until the user does, even after they close that. Last, a song's other kinds of tab are in closed sections under the
+    /// versions of the tab's own kind, and replace the tab when picked, and a tag made in the tags sheet is on the song after Done.
+    func testPinnedChordsThenJoiningAPlaylistThenVersionsAndTags() {
+        let invite = "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)"
+        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace", "-laterRoutes", "\(invite) tabslite://tab/sample-amazing-grace")
         let bottom = app.descendants(matching: .any).matching(identifier: "pinned-chords-height").firstMatch
         waitFor(bottom, "the pinned chords aren't above the tab")
         XCTAssertEqual(bottom.value as? String, "1 row")
@@ -360,6 +324,45 @@ final class MainFlowsUITests: XCTestCase {
         // past the last chord (ANDROID-71)
         drag(side, by: CGVector(dx: 250, dy: 0))
         waitUntilGone(side, "dragging them shut didn't unpin them")
+        XCUIDevice.shared.orientation = .portrait
+
+        openNextRoute()
+        let join = app.buttons["join-button"]
+        waitFor(join, "the invite link didn't ask to join")
+        app.buttons["Close"].firstMatch.tap()
+        waitUntilGone(join, "the join sheet didn't close")
+        tap(app.buttons["Join"], "the playlist doesn't offer to join")
+        tap(join, "the join sheet didn't open again")
+        waitFor(text(containing: "Choir practice"), "the playlist didn't open after joining")
+
+        openNextRoute()
+        tap(app.buttons["tab-versions"].firstMatch, "the tab has no button for its versions")
+        let chords = app.staticTexts["Chords (3)"].firstMatch
+        waitFor(chords, "the versions didn't open")
+        app.staticTexts["Guitar tabs (1)"].firstMatch.tap()
+        let guitarTab = text(containing: "Intermediate")
+        waitFor(guitarTab, "the section of guitar tabs didn't open")
+        keepScreenshot("versions")
+        guitarTab.tap()
+        waitUntilGone(chords, "picking a version didn't close the list")
+        waitUntilGone(text(containing: "Simple open chords"), "the version picked didn't replace the tab")
+
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Tags"].firstMatch, "the menu has no Tags")
+        let field = app.textFields["Find or create a tag"].firstMatch
+        tap(field, "the tags didn't open")
+        field.typeText("Campfire")
+        app.buttons["New tag"].firstMatch.tap()
+        let teal = app.buttons["Teal"].firstMatch
+        tap(teal, "a new tag can't be given a color")
+        keepScreenshot("tag-color")
+        app.buttons["Create"].firstMatch.tap()
+        waitUntilGone(teal, "the tag wasn't made")
+        keepScreenshot("tags")
+        // the keyboard has a Done of its own, which leaves the sheet open
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        waitUntilGone(field, "the tags didn't close")
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch, "the tag isn't on the song")
     }
 
     /// The message offering to calibrate chord following opens the calibration panel. While following, a tap on a chord goes
@@ -394,79 +397,19 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "Now: G"), "Next chord didn't move the position")
     }
 
-    /// With the bars hidden and the autoscroll button invisible, tapping the tab brings them back, which is the only way to
-    /// stop. Then the Cast button's picker connects to a TV browser with the code it shows; while casting, the toolbar leaves
-    /// room for the title, so favoriting and adding to a playlist are in the menu.
-    func testAutoscrollingWithHiddenControlsThenCasting() {
-        launch("-pro", "-hiddenAutoscroll", "-route", "tabslite://tab/sample-amazing-grace")
-        let play = app.buttons["Play"].firstMatch
-        waitFor(play, "the tab has no autoscroll button")
-        let button = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: play.frame.midX, dy: play.frame.midY))
-        play.tap()
-        waitUntilGone(app.navigationBars.buttons.firstMatch, "the bars didn't hide")
-        // tapped by its place: looking for the pause button takes CI's simulator longer than it stays. While it's
-        // hidden, a tap there goes through to the tab, so this only pauses if the first tap showed it.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
-        button.tap()
-        waitFor(play, "tapping the tab didn't show the pause button")
-
-        tap(app.buttons["castButton"].firstMatch, "the tab has no Cast button")
-        let code = app.textFields["castCode"]
-        tap(code, "the picker has no field for a TV browser's code")
-        XCTAssertTrue(app.buttons["Bedroom"].exists, "the picker doesn't list the TVs")
-        code.typeText("ABC234")
-        app.buttons["Connect"].tap()
-        waitUntilGone(code, "connecting didn't close the picker")
-        waitFor(text(containing: "Showing on TV"), "the remote doesn't say the tab is on the TV")
-
-        XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists, "the toolbar leaves no room for the title")
-        app.navigationBars.buttons["More"].firstMatch.tap()
-        waitFor(app.buttons["Remove from favorites"], "the menu has no Remove from favorites")
-        XCTAssertTrue(app.buttons["Playlists"].exists, "the menu has no Playlists")
-    }
-
-    /// Signed out, the popup that offers to sync a note opens once the note's sheet has closed, and can keep it on the device
-    func testNoteSignedOutAsksToSignIn() {
-        launch("-signedOut", "-route", "tabslite://tab/sample-susanna")
-        tap(app.buttons["tab-details"].firstMatch, "the tab has no Details button")
-        tap(app.buttons["Add note"].firstMatch, "the details have no button to add a note")
-        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
-        tap(field, "the note didn't open")
-        field.typeText("Capo 2")
-        app.buttons["Save"].firstMatch.tap()
-        let onDevice = app.buttons["Save only on this device"].firstMatch
-        waitFor(onDevice, "nothing offers to save the note on this device")
-        keepScreenshot("note-signed-out")
-        onDevice.tap()
-        waitUntilGone(onDevice, "the popup didn't close")
-        // the note is a button, which hides the text in it
-        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Capo 2")).firstMatch, "the note isn't on the tab")
-    }
-
     // MARK: writing tabs
 
-    /// A draft of a tab that has changed since can be replaced with the tab as it is now, once the user says so
-    func testLoadingTheLatestVersionOfADraftsTab() {
-        launch("-drafts", "-tabChangedSinceDraft", "-route", "tabslite://settings/drafts")
-        let draft = text(containing: "Fix to a tab")
-        waitFor(draft, "the drafts didn't open")
-        keepScreenshot("drafts")
-        draft.tap()
-        let load = app.buttons["Load latest version"].firstMatch
-        waitFor(load, "the draft didn't say its tab changed")
-        keepScreenshot("editor-tab-changed")
-        load.tap()
-        let discard = app.buttons["Discard"].firstMatch
-        waitFor(discard, "it didn't ask first")
-        keepScreenshot("editor-load-latest")
-        discard.tap()
-        waitUntilGone(load, "the latest version didn't load")
-    }
-
     /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for. The review sheet loads the
-    /// song's details again after they failed to load.
-    func testTypingFretsAndRetryingTheSongsDetails() {
-        launch("-fretPad", "-songLoadFails", "-route", "tabslite://create/song-greensleeves/sample-greensleeves")
+    /// song's details again after they failed to load. Then, on a tab: text that wraps draws the dots under its simplified chords itself,
+    /// which mustn't keep them from being tapped. The menu in the chord's sheet that picks the instrument can't show the alert that one needs
+    /// Pro itself, so the sheet does. Last, a draft of a tab that has changed since can be replaced with the tab as it is now, once the
+    /// user says so.
+    func testTypingFretsThenASimplifiedChordThenAnOldDraft() {
+        launch(
+            "-fretPad", "-songLoadFails", "-simplifyLevel", "0", "-drafts", "-tabChangedSinceDraft",
+            "-route", "tabslite://create/song-greensleeves/sample-greensleeves",
+            "-laterRoutes", "tabslite://tab/sample-scarborough tabslite://settings/drafts"
+        )
         let clearNote = app.buttons["Clear note"].firstMatch
         waitFor(clearNote, "the fret pad didn't open")
         app.typeKey("7", modifierFlags: [])
@@ -482,14 +425,52 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("editor-song-not-loaded")
         tryAgain.tap()
         waitUntilGone(tryAgain, "the song's details didn't load")
+        let review = app.navigationBars["Ready to save?"].firstMatch
+        review.buttons["Close"].firstMatch.tap()
+        waitUntilGone(review, "the review didn't close")
+
+        openNextRoute()
+        waitFor(text(containing: "arpeggios"), "the tab didn't open")
+        keepScreenshot("simplified-chord-in-text")
+        // "Fingerpick the A arpeggios" comes after every line of lyrics
+        let chords = app.links.matching(NSPredicate(format: "label == 'A'"))
+        let count = chords.count
+        XCTAssertGreaterThan(count, 0, "no links for the simplified chords")
+        chords.element(boundBy: count - 1).tap()
+        waitFor(app.buttons["Am · In the tab"], "the chord sheet didn't open")
+
+        tap(app.buttons["Chord settings"].firstMatch, "the chord sheet has no settings")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Instrument")).firstMatch, "the settings have no instrument")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tenor banjo")).firstMatch, "the instruments didn't open")
+        expectProNeeded("This instrument needs Tabs Lite Pro.", screenshot: "pro-needed-instrument")
+
+        openNextRoute()
+        let draft = text(containing: "Fix to a tab")
+        waitFor(draft, "the drafts didn't open")
+        keepScreenshot("drafts")
+        draft.tap()
+        let load = app.buttons["Load latest version"].firstMatch
+        waitFor(load, "the draft didn't say its tab changed")
+        keepScreenshot("editor-tab-changed")
+        load.tap()
+        let discard = app.buttons["Discard"].firstMatch
+        waitFor(discard, "it didn't ask first")
+        keepScreenshot("editor-load-latest")
+        discard.tap()
+        waitUntilGone(load, "the latest version didn't load")
     }
 
     // MARK: sharing with people
 
     /// The author of a private tab takes someone's access away, submits it and cancels the review, and deletes it, which closes
-    /// its screen. All but cancelling asks first.
-    func testSharingSubmittingAndDeletingAPrivateTab() {
-        launch("-pro", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "shareTab")
+    /// its screen. All but cancelling asks first. Then, on another tab with the bars hidden and the autoscroll button invisible, tapping the
+    /// tab brings them back, which is the only way to stop. The Cast button's picker connects to a TV browser with the code it shows; while
+    /// casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu.
+    func testOwnPrivateTabThenAutoscrollingAndCasting() {
+        launch(
+            "-pro", "-hiddenAutoscroll", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "shareTab",
+            "-laterRoutes", "tabslite://tab/sample-amazing-grace"
+        )
         let ada = app.buttons["Remove Ada"]
         tap(ada, "the share sheet doesn't list who the tab is shared with")
         tap(app.buttons["Remove"], "removing someone didn't ask first")
@@ -521,18 +502,32 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("own-tab-delete")
         confirmDelete.tap()
         waitUntilGone(submit, "the deleted tab's screen didn't close")
-    }
 
-    /// An invite link asks to join the playlist, which can't be read until the user does, even after they close that
-    func testClosedJoinSheetReopensFromThePlaylist() {
-        launch("-route", "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)")
-        let join = app.buttons["join-button"]
-        waitFor(join, "the invite link didn't ask to join")
-        app.buttons["Close"].firstMatch.tap()
-        waitUntilGone(join, "the join sheet didn't close")
-        tap(app.buttons["Join"], "the playlist doesn't offer to join")
-        tap(join, "the join sheet didn't open again")
-        waitFor(text(containing: "Choir practice"), "the playlist didn't open after joining")
+        openNextRoute()
+        let play = app.buttons["Play"].firstMatch
+        waitFor(play, "the tab has no autoscroll button")
+        let button = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: play.frame.midX, dy: play.frame.midY))
+        play.tap()
+        waitUntilGone(app.navigationBars.buttons.firstMatch, "the bars didn't hide")
+        // tapped by its place: looking for the pause button takes CI's simulator longer than it stays. While it's
+        // hidden, a tap there goes through to the tab, so this only pauses if the first tap showed it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
+        button.tap()
+        waitFor(play, "tapping the tab didn't show the pause button")
+
+        tap(app.buttons["castButton"].firstMatch, "the tab has no Cast button")
+        let code = app.textFields["castCode"]
+        tap(code, "the picker has no field for a TV browser's code")
+        XCTAssertTrue(app.buttons["Bedroom"].exists, "the picker doesn't list the TVs")
+        code.typeText("ABC234")
+        app.buttons["Connect"].tap()
+        waitUntilGone(code, "connecting didn't close the picker")
+        waitFor(text(containing: "Showing on TV"), "the remote doesn't say the tab is on the TV")
+
+        XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists, "the toolbar leaves no room for the title")
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        waitFor(app.buttons["Remove from favorites"], "the menu has no Remove from favorites")
+        XCTAssertTrue(app.buttons["Playlists"].exists, "the menu has no Playlists")
     }
 
     // MARK: helpers
@@ -544,6 +539,13 @@ final class MainFlowsUITests: XCTestCase {
     private func launch(_ arguments: String...) {
         app.launchArguments = ["-fakes", "-noAnimations"] + arguments
         app.launch()
+    }
+
+    /// Goes back to the first screen and opens the next link of `-laterRoutes`, which takes a fraction of the time launching does. It
+    /// doesn't wait, so look next for something the screen before doesn't have.
+    private func openNextRoute() {
+        let asked = CFNotificationName("com.gbros.tabslite.openNextRoute" as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), asked, nil, nil, true)
     }
 
     /// The first text with `fragment` in it, in any case

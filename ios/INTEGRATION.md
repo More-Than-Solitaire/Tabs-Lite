@@ -228,8 +228,8 @@ WebRTC library in it. It uploads the full app and its tests, and other jobs run 
 Each screen is taken once, on an iPhone in light mode, and only when `ios/` or `shared/` changed. A manual run can take just some
 of them, in dark mode too or on an iPad (the inputs of `ios.yml`). They're in the `ios-screenshots-iphone` and
 `ios-screenshots-ipad` artifacts, and the ones the UI tests keep in `ios-screenshots-ui-tests` and `ios-screenshots-ui-tests-ipad`
-(`gh run download <run> -p 'ios-screenshots*'`). On PRs the screenshots' job, the
-shorter of the two, then runs the shared module's tests in `appleTest`, which Linux can't run. A push to `master` only compiles the Kotlin and saves the caches PRs restore.
+(`gh run download <run> -p 'ios-screenshots*'`). On PRs the iPhone's job
+then runs the shared module's tests in `appleTest`, which Linux can't run. A push to `master` only compiles the Kotlin and saves the caches PRs restore.
 
 PRs leave out what few changes break by themselves, which runs nightly on `master` if something changed:
 

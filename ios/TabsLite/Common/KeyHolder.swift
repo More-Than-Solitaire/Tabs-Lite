@@ -29,6 +29,9 @@ enum HeldKey {
 /// Holds a hardware keyboard for a screen with nothing to type in. Without something that does, iOS often doesn't pass keys on at
 /// all, not even to a button's `keyboardShortcut`. It isn't a text field, so it doesn't open the keyboard on the screen.
 struct KeyHolder: UIViewRepresentable {
+    /// When to try to take the keyboard, in seconds after a screen appears: the one before may hold it until it's gone
+    static let retryDelays = [0, 0.7, 2]
+
     /// It takes the keyboard again when this changes
     var trigger: AnyHashable = 0
     /// Whether it leaves the keyboard with another view that holds it, as the one under every screen does
@@ -81,7 +84,7 @@ struct KeyHolder: UIViewRepresentable {
 
         /// Takes the keyboard unless it's being typed on. Tries again later, as the screen before only lets go of it once it's gone.
         func takeKeyboard() {
-            for delay in [0, 0.7, 2] {
+            for delay in KeyHolder.retryDelays {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.takeIfFree() }
             }
         }
