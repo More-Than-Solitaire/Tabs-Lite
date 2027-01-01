@@ -512,6 +512,7 @@ public protocol TunerViewModeling: AnyObject, Observable {
     func setMode(newMode: TunerMode)
     func selectString(index: Int)
     func playReferenceTone(stringIndex: Int?)
+    func selectFavorite(tuning: Tuning)
     func setA4(hz: Double)
     func setHapticsEnabled(enabled: Bool)
     func onPermissionResult(granted: Bool)
@@ -522,6 +523,7 @@ public protocol TuningPickerViewModeling: AnyObject, Observable {
     var state: TuningPickerUiState { get }
     func showInstrument(instrument: TunerInstrument)
     func selectTuning(tuning: Tuning)
+    func toggleFavorite(tuning: Tuning)
     func saveCustomTuning(tuning: Tuning)
     func deleteCustomTuning(tuning: Tuning)
     func onUserMessageShown()

@@ -59,7 +59,10 @@ extension FocusedValues {
 /// the playlist. ⌘, opens the settings, and ⌘1 to ⌘5 the tab bar's tabs, as in other apps.
 struct AppCommands: Commands {
     @FocusedValue(\.windowRouter) private var router
-    @FocusedValue(\.tabCommands) private var tab
+    @FocusedValue(\.tabCommands) private var shownTab
+
+    /// The tab the commands act on: none while the tab editor covers it, where the keys move the cursor
+    private var tab: TabCommands? { router?.editor == nil ? shownTab : nil }
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -70,7 +73,8 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button(L.s("menu_section_settings")) { router?.showingSettings = true }
                 .keyboardShortcut(",", modifiers: .command)
-                .disabled(router == nil)
+                // the settings can't open over the tab editor
+                .disabled(router == nil || router?.editor != nil)
         }
         CommandGroup(before: .toolbar) {
             ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in

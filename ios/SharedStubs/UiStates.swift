@@ -1042,6 +1042,8 @@ public struct TunerUiState: Hashable, Sendable {
     /// Recent cents readings, oldest first (nil where nothing was heard)
     public var trail: [Double?] = []
     public var tuning: Tuning = TuningPresets.guitarStandard
+    /// The starred tunings to switch between, of any instrument, without those that need Pro the user doesn't have
+    public var favorites: [Tuning] = []
     public var mode: TunerMode = .auto
     public var selectedString = 0
     public var tunedStrings: Set<Int> = []
@@ -1062,6 +1064,8 @@ public struct TunerUiState: Hashable, Sendable {
 public struct TuningPickerUiState: Hashable, Sendable {
     public var selected: Tuning = TuningPresets.guitarStandard
     public var customTunings: [Tuning] = []
+    /// The IDs of the starred tunings
+    public var favoriteIds: Set<String> = []
     /// The instrument whose tunings are listed, or nil for the instrument list
     public var instrument: TunerInstrument? = nil
     public var useFlats = false
@@ -1085,6 +1089,8 @@ public struct TuningPickerUiState: Hashable, Sendable {
 
     /// Whether `instrument` is listed
     public func shows(_ instrument: TunerInstrument) -> Bool { shownInstruments.contains(instrument) }
+    /// Whether `tuning` has a star to tap: one that needs Pro the user doesn't have can't be switched to
+    public func canFavorite(_ tuning: Tuning) -> Bool { tuning.isAvailable(isPlus: isPlus) }
     /// The built-in tunings listed for `instrument`
     public func presetsFor(_ instrument: TunerInstrument) -> [Tuning] { presets[instrument] ?? [] }
     /// The custom tunings listed for `instrument`

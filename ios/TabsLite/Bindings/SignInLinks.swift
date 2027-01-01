@@ -89,14 +89,16 @@ struct SignInNotice: Equatable, Identifiable {
     }
 }
 
-/// Shows the router's `SignInNotice` at the bottom of the window, or of the settings while they cover it, for a few
-/// seconds
+/// Shows the router's `SignInNotice` at the bottom of the window, or of the settings or the tab editor while they cover it, for a
+/// few seconds
 struct SignInNoticeModifier: ViewModifier {
     /// Whether this is the settings sheet's, which shows it instead of the window's while the sheet is open
     let inSettings: Bool
+    /// Whether this is the tab editor's, which shows it while the editor is open
+    var inEditor = false
     @Environment(Router.self) private var router
 
-    private var notice: SignInNotice? { router.showingSettings == inSettings ? router.signInNotice : nil }
+    private var notice: SignInNotice? { router.showingSettings == inSettings && (router.editor != nil) == inEditor ? router.signInNotice : nil }
 
     func body(content: Content) -> some View {
         content
