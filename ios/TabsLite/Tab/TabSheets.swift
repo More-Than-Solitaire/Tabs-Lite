@@ -1,7 +1,7 @@
 import SharedStubs
 import SwiftUI
 
-/// The tab's details above its content (`TabSummary.kt`, `TabDescription.kt`, `TabRating.kt`, `TabNote.kt`): what a
+/// The tab's details above its content (`TabSummary.kt`, `TabDescription.kt`, `TabNote.kt`): what a
 /// player needs before starting, in a few lines so the music is on the first screen, with the rest under Details
 struct TabHeader: View {
     let state: TabUiState
@@ -12,6 +12,8 @@ struct TabHeader: View {
     let onDraft: (DraftSummary) -> Void
     let onEditNote: () -> Void
     let onEditTags: () -> Void
+    /// Whether the song's name is on the screen, rather than scrolled away
+    @Binding var titleShown: Bool
     @State private var showingDetails = false
     @State private var showingVersions = false
     @State private var showingKeys = false
@@ -37,12 +39,7 @@ struct TabHeader: View {
             }
             if !isShort { summary }
             if showingDetails { details }
-            if !state.tagChecklist.onAll.isEmpty {
-                Button(action: onEditTags) { TagLabels(tags: state.tagChecklist.onAll).font(.footnote) }
-                    .buttonStyle(.plain)
-                    .hoverEffect()
-                    .accessibilityHint(L.s("action_edit_tags"))
-            }
+            tagAndNoteChips
             note
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -52,6 +49,34 @@ struct TabHeader: View {
         Text(tab.songName)
             .font(isShort ? .title2.bold() : .title.bold())
             .accessibilityAddTraits(.isHeader)
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY > 0 } action: { titleShown = $0 }
+    }
+
+    /// The user's tags on the song, each of which opens them to change, then buttons to add one and to write a note
+    private var tagAndNoteChips: some View {
+        FlowLayout(spacing: 6, lineSpacing: 6) {
+            ForEach(state.tagChecklist.onAll) { tag in
+                chip(action: onEditTags) { TagLabel(name: tag.name, color: tag.color) }
+                    .accessibilityHint(L.s("action_edit_tags"))
+            }
+            chip(action: onEditTags) { AddChipLabel(text: L.s("action_add_tag_chip"), systemImage: "plus") }
+                .accessibilityLabel(L.s("action_add_tag"))
+            if state.noteState == .loaded && state.myNote == nil {
+                chip(action: onEditNote) { AddChipLabel(text: L.s("tab_add_note_chip"), systemImage: "note.text") }
+                    .accessibilityLabel(L.s("tab_add_note"))
+            }
+        }
+        .font(.footnote)
+        .padding(.vertical, 2)
+    }
+
+    private func chip(action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
+        Button(action: action) {
+            // easier to tap than the chip is tall, without pushing the tab down
+            label().contentShape(Rectangle().inset(by: -8))
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
     }
 
     private var artist: some View {
@@ -86,7 +111,8 @@ struct TabHeader: View {
         } else {
             Button { showingKeys = true } label: {
                 HStack(spacing: 4) {
-                    Text(summary).multilineTextAlignment(.leading)
+                    // a tab that says neither its key nor a capo
+                    Text(summary.isEmpty ? L.s("tab_choose_key") : summary).multilineTextAlignment(.leading)
                     Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true)
                 }
                 .foregroundStyle(.tint)
@@ -118,12 +144,12 @@ struct TabHeader: View {
                 versionMenu
                 RatingStars(rating: tab.rating, votes: tab.votes)
                 if !isShort { Spacer(minLength: 0) }
-                detailsButton
+                if hasDetails { detailsButton }
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 12) {
                     versionMenu
-                    detailsButton
+                    if hasDetails { detailsButton }
                 }
                 RatingStars(rating: tab.rating, votes: tab.votes)
             }
@@ -162,6 +188,11 @@ struct TabHeader: View {
         }
     }
 
+    /// Whether the details have anything in them, or the description may have more than its first line
+    private var hasDetails: Bool {
+        !tab.contributorUserName.isEmpty || !tab.versionDescription.isEmpty || (hasUsualTuning && !tab.tuning.isEmpty)
+    }
+
     private var detailsButton: some View {
         Button { withAnimation { showingDetails.toggle() } } label: {
             HStack(spacing: 4) {
@@ -176,27 +207,14 @@ struct TabHeader: View {
         .accessibilityIdentifier("tab-details")
     }
 
-    /// Who wrote the tab, the usual tuning the facts leave out, and rating it and writing a note
+    /// Who wrote the tab, and the usual tuning the facts leave out
     private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
             if hasUsualTuning && !tab.tuning.isEmpty { Text(L.s("tab_tuning", tab.tuning)).foregroundStyle(.secondary) }
             if !tab.contributorUserName.isEmpty { Text(L.s("tab_author", tab.contributorUserName)).foregroundStyle(.secondary) }
-            // private tabs aren't rated
-            if state.showRating { ratingRow }
-            if state.myNote == nil && state.noteState != .loading && state.noteState != .failed {
-                Button(action: onEditNote) { Label(L.s("tab_add_note"), systemImage: "note.text.badge.plus") }
-            }
         }
         .font(.subheadline)
         .padding(.vertical, 4)
-    }
-
-    /// The user's stars; signed out, tapping one asks to sign in first
-    private var ratingRow: some View {
-        HStack {
-            Text(L.s("tab_your_rating"))
-            RatingPicker(myRating: state.myRating) { viewModel.onRate(stars: $0) }
-        }
     }
 
     /// The user's own note, which is always shown since it's there to be seen while playing
@@ -239,7 +257,39 @@ struct TabHeader: View {
     }
 }
 
-/// Transpose and simplify, above the content (`TabTransposeSection.kt`)
+/// A chip that adds something, the size of a tag's
+private struct AddChipLabel: View {
+    let text: String
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage).imageScale(.small)
+            Text(text).lineLimit(1)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .overlay { Capsule().strokeBorder(Color(.separator)) }
+    }
+}
+
+/// The user's rating of the tab, at its end (`TabRating.kt`); signed out, tapping a star asks to sign in first
+struct TabRating: View {
+    /// Nil if the user hasn't rated it
+    let myRating: Int?
+    let onRate: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(L.s("tab_your_rating"))
+            RatingPicker(myRating: myRating, onRate: onRate)
+        }
+        .font(.subheadline)
+    }
+}
+
+/// Transpose and simplify, above the content (`TabTransposeControls.kt`)
 struct TransposeBar: View {
     let state: TabUiState
     let viewModel: any TabViewModeling
@@ -249,27 +299,52 @@ struct TransposeBar: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 8) { stepper; simplifyButton }
+            stacked
         } else {
-            HStack {
-                stepper
-                Spacer(minLength: 16)
-                simplifyButton
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    transposition
+                    Spacer(minLength: 16)
+                    simplifyButton
+                }
+                stacked
+            }
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 8) { transposition; simplifyButton }
+    }
+
+    /// The buttons come first, so they stay under the finger as the number and the cross beside them come and go
+    private var transposition: some View {
+        HStack(spacing: 8) {
+            stepper
+            // the buttons say it to VoiceOver
+            Text(L.s("tab_transpose", state.transpose)).monospacedDigit().accessibilityHidden(true)
+            if state.transpose != 0 {
+                Button { viewModel.onTransposeResetClick() } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle().inset(by: -10))
+                }
+                .buttonStyle(.plain)
+                .hoverEffect()
+                .accessibilityLabel(L.s("tab_transpose_reset"))
             }
         }
     }
 
     private var stepper: some View {
         Stepper {
-            Text(L.s("tab_transpose", state.transpose)).monospacedDigit()
+            Text(L.s("tab_remote_transpose_label"))
         } onIncrement: {
             viewModel.onTransposeUpClick()
         } onDecrement: {
             viewModel.onTransposeDownClick()
         }
-        .contextMenu {
-            Button(L.s("generic_action_clear")) { viewModel.onTransposeResetClick() }
-        }
+        .labelsHidden()
+        .fixedSize()
         .accessibilityValue(String(state.transpose))
     }
 
@@ -279,7 +354,7 @@ struct TransposeBar: View {
         if simplify.active {
             let level = L.s(simplify.isCustom ? "simplify_custom" : "simplify_short_\(simplify.level)")
             Button(action: onSimplify) { Label(level, systemImage: "wand.and.stars.inverse") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tintProminent)
                 .accessibilityLabel(L.s("simplify_title") + ", " + level)
         } else {
             Button(action: onSimplify) { Label(L.s("tab_simplify"), systemImage: "wand.and.stars") }

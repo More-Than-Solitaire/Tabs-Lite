@@ -26,6 +26,12 @@ final class KeyPickerTests: XCTestCase {
         ])
     }
 
+    func testTheOtherKeysAreTheRestOfTheTwelve() throws {
+        let picker = try picker()
+        XCTAssertEqual(picker.otherKeys.count, 8)
+        XCTAssertEqual(Set(picker.choices + picker.otherKeys).count, 12)
+    }
+
     func testATransposedTabSaysTheCapoForItsOriginalKey() throws {
         XCTAssertEqual(try picker(transpose: -2).summary, "Key: A · Capo 2 for B")
     }

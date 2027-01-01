@@ -488,8 +488,7 @@ final class MainFlowsUITests: XCTestCase {
     func testNoteSignedOutThenChangingHowATabIsShown() {
         let invite = "tabslite://playlist/c4010000000000000000000000000006?invite=\(inviteSecret)"
         launch("-signedOut", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints \(invite)")
-        tap(app.buttons["tab-details"].firstMatch, "the tab has no Details button")
-        tap(app.buttons["Add note"].firstMatch, "the details have no button to add a note")
+        tap(app.buttons["Add note"].firstMatch, "the tab has no button to add a note")
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
         tap(field, "the note didn't open")
         field.typeText("Capo 2")
@@ -588,6 +587,7 @@ final class MainFlowsUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)))
         XCTAssertLessThan(description.frame.minY, top - 50, "the tab didn't scroll")
+        waitFor(app.navigationBars["Amazing Grace"].firstMatch, "the bar doesn't name the song once its name has scrolled away")
 
         // past the last chord (ANDROID-71)
         drag(side, by: CGVector(dx: 250, dy: 0))
@@ -818,7 +818,7 @@ final class MainFlowsUITests: XCTestCase {
     /// The author of a private tab takes someone's access away, submits it and cancels the review, and deletes it, which closes
     /// its screen. All but cancelling asks first. Then, on another tab with the bars hidden and the autoscroll button invisible, tapping the
     /// tab brings them back, which is the only way to stop. The Cast button's picker connects to a TV browser with the code it shows; while
-    /// casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu.
+    /// casting, the toolbar leaves room for the title, so favoriting and sharing are in the menu.
     func testOwnPrivateTabThenAutoscrollingAndCasting() {
         launch(
             "-pro", "-hiddenAutoscroll", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "shareTab",
@@ -876,7 +876,8 @@ final class MainFlowsUITests: XCTestCase {
         // added to one playlist, it goes on as that playlist's tab
         let nextSong = app.buttons["Next song in playlist"].firstMatch
         XCTAssertFalse(nextSong.exists, "the tab wasn't opened on its own")
-        tap(app.navigationBars.buttons["Playlists"].firstMatch, "the tab has no Playlists button")
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Playlists"].firstMatch, "the menu has no Playlists")
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wedding set")).firstMatch, "the playlists didn't open")
         app.navigationBars.buttons["Done"].firstMatch.tap()
         waitFor(nextSong, "the tab didn't go on as the playlist's")
@@ -895,10 +896,10 @@ final class MainFlowsUITests: XCTestCase {
         waitFor(text(containing: "Showing on TV"), "the remote doesn't say the tab is on the TV")
         keepScreenshot("cast-bar")
 
-        XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists, "the toolbar leaves no room for the title")
+        XCTAssertFalse(app.navigationBars.buttons["Share"].exists, "the toolbar leaves no room for the title")
         app.navigationBars.buttons["More"].firstMatch.tap()
         waitFor(app.buttons["Remove from favorites"], "the menu has no Remove from favorites")
-        XCTAssertTrue(app.buttons["Playlists"].exists, "the menu has no Playlists")
+        XCTAssertTrue(app.buttons["Share"].exists, "the menu has no Share")
     }
 
     // MARK: helpers
