@@ -566,6 +566,9 @@ class BridgedTabsBackend internal constructor(
         return "$TABS/$tabId/$RESPONSES/${if (isFix) uid else AUTHOR_RESPONSE}"
     }
 
+    override suspend fun fetchReviewEmails(uid: String): Boolean =
+        firestoreCall { firestore.get("notificationSettings/$uid", serverOnly = true) }?.fields?.get("reviewEmails") as? Boolean ?: true
+
     override suspend fun fetchReviewResponses(): List<ReviewResponse> {
         val uid = signedInUid() ?: return emptyList()
         val query = FirestoreQuery(RESPONSES, FirestoreFilter.EqualTo("uid", uid), limit = MAX_REVIEW_RESPONSES, isCollectionGroup = true)

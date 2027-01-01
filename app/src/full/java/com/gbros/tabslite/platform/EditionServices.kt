@@ -7,6 +7,7 @@ import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.PushNotifications
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.cast.AppleTvs
 import com.gbros.tabslite.data.cast.CastDeviceKind
@@ -49,6 +50,9 @@ object EditionServices : FirebaseEditionServices() {
 
     /** Google Play's in-app review sheet */
     fun storeReview(context: Context): StoreReview = PlayStoreReview(context)
+
+    /** Push notifications through Firebase Cloud Messaging */
+    fun pushNotifications(context: Context): PushNotifications = FirebasePushNotifications(context)
 
     /**
      * The phone's link to a TV, with Google Cast, WebRTC (TV browsers) or a plain connection (Fire TV, Roku, and Apple TV, whose

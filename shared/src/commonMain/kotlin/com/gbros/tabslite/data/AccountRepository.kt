@@ -62,6 +62,8 @@ class AccountRepository(
     private val adminMode: Flow<Boolean> = SettingsRepository(dataAccess).observe { it.adminMode },
     /** Waits until [clock] reaches the time given */
     private val waitUntil: suspend (Instant) -> Unit = clock::waitUntil,
+    /** What has to be done as the account while it's still signed in, before it signs out; it mustn't take long or throw */
+    private val beforeSignOut: suspend () -> Unit = {},
 ) {
     /** Whether [start] has run */
     private var initialized = false
@@ -822,6 +824,12 @@ class AccountRepository(
 
     /** Local favorites and playlists are kept */
     suspend fun signOut() {
+        beforeSignOut()
+        endSession()
+    }
+
+    /** Signs out on this device, without telling the backend */
+    private suspend fun endSession() {
         auth.signOut()
         attemptedPurchaseTokens.value = emptySet()
         _linkState.value = LinkState.Idle
@@ -850,7 +858,7 @@ class AccountRepository(
             }
             // before signing out: opened without the account, they'd look like tabs that stopped being shared, whose content is forgotten
             if (uid != null) keepPrivateTabs(uid)
-            signOut()
+            endSession()
             null
         } catch (ex: CancellationException) {
             throw ex

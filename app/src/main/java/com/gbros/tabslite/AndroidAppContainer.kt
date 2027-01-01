@@ -62,6 +62,7 @@ class AndroidAppContainer private constructor(
     remoteSettings = EditionServices.remoteSettings(),
     recordingStore = EditionServices.recordingStore(),
     storeReview = EditionServices.storeReview(context),
+    pushNotifications = EditionServices.pushNotifications(context),
     network = AndroidNetworkConditions(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     folders = ContentResolverDocumentFolders(context.contentResolver),

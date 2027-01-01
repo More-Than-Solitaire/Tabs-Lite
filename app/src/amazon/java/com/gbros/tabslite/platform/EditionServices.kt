@@ -13,6 +13,8 @@ import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.NoStoreReview
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.NoPushNotifications
+import com.gbros.tabslite.data.PushNotifications
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
@@ -43,6 +45,9 @@ object EditionServices : FirebaseEditionServices() {
 
     /** None: the review sheet is Google Play's */
     fun storeReview(context: Context): StoreReview = NoStoreReview
+
+    /** None: Firebase Cloud Messaging needs Google Play services */
+    fun pushNotifications(context: Context): PushNotifications = NoPushNotifications
 
     /** None: this app is the TV */
     fun castTransport(context: Context, savedTvs: SavedTvs): CastTransport = NoCastTransport

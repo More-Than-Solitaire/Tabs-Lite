@@ -108,6 +108,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchReviewResponses(): List<ReviewResponse> = emptyList()
 
+    override suspend fun fetchReviewEmails(uid: String): Boolean = throw AccountsUnavailableException()
+
     override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean): Unit = throw AccountsUnavailableException()
 
     override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean): Unit = throw AccountsUnavailableException()

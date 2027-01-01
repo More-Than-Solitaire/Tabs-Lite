@@ -64,6 +64,15 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun reviewEmailsAreOnUnlessTheAccountTurnedThemOff() = runTest {
+        assertEquals(true, backend.fetchReviewEmails("u1"))
+        firestore.documents["notificationSettings/u1"] = mapOf("reviewEmails" to false)
+        assertEquals(false, backend.fetchReviewEmails("u1"))
+        // the cache could miss a change made on the website, or an account's first one
+        assertEquals(listOf("notificationSettings/u1" to true, "notificationSettings/u1" to true), firestore.reads)
+    }
+
+    @Test
     fun chordsAreAskedForByNameFromTheServerOnly() = runTest {
         // offline, Firestore's cache would answer that there are no such chords
         firestore.queryResult = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }
