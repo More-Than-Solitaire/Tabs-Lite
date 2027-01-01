@@ -434,6 +434,7 @@ struct SongVersionScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.results(of: $0)) }
     }
+
     /// Which kind of tab is listed, each with how many the song has
     private func typePicker(_ selected: TabType) -> some View {
         Picker(L.s("ios_tab_type"), selection: Binding(get: { selected }, set: { viewModel.onTypeSelected(type: $0) })) {
