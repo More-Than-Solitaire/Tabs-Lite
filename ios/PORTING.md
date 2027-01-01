@@ -9,10 +9,11 @@ screen on one platform, change the other too, or add the difference here.
 
 | Android | iOS |
 | --- | --- |
-| Home screen pager (Favorites, Popular, Playlists) and its menu (`AboutDialog`) | A tab bar: Favorites, Popular, Playlists, Tuner, Search; the menu is the settings, in a sheet from the gear on each |
+| Home screen pager (Favorites, Popular, Playlists) and its menu (`AboutDialog`) | A tab bar: Favorites, Popular, Playlists, Tuner, Search; the menu is the settings, in a sheet from the gear on each, but creating and importing tabs and the drafts are in the + menu |
 | `TabsSearchBar` at the top of several screens, with the filter row above the keyboard | `.searchable` with `.searchSuggestions` on the Search tab, search results and song versions, with the filter row above the suggestions |
-| Long press to pick songs, then a top bar to add them to a playlist | Edit mode with multiple selection, and a bottom toolbar (in place of the tab bar, except beside a tab on an iPad) |
-| Swipe to dismiss and drag handles in playlists | `onDelete` swipe actions and `EditButton` drag to reorder; the menu of Android's handle is in the song's long-press menu |
+| The Filter button above Favorites, Playlists and a playlist, and its field | `.searchable`, pulled down from under the title or opened with Filter in the … menu; its filter row is above the keyboard |
+| Long press to pick songs, then a top bar to add them to a playlist | Select in the … menu (edit mode with multiple selection) until Done, and a bottom toolbar (in place of the tab bar, except beside a tab on an iPad) |
+| Swipe to dismiss and drag handles in playlists | A swipe, with Undo in a message rather than a question first, and dragging while picking songs; the menu of Android's handle is in the song's long-press menu |
 | Dialogs and bottom sheets | Sheets with detents, confirmation dialogs, alerts |
 | Snackbar (`UserMessageSnackbarHost`) | A banner at the bottom (`.userMessage`), also announced to VoiceOver |
 | The tab editor as a screen, left with Back | A full-screen cover (`EditorCover`), left with Cancel. Whatever opens meanwhile (signing in, drafts, links) opens over it |
@@ -22,6 +23,10 @@ screen on one platform, change the other too, or add the difference here.
 
 ## Done another way
 
+- **A playlist's title and description** are text, changed in a sheet from its … menu. The
+  navigation bar only shows the title once the one above the songs has scrolled away.
+- **Exporting a playlist** offers the share sheet as well as a place in Files. Shared files are written to a temporary folder,
+  which the next export deletes.
 - **Viewing a tab.** How much of it is shown (`ViewModeSheet`) is a submenu of the tab's menu. Each column of a song shown in
   columns is the whole tab, further up. What's above the song is only in the first, so if that's taller than the screen, the next
   column starts empty.
@@ -54,8 +59,8 @@ screen on one platform, change the other too, or add the difference here.
   `StorageFullBanner` never shows.
 - **Volume keys** don't change the autoscroll speed: App Review doesn't allow giving the volume buttons another use
   (guideline 2.5.9).
-- **Importing a file into an open tab editor** (`CreateTabViewModel.importFile`). Importing from the settings and the + menu
-  make a new tab.
+- **Importing a file into an open tab editor** (`CreateTabViewModel.importFile`). Importing from the + menu makes
+  a new tab.
 - **Leaving a review and donating** aren't in the settings.
 - **Cast to TV** finds no Fire TVs or Rokus (`INTEGRATION.md`, section 4).
 

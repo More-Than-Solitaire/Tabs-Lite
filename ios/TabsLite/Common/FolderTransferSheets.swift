@@ -118,6 +118,43 @@ private struct FolderImportSheet: View {
     }
 }
 
+/// The files of a playlist's export that's to be shared rather than saved. There's one export at a time, and it can finish on
+/// another playlist's screen than it was started on, so this belongs to none.
+@MainActor private enum SharedExport {
+    /// Where the files are written, or nil if the last export was saved to Files
+    private(set) static var folder: URL?
+
+    /// Makes a new folder for the files, deleting the last export's; nil if it couldn't be made
+    static func start() -> URL? {
+        clear()
+        let new = FileManager.default.temporaryDirectory.appending(path: "export-\(UUID().uuidString)", directoryHint: .isDirectory)
+        do { try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true) } catch { return nil }
+        folder = new
+        return new
+    }
+
+    /// Deletes the files
+    static func clear() {
+        if let folder { try? FileManager.default.removeItem(at: folder) }
+        folder = nil
+    }
+
+    /// The files written so far, in the playlist's order, which their names start with
+    static var files: [URL] {
+        guard let folder, let found = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
+        return found.compactMap { $0 as? URL }
+            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
+    /// `title` as the name of a file
+    static func fileName(_ title: String) -> String {
+        let name = title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.newlines)).joined(separator: "_")
+            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".")))
+        return name.isEmpty ? "Playlist" : String(name.prefix(60))
+    }
+}
+
 /// Exporting a playlist's songs (`PlaylistExportDialogs.kt`): the formats, then the progress and the result
 private struct PlaylistExportSheet: View {
     let state: PlaylistUiState
@@ -147,10 +184,13 @@ private struct PlaylistExportSheet: View {
                 }
         }
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { viewModel.export(format: format, destination: url) }
+            if case .success(let url) = result { save(format, to: url) }
         }
         .fileExporter(isPresented: $savingList, document: ExportPlaceholderDocument(), contentType: .plainText, defaultFilename: state.title + ".txt") { result in
-            if case .success(let url) = result { viewModel.export(format: .songList, destination: url) }
+            if case .success(let url) = result { save(.songList, to: url) }
+        }
+        .onChange(of: export.stage) { _, stage in
+            if stage == .finished && export.exportedCount > 0 { presentShareSheet(for: SharedExport.files) }
         }
     }
 
@@ -158,9 +198,7 @@ private struct PlaylistExportSheet: View {
         switch export.stage {
         case .idle:
             Section {
-                Button { savingList = true } label: {
-                    ActionRowLabel(L.s("action_export_song_list"), detail: L.s("description_export_song_list"), systemImage: "list.bullet")
-                }
+                choice(.songList, "action_export_song_list", "description_export_song_list", systemImage: "list.bullet")
             }
             Section {
                 choice(.pdf, "generic_action_export_to_pdf", "description_export_pdf", systemImage: "doc.richtext")
@@ -168,7 +206,7 @@ private struct PlaylistExportSheet: View {
                 choice(.ultimateGuitar, "action_export_ultimate_guitar", "description_export_ultimate_guitar", systemImage: "doc.text")
                 choice(.plainText, "action_export_plain_text", "description_export_plain_text", systemImage: "doc.text")
             } footer: {
-                Text(L.s("message_export_playlist"))
+                Text(L.s("ios_export_playlist_files"))
             }
         case .running:
             TransferProgress(
@@ -181,6 +219,10 @@ private struct PlaylistExportSheet: View {
                 Text(export.exportedCount > 0 ? L.plural("export_playlist_exported", export.exportedCount) : L.s("export_playlist_none_exported"))
                 if export.couldNotWrite { Text(L.s("message_export_playlist_not_written")) }
                 if export.isOffline { Text(L.s("message_export_playlist_offline")) }
+                let files = SharedExport.files
+                if export.exportedCount > 0 && !files.isEmpty {
+                    ShareLink(items: files) { Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up") }
+                }
             }
             FailedNames(
                 title: L.plural("export_playlist_failed", export.failedSongs.count),
@@ -189,14 +231,30 @@ private struct PlaylistExportSheet: View {
         }
     }
 
-    /// A format that makes a file for each song, in a folder picked next
+    /// A format, whose menu shares the export or saves it where the user picks next
     private func choice(_ format: PlaylistExportFormat, _ title: String, _ detail: String, systemImage: String) -> some View {
-        Button {
-            self.format = format
-            pickingFolder = true
+        Menu {
+            Button(L.s("generic_action_share"), systemImage: "square.and.arrow.up") { share(format) }
+            Button(L.s("ios_save_to_files"), systemImage: "folder") {
+                self.format = format
+                if format == .songList { savingList = true } else { pickingFolder = true }
+            }
         } label: {
             ActionRowLabel(L.s(title), detail: L.s(detail), systemImage: systemImage)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Exports to where the user picked
+    private func save(_ format: PlaylistExportFormat, to url: URL) {
+        SharedExport.clear()
+        viewModel.export(format: format, destination: url)
+    }
+
+    /// Exports to the app's own storage, to open the share sheet with once it's finished
+    private func share(_ format: PlaylistExportFormat) {
+        guard let folder = SharedExport.start() else { return }
+        viewModel.export(format: format, destination: format == .songList ? folder.appending(path: SharedExport.fileName(state.title) + ".txt") : folder)
     }
 }
 

@@ -52,6 +52,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.SearchUnexpectedError -> R.string.message_search_unexpected_error
     Message.SongsAddedToFavorites -> R.string.message_songs_added_to_favorites
     Message.SongsAddedToPlaylist -> R.string.message_songs_added_to_playlist
+    Message.SongRemovedFromFavorites -> R.string.message_song_removed_from_favorites
     Message.SongsRemovedFromPlaylist -> R.string.message_songs_removed_from_playlist
     Message.PlaylistsChanged -> R.string.message_playlists_changed
     Message.PlaylistsChangeFailed -> R.string.message_playlists_change_failed

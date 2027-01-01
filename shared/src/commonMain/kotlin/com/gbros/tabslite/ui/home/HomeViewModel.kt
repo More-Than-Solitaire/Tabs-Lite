@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -304,6 +305,9 @@ class HomeViewModel(
         }
     }
 
+    /** The song [removeFavorite] removed last, for its message's Undo; null once it's back or another message's Undo replaced it */
+    private val removedFavorite = MutableStateFlow<PlaylistEntry?>(null)
+
     /** The deleted search whose message was shown, as iOS says it was before its Undo can be tapped */
     private var undoableSearch: SavedSearch? = null
 
@@ -425,9 +429,12 @@ class HomeViewModel(
         playlists.edit { deletePlaylist(playlistId) }
     }
 
-    /** Removes a song from Favorites */
+    /** Removes a song from Favorites, which a message then offers to undo */
     fun removeFavorite(entry: PlaylistEntry) {
-        playlists.edit { removeEntry(entry) }
+        playlists.edit {
+            removedFavorite.value = removeEntry(entry) ?: return@edit
+            progress.update { it.copy(userMessage = UserMessage(Message.SongRemovedFromFavorites, action = UserMessage.Action.UndoDelete)) }
+        }
     }
 
     /**
@@ -607,6 +614,7 @@ class HomeViewModel(
             libraryBackup.onOutcomeShown()
         } else {
             undoableSearch = savedSearches.lastDeleted.value ?: undoableSearch
+            removedFavorite.value = null
             savedSearches.onDeletedShown()
         }
     }
@@ -617,6 +625,10 @@ class HomeViewModel(
     /** Does what the message's button says */
     override fun onUserMessageAction(action: UserMessage.Action) {
         if (action != UserMessage.Action.UndoDelete) return
+        removedFavorite.getAndUpdate { null }?.let { removed ->
+            playlists.edit { restoreEntry(removed) }
+            return
+        }
         val deleted = savedSearches.lastDeleted.value ?: undoableSearch ?: return
         undoableSearch = null
         savedSearches.edit { restore(deleted) }

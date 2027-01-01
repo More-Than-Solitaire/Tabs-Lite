@@ -352,7 +352,7 @@ struct TabShareSheet: View {
             .navigationTitle(L.s("share_tab_dialog_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button(L.s("generic_action_close")) { dismiss() }
                 }
             }
