@@ -17,11 +17,11 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 
 | Stream | Owns (`ios/TabsLite/`) | Items | Session | State |
 | --- | --- | --- | --- | --- |
-| [866](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/866) | tuner | first PR | open |
-| [867](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/867) | account | first PR | open |
-| [868](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/868) | editor | first PR | open |
-| [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | first PR | open |
-| [870](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/870) | lists | first PR | open |
+| [866](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/866) | tuner | first PR | reviewed, waiting for the iPhone job and screenshots |
+| [867](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/867) | account | first PR | reviewed, waiting for the iPhone job and screenshots |
+| [868](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/868) | editor | first PR | reviewed, waiting for the iPhone job and screenshots |
+| [869](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/869) | tab | first PR | reviewed, waiting for the iPhone job and screenshots |
+| [870](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/870) | lists | first PR | reviewed, waiting for the iPhone job and screenshots |
 | tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 open (869), not reported ready |
 | editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 open (868), not reported ready |
 | tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 open (866), not reported ready |
@@ -44,13 +44,15 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 1. Read the whole diff against the review's items and CLAUDE.md (doc comments, no attribution lines, `PORTING.md` updated).
 2. CI is green on the latest commit, including the iOS job, and it has no conflicts with `master`.
 3. Look at its screenshots.
-4. For iPad layout, StoreKit, `#if FREE` or Kotlin/Native behavior: the full iOS workflow passed on the branch.
+4. The full iOS workflow (iPad, free edition, all UI tests) runs once on `master` after each batch, started by the coordinating session, not on each branch: GitHub runs five Mac jobs at once, and six full runs held up every PR. Only 868 (the editor on iPad) needs it before merging.
 5. Merge, then update this table and tell the session to go on.
 
 ## PRs
 
 | PR | Stream | Items | State |
 | --- | --- | --- | --- |
+
+Order: 868 before 869 (both add a row to the same table in `PORTING.md`); the others don't conflict.
 
 ## Needs the user or a real device
 
