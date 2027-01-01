@@ -489,7 +489,7 @@ final class MainFlowsUITests: XCTestCase {
     func testTheListBesideTheTab() throws {
         try XCTSkipUnless(isPad)
         XCUIDevice.shared.orientation = .landscapeLeft
-        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13", "-laterRoutes", "tabslite://create/song-amazing-grace/sample-amazing-grace")
+        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13")
         waitForVerse { $0 > 300 }
         keepScreenshot("ipad-landscape-list-and-tab")
         app.buttons["Hide the list"].firstMatch.tap()
@@ -507,7 +507,11 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertFalse(text(containing: "Home on the Range").exists, "the first song is still open")
 
         // the editor covers both columns, and is left for them
-        openNextRoute()
+        // opened from the song's menu, not a link, which would close the song first; the list's bar has a More button too
+        let songBar = app.navigationBars.containing(NSPredicate(format: "label == %@", "Hide the list")).firstMatch
+        songBar.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
+        tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let editor = app.navigationBars["New version"].firstMatch
         waitFor(editor, "the editor didn't open")
         XCTAssertEqual(editor.frame.width, app.windows.firstMatch.frame.width, accuracy: 1, "the editor doesn't cover the window")
