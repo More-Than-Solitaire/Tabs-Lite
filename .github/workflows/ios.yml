@@ -206,7 +206,7 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the screenshots job runs those that Linux can't.
+  # All of the shared module's tests on Kotlin/Native. Not on PRs, where the iPhone job runs those that Linux can't.
   shared:
     name: shared tests
     needs: plan
