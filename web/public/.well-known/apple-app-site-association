@@ -5,7 +5,8 @@
         "appIDs": ["TEAMID.com.gbros.tabslite"],
         "components": [
           { "/": "/tab/*", "comment": "A tab (TabLink)" },
-          { "/": "/playlist/*", "comment": "A shared playlist (SharedPlaylist.LINK_PATTERN)" }
+          { "/": "/playlist/*", "comment": "A shared playlist (SharedPlaylist.LINK_PATTERN)" },
+          { "/": "/tv", "comment": "Signing a TV in (TvSignIn.APPROVE_URL); not /tv/cast, which a TV's browser opens" }
         ]
       }
     ]

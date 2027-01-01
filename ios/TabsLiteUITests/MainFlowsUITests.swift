@@ -451,7 +451,7 @@ final class MainFlowsUITests: XCTestCase {
     /// tab, picking an easier key transposes it, its song is fitted on the page from the sheet, and the menu's view modes leave out the chords.
     /// Last, a Pro setting signs in to an account with Pro in its popup, and is then applied.
     func testNoteSignedOutThenChangingHowATabIsShown() {
-        launch("-signedOut", "-pro", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints tabslite://settings/advanced")
+        launch("-signedOut", "-pro", "-route", "tabslite://tab/sample-susanna", "-laterRoutes", "tabslite://tab/sample-when-the-saints tabslite://settings/advanced tabslite://tv?code=BCDFGHJK")
         tap(app.buttons["tab-details"].firstMatch, "the tab has no Details button")
         tap(app.buttons["Add note"].firstMatch, "the details have no button to add a note")
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Only you can see this note")).firstMatch
@@ -515,6 +515,15 @@ final class MainFlowsUITests: XCTestCase {
         google.tap()
         waitUntilGone(google, "signing in didn't close the popup")
         XCTAssertTrue(waitUntil { "\(immersive.label) \(immersive.value ?? "")".contains("Always") }, "what was picked wasn't applied after signing in")
+
+        // a TV's code from its link, which nothing approves until the user does; no TV is waiting with this one
+        openNextRoute()
+        let approve = app.buttons["Sign in on the TV"].firstMatch
+        waitFor(approve, "the link to sign a TV in didn't open its screen")
+        XCTAssertFalse(text(containing: "No TV is waiting").exists, "the link approved the code by itself")
+        keepScreenshot("tv-approval")
+        approve.tap()
+        waitFor(text(containing: "No TV is waiting"), "approving didn't say that no TV has the code")
     }
 
     /// Dragging the edge of the pinned chords shows more of them: above the tab, and in landscape down its side, where a sheet

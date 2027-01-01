@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.account.SignInPromptViewModel
+import com.gbros.tabslite.ui.account.TvApprovalViewModel
 import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.ui.cast.CastPickerViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
@@ -114,6 +115,9 @@ class IosViewModels(
 
     /** The ViewModel of the popup that asks to sign in for what was just tapped */
     fun signInPrompt(): SignInPromptViewModel = factory.signInPrompt()
+
+    /** The ViewModel of the screen that signs a TV in to this account, with the code from the link that opened it, or null */
+    fun tvApproval(linkCode: String?): TvApprovalViewModel = factory.tvApproval(linkCode)
 
     /** Joining the private tab [id] with the invite [secret] from its link */
     fun joinTab(id: String, secret: String): JoinViewModel = factory.join(SharingRules.Target.Tab, id, secret)

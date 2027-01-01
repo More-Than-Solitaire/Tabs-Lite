@@ -46,6 +46,15 @@ final class AccountAdapter: ViewModelAdapter<Shared.AccountViewModel, Shared.Acc
     func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
 
+final class TvApprovalAdapter: ViewModelAdapter<Shared.TvApprovalViewModel, Shared.TvApprovalUiState, SharedStubs.TvApprovalUiState>, TvApprovalViewModeling {
+    init(_ kotlin: Shared.TvApprovalViewModel) {
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.TvApprovalUiState($0) }
+    }
+
+    func onCodeChange(code: String) { kotlin.onCodeChange(code: code) }
+    func approve() { kotlin.approve() }
+}
+
 final class SignInPromptAdapter: ViewModelAdapter<Shared.SignInPromptViewModel, Shared.SignInPromptUiState, SharedStubs.SignInPromptUiState>, SignInPromptViewModeling {
     init(_ kotlin: Shared.SignInPromptViewModel) {
         super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.SignInPromptUiState($0) }
@@ -57,6 +66,18 @@ final class SignInPromptAdapter: ViewModelAdapter<Shared.SignInPromptViewModel, 
     func signInWithPasskey() { kotlin.signInWithPasskey(host: NoUiHost.shared) }
     func sendEmailLink(email: String) { kotlin.sendEmailLink(email: email) }
     func onDismiss() { kotlin.onDismiss() }
+}
+
+extension SharedStubs.TvApprovalUiState {
+    init(_ state: Shared.TvApprovalUiState) {
+        self.init()
+        formattedCode = Shared.TvSignIn.shared.formatCode(userCode: state.code)
+        isSignedIn = state.isSignedIn
+        signedInEmail = state.signedInEmail
+        isBusy = state.isBusy
+        result = state.result?.sameCase(in: SharedStubs.TvApproval.self)
+        canApprove = state.canApprove
+    }
 }
 
 extension SharedStubs.SignInPromptUiState {

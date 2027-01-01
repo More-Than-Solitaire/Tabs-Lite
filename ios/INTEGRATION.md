@@ -194,7 +194,8 @@ Android. The website needs this file at `https://tabslite.com/.well-known/apple-
         "appIDs": ["<TEAMID>.com.gbros.tabslite"],
         "components": [
           { "/": "/tab/*", "comment": "A tab (TabLink)" },
-          { "/": "/playlist/*", "comment": "A shared playlist (SharedPlaylist.LINK_PATTERN)" }
+          { "/": "/playlist/*", "comment": "A shared playlist (SharedPlaylist.LINK_PATTERN)" },
+          { "/": "/tv" }
         ]
       }
     ]
