@@ -32,8 +32,7 @@ struct TabMoreMenu: View {
             Button { sheets.tags = true } label: { Label(L.s("title_tags"), systemImage: "tag") }
             if state.sharesPrivateTab && canShare {
                 // a private tab is shared with people rather than with its link
-                // (inviting them needs Pro, so an edition without it only shows who already has access)
-                if state.chords.proAvailable || tab.isSharedWithOthers {
+                if state.offersPrivateSharing {
                     Button { sheets.share = true } label: {
                         Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
                     }

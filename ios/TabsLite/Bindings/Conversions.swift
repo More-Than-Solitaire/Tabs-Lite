@@ -770,6 +770,7 @@ extension SharedStubs.TabUiState {
         wantsMicrophone = state.wantsMicrophone
         showRating = state.showRating
         sharesPrivateTab = state.sharesPrivateTab
+        offersPrivateSharing = state.offersPrivateSharing
     }
 }
 

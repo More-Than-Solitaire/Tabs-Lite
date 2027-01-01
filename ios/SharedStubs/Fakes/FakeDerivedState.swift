@@ -4,8 +4,9 @@
 import Foundation
 
 extension TabUiState {
-    /// `customization` is the user's changes to what simplifying keeps
-    mutating func fillDerivedValues(customization: ChordCustomization) {
+    /// `customization` is the user's changes to what simplifying keeps, and `isSharingOn` whether the account has Pro, in
+    /// whichever edition
+    mutating func fillDerivedValues(customization: ChordCustomization, isSharingOn: Bool) {
         autoscroll.delayMs = FakeAutoscrollSpeed.delayMs(sliderPosition: autoscroll.sliderPosition)
         autoscroll.shownDelayMs = autoscroll.delayMs
         showsChords = hasChords && viewMode != .lyricsOnly
@@ -35,6 +36,7 @@ extension TabUiState {
         wantsMicrophone = calibration != nil || (autoscroll.mode == .followChords && !autoscroll.paused)
         showRating = tab?.isPrivate != true
         sharesPrivateTab = tab?.isPrivate == true
+        offersPrivateSharing = sharesPrivateTab && (proAvailable || (tab?.isSharedWithOthers == true && (!isOwnTab || isSharingOn)))
     }
 }
 

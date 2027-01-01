@@ -122,7 +122,7 @@ struct TabScreen: View {
             if LaunchArguments.current.sheet == .editTab { sheets.editChoice = true }
             if LaunchArguments.current.sheet == .tags { sheets.tags = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
-            if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { sheets.share = true }
+            if LaunchArguments.current.sheet == .shareTab && state.offersPrivateSharing { sheets.share = true }
         }
         .onDisappear {
             showing = false

@@ -696,6 +696,8 @@ public struct TabUiState: Hashable, Sendable {
     public var showRating = true
     /// Kotlin's: Share opens a private tab's share sheet (inviting people) rather than sharing its link
     public var sharesPrivateTab = false
+    /// Kotlin's: whether that share sheet has anything in it
+    public var offersPrivateSharing = false
     /// Whether to offer the Cast button (`TabUiState.cast.available`)
     public var castAvailable = false
     /// Set while connected to a TV: the screen then is a remote for it (`TabUiState.cast.remote`)

@@ -450,6 +450,8 @@ data class TabUiState(
     val isAdmin: Boolean = false,
     /** Whether the user can open this private tab only as an admin, so can't share or leave it */
     val isSeenAsAdmin: Boolean = false,
+    /** Whether people the signed-in user shared with have access now: it's paused while the user has no Pro */
+    val isSharingOn: Boolean = true,
     /** What a fix the user suggests to [tab] may change, or null until it has loaded */
     val fixLimit: FixLimit? = null,
     /** Whether this edition has accounts; the getters below say what to show without them */
@@ -551,6 +553,12 @@ data class TabUiState(
         showsChords && keys?.easier?.isEmpty() == true && chords.tuning == ChordTuning.standard(Instrument.Guitar)
     /** Whether the share button opens the private tab's share dialog rather than sharing its link, as for an admin it isn't shared with */
     val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true && !isSeenAsAdmin
+    /**
+     * Whether the private tab's share dialog has anything in it. Without Pro in the edition nobody can be invited, which leaves
+     * who has access, for the author while sharing is on, and leaving the tab, for everyone else.
+     */
+    val offersPrivateSharing: Boolean get() =
+        sharesPrivateTab && (chords.proAvailable || (tab?.isSharedWithOthers == true && (!isOwnTab || isSharingOn)))
 
     /** Null for the app's own create screen */
     val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
@@ -1025,6 +1033,8 @@ class TabViewModel(
         val settings: Settings,
         /** Whether the user has Tabs Lite Pro, which some settings need to do anything */
         val isPlus: Boolean,
+        /** Whether people the user shared with have access now */
+        val isSharingOn: Boolean,
         /** The signed-in user's ID, or null */
         val signedInUid: String?,
         /** The signed-in account's email address, or null */
@@ -1042,7 +1052,7 @@ class TabViewModel(
     /** What the screen shows that isn't about this tab */
     private val userPart: Flow<UserPart> = combine(
         settings.settings,
-        account.isPlus,
+        combine(account.isPlus, account.isSharingOn, ::Pair),
         combine(account.signedInUid, account.isAdmin, account.hasAdminRole, ::Triple),
         combine(
             playlists.observePlaylists(),
@@ -1051,10 +1061,11 @@ class TabViewModel(
             shownTabId.flatMapLatest { id -> if (id == null) flowOf(emptySet()) else songTags.observeTagIdsOfTab(id) },
         ) { all, withTab, tags, tagIds -> PlaylistChecklistUiState(all.lastChangedFirst(), withAll = withTab) to TagChecklistUiState(tags, withAll = tagIds) },
         account.currentUser,
-    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), (checklist, tagChecklist), user ->
+    ) { settings, (isPlus, isSharingOn), (uid, isAdmin, hasAdminRole), (checklist, tagChecklist), user ->
         UserPart(
             settings = settings,
             isPlus = isPlus,
+            isSharingOn = isSharingOn,
             signedInUid = uid,
             email = user?.email,
             isAdmin = isAdmin,
@@ -1170,6 +1181,7 @@ class TabViewModel(
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isAdmin = user.isAdmin,
             isSeenAsAdmin = user.hasAdminRole && tab?.isPrivate == true && user.signedInUid !in tab.readers,
+            isSharingOn = user.isSharingOn,
             fixLimit = tab?.let { FixLimit.of(it, user.signedInUid, user.isAdmin) },
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,

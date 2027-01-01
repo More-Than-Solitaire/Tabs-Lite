@@ -47,7 +47,9 @@ free_shots() {
   shoot free-05-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
   WAIT=7 shoot free-06-playlist -fakes -tab playlists -route tabslite://myplaylist/1
   shoot free-07-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
-  shoot free-08-private-tab-share -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+  # a Pro subscriber sees who has access; without Pro sharing is paused, so the tab doesn't offer Share and no sheet opens
+  shoot free-08-private-tab-share -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+  shoot free-08b-private-tab-paused -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
   shoot free-09-tuner-settings -fakes -tab tuner -openSheet tunerSettings
   shoot free-10-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
   shoot free-11-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
