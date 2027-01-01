@@ -41,6 +41,8 @@ struct TabScreen: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
+    /// Whether `-openSheet shareTab` opened its sheet
+    @State private var openedShareSheet = false
     /// The pinch in progress, reset when it ends or is cancelled
     @GestureState private var pinch = PinchZoom()
     @Environment(\.scenePhase) private var scenePhase
@@ -128,9 +130,11 @@ struct TabScreen: View {
             pause()
             castSync.stop()
         }
-        // the tab is still loading as the screen appears
+        // the tab is still loading as the screen appears; only once, as it's offered again when a review is cancelled
         .onChange(of: state.offersPrivateSharing, initial: true) { _, offers in
-            if offers && LaunchArguments.current.sheet == .shareTab { sheets.share = true }
+            guard offers, !openedShareSheet, LaunchArguments.current.sheet == .shareTab else { return }
+            openedShareSheet = true
+            sheets.share = true
         }
         .onChange(of: state.castRemote?.isConnecting == true) { _, connecting in if connecting { remoteExpanded = true } }
         .onChange(of: state.castRemote) { _, _ in syncWithTv() }
