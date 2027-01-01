@@ -205,14 +205,57 @@ final class TabPdfLayoutTests: XCTestCase {
         ])
     }
 
+    /// Where each character is 1 wide, text and chords alike
+    private func layOut(_ line: TabPdfLine) -> TabPdfLayout.LaidOutLine {
+        TabPdfLayout.layOut(line, display: { $0 }, textWidth: { CGFloat($0.count) }, chordWidth: { CGFloat($0.count) })
+    }
+
+    private func wrap(_ line: TabPdfLine) -> [TabPdfLine] { TabPdfLayout.wrap(line, availableWidth: 10) { layOut($0).width } }
+
     func testLyricsWrapBetweenWordsWithTheirChords() {
-        let line = TabLine(text: "Amazing grace how", chords: [ChordPlacement(column: 1, name: "G"), ChordPlacement(column: 8, name: "C"), ChordPlacement(column: 17, name: "D")])
-        XCTAssertEqual(TabPdfLayout.wrap(line, columns: 10), [
-            TabLine(text: "Amazing ", chords: [ChordPlacement(column: 1, name: "G")]),
-            TabLine(text: "grace how", chords: [ChordPlacement(column: 0, name: "C"), ChordPlacement(column: 9, name: "D")]),
+        let line = TabPdfLine(text: "Amazing grace how", chords: [.init(start: 1, end: 2, name: "G"), .init(start: 8, end: 9, name: "C"), .init(start: 17, end: 17, name: "D")])
+        XCTAssertEqual(wrap(line), [
+            TabPdfLine(text: "Amazing ", chords: [.init(start: 1, end: 2, name: "G")]),
+            TabPdfLine(text: "grace how", chords: [.init(start: 0, end: 1, name: "C"), .init(start: 9, end: 9, name: "D")]),
         ])
-        XCTAssertEqual(TabPdfLayout.wrap(TabLine(text: "0123456789abc"), columns: 10).map(\.text), ["0123456789", "abc"])
-        XCTAssertEqual(TabPdfLayout.wrap(TabLine(), columns: 10), [TabLine()])
+        XCTAssertEqual(wrap(TabPdfLine(text: "0123456789abc")).map(\.text), ["0123456789", "abc"])
+        XCTAssertEqual(wrap(TabPdfLine()), [TabPdfLine()])
+    }
+
+    func testAChordOnALineBreakIsOnTheLineBefore() {
+        let spans = [TabSpan(start: 3, end: 4, kind: .chord(name: "G", inline: false)), TabSpan(start: 4, end: 5, kind: .chord(name: "C", inline: false))]
+        XCTAssertEqual(TabPdfLayout.lines(TabContentBlock(text: "one\ntwo", spans: spans, tab: true)), [
+            TabPdfLine(text: "one", chords: [.init(start: 3, end: 3, name: "G")]),
+            TabPdfLine(text: "two", chords: [.init(start: 0, end: 1, name: "C")]),
+        ])
+    }
+
+    func testChordsThatWouldOverlapMoveRightWithTheLyrics() {
+        let line = TabPdfLine(text: "abcd", chords: [.init(start: 0, end: 1, name: "Cmaj7"), .init(start: 1, end: 2, name: "G")])
+        let laidOut = layOut(line)
+        XCTAssertEqual(laidOut.runs, [
+            .init(text: "Cmaj7", x: 0, isChord: true, isAbove: true), .init(text: "a", x: 0),
+            .init(text: "G", x: 6, isChord: true, isAbove: true), .init(text: "bcd", x: 6),
+        ])
+        XCTAssertEqual(laidOut.width, 9)
+    }
+
+    func testInlineChordsAreDrawnInTheirPlace() {
+        let line = TabPdfLine(text: "Intro: G\u{00A0} C\u{00A0}", chords: [.init(start: 7, end: 9, name: "G", inline: true), .init(start: 10, end: 12, name: "C", inline: true)])
+        XCTAssertEqual(layOut(line).runs, [
+            .init(text: "Intro: ", x: 0), .init(text: "G", x: 7, isChord: true), .init(text: " ", x: 9), .init(text: "C", x: 10, isChord: true),
+        ])
+    }
+
+    func testThePaperIsTheRegionsOwn() {
+        XCTAssertEqual(UIKitTabPdfRenderer.paper(for: "US"), UIKitTabPdfRenderer.letter)
+        XCTAssertEqual(UIKitTabPdfRenderer.paper(for: "DE"), UIKitTabPdfRenderer.a4)
+        XCTAssertEqual(UIKitTabPdfRenderer.paper(for: nil), UIKitTabPdfRenderer.a4)
+    }
+
+    func testAnExportedFilesNameIsOneFilesAllow() {
+        XCTAssertEqual(TabExportFile.name("AC/DC: Live?"), "AC_DC_ Live_")
+        XCTAssertEqual(TabExportFile.name("..."), "tab")
     }
 
     func testAChordPastTheEdgeMovesLeft() {
@@ -227,7 +270,7 @@ final class TabPdfLayoutTests: XCTestCase {
         let data = UIKitTabPdfRenderer().pdf(title: "Song", artist: "", content: [
             TabContentBlock(text: staff, spans: [], tab: true, monospace: true),
             TabContentBlock(text: lyric, spans: [], tab: true),
-        ], notation: .english)
+        ], notation: .english, paper: UIKitTabPdfRenderer.a4)
         let document = try XCTUnwrap(PDFDocument(data: data))
         for (needle, count) in [("9", 6), ("word", 40)] {
             let found = document.findString(needle, withOptions: [])

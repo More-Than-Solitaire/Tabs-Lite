@@ -169,7 +169,7 @@ private struct TVTabContent: View {
             LazyVStack(spacing: 20) {
                 if state.chords.instrument == .piano {
                     ForEach(state.chords.pinnedPianoChords, id: \.self) { voicing in
-                        chordButton(voicing.chordId) { PianoKeyboardView(voicing: voicing).frame(width: 200) }
+                        chordButton(voicing.chordId) { PianoKeyboardView(voicing: voicing, notation: state.chords.chordNotation).frame(width: 200) }
                     }
                 } else {
                     ForEach(state.chords.pinnedVariations) { variation in

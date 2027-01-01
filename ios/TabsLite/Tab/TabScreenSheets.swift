@@ -19,13 +19,12 @@ struct TabScreenSheets {
     var feedback = false
     /// What was just picked that needs Pro (the key of a string), or nil
     var proNeeded: String?
-    /// Whether the user is choosing where to save the tab
-    var export = false
-    /// What the exporter is saving the tab as. Kept apart from `export`, which SwiftUI clears before it reports the file.
-    var exportFormat = TabFileFormat.pdf
+    var keyCalculator = false
+    /// The file the tab is being exported to, to open the share sheet with once it's written
+    var exporting: URL?
 }
 
-/// Shows the tab screen's open sheets, and the exporter, over the tab
+/// Shows the tab screen's open sheets over the tab
 struct TabScreenSheetsModifier: ViewModifier {
     let viewModel: any TabViewModeling
     /// Joining a private tab opened from an invite link, or nil if it wasn't opened from one
@@ -33,6 +32,8 @@ struct TabScreenSheetsModifier: ViewModifier {
     /// Makes the share sheet's ViewModel for a private tab, by its ID
     let makeSharing: ((String) -> any TabSharingViewModeling)?
     let landscape: Bool
+    /// Whether a tapped chord is in a panel beside the tab rather than in a sheet
+    let docksChords: Bool
     /// The most columns there's room for beside the pinned chords
     let mostColumns: Int
     @Binding var sheets: TabScreenSheets
@@ -44,7 +45,8 @@ struct TabScreenSheetsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-        .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
+        // turning the iPhone moves it to the panel, which doesn't close it
+        .sheet(isPresented: Binding(get: { state.chordDetails != nil && !docksChords }, set: { if !$0 && !docksChords { viewModel.onChordDetailsDismiss() } })) {
             if let details = state.chordDetails {
                 ChordSheet(details: details, chords: state.chords, landscape: landscape, viewModel: viewModel) {
                     viewModel.onChordDetailsDismiss()
@@ -60,6 +62,16 @@ struct TabScreenSheetsModifier: ViewModifier {
         }
         .sheet(isPresented: $sheets.textAndLayout) {
             TextAndLayoutSheet(viewModel: viewModel, mostColumns: mostColumns)
+        }
+        .sheet(isPresented: $sheets.keyCalculator) {
+            if let calculator = state.keyCalculator {
+                KeyCalculatorSheet(
+                    calculator: calculator,
+                    notation: state.chords.chordNotation,
+                    onTransposeUp: { viewModel.onTransposeUpClick() },
+                    onTransposeDown: { viewModel.onTransposeDownClick() }
+                )
+            }
         }
         .proNeededAlert($sheets.proNeeded) { router.push(.account) }
         .signInPrompt(Binding(get: { noteSheetIsUp ? nil : state.signInPrompt }, set: { if $0 == nil { viewModel.onSignInPromptClosed() } }), alternative: noteAlternative)
@@ -115,26 +127,12 @@ struct TabScreenSheetsModifier: ViewModifier {
             }
         }
         .joinWithInvite(join, isPresented: $sheets.join) { viewModel.onReload() }
-        .fileExporter(
-            isPresented: $sheets.export,
-            document: ExportPlaceholderDocument(),
-            contentType: sheets.exportFormat == .pdf ? .pdf : .plainText,
-            defaultFilename: exportFilename
-        ) { result in
-            if case .success(let url) = result { viewModel.onExport(format: sheets.exportFormat, exportFile: url) }
-        }
     }
 
     /// Keeping the note that was just saved on this device only, in place of signing in to sync it
     private var noteAlternative: SignInAlternative? {
         guard state.signInPrompt == "sign_in_prompt_note" else { return nil }
         return SignInAlternative(label: L.s("tab_note_save_on_device"), action: { viewModel.onSaveNotesOnDevice() })
-    }
-
-    /// The exported file's suggested name
-    private var exportFilename: String {
-        let name = state.tab.map { "\($0.songName) - \($0.artistName)" } ?? "tab"
-        return name + "." + sheets.exportFormat.fileExtension
     }
 }
 

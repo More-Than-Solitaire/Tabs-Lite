@@ -160,7 +160,7 @@ struct TabHeader: View {
     @ViewBuilder private var versionMenu: some View {
         if state.versionGroups.reduce(0, { $0 + $1.versions.count }) > 1 || !state.drafts.isEmpty {
             Button { showingVersions = true } label: {
-                Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
+                Label(L.s("tab_version_number", tab.version), systemImage: "square.stack")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

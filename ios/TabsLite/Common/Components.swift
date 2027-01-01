@@ -635,8 +635,14 @@ struct ShareLinkField: View {
 /// that only exist once an action finishes, where a `ShareLink` button can't be used.
 @MainActor
 func presentShareSheet(for link: String) {
-    guard let url = URL(string: link), let presenter = UIApplication.shared.topViewController else { return }
-    let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    if let url = URL(string: link) { presentShareSheet(for: [url]) }
+}
+
+/// Opens the system share sheet for links or files, over whatever is showing
+@MainActor
+func presentShareSheet(for urls: [URL]) {
+    guard !urls.isEmpty, let presenter = UIApplication.shared.topViewController else { return }
+    let controller = UIActivityViewController(activityItems: urls, applicationActivities: nil)
     // iPad shows the share sheet as a popover, which needs somewhere to point
     controller.popoverPresentationController?.sourceView = presenter.view
     controller.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)

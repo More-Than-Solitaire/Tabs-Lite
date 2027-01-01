@@ -17,6 +17,9 @@ struct TabRemotePanel: View {
     @GestureState private var drag: CGFloat = 0
     /// The height of the controls under the bar, which it takes up to the most it's given
     @State private var controlsHeight: CGFloat = 0
+    /// The height of `playback`, which stays below the others while they scroll
+    @State private var playbackHeight: CGFloat = 0
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// How much of the bottom of the tab the collapsed panel covers, above the home indicator
     static let barHeight: CGFloat = 16 + 64 + 3
@@ -28,19 +31,24 @@ struct TabRemotePanel: View {
             VStack(spacing: 0) {
                 header
                 if expanded {
-                    ScrollView {
-                        VStack(spacing: 20) {
-                            status
-                            if let capoAndTuning { Text(capoAndTuning).font(.subheadline) }
-                            viewControls
-                            playlist
-                            playback
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            VStack(spacing: 20) {
+                                status
+                                if let capoAndTuning { Text(capoAndTuning).font(.subheadline) }
+                                viewControls
+                                playlist
+                            }
+                            .padding()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
                         }
-                        .padding()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
+                        // the tab's top stays in view, so it's clear the panel is over it
+                        .frame(height: min(controlsHeight, max(space.size.height - Self.barHeight - playbackHeight - 48, 0)))
+                        playback
+                            .padding(.horizontal)
+                            .padding(.bottom)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { playbackHeight = $0 }
                     }
-                    // the tab's top stays in view, so it's clear the panel is over it
-                    .frame(height: min(controlsHeight, max(space.size.height - Self.barHeight - 48, 0)))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -143,33 +151,66 @@ struct TabRemotePanel: View {
         }
     }
 
-    /// Autoscroll's speed, then paging and play/pause, at the bottom where the thumb is
-    @ViewBuilder private var playback: some View {
-        if let speed = remote.autoscrollSpeed {
-            HStack(spacing: 12) {
-                Text(L.s("tab_remote_speed_label")).font(.subheadline).accessibilityHidden(true)
-                RemoteSlider(tvValue: speed, label: L.s("tab_remote_speed")) { viewModel.onCastAutoscrollSpeed(speed: $0) }
+    /// Smart Scroll and autoscroll's speed, then paging and play/pause, at the bottom where the thumb is. Beside each other on an iPhone in
+    /// landscape, to leave room for the rest.
+    private var playback: some View {
+        let layout = verticalSizeClass == .compact ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))
+        return layout {
+            VStack(spacing: 12) {
+                if state.autoscroll.offersFollowChords && remote.scrollsWith(tabId: state.tab?.tabId) { smartScroll }
+                // the chords played set the pace of Smart Scroll
+                if let speed = remote.autoscrollSpeed, !state.castFollowsChords {
+                    HStack(spacing: 12) {
+                        Text(L.s("tab_remote_speed_label")).font(.subheadline).accessibilityHidden(true)
+                        RemoteSlider(tvValue: speed, label: L.s("tab_remote_speed")) { viewModel.onCastAutoscrollSpeed(speed: $0) }
+                    }
+                    .disabled(!remote.isReady)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            HStack(spacing: 28) {
+                pageButton(forward: false)
+                playPauseButton(large: true)
+                pageButton(forward: true)
             }
             .disabled(!remote.isReady)
         }
-        HStack(spacing: 28) {
-            pageButton(forward: false)
-            playPauseButton(large: true)
-            pageButton(forward: true)
+    }
+
+    /// Turns Smart Scroll on or off: the phone listens and follows the chords, and the TV follows the phone. While it runs it says whether
+    /// it has found the player's place.
+    private var smartScroll: some View {
+        HStack(spacing: 12) {
+            Toggle(isOn: Binding(get: { state.castFollowsChords }, set: { viewModel.onCastAutoscrollModeChange(mode: $0 ? .followChords : .timed) })) {
+                Label(L.s("tab_remote_smart_scroll"), systemImage: "mic")
+            }
+            .toggleStyle(.button)
+            .buttonStyle(.bordered)
+            if state.castFollowsChords && !state.autoscroll.paused {
+                Text(L.s(followStatus)).font(.subheadline).foregroundStyle(.secondary)
+            }
         }
-        .disabled(!remote.isReady)
+    }
+
+    /// The key of the string that says how following the chords is going
+    private var followStatus: String {
+        switch state.autoscroll.followStatus {
+        case .following: "chord_follow_status_following"
+        case .lost: "chord_follow_status_lost"
+        default: "chord_follow_status_listening"
+        }
     }
 
     private func playPauseButton(large: Bool) -> some View {
-        Button { viewModel.onCastAutoscroll(running: !remote.isAutoscrolling) } label: {
-            Image(systemName: remote.isAutoscrolling ? "pause.fill" : "play.fill")
+        Button { viewModel.onCastAutoscroll(running: !state.castAutoscrollRunning) } label: {
+            Image(systemName: state.castAutoscrollRunning ? "pause.fill" : "play.fill")
                 .font(large ? .largeTitle : .title2)
                 .frame(width: large ? 64 : 44, height: large ? 64 : 44)
         }
         .buttonStyle(.tintProminent)
         .buttonBorderShape(.circle)
         .disabled(!remote.isReady)
-        .accessibilityLabel(L.s(remote.isAutoscrolling ? "tab_remote_pause" : "tab_remote_play"))
+        .accessibilityLabel(L.s(state.castAutoscrollRunning ? "tab_remote_pause" : "tab_remote_play"))
     }
 
     private func pageButton(forward: Bool) -> some View {
@@ -201,12 +242,33 @@ struct TabRemotePanel: View {
         .disabled(!remote.isReady)
         if hasChords {
             HStack(spacing: 8) {
-                Toggle(L.s("tab_simplify"), isOn: Binding(get: { remote.isSimplified }, set: { viewModel.onCastSimplify(enabled: $0) }))
+                simplify
                 Toggle(L.s("tab_use_flats"), isOn: Binding(get: { useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: .remote) }))
             }
             .toggleStyle(.button)
             .buttonStyle(.bordered)
             .disabled(!remote.isReady)
+        }
+    }
+
+    /// How far the TV simplifies chords, with a menu of the levels. A TV app that doesn't say its level gets a plain switch, as the menu
+    /// couldn't show which one is on.
+    @ViewBuilder private var simplify: some View {
+        if remote.shownTabId != nil && remote.isSimplified && remote.simplifyLevel == nil {
+            Toggle(L.s("tab_simplify"), isOn: Binding(get: { true }, set: { viewModel.onCastSimplify(enabled: $0) }))
+        } else {
+            let original = SimplifyChordsUiState.originalLevel
+            let level = remote.isSimplified ? remote.simplifyLevel : original
+            Menu {
+                Picker(L.s("simplify_title"), selection: Binding(get: { level }, set: { if let level = $0 { viewModel.onCastSimplifyLevel(level: level) } })) {
+                    ForEach(0...original, id: \.self) { Text(L.s("simplify_level_\($0)")).tag(Optional($0)) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(level.map { $0 < original ? L.s("simplify_short_\($0)") : L.s("tab_simplify") } ?? L.s("tab_simplify"))
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
+                }
+            }
         }
     }
 
@@ -217,10 +279,10 @@ struct TabRemotePanel: View {
                 Text(playlist.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Button { if let id = playlist.previousEntryId { onPlaylistEntry(id) } } label: { Image(systemName: "backward.end.fill") }
                     .disabled(playlist.previousEntryId == nil)
-                    .accessibilityLabel(L.s("generic_action_back"))
+                    .accessibilityLabel(L.s("shortcut_previous_song"))
                 Button { if let id = playlist.nextEntryId { onPlaylistEntry(id) } } label: { Image(systemName: "forward.end.fill") }
                     .disabled(playlist.nextEntryId == nil)
-                    .accessibilityLabel(L.s("generic_action_next"))
+                    .accessibilityLabel(L.s("shortcut_next_song"))
             }
             .padding()
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))

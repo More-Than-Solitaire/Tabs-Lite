@@ -22,10 +22,18 @@ import com.gbros.tabslite.ui.review.ReviewResponsesViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
+import com.gbros.tabslite.ui.tab.TabPageLayout
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
+import platform.UIKit.UIScreen
+
+/** The shorter side of this device's screen, in points, however it's turned */
+@OptIn(ExperimentalForeignApi::class)
+private fun shortSideOfScreen(): Float = UIScreen.mainScreen.bounds.useContents { minOf(size.width, size.height) }.toFloat()
 
 /**
  * The ViewModels of the iOS and tvOS apps' screens, from the [ViewModels] every platform shares. Kotlin default arguments aren't Swift
@@ -37,8 +45,8 @@ class IosViewModels(
     /** The size tabs are shown at until the user zooms, in points */
     private val defaultFontSize: Float,
 ) {
-    /** For the iPhone and iPad app, with the size of Android's body text */
-    constructor(app: AppContainer) : this(app, defaultFontSize = 16f)
+    /** For the iPhone and iPad app, with the size of Android's body text, made bigger on an iPad */
+    constructor(app: AppContainer) : this(app, defaultFontSize = TabPageLayout.defaultFontSize(systemDefaultSp = 16f, smallestScreenWidthDp = shortSideOfScreen()))
 
     /** The factory every platform shares */
     private val factory get() = app.viewModels
