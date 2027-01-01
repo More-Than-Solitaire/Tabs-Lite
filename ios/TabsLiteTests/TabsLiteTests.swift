@@ -439,10 +439,63 @@ final class RouterTests: XCTestCase {
         router.pop()
         XCTAssertEqual(router.settingsPath, [])
 
-        // creating a tab from the settings opens the editor on the tab behind them
+        // creating a tab from the settings closes them for the editor
         router.push(.createTab(importUri: nil))
         XCTAssertFalse(router.showingSettings)
-        XCTAssertEqual(router.paths[.favorites], [.createTab(importUri: nil)])
+        XCTAssertEqual(router.editor?.root, .createTab(importUri: nil))
+    }
+
+    func testTheEditorCoversTheWindowWithItsOwnScreens() {
+        let router = Router()
+        router.setSplit(true)
+        router.push(.tab(tabId: "a"))
+        router.push(.createTabContent(songId: nil, tabId: nil, editTabId: "a", importUri: nil))
+        XCTAssertNil(router.paths[.favorites], "the editor opened in the list's column")
+
+        // signing in, and links, open over it
+        router.push(.signIn)
+        XCTAssertTrue(router.isSigningIn)
+        router.finishSignIn()
+        XCTAssertEqual(router.editor?.path, [])
+        router.open(URL(string: "tabslite://search/creep")!)
+        XCTAssertEqual(router.editor?.path, [.search(query: "creep")])
+        router.openAccount()
+        XCTAssertEqual(router.editor?.path, [.search(query: "creep"), .account])
+        XCTAssertFalse(router.showingSettings)
+        router.pop()
+        router.pop()
+
+        // a new version made from the fix takes its place in the same window, and the tab it becomes opens under it
+        let editor = router.editor
+        router.replaceTop(with: .createTabContent(songId: "song", tabId: "a", editTabId: nil, importUri: nil))
+        XCTAssertTrue(router.editor === editor)
+        XCTAssertEqual(editor?.root, .createTabContent(songId: "song", tabId: "a", editTabId: nil, importUri: nil))
+        router.replaceTop(with: .tab(tabId: "b"))
+        XCTAssertNil(router.editor)
+        XCTAssertEqual(router.detail(.favorites), .tab(tabId: "b"))
+
+        router.push(.createTab(importUri: nil))
+        router.pop()
+        XCTAssertNil(router.editor)
+        XCTAssertEqual(router.detail(.favorites), .tab(tabId: "b"))
+    }
+
+    func testEscapeInTheEditorLeavesTheScreenUnderItAlone() {
+        let router = Router()
+        var closedFilter = 0, asked = 0
+        let filter = UUID(), unsaved = UUID()
+        router.setEscapeAction(filter) { closedFilter += 1 }
+        router.push(.createTab(importUri: nil))
+        router.setEscapeAction(unsaved) { asked += 1 }
+        router.setEscapeAction(filter) { closedFilter += 1 }
+        router.escape()
+        XCTAssertEqual(asked, 1)
+        router.removeEscapeAction(unsaved)
+        router.escape()
+        XCTAssertNil(router.editor)
+        XCTAssertEqual(closedFilter, 0)
+        router.escape()
+        XCTAssertEqual(closedFilter, 1)
     }
 
     func testADraftOpensTheEditorItWasWrittenIn() {
@@ -450,15 +503,16 @@ final class RouterTests: XCTestCase {
         router.showingSettings = true
         router.push(.drafts)
         XCTAssertEqual(router.settingsPath, [.drafts])
-        // on the tab behind the settings
+        // in place of the settings
         router.openDraft(DraftSummary(editor: "new#2", kind: .newTab))
         XCTAssertFalse(router.showingSettings)
         router.openDraft(DraftSummary(editor: "new:song", kind: .newTab, startedFrom: "song", songId: "song"))
         router.openDraft(DraftSummary(editor: "version:a#3", kind: .newVersion, startedFrom: "a", songId: "song"))
         router.openDraft(DraftSummary(editor: "fix:a", kind: .fix, startedFrom: "a"))
         router.openDraft(DraftSummary(editor: "own:b", kind: .ownTab, startedFrom: "b", songId: "song"))
-        XCTAssertEqual(router.paths[.favorites], [
-            .createTab(importUri: nil, draft: "new#2"),
+        XCTAssertEqual(router.editor?.root, .createTab(importUri: nil, draft: "new#2"))
+        // the others over it, as picking one of the drafts a new tab offers does
+        XCTAssertEqual(router.editor?.path, [
             .createTabContent(songId: "song", tabId: nil, editTabId: nil, importUri: nil, draft: "new:song"),
             .createTabContent(songId: "song", tabId: "a", editTabId: nil, importUri: nil, draft: "version:a#3"),
             .createTabContent(songId: nil, tabId: nil, editTabId: "a", importUri: nil, draft: "fix:a"),
@@ -481,11 +535,14 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(results.selectedTab, .favorites)
 
         // it would interrupt writing a tab
-        let editor = Router()
-        editor.push(.createTabContent(songId: "song-1", tabId: nil, editTabId: nil, importUri: nil))
-        editor.requestSearch()
-        XCTAssertEqual(editor.selectedTab, .favorites)
-        XCTAssertFalse(editor.searchRequested)
+        for route in [Route.createTabContent(songId: "song-1", tabId: nil, editTabId: nil, importUri: nil), .createTab(importUri: nil)] {
+            let editor = Router()
+            editor.push(route)
+            editor.requestSearch()
+            XCTAssertEqual(editor.selectedTab, .favorites)
+            XCTAssertFalse(editor.searchRequested)
+            XCTAssertEqual(editor.editor?.root, route)
+        }
 
         let link = Router()
         link.open(URL(string: "tabslite://search/creep")!)

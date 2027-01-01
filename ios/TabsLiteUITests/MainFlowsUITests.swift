@@ -680,10 +680,10 @@ final class MainFlowsUITests: XCTestCase {
     // MARK: writing tabs
 
     /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for. The review sheet loads the
-    /// song's details again after they failed to load. Then, on a tab: text that wraps draws the dots under its simplified chords itself,
-    /// which mustn't keep them from being tapped. The menu in the chord's sheet that picks the instrument can't show the alert that one needs
-    /// Pro itself, so the sheet does. Last, a draft of a tab that has changed since can be replaced with the tab as it is now, once the
-    /// user says so.
+    /// song's details again after they failed to load. Then, on a tab: leaving the editor with changes asks first. Text that wraps
+    /// draws the dots under its simplified chords itself, which mustn't keep them from being tapped. The menu in the chord's sheet that
+    /// picks the instrument can't show the alert that one needs Pro itself, so the sheet does. Last, a draft of a tab that has changed
+    /// since can be replaced with the tab as it is now, once the user says so.
     func testTypingFretsThenASimplifiedChordThenAnOldDraft() {
         launch(
             "-fretPad", "-songLoadFails", "-simplifyLevel", "0", "-drafts", "-tabChangedSinceDraft",
@@ -713,6 +713,25 @@ final class MainFlowsUITests: XCTestCase {
         openNextRoute()
         waitFor(text(containing: "arpeggios"), "the tab didn't open")
         keepScreenshot("18g-simplified-tab")
+
+        // the editor covers the tab, which stops scrolling under it, and is left for the same tab
+        let play = app.buttons["Play"].firstMatch
+        play.tap()
+        waitUntilGone(play, "the tab didn't start scrolling")
+        app.navigationBars.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
+        tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
+        let cancel = app.navigationBars.buttons["Cancel"].firstMatch
+        waitFor(cancel, "the editor didn't open")
+        tap(app.steppers.buttons["Increment"].firstMatch, "the editor has no capo")
+        cancel.tap()
+        let discardChanges = app.buttons["Discard"].firstMatch
+        waitFor(discardChanges, "leaving with changes didn't ask first")
+        keepScreenshot("editor-leave")
+        discardChanges.tap()
+        waitUntilGone(cancel, "the editor didn't close")
+        waitFor(play, "the tab went on scrolling under the editor")
+
         // "Fingerpick the A arpeggios" comes after every line of lyrics
         let chords = app.links.matching(NSPredicate(format: "label == 'A'"))
         let count = chords.count
