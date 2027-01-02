@@ -1073,6 +1073,13 @@ button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
+/* When or how often a song was played, under it in a list sorted by that */
+.song-plays {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* Search results and Popular: one song per item, with its best versions under it */
 
 .song-results {
@@ -1316,6 +1323,20 @@ span.more-versions {
 .version-option.key-show-all {
   color: var(--primary);
   font-weight: 600;
+}
+
+/* the dialog's gap would set it too far from the title */
+.view-modes-hint {
+  margin: -0.5rem 0 0;
+}
+
+/* A view mode this tab has nothing to show in (ViewModeDialog.tsx) */
+.version-option:disabled {
+  opacity: 0.45;
+}
+
+.version-text small {
+  display: block;
 }
 
 /* The key calculator (KeyCalculatorDialog.tsx) */
@@ -1879,8 +1900,18 @@ article:has(.note-editor) {
   margin-top: 2em;
 }
 
+/* Lyrics without the chords over them (tabViewMode.ts) */
+.block + .block.tight:not(.space-before) {
+  margin-top: 0;
+}
+
+/* Nothing to show in the view mode picked. It stays, as casting counts the blocks. */
+.tab-content .block:empty {
+  margin-top: 0;
+}
+
 /* Compact spacing: COMPACT_* in tabLayout.ts estimate how much shorter this makes a song */
-.compact .block + .block {
+.compact .block + .block:not(.tight, :empty) {
   margin-top: 0.375em;
 }
 
@@ -1902,6 +1933,96 @@ article:has(.note-editor) {
 
 .compact .word-chords {
   line-height: 0.8;
+}
+
+/* The song in columns (SongColumnsView.tsx). The first is in the page; the others are copies of it, each drawn `--stride`
+   further up than the one before. So they all scroll with the page, and what's above them is under the bar that sticks there. */
+.song-columns {
+  display: flow-root;
+  position: relative;
+  margin-top: 1.25rem;
+  /* not hidden, where it's known: that would keep the ends of the columns from sticking */
+  overflow: hidden;
+  overflow: clip;
+}
+
+.song-columns .tab-content {
+  margin-top: 0;
+}
+
+.song-column {
+  display: flow-root;
+  width: calc((100% - (var(--columns) - 1) * var(--column-gap)) / var(--columns));
+}
+
+.song-column.copy,
+.column-end {
+  position: absolute;
+  top: 0;
+  left: calc(var(--column) * (100% + var(--column-gap)) / var(--columns));
+}
+
+.song-column.copy {
+  transform: translateY(calc(var(--column) * var(--stride, 0px) * -1));
+}
+
+.song-column[hidden],
+.column-end[hidden] {
+  display: none;
+}
+
+/* Fades out the lines the next column starts with, and has the line between the two */
+.column-end {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  bottom: 0;
+  width: calc((100% - (var(--columns) - 1) * var(--column-gap)) / var(--columns));
+  pointer-events: none;
+}
+
+.column-end::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: calc(var(--column-gap) / -2);
+  bottom: 0;
+  border-right: 1px solid var(--border);
+}
+
+.column-end > div {
+  position: sticky;
+  bottom: 0;
+  height: var(--overlap);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 85%, transparent));
+}
+
+/* As tall as the screen is with the browser's bars, which come and go as the page scrolls */
+.screen-probe {
+  position: fixed;
+  top: 0;
+  box-sizing: border-box;
+  width: 0;
+  height: 100vh;
+  height: 100svh;
+  padding-bottom: var(--safe-bottom);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Where fitting the song on the page measures it */
+.song-columns.unseen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Columns use all of a wide window */
+main:has(> [data-wide]) {
+  max-width: 100rem;
 }
 
 /* A staff too wide for the screen is cut into rows, every string at the same column (TabContentBlocks) */
@@ -2188,6 +2309,28 @@ article:has(.note-editor) {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* A chord's shapes side by side, as wide as the dialog each (ShapePager.tsx) */
+.shape-pages {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.shape-pages::-webkit-scrollbar {
+  display: none;
+}
+
+.shape-pages > * {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  /* a flick goes to the next one, not past it */
+  scroll-snap-stop: always;
 }
 
 .chord-diagram {
@@ -2723,22 +2866,43 @@ button.danger {
   margin: 0 auto;
 }
 
-.tuner-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+.tuning-button {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.25rem;
+  max-width: 100%;
+  padding-right: 0.5rem;
+  font-weight: 600;
 }
 
 /* a tuning's name can be wider than a phone */
-.tuner-controls label {
-  min-width: 0;
-  max-width: 100%;
+.tuning-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tuner-controls select {
-  max-width: 100%;
+/* The starred tunings; on phones they're on one row that scrolls */
+.tuner-favorites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tuner-favorites::-webkit-scrollbar {
+  display: none;
+}
+
+.tuner-favorites button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tuner-favorites button:not([aria-pressed='true']) {
+  background: none;
 }
 
 .tuner-display {
@@ -2841,17 +3005,32 @@ button.danger {
   text-align: center;
 }
 
+/* as many columns as half the strings of a 12-string guitar, so each pair of strings stays together */
 .string-chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 4rem));
   justify-content: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
 }
 
+/* seven strings are narrower than phones' buttons otherwise are */
+.tuner .string-chip {
+  min-width: 0;
+}
+
+/* the octave goes under a name too long to have it beside, such as Sol# */
 .string-chip {
-  min-width: 3rem;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0;
   font-weight: 600;
+  line-height: 1.1;
 }
 
 .string-chip small {
@@ -2870,8 +3049,20 @@ button.danger {
 }
 
 .string-chip.tuned::after {
-  content: ' ✓';
+  content: '✓';
+  position: absolute;
+  top: 0.25rem;
+  right: 0.6rem;
   color: var(--in-tune);
+  font-size: 0.75rem;
+}
+
+.tuner-modes {
+  margin-bottom: 0.75rem;
+}
+
+.tuner-modes button {
+  flex: 1;
 }
 
 .tuner-actions {
@@ -2904,11 +3095,59 @@ button.danger {
   width: 6rem;
 }
 
-.custom-tuning-row {
+/* The tuning picker (TuningPicker.tsx): rows with a button that picks, and smaller ones beside it */
+.tuning-picker header {
+  min-height: 2.75rem;
+}
+
+/* its icon is in line with the rows' */
+.tuning-picker header [aria-label='Back'] {
+  margin-left: -0.625rem;
+}
+
+.tuning-lists:focus {
+  outline: none;
+}
+
+.tuning-lists ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tuning-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+}
+
+.tuning-lists .action-row > span:not(.row-mark, .visually-hidden) {
+  flex: 1;
+  min-width: 0;
+}
+
+.tuning-row .action-row[aria-current] .row-mark .icon,
+.tuning-row .favorite-star[aria-pressed='true'] {
+  background: none;
+  color: var(--primary);
+}
+
+.tuning-row > .icon-button {
+  flex: none;
+}
+
+.row-mark {
+  flex: none;
+  display: inline-flex;
+  width: 1.5rem;
+}
+
+.tuning-deleted {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.25rem 0;
+  color: var(--muted);
 }
 
 .custom-strings {
@@ -4726,8 +4965,13 @@ fieldset.card legend {
   }
 }
 
-/* As an installed app, holding a link doesn't open Safari's preview of the page */
+/* As an installed app, holding a link doesn't open Safari's preview of the page, and pulling down at the top doesn't reload it */
 @media (display-mode: standalone) {
+  /* only the root element's applies to the page; `contain` keeps the stretch at its ends */
+  :root {
+    overscroll-behavior-y: contain;
+  }
+
   a {
     -webkit-touch-callout: none;
   }
@@ -4940,6 +5184,11 @@ fieldset.card legend {
   min-height: 2.75rem;
 }
 
+.setting-row > span > small {
+  display: block;
+  color: var(--muted);
+}
+
 /* A switch, like the app's (Switch.tsx), unless the browser draws its own */
 input[role='switch']:not([switch]) {
   flex: none;
@@ -5029,8 +5278,8 @@ input[role='switch']:disabled {
   border-left: 1px solid var(--border);
 }
 
-.favorites-filter {
-  margin-bottom: 0.5rem;
+.song-list-filter {
+  margin: 0.75rem 0 0.5rem;
 }
 
 .filter-field {
@@ -5060,6 +5309,27 @@ input[role='switch']:disabled {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.import-progress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.import-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.import-text p {
+  margin: 0;
+}
+
+.import-failed {
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
 }
 
 .check-list {
@@ -5315,7 +5585,7 @@ input[role='switch']:disabled {
   background: var(--bg);
 }
 
-/* Finds a song in a list (PlaylistPage.tsx) */
+/* Finds something in a list (ListFilter.tsx, SongListFilter.tsx) */
 .list-filter {
   display: block;
   width: 100%;
@@ -5392,12 +5662,27 @@ input[role='switch']:disabled {
     background: var(--surface);
   }
 
+  /* as wide as its longest order, the sort would take a line of its own: it gets what the buttons beside it leave */
+  .actions > label.inline:has(> select) {
+    flex: 1 1 7.9rem;
+    min-width: 0;
+    max-width: 16rem;
+  }
+
+  .actions > label.inline > select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.5rem 1.6rem;
+    background-position: right 0.6rem center;
+    text-overflow: ellipsis;
+  }
+
   /* the end of the list and messages stay clear of the row */
-  main:has(.favorites-filter) {
+  main:has(.song-list-filter) {
     padding-bottom: calc(5rem + var(--bars, 0px));
   }
 
-  :root:has(.favorites-filter) .snackbar-area {
+  :root:has(.song-list-filter) .snackbar-area {
     margin-bottom: 3.75rem;
   }
 }
@@ -5674,45 +5959,6 @@ input[role='switch']:disabled {
 }
 
 @media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
-  /* The meter beside the controls, so starting to listen and reading it fit the screen together */
-  .tuner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    /* the last one takes what the meter needs, so the controls stay together */
-    grid-template-rows: auto auto auto auto 1fr;
-    column-gap: 1.5rem;
-    max-width: 52rem;
-  }
-
-  .tuner > :is(h1, .tuner-settings) {
-    grid-column: 1 / -1;
-  }
-
-  .tuner > * {
-    grid-column: 2;
-  }
-
-  .tuner > .tuner-display {
-    grid-area: 2 / 1 / span 4 / auto;
-    gap: 0.5rem;
-    margin: 0 0 0.75rem;
-  }
-
-  .tuner .tuner-controls {
-    margin-bottom: 0.75rem;
-  }
-
-  .tuner .note-bubble {
-    width: 7rem;
-    height: 7rem;
-  }
-
-  .tuner .pitch-trail {
-    height: 3rem;
-  }
-}
-
-@media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
   /* The fret pad beside the staff it writes in, as there's no room for it under the staff */
   .document-editor:has(.fret-pad) {
     display: grid;
@@ -5747,11 +5993,53 @@ input[role='switch']:disabled {
   }
 }
 
-/* Short phones, or ones whose browser takes much of the screen: listening starts without scrolling */
+/* The tuner on phones: the tuning is in the place of the page's title, like in the app, which leaves room for everything
+   above the navigation. The title is still there for the bar that shows it once it's scrolled away. */
+@media (max-width: 599.98px), (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  .tuner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tuner > h1 {
+    grid-area: 1 / 1;
+    margin-bottom: 0;
+    opacity: 0;
+    /* it's drawn over the button */
+    pointer-events: none;
+  }
+
+  .tuner > .tuning-button {
+    grid-area: 1 / 1;
+    justify-self: start;
+    max-width: calc(100% - 3rem);
+    font-size: 1.1rem;
+  }
+
+  .tuner-favorites {
+    flex-wrap: nowrap;
+    margin: 0.5rem -1rem 0;
+    padding: 0 1rem;
+  }
+
+  .tuner-actions button {
+    flex: 1 0 auto;
+    padding-inline: 0.5rem;
+  }
+}
+
+/* The smallest phones: both buttons still fit their row */
+@media (max-width: 349.98px) {
+  .tuner-actions button {
+    font-size: 0.9375rem;
+  }
+}
+
+/* Short phones, or ones whose browser takes much of the screen: everything still fits above the navigation */
 @media (max-width: 599.98px) and (max-height: 699.98px) {
   .tuner-display {
-    gap: 0.5rem;
-    margin: 0.75rem 0;
+    gap: 0.4rem;
+    margin: 0.6rem 0;
   }
 
   .note-bubble {
@@ -5761,6 +6049,95 @@ input[role='switch']:disabled {
 
   .pitch-trail {
     height: 2.5rem;
+  }
+
+  .tuner :is(.string-chips, .tuner-modes) {
+    margin-bottom: 0.5rem;
+  }
+}
+
+@media (max-width: 599.98px) and (max-height: 599.98px) {
+  .tuner .note-bubble {
+    width: 5.25rem;
+    height: 5.25rem;
+    border-width: 0.3rem;
+  }
+
+  .tuner .note-name {
+    font-size: 2rem;
+  }
+
+  .pitch-trail {
+    height: 1.25rem;
+  }
+}
+
+/* On its side, what's heard is beside the controls. A phone narrower than the others' 600px has its navigation at the
+   bottom, but no more room than they do. */
+@media (min-width: 500px) and (max-height: 499.98px) and (pointer: coarse) {
+  .tuner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    max-width: 52rem;
+  }
+
+  .tuner > :is(h1, .tuning-button, .tuner-settings) {
+    grid-column: 1 / -1;
+  }
+
+  .tuner-favorites {
+    margin-inline: 0;
+    padding: 0;
+  }
+
+  .tuner .tuner-display {
+    gap: 0.4rem;
+    margin: 0.5rem 0;
+  }
+
+  .tuner .note-bubble {
+    width: 7rem;
+    height: 7rem;
+  }
+
+  .tuner .pitch-trail {
+    height: 3rem;
+  }
+
+  .tuner-play {
+    padding-top: 0.5rem;
+  }
+}
+
+@media (min-width: 500px) and (max-height: 359.98px) and (pointer: coarse) {
+  .tuner .note-bubble {
+    width: 4.5rem;
+    height: 4.5rem;
+    border-width: 0.3rem;
+  }
+
+  .tuner .note-name {
+    font-size: 1.75rem;
+  }
+
+  /* the meter above it says how far off it is now */
+  .tuner .pitch-trail {
+    display: none;
+  }
+
+  .tuner :is(.string-chips, .tuner-modes) {
+    margin-bottom: 0.4rem;
+  }
+
+  .tuner-actions button {
+    font-size: 0.875rem;
+  }
+}
+
+/* The tuning picker is as tall as a sheet can be, so it stays the same size from one page to the next */
+@media (max-width: 599.98px) {
+  .tuning-picker {
+    height: 100%;
   }
 }
 
@@ -6309,7 +6686,7 @@ input[role='switch']:disabled {
 
   .tab-meta + .loading,
   .phone-tab .tab-placeholder,
-  .phone-tab .tab-content {
+  .phone-tab .song-columns {
     margin-top: 0.25rem;
   }
 
@@ -6701,15 +7078,15 @@ input[role='switch']:disabled {
 
 /* The browser only scrolls: two fingers change the text size, and in a playlist, a sideways swipe goes to another song.
    Everywhere else, and once the page is zoomed, its own zoom still works. */
-[data-gestures] .tab-content {
+[data-gestures] .song-columns {
   touch-action: pan-x pan-y;
 }
 
-[data-gestures='swipe'] .tab-content {
+[data-gestures='swipe'] .song-columns {
   touch-action: pan-y;
 }
 
-[data-zoomed] .tab-content {
+[data-zoomed] .song-columns {
   touch-action: auto;
 }
 
@@ -6807,8 +7184,14 @@ input[role='switch']:disabled {
   .cast-bar,
   .cast-problem,
   .chord-rail-handle,
-  .chord-rows-handle {
+  .chord-rows-handle,
+  .modal {
     display: none;
+  }
+
+  /* a sheet keeps the page behind it from scrolling, which would print only the part on the screen */
+  :root:has(dialog.modal[open]) {
+    overflow: visible;
   }
 
   .tab-controls.pinned,
@@ -6842,6 +7225,21 @@ input[role='switch']:disabled {
   main {
     max-width: none;
     padding: 0;
+  }
+
+  .song-columns {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible;
+  }
+
+  .song-column {
+    width: auto;
+  }
+
+  .song-column.copy,
+  .column-end {
+    display: none;
   }
 
   /* The size tablature is cut into rows for (`PRINT_FONT_PX` in TabContentBlocks), over the size chosen for the screen */

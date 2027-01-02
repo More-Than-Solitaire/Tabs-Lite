@@ -7,7 +7,7 @@ import { getAccount, whenPlusKnown } from './account/account';
 import { routeName } from './model/errors';
 import { FAVORITES_ID, isFavorite } from './model/playlists';
 import { duePeriods, isRobot, libraryStats, osName, settingsAttributes, tabSource, utcDay, type UsagePeriod } from './model/usage';
-import { countMetric, recordMetric } from './sentry';
+import { countMetric, recordMetric, type Outcome } from './sentry';
 import { RECENTLY_PLAYED_ID } from './model/searchDefinition';
 import { getLibrary } from './store/library';
 import { getSavedSearches } from './store/savedSearches';
@@ -86,11 +86,16 @@ function reportUsage(): void {
 }
 
 /** The tab screen's More menu's items, with the app's names (`UsageMetrics.TabMenuItem`) where it has the same */
-export type TabMenuItem = 'playlists' | 'share' | 'key_calculator' | 'text_and_layout' | 'edit' | 'publish' | 'submit_for_review' | 'take_back' | 'feedback';
+export type TabMenuItem = 'playlists' | 'share' | 'view_mode' | 'key_calculator' | 'text_and_layout' | 'print' | 'export' | 'edit' | 'reload' | 'publish' | 'submit_for_review' | 'take_back' | 'feedback';
 
 /** The user picked `item` in the tab screen's More menu, whether or not they go on to use what it opens */
 export function tabMenuItemPicked(item: TabMenuItem): void {
   countMetric('tab.menu.picked', { item });
+}
+
+/** An export of `what` to a file ended, e.g. a tab to a `format` of `TabFileFormat` */
+export function exportFinished(what: 'tab', format: string, outcome: Outcome): void {
+  countMetric('export', { what, format, outcome });
 }
 
 /** What's known about a tab as it's opened, as `tab.opened` attributes */

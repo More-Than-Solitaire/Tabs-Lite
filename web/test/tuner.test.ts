@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_MIN_CLARITY, Fft, PitchDetector, PitchTracker, type PitchResult, type TunerReading, windowSizeFor } from '../src/model/pitch';
 import {
   cents,
+  currentTuning,
+  INSTRUMENT_GROUPS,
+  proFeature,
   freeFallback,
   frequency,
   fromStored,
@@ -322,6 +325,25 @@ describe('notes and tunings', () => {
     expect(freeFallback(cello)).toBe(GUITAR_STANDARD);
     expect(isAvailable(cello, false)).toBe(false);
     expect(isAvailable(presetById('guitar_drop_d')!, false)).toBe(true);
+  });
+
+  it('lists every instrument under one heading', () => {
+    expect(INSTRUMENT_GROUPS.flatMap((g) => g.instruments).sort()).toEqual([...INSTRUMENT_IDS].sort());
+  });
+
+  it('uses the saved tuning if it can', () => {
+    const mine = fromStored({ id: 'custom_1', instrument: 'Bass', name: 'Mine', strings: [28, 33, 38, 43] })!;
+    expect(currentTuning('custom_1', [mine], true)).toBe(mine);
+    expect(currentTuning('custom_1', [mine], false).id).toBe('bass_standard');
+    expect(currentTuning('baritone_b_standard', [], true).id).toBe('baritone_b_standard');
+    expect(currentTuning('baritone_b_standard', [], false)).toBe(GUITAR_STANDARD);
+    expect(currentTuning('gone', [mine], true)).toBe(GUITAR_STANDARD);
+  });
+
+  it('knows which Pro feature a tuning is', () => {
+    expect(proFeature(GUITAR_STANDARD)).toBeNull();
+    expect(proFeature(presetById('guitar_dadgad')!)).toBe('tuner_tuning');
+    expect(proFeature({ ...GUITAR_STANDARD, isPlus: true, isCustom: true })).toBe('custom_tuning');
   });
 
   it('round-trips custom tunings', () => {

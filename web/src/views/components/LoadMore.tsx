@@ -6,11 +6,12 @@ const AHEAD = '75%';
 
 /**
  * The end of a list with more to load. Where the site is like an app, it loads as the list is scrolled near its end; in
- * a browser on a bigger screen a button does, or the footer could never be reached. A page that `failed` always waits for the button.
+ * a browser on a bigger screen a button does, or the footer could never be reached. A page that `failed` always waits for the button,
+ * and so does a list whose next page doesn't go at its end (`atEnd`).
  */
-export function LoadMore({ label, loading, failed, onMore }: { label: string; loading: boolean; failed: boolean; onMore: () => void }) {
+export function LoadMore({ label, loading, failed, onMore, atEnd = true }: { label: string; loading: boolean; failed: boolean; onMore: () => void; atEnd?: boolean }) {
   const end = useRef<HTMLDivElement>(null);
-  const byItself = useAppLayout() !== null && !failed;
+  const byItself = useAppLayout() !== null && !failed && atEnd;
   const latest = useRef(onMore);
   latest.current = onMore;
   useEffect(() => {

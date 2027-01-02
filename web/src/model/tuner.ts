@@ -4,6 +4,7 @@
  */
 import { displayChord, type ChordNotation } from './chord';
 import { noteName } from './pianoChord';
+import type { ProFeature } from './proMetrics';
 
 export const A4_MIDI = 69;
 export const DEFAULT_A4_HZ = 440;
@@ -73,6 +74,20 @@ export const INSTRUMENTS: Record<TunerInstrument, { name: string; isPlus: boolea
 
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS) as TunerInstrument[];
 
+/** The headings the tuning picker lists instruments under, in its order; the same as the app's `InstrumentGroup`. */
+export const INSTRUMENT_GROUPS: { name: string; instruments: TunerInstrument[] }[] = [
+  { name: 'Guitars', instruments: ['Guitar', 'BaritoneGuitar', 'Guitar7', 'Guitar12'] },
+  { name: 'Basses', instruments: ['Bass', 'Bass5'] },
+  { name: 'Folk', instruments: ['Ukulele', 'Banjo', 'TenorBanjo', 'Mandolin'] },
+  { name: 'Orchestral', instruments: ['Violin', 'Viola', 'Cello'] },
+];
+
+/** The lowest and highest MIDI notes a string of a custom tuning can be given, A0 and E6 */
+export const MIN_CUSTOM_NOTE = 21;
+export const MAX_CUSTOM_NOTE = 88;
+/** The longest name a custom tuning can be given */
+export const MAX_CUSTOM_NAME_LENGTH = 40;
+
 export interface Tuning {
   /** Stable identifier, remembered to restore the selected tuning */
   id: string;
@@ -88,6 +103,21 @@ export interface Tuning {
 /** Whether a tuning can be used without Pro. */
 export function isAvailable(tuning: Tuning, isPlus: boolean): boolean {
   return isPlus || (!tuning.isPlus && !INSTRUMENTS[tuning.instrument].isPlus);
+}
+
+/** The Pro feature that using `tuning` is, or null if it needs none. */
+export function proFeature(tuning: Tuning): ProFeature | null {
+  return isAvailable(tuning, false) ? null : tuning.isCustom ? 'custom_tuning' : 'tuner_tuning';
+}
+
+/** A tuning's notes, e.g. "E A D G B E". */
+export function tuningNotes(tuning: Tuning, useFlats: boolean, notation: ChordNotation = 'english'): string {
+  return tuning.strings.map((midi) => displayChord(noteName(midi, useFlats), notation)).join(' ');
+}
+
+/** A tuning's instrument and name, e.g. "Guitar · Drop D". */
+export function tuningLabel(tuning: Tuning): string {
+  return `${INSTRUMENTS[tuning.instrument].name} · ${tuning.name}`;
 }
 
 /** How a custom tuning is stored; the same shape as the app's `StoredCustomTuning`. */
@@ -175,6 +205,22 @@ export function presetsFor(instrument: TunerInstrument): Tuning[] {
 
 export function presetById(id: string | null | undefined): Tuning | undefined {
   return PRESETS.find((p) => p.id === id);
+}
+
+/** The built-in or custom tuning with `id`, or undefined if there's none. */
+export function findTuning(id: string, custom: Tuning[]): Tuning | undefined {
+  return presetById(id) ?? custom.find((t) => t.id === id);
+}
+
+/** The tunings with the starred `ids`, in their order, without those that no longer exist. */
+export function favoriteTunings(ids: string[], custom: Tuning[]): Tuning[] {
+  return ids.map((id) => findTuning(id, custom)).filter((t): t is Tuning => t !== undefined);
+}
+
+/** The tuning the tuner uses: the saved one if the user can use it, or else its `freeFallback`; guitar standard if it isn't found. */
+export function currentTuning(savedId: string, custom: Tuning[], isPlus: boolean): Tuning {
+  const saved = findTuning(savedId, custom) ?? GUITAR_STANDARD;
+  return isAvailable(saved, isPlus) ? saved : freeFallback(saved);
 }
 
 /**

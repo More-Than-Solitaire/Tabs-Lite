@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetSong, KEPT_FOR_MS, MAX_TABS, parsePlayHistory, playTimer, recordOpened, recordPlayed } from '../src/model/playHistory';
+import { forgetSong, isForgottenIn, KEPT_FOR_MS, MAX_TABS, parsePlayHistory, playTimer, recordOpened, recordPlayed, SAME_VISIT_MS, songPlays } from '../src/model/playHistory';
 
 /** A version of the song `songId`, which is also its name */
 const tab = (id: string, songId = `song-${id}`) => ({ id, songId, songName: songId, artistName: 'Oasis', type: 'Chords', instrument: '' });
@@ -47,6 +47,45 @@ describe('the play history', () => {
     expect(parsePlayHistory(JSON.parse(JSON.stringify(history)))).toEqual(history);
     expect(parsePlayHistory([{ tabId: 'a' }, null, 3])).toEqual([]);
     expect(parsePlayHistory(undefined)).toEqual([]);
+  });
+});
+
+describe('when and how often songs were played', () => {
+  /** `history` with `id` opened at `at` and played a minute later */
+  const play = (history: ReturnType<typeof recordOpened>, id: string, at: number, songId?: string) => recordPlayed(recordOpened(history, tab(id, songId), false, at), id, at + 60_000);
+
+  it('counts each time, but going back to a song within half an hour is the same time', () => {
+    let history = play([], 'a', 0);
+    history = play(history, 'a', SAME_VISIT_MS);
+    expect(songPlays(history, 0).of('a')).toEqual({ lastAt: SAME_VISIT_MS + 60_000, count: 1 });
+    history = play(history, 'a', 10 * SAME_VISIT_MS);
+    expect(songPlays(history, 0).of('a')).toEqual({ lastAt: 10 * SAME_VISIT_MS + 60_000, count: 2 });
+  });
+
+  it('adds up every version of a song, unless the song is unknown', () => {
+    const history = [play([], 'a', 0, 's'), play([], 'b', 5, 's'), play([], 'c', 0, '0'), play([], 'd', 9, '0')].flat();
+    const plays = songPlays(history, 0);
+    expect(plays.of('unplayed', 's')).toEqual({ lastAt: 60_005, count: 2 });
+    expect(plays.of('c', '0')?.count).toBe(1);
+    expect(plays.of('unplayed', '0')).toBeNull();
+  });
+
+  it('goes back a year, and leaves out tabs that were only opened', () => {
+    const history = recordOpened(play(play([], 'a', 0), 'a', KEPT_FOR_MS), tab('b'), false, KEPT_FOR_MS);
+    const plays = songPlays(history, KEPT_FOR_MS + 120_000);
+    expect(plays.of('a')?.count).toBe(1);
+    expect(plays.of('b')).toBeNull();
+  });
+
+  it('has one play of a song played before they were counted', () => {
+    const history = parsePlayHistory([{ tabId: 'a', song: null, openedAt: 5, playedAt: 7 }]);
+    expect(songPlays(history, 0).of('a')).toEqual({ lastAt: 7, count: 1 });
+  });
+
+  it('knows when a song was forgotten', () => {
+    const before = play(play([], 'a', 0), 'b', 1);
+    expect(isForgottenIn(songPlays(before, 0), songPlays(play(before, 'c', 2), 0))).toBe(false);
+    expect(isForgottenIn(songPlays(before, 0), songPlays(forgetSong(before, 'a', undefined), 0))).toBe(true);
   });
 });
 

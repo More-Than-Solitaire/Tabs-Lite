@@ -3,10 +3,11 @@ import {
   appendEntries,
   changePlaylists,
   createPlaylist,
-  displayOrder,
+  playOrder,
   emptyLibrary,
   filterPlaylists,
   FAVORITES_ID,
+  hasSongs,
   importPlaylistFile,
   insertEntries,
   insertEntry,
@@ -89,23 +90,18 @@ describe('several songs at once', () => {
   });
 });
 
-describe('display order', () => {
+describe('play order', () => {
   const entries = [1000, 3000, 2000].map((dateAdded, i) => ({ tabId: `t${i}`, transpose: 0, dateAdded }));
-  const tabs = new Map([
-    ['t0', { songName: 'B', artistName: 'Y' }],
-    ['t1', { songName: 'C', artistName: 'X' }],
-    ['t2', { songName: 'A', artistName: 'Z' }],
-  ]);
+  const tabs = new Map(['B', 'C', 'A'].map((songName, i) => [`t${i}`, { id: `t${i}`, songName, artistName: '' }]));
+  const favorites = { ...emptyLibrary().favorites, entries };
 
-  it('sorts Favorites', () => {
-    const favorites = { ...emptyLibrary().favorites, entries };
-    expect(displayOrder(favorites, 'dateAdded', null)).toEqual([1, 2, 0]);
-    expect(displayOrder(favorites, 'songName', tabs)).toEqual([2, 0, 1]);
-    expect(displayOrder(favorites, 'artistName', tabs)).toEqual([1, 0, 2]);
+  it('is how Favorites are sorted', () => {
+    expect(playOrder(favorites, 'dateAdded', null)).toEqual([1, 2, 0]);
+    expect(playOrder(favorites, 'songName', tabs)).toEqual([2, 0, 1]);
   });
 
-  it('keeps the order of other playlists', () => {
-    expect(displayOrder({ ...emptyLibrary().favorites, id: 'other', entries }, 'songName', tabs)).toEqual([0, 1, 2]);
+  it('is the own order of other playlists', () => {
+    expect(playOrder({ ...favorites, id: 'other' }, 'songName', tabs)).toEqual([0, 1, 2]);
   });
 });
 
@@ -160,9 +156,30 @@ describe('playlist files', () => {
     expect(importPlaylistFile(lib, file, 5).favorites.entries.map((e) => e.tabId)).toEqual(['7567-1', '7567-2']);
   });
 
-  it("imports the playlists of the app's backups with settings, which the website doesn't have", () => {
-    const file = parsePlaylistFile(JSON.stringify({ formatVersion: 1, playlists: [{ playlistId: -1, entries: [{ tabId: '7567-1' }] }], settings: { theme: 'dark' } }));
-    expect(file.playlists[0].entries.map((e) => e.tabId)).toEqual(['7567-1']);
+  it("reads the settings of a backup, if it has any this version knows", () => {
+    const read = (settings: unknown) => parsePlaylistFile(JSON.stringify({ formatVersion: 1, playlists: [{ playlistId: -1, entries: [{ tabId: '7567-1' }] }], settings }));
+    expect(read({ theme: 'dark' }).settings).toEqual({ theme: 'dark' });
+    expect(read({ theme: 'dark' }).playlists[0].entries.map((e) => e.tabId)).toEqual(['7567-1']);
+    expect(read({ fromTheFuture: 1 })).not.toHaveProperty('settings');
+    expect(read(undefined)).not.toHaveProperty('settings');
+  });
+
+  it('reads a file with a version and only settings, but not any JSON with settings', () => {
+    const file = parsePlaylistFile('{"formatVersion":1,"settings":{"theme":"dark"}}');
+    expect(file).toMatchObject({ playlists: [], settings: { theme: 'dark' } });
+    expect(hasSongs(file)).toBe(false);
+    expect(() => parsePlaylistFile('{"settings":{"theme":"dark"}}')).toThrow(/no playlists/);
+    expect(() => parsePlaylistFile('{"formatVersion":1,"playlists":{}}')).toThrow(/no playlists/);
+  });
+
+  it('knows whether there is anything but settings to import', () => {
+    const has = (file: object) => hasSongs(parsePlaylistFile(JSON.stringify({ formatVersion: 1, playlists: [{ playlistId: -1, entries: [] }], ...file })));
+    expect(has({})).toBe(false);
+    expect(has({ playlists: [{ playlistId: -2, entries: [{ tabId: '7567-1' }] }] })).toBe(false);
+    expect(has({ playlists: [{ playlistId: -1, entries: [{ tabId: '7567-1' }] }] })).toBe(true);
+    expect(has({ playlists: [{ playlistId: 1, title: 'Gig', entries: [] }] })).toBe(true);
+    expect(has({ tags: [{ name: 'Campfire', tabIds: [] }] })).toBe(true);
+    expect(has({ savedSearches: [{ query: 'oasis' }] })).toBe(true);
   });
 
   it('says when a file is from a newer version', () => {

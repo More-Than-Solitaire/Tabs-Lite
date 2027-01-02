@@ -1,7 +1,7 @@
 import type { RefObject } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { dragCloses } from '../../model/sheetDrag';
-import { canSwipeFrom, swipeOffset, touchIntent } from '../../model/tabGestures';
+import { canSwipeFrom, chordTapped, swipeOffset, touchIntent } from '../../model/tabGestures';
 
 /** What a tap on them does is their own */
 const CONTROLS = 'button, a, input, textarea, select, label, summary, dialog, .chord-strip, .tappable, [data-bar]';
@@ -9,11 +9,13 @@ const CONTROLS = 'button, a, input, textarea, select, label, summary, dialog, .c
 const RETURN_MS = 200;
 /** When a tab still there after a swipe moved on goes back in place, in ms: the playlist has the same tab twice in a row */
 const SAME_TAB_MS = 500;
+/** How long a finger can rest and still be tapping a chord beside it, in ms: after that it was holding the song still, or selecting */
+const TAP_MS = 500;
 /** How much the page has to be zoomed for the browser to keep its own gestures, to zoom out and look around */
 const ZOOMED = 1.01;
 
 interface TabGestures {
-  /** A tap on the tab that isn't on a chord, a link or a control */
+  /** A tap on the tab that isn't on or just beside a chord, or on a link or a control */
   onTap: () => void;
   /** Two fingers went down, `y` px from the top of the screen between them, on `target` */
   onPinchStart: (target: Element, y: number) => void;
@@ -26,7 +28,7 @@ interface TabGestures {
 }
 
 /**
- * Taps, pinches and swipes on the tab in `article`. The stylesheet's `touch-action` on `.tab-content` is what keeps the
+ * Taps, pinches and swipes on the tab in `article`; a finger's tap just beside a chord opens it. The stylesheet's `touch-action` on `.tab-content` is what keeps the
  * browser from scrolling or zooming with them, so scrolling never waits for this. `layout` changes with the element.
  */
 export function useTabGestures(article: RefObject<HTMLElement | null>, layout: unknown, gestures: TabGestures) {
@@ -47,8 +49,10 @@ export function useTabGestures(article: RefObject<HTMLElement | null>, layout: u
     let movedAt = 0;
     /** Whether the tap under way began by clearing a selection */
     let ignoreTap = false;
+    /** When a finger, which is less exact than a mouse, went down for it; null for a mouse */
+    let fingerDownAt: number | null = null;
 
-    const contentOf = (touch: Touch) => (touch.target as Element).closest?.<HTMLElement>('.tab-content') ?? null;
+    const contentOf = (touch: Touch) => (touch.target as Element).closest?.<HTMLElement>('.song-columns') ?? null;
     const apart = ([a, b]: TouchList) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     const zoomed = () => (window.visualViewport?.scale ?? 1) > ZOOMED;
     const selecting = () => getSelection()?.isCollapsed === false;
@@ -120,11 +124,17 @@ export function useTabGestures(article: RefObject<HTMLElement | null>, layout: u
       latest.current.onSwipe(to);
     };
 
-    const onPointerDown = () => {
+    const onPointerDown = (event: PointerEvent) => {
       ignoreTap = selecting();
+      fingerDownAt = event.pointerType === 'touch' ? event.timeStamp : null;
     };
     const onClick = (event: MouseEvent) => {
-      if (!ignoreTap && !(event.target as Element).closest(CONTROLS)) latest.current.onTap();
+      if (ignoreTap || (event.target as Element).closest(CONTROLS)) return;
+      // found here rather than with bigger buttons, which would cover the words around them: those can be held to select them
+      const chords = fingerDownAt !== null && event.timeStamp - fingerDownAt < TAP_MS ? [...el.querySelectorAll<HTMLElement>('.tab-content .chord')] : [];
+      const chord = chords[chordTapped(event.clientX, event.clientY, chords.map((c) => c.getBoundingClientRect()))];
+      if (chord) chord.click();
+      else latest.current.onTap();
     };
     // zoomed in, the browser's own gestures come back
     const onZoom = () => el.toggleAttribute('data-zoomed', zoomed());

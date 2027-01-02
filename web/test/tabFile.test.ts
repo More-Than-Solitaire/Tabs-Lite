@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EmptyTabFileError, MAX_TAB_FILE_BYTES, readTabFile, songOfTabFile, tabFileProblem } from '../src/model/tabFile';
+import { EmptyTabFileError, formOfTab, MAX_TAB_FILE_BYTES, readTabFile, songOfTabFile, tabFileProblem } from '../src/model/tabFile';
 import { parseTabContent } from '../src/model/tabContent';
 import { parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
 
@@ -193,5 +193,14 @@ describe('tabFileProblem', () => {
   it('refuses PDFs and binary files', () => {
     expect(tabFileProblem(100, '%PDF-1.7\n')).toMatch(/isn’t text/);
     expect(tabFileProblem(100, 'PK\u0003\u0004\0\0')).toMatch(/isn’t text/);
+  });
+});
+
+describe('formOfTab', () => {
+  it('follows what the content has most of', () => {
+    expect(formOfTab('{ch:C}Some lyrics\nmore lyrics')).toBe('Chords');
+    expect(formOfTab('Intro\ne|--0--|\nB|--1--|')).toBe('Tabs');
+    expect(formOfTab('e|--0--|\n{ch:C}Some lyrics\n{ch:G}more lyrics')).toBe('Chords');
+    expect(formOfTab('Songs to learn\nbefore Friday')).toBeNull();
   });
 });

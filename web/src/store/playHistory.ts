@@ -1,4 +1,4 @@
-import { forgetSong, parsePlayHistory, recordOpened, recordPlayed, type PlayedTab } from '../model/playHistory';
+import { forgetSong, isForgottenIn, parsePlayHistory, recordOpened, recordPlayed, type PlayedTab, type SongPlays } from '../model/playHistory';
 import { isPrivate } from '../model/sharing';
 import type { Tab } from '../model/tab';
 import { loadPreferences } from './settings';
@@ -8,6 +8,25 @@ import { stored } from './stored';
 const history = stored<PlayedTab[]>('tabslite:play-history', parsePlayHistory, () => []);
 
 export const usePlayHistory = history.use;
+
+/** How long songs stay where they are after they're played, in ms, which is long enough to go through the list in one sitting */
+const ORDER_KEPT_FOR_MS = 4 * 3_600_000;
+
+/** The plays songs are sorted by, and since when: a song that moved as soon as it was played would take the list, and the next song, with it */
+let held: { plays: SongPlays; since: number } | null = null;
+
+/** The plays to sort songs by: the ones they already were sorted by, or the `latest` if there are none or one was forgotten since */
+export function playsToSortBy(latest: SongPlays): SongPlays {
+  if (!held || isForgottenIn(held.plays, latest)) held = { plays: latest, since: Date.now() };
+  return held.plays;
+}
+
+/** Sorts by the latest plays from now on, as when the user picks an order. Without `always`, only if it was hours ago. Returns whether it does. */
+export function sortByLatestPlays(always = true): boolean {
+  if (!held || (!always && Date.now() - held.since < ORDER_KEPT_FOR_MS)) return false;
+  held = null;
+  return true;
+}
 
 /** Puts `tab` in the history as opened now, unless the user turned it off */
 export function onTabOpened(tab: Tab): void {

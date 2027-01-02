@@ -172,14 +172,15 @@ export function parseLine(line: string): EditorLine {
   return chordLine(text + line.substring(index), chords);
 }
 
-export function serializeLine(line: EditorLine): string {
+/** `line` as markup, with each chord's name written by `tag` before the character it's above */
+export function serializeLine(line: EditorLine, tag: (name: string) => string = chordTag): string {
   if (line.kind === 'raw') return line.text;
   const maxOffset = line.chords.reduce((max, c) => Math.max(max, c.offset), 0);
   let result = line.text.padEnd(maxOffset);
   // insert from the right so earlier offsets stay valid; reversed so same-offset chords keep their order
   const sorted = [...line.chords].sort((a, b) => a.offset - b.offset).reverse();
   for (const chord of sorted) {
-    result = result.substring(0, chord.offset) + chordTag(chord.name) + result.substring(chord.offset);
+    result = result.substring(0, chord.offset) + tag(chord.name) + result.substring(chord.offset);
   }
   return result;
 }

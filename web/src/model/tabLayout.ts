@@ -98,22 +98,35 @@ export function isTablet(width: number, height: number): boolean {
  */
 export const TAB_LINE_HEIGHT = 1.4;
 
-/** Heights in the tab's text sizes, as the stylesheet has them: the gap between blocks, the one after a blank line, a line, a blank line, and the chords over a line */
-const NORMAL_SPACING = { gap: 0.75, spaceBefore: 2, line: TAB_LINE_HEIGHT, blank: TAB_LINE_HEIGHT, chords: TAB_LINE_HEIGHT };
+/** Heights in the tab's text sizes, as the stylesheet has them: the gap between blocks, the one before a `tight` one, the one after a blank line, a line, a blank line, and the chords over a line */
+const NORMAL_SPACING = { gap: 0.75, tight: 0, spaceBefore: 2, line: TAB_LINE_HEIGHT, blank: TAB_LINE_HEIGHT, chords: TAB_LINE_HEIGHT };
 /** `NORMAL_SPACING` with compact spacing */
-const COMPACT_SPACING = { gap: 0.375, spaceBefore: 1, line: 1.25, blank: 0.625, chords: 0.75 };
+const COMPACT_SPACING = { gap: 0.375, tight: 0, spaceBefore: 1, line: 1.25, blank: 0.625, chords: 0.75 };
 
-/** About how tall `blocks` are with compact spacing next to without it, from 0 to 1, so autoscroll can take as long for either */
-export function compactHeightRatio(blocks: readonly ContentBlock[]): number {
-  const height = (spacing: typeof NORMAL_SPACING) => {
+/** How tall a line of lyrics with its chords is, with the gap before it, in the tab's text sizes */
+export function chordLineHeight(compact: boolean): number {
+  const { line, chords } = compact ? COMPACT_SPACING : NORMAL_SPACING;
+  return line + chords;
+}
+
+/** The least `heightRatio`, so autoscroll never all but stops */
+const MIN_HEIGHT_RATIO = 0.1;
+
+/**
+ * About how tall `shown`, the tab's `blocks` in the view mode picked, are next to all of them with normal spacing, from
+ * 0.1 to 1, so autoscroll can take as long for either
+ */
+export function heightRatio(shown: readonly ContentBlock[], blocks: readonly ContentBlock[], compact: boolean): number {
+  const height = (of: readonly ContentBlock[], spacing: typeof NORMAL_SPACING) => {
     let sum = 0;
-    blocks.forEach((block, i) => {
-      if (i > 0) sum += block.spaceBefore ? spacing.spaceBefore : spacing.gap;
+    of.forEach((block, i) => {
+      if (block.lines.length === 0) return;
+      if (i > 0) sum += block.spaceBefore ? spacing.spaceBefore : block.tight ? spacing.tight : spacing.gap;
       if (block.tab) for (const line of block.lines) sum += spacing.line + (line.chords.length > 0 ? spacing.chords : 0);
       else for (const parts of block.lines) sum += parts.every((part) => part.kind === 'text' && part.text.trim() === '') ? spacing.blank : spacing.line;
     });
     return sum;
   };
-  const normal = height(NORMAL_SPACING);
-  return normal > 0 ? height(COMPACT_SPACING) / normal : 1;
+  const whole = height(blocks, NORMAL_SPACING);
+  return whole > 0 ? Math.min(1, Math.max(MIN_HEIGHT_RATIO, height(shown, compact ? COMPACT_SPACING : NORMAL_SPACING) / whole)) : 1;
 }

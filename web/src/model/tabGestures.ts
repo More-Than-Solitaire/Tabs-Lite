@@ -16,6 +16,24 @@ export function touchIntent(dx: number, dy: number): 'swipe' | 'scroll' | null {
   return Math.abs(dx) > 2 * Math.abs(dy) ? 'swipe' : 'scroll';
 }
 
+/** How far outside a chord a tap still opens it, in px: a chord is only as big as its name, and fingers land a little low */
+const CHORD_REACH = { side: 16, above: 8, below: 12 };
+
+/** The index of the chord a tap at `x`, `y` is for, the nearest of those within reach, or -1 if there's none. */
+export function chordTapped(x: number, y: number, chords: readonly { left: number; top: number; right: number; bottom: number }[]): number {
+  let nearest = -1;
+  let least = Infinity;
+  chords.forEach(({ left, top, right, bottom }, i) => {
+    const dx = Math.max(left - x, 0, x - right);
+    const dy = Math.max(top - y, 0, y - bottom);
+    const distance = Math.hypot(dx, dy);
+    if (dx > CHORD_REACH.side || dy > (y < top ? CHORD_REACH.above : CHORD_REACH.below) || distance >= least) return;
+    nearest = i;
+    least = distance;
+  });
+  return nearest;
+}
+
 /** How far the tab moves for a finger that moved `dx`: with it, or only a little if there's no song on that side. */
 export const swipeOffset = (dx: number, hasSong: boolean): number => (hasSong ? dx : dx * RESISTANCE);
 

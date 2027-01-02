@@ -7,6 +7,7 @@ import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks, REVIEW,
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { openFeedback } from './Feedback';
+import { FOLDER_IMPORT_DETAIL, FOLDER_IMPORT_LABEL, importFolder } from './FolderImport';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { TITLE_SUFFIX } from './usePageChange';
@@ -159,6 +160,16 @@ function AvatarButton() {
             </ActionRow>
             <ActionRow icon="edit" href="/create">
               Contribute a tab
+            </ActionRow>
+            <ActionRow
+              icon="playlistAdd"
+              detail={FOLDER_IMPORT_DETAIL}
+              onClick={() => {
+                setOpen(false);
+                importFolder();
+              }}
+            >
+              {FOLDER_IMPORT_LABEL}
             </ActionRow>
             {drafts > 0 && (
               <ActionRow icon="edit" href={DRAFTS_PATH} detail="Tabs you haven’t finished">

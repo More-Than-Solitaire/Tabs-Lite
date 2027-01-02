@@ -54,6 +54,9 @@ export function settingsAttributes(p: Preferences): Attributes {
     'setting.theme': p.theme,
     'setting.font_style': p.fontStyle,
     'setting.compact_spacing': p.compactSpacing,
+    'setting.song_columns': p.songColumns,
+    'setting.fit_song_on_page': p.fitSongOnPage,
+    'setting.tab_view_mode': p.tabViewMode,
     'setting.instrument': p.instrument,
     'setting.chord_notation': p.chordNotation,
     'setting.use_flats': p.useFlats,
@@ -65,6 +68,7 @@ export function settingsAttributes(p: Preferences): Attributes {
     'setting.chord_simplify_custom': p.simplifyCustom,
     'setting.chord_tuning_changed': Object.keys(p.chordTunings).length > 0,
     'setting.favorites_sort': p.favoritesSort,
+    'setting.popular_sort': p.popularSort,
     'setting.playlist_sort': p.playlistsSort,
   };
 }

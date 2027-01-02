@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chordRailColumns,
   chordRailWidth,
-  compactHeightRatio,
+  heightRatio,
   defaultFontSize,
   draggedChordRailColumns,
   draggedPinnedChordRows,
@@ -13,8 +13,11 @@ import {
 } from '../src/model/tabLayout';
 import { parseTabContent } from '../src/model/tabContent';
 
-describe('compactHeightRatio', () => {
-  const ratio = (content: string) => compactHeightRatio(parseTabContent(content).blocks);
+describe('heightRatio with compact spacing', () => {
+  const ratio = (content: string) => {
+    const { blocks } = parseTabContent(content);
+    return heightRatio(blocks, blocks, true);
+  };
 
   it('is how much shorter a song is, for its gaps, blank lines and chords', () => {
     expect(ratio('[tab]{ch:G}Paper boats[/tab]\n\n[tab]{ch:D}on the gutter line[/tab]')).toBeCloseTo(5 / 7.6);
