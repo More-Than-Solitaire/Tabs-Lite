@@ -17,6 +17,7 @@ const changed: SharedSettings = {
     theme: 'dark',
     fontStyle: 'monospace',
     compactSpacing: true,
+    tabViewMode: 'ChordMap',
     favoritesSort: 'artistName',
     popularSort: 'newlyAdded',
     playlistsSort: 'dateCreated',
@@ -34,7 +35,7 @@ const changed: SharedSettings = {
     pageTurnerMode: 'lineDown',
     keepPlayHistory: false,
   },
-  tuner: { tuningId: mine.id, mode: 'Chromatic', a4Hz: 432, customTunings: [mine] },
+  tuner: { tuningId: mine.id, mode: 'Chromatic', a4Hz: 432, customTunings: [mine], favoriteTuningIds: [mine.id, 'guitar_standard'], haptics: false },
 };
 
 /** The `settings` section of a backup, as read back from a file */
@@ -51,6 +52,7 @@ describe('restoring settings', () => {
       theme: 'dark',
       fontStyle: 'monospace',
       compactSpacing: true,
+      tabViewMode: 'chordMap',
       favoritesSort: 'artist',
       popularSort: 'newlyAdded',
       playlistSort: 'dateAdded',
@@ -69,12 +71,14 @@ describe('restoring settings', () => {
       tunerTuning: 'custom_1',
       tunerMode: 'chromatic',
       tunerA4: 432,
+      favoriteTunings: ['custom_1', 'guitar_standard'],
+      tunerHaptics: false,
     });
   });
 
   it('restores defaults over what the browser has, except what is only added or left out', () => {
     const { settings } = restoreSettings(changed, backup(defaults), true);
-    expect(settings.tuner).toEqual({ ...defaults.tuner, customTunings: [mine] });
+    expect(settings.tuner).toEqual({ ...defaults.tuner, customTunings: [mine], favoriteTuningIds: [mine.id, 'guitar_standard'] });
     expect(settings.preferences).toEqual({
       ...defaults.preferences,
       chordTunings: { guitar: 'E A D G B E', bass: 'E A D G', ukulele: 'G C E A', banjo: 'G D G B D', tenorBanjo: 'C G D A' },
@@ -122,7 +126,6 @@ describe('restoring settings', () => {
       autoscrollSpeed: 0.7,
       autoscrollMode: 'followChords',
       immersiveMode: 'whileAutoscrolling',
-      favoriteTunings: ['guitar_standard'],
       chordSimplify: { level: 'majors', customize: false, keep: [], simplify: [], keepExtensions: true },
     };
     expect(restoreSettings(defaults, file, true)).toEqual({ settings: { ...defaults, preferences: { ...defaults.preferences, simplifyLevel: 0 } }, needPro: false });
@@ -139,7 +142,7 @@ describe('restoring settings', () => {
           chordCustomization: NO_CUSTOMIZATION,
           pageTurnerMode: 'autoscroll',
         },
-        tuner: { ...defaults.tuner, mode: 'Chromatic' },
+        tuner: { ...defaults.tuner, mode: 'Chromatic', favoriteTuningIds: ['guitar_standard'], haptics: false },
       },
       needPro: true,
     });
@@ -155,6 +158,12 @@ describe('restoring settings', () => {
     const file = { customTunings: [{ id: 'custom_1', instrument: 'guitar', name: 'Mine', strings: mine.strings }] };
     expect(restoreSettings(before, file, true).settings.tuner.customTunings).toEqual([own, mine]);
   });
+});
+
+it("adds stars to the browser's own, without tunings that don't exist", () => {
+  const before = { ...defaults, tuner: { ...defaults.tuner, favoriteTuningIds: ['guitar_drop_d'] } };
+  const file = { favoriteTunings: ['guitar_standard', 'nope', 3, 'guitar_standard'] };
+  expect(restoreSettings(before, file, true).settings.tuner.favoriteTuningIds).toEqual(['guitar_drop_d', 'guitar_standard']);
 });
 
 describe('the settings of single tabs', () => {
@@ -193,6 +202,7 @@ it('every setting is in backups or left out on purpose', () => {
     theme: 'theme',
     fontStyle: 'fontStyle',
     compactSpacing: 'compactSpacing',
+    tabViewMode: 'tabViewMode',
     favoritesSort: 'favoritesSort',
     popularSort: 'popularSort',
     playlistsSort: 'playlistSort',
@@ -213,6 +223,8 @@ it('every setting is in backups or left out on purpose', () => {
     tuningId: 'tunerTuning',
     mode: 'tunerMode',
     a4Hz: 'tunerA4',
+    favoriteTuningIds: 'favoriteTunings',
+    haptics: 'tunerHaptics',
   };
   /** Settings of this browser only, or hints already shown (`BACKUP_FORMAT.md`) */
   const leftOut: string[] = [];

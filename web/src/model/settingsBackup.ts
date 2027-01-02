@@ -10,7 +10,8 @@ import { TUNINGS, instrumentInfo, standardTuning, type ChordInstrument, type Cho
 import { NO_CUSTOMIZATION, QUALITIES, SUFFIX, type ChordCustomization, type ChordQuality } from './chordSimplify';
 import { isObject, str } from './parse';
 import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from './sortBy';
-import { fromStored, isAvailable, MAX_A4_HZ, MIN_A4_HZ, presetById, type StoredCustomTuning, type TunerInstrument, type TunerMode, type Tuning } from './tuner';
+import type { TabViewMode } from './tabViewMode';
+import { favoriteTunings as starredTunings, fromStored, isAvailable, MAX_A4_HZ, MIN_A4_HZ, presetById, type StoredCustomTuning, type TunerInstrument, type TunerMode, type Tuning } from './tuner';
 
 /** The settings that aren't of one tab, as this browser stores them */
 export interface SharedSettings {
@@ -66,6 +67,14 @@ const withTuner = (settings: SharedSettings, change: Partial<TunerSettings>): Sh
 /** The preferences that are a `T` */
 type KeysOf<T> = { [K in keyof Preferences]-?: Preferences[K] extends T ? (T extends Preferences[K] ? K : never) : never }[keyof Preferences];
 
+/** Whether the phone vibrates when a string comes in tune */
+const tunerHaptics = setting<boolean>(
+  'tunerHaptics',
+  (s) => s.tuner.haptics,
+  (element) => (typeof element === 'boolean' ? element : null),
+  (haptics, s) => withTuner(s, { haptics }),
+);
+
 /** An on or off preference, as true or false */
 const toggle = (name: string, key: KeysOf<boolean>): PortableSetting =>
   setting<boolean>(
@@ -90,7 +99,7 @@ function named<T extends string>(names: Record<T, string>, element: unknown): T 
 }
 
 /** A preference with a fixed list of options, as the option's name in `names` */
-const choice = <K extends 'theme' | 'fontStyle' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
+const choice = <K extends 'theme' | 'fontStyle' | 'tabViewMode' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
   name: string,
   key: K,
   names: Record<Preferences[K], string>,
@@ -108,6 +117,7 @@ const choice = <K extends 'theme' | 'fontStyle' | 'favoritesSort' | 'popularSort
 
 const THEME_NAMES: Record<Theme, string> = { system: 'system', dark: 'dark', light: 'light' };
 const FONT_STYLE_NAMES: Record<FontStyle, string> = { monospace: 'monospace', modern: 'modern' };
+const TAB_VIEW_MODE_NAMES: Record<TabViewMode, string> = { Default: 'default', LyricsOnly: 'lyricsOnly', ChordMap: 'chordMap' };
 const SORT_NAMES: Record<SortBy, string> = {
   playlistOrder: 'playlistOrder',
   dateAdded: 'dateAdded',
@@ -269,6 +279,18 @@ const tunerTuning = setting<Tuning>(
   (tuning) => (isAvailable(tuning, false) ? tuning : null),
 );
 
+/** The tunings with these IDs, without those that don't exist or aren't valid */
+const starred = (ids: string[], tuner: TunerSettings): Tuning[] => starredTunings(ids, tuner.customTunings.map(fromStored).filter((t): t is Tuning => t !== null));
+
+/** The IDs of the tunings with a star. Restoring only adds to the browser's own. */
+const favoriteTunings = setting<Tuning[]>(
+  'favoriteTunings',
+  (s) => starred(s.tuner.favoriteTuningIds, s.tuner).map((t) => t.id),
+  (element, s) => (Array.isArray(element) ? starred([...new Set(element.filter((id): id is string => typeof id === 'string'))], s.tuner) : null),
+  (restored, s) => withTuner(s, { favoriteTuningIds: [...new Set([...s.tuner.favoriteTuningIds, ...restored.map((t) => t.id)])] }),
+  (tunings) => tunings.filter((t) => isAvailable(t, false)),
+);
+
 const tunerMode = setting<TunerMode>(
   'tunerMode',
   (s) => TUNER_MODE_NAMES[s.tuner.mode],
@@ -290,6 +312,7 @@ export const PORTABLE_SETTINGS: PortableSetting[] = [
   choice('theme', 'theme', THEME_NAMES),
   choice('fontStyle', 'fontStyle', FONT_STYLE_NAMES),
   toggle('compactSpacing', 'compactSpacing'),
+  choice('tabViewMode', 'tabViewMode', TAB_VIEW_MODE_NAMES),
   choice('favoritesSort', 'favoritesSort', sortNames<SortBy>(FAVORITES_SORTS)),
   choice('popularSort', 'popularSort', sortNames<PopularSortBy>(POPULAR_SORTS)),
   choice('playlistSort', 'playlistsSort', PLAYLISTS_SORT_NAMES),
@@ -305,11 +328,13 @@ export const PORTABLE_SETTINGS: PortableSetting[] = [
   // as in the app, where autoscroll is free: here it's the default, and does nothing without Pro
   choice('pageTurner', 'pageTurnerMode', PAGE_TURNER_NAMES, (mode) => mode === 'pageDown' || mode === 'lineDown'),
   toggle('keepPlayHistory', 'keepPlayHistory'),
-  // before the tuning selected, which may be one of them
+  // before the tuning selected and those with a star, which may be some of them
   customTunings,
   tunerTuning,
+  favoriteTunings,
   tunerMode,
   tunerA4,
+  tunerHaptics,
 ];
 
 /** The key of the settings of single tabs, by tab ID */

@@ -4,6 +4,7 @@ import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../mod
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
 import { isObject } from '../model/parse';
 import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from '../model/sortBy';
+import { TAB_VIEW_MODES, type TabViewMode } from '../model/tabViewMode';
 import { stored } from './stored';
 
 /** Settings remembered per tab, like the app does (#209). */
@@ -42,6 +43,8 @@ export interface Preferences {
   fontStyle: FontStyle;
   /** Whether songs have less space between their lines and sections, to fit more on the screen. */
   compactSpacing: boolean;
+  /** How much of every tab is shown, where it has something to show that way. */
+  tabViewMode: TabViewMode;
   pageTurnerMode: PageTurnerMode;
   /** Whether the chord diagrams are pinned above the tab in portrait. */
   pinChords: boolean;
@@ -78,6 +81,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system',
   fontStyle: 'modern',
   compactSpacing: false,
+  tabViewMode: 'Default',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
   pinChordsLandscape: true,
@@ -140,6 +144,7 @@ export function parsePreferences(value: unknown): Preferences {
     theme: oneOf(THEMES, stored.theme, defaults.theme),
     fontStyle: oneOf(FONT_STYLES, stored.fontStyle, defaults.fontStyle),
     compactSpacing: bool(stored.compactSpacing, defaults.compactSpacing),
+    tabViewMode: oneOf(TAB_VIEW_MODES, stored.tabViewMode, defaults.tabViewMode),
     pageTurnerMode: oneOf(PAGE_TURNER_MODES, stored.pageTurnerMode, defaults.pageTurnerMode),
     pinChords: bool(stored.pinChords, defaults.pinChords),
     pinChordsLandscape: bool(stored.pinChordsLandscape, defaults.pinChordsLandscape),

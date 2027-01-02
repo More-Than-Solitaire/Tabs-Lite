@@ -143,7 +143,7 @@ function wrapStaves<Line>(
 }
 
 function Block({ block, columns, onChord, notation }: { block: ContentBlock; columns: number | null } & ChordProps) {
-  const space = block.spaceBefore ? ' space-before' : '';
+  const space = `${block.spaceBefore ? ' space-before' : ''}${block.tight ? ' tight' : ''}`;
   const lines = useMemo(
     () =>
       block.tab
