@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { fullTypeOf } from '../model/versions';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchTab, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
@@ -55,8 +55,11 @@ import { useCastScrollSync, useTabCast, type CastProblem } from './components/us
 import { ChordDialog } from './components/ChordDialog';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ChordStrip } from './components/ChordStrip';
-import { TabContentBlocks } from './components/TabContentBlocks';
 import { availableViewModes, blocksInMode } from '../model/tabViewMode';
+import { mostColumns } from '../model/songColumns';
+import { Modal } from './components/Modal';
+import { SongColumnsView } from './components/SongColumnsView';
+import { SongLayoutSettings } from './components/SongLayoutSettings';
 import { chordRailWidth, defaultFontSize, heightRatio, isLandscape, isTablet } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
@@ -262,6 +265,10 @@ function TabView({
   const [simplifying, setSimplifying] = useState(false);
   const [calculatingKey, setCalculatingKey] = useState(false);
   const [choosingViewMode, setChoosingViewMode] = useState(false);
+  const [choosingLayout, setChoosingLayout] = useState(false);
+  /** The text size at which the song fits on the page, null if it's too long, or undefined before that's known */
+  const [fittedFontSize, setFittedFontSize] = useState<number | null | undefined>(undefined);
+  const [pinching, setPinching] = useState(false);
   /** The tab's shared rating, which changes when the user rates it */
   const [rating, setRating] = useState<Rating>({ rating: tab.rating, votes: tab.votes });
 
@@ -319,16 +326,28 @@ function TabView({
 
   // Tablets get bigger text by default; in landscape, pinned chords go in a rail at the right of the tab.
   const viewport = useViewport();
-  const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
+  const ownFontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
+  const fitted = prefs.fitSongOnPage && fittedFontSize ? fittedFontSize : null;
+  const fontSize = fitted ?? ownFontSize;
+  /** Gives the tab a text size of its own (undefined for the usual one), which stops fitting songs on the page */
+  const setFontSize = (size: (current: number) => number | undefined) => {
+    updateSettings((s) => ({ fontSize: size(fitted ?? s.fontSize ?? ownFontSize) }));
+    if (prefs.fitSongOnPage) updatePrefs({ fitSongOnPage: false });
+    setFittedFontSize(undefined);
+  };
   const changeFontSize = (delta: number) =>
-    updateSettings((s) => ({ fontSize: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, (s.fontSize ?? fontSize) + delta)) }));
+    setFontSize((current) => Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(current) + delta)));
   const phone = usePhone();
   // portrait and landscape each remember whether the chords are pinned
   const landscape = isLandscape(viewport.width, viewport.height);
   const pinned = landscape ? prefs.pinChordsLandscape : prefs.pinChords;
-  const railWidth = pinned && hasChords ? chordRailWidth(viewport.width, viewport.height) : 0;
   const toolbar = useRef<HTMLDivElement>(null);
   const article = useRef<HTMLElement>(null);
+  const pinsChords = pinned && hasChords;
+  const columnsThatFit = mostColumns(useWidestSong(article, phone) - (pinsChords ? NARROWEST_RAIL : 0));
+  // columns can't have the pinned chords above them, where they'd take height from each
+  const besideColumns = prefs.songColumns !== 'One' && columnsThatFit > 1 ? (isTablet(viewport.width, viewport.height) ? 2 : 1) : 0;
+  const railWidth = pinsChords ? chordRailWidth(viewport.width, viewport.height) || besideColumns : 0;
   const stickyHeight = useHeight(toolbar, phone);
 
   // Casting is a Pro feature, like in the app. While the TV shows the tab, the toolbar drives the TV and the page follows it.
@@ -371,7 +390,7 @@ function TabView({
   useTabShortcuts({
     textBigger: () => onFontSizeChange(1),
     textSmaller: () => onFontSizeChange(-1),
-    textReset: () => (together ? sendToTv({ type: 'Zoom', fontSizeSp: DEFAULT_TV_FONT_SIZE_SP }) : updateSettings(() => ({ fontSize: undefined }))),
+    textReset: () => (together ? sendToTv({ type: 'Zoom', fontSizeSp: DEFAULT_TV_FONT_SIZE_SP }) : setFontSize(() => undefined)),
     // not unseen, while only the lyrics are shown
     transposeUp: () => canTranspose && setTranspose((t) => t + 1),
     transposeDown: () => canTranspose && setTranspose((t) => t - 1),
@@ -433,7 +452,20 @@ function TabView({
     <>
       {/* on phones they're with the summary */}
       {!phone && tagsAndNote}
-      <TabContentBlocks blocks={shownBlocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
+      <SongColumnsView
+        article={article}
+        sticky={toolbar}
+        chosen={prefs.songColumns}
+        fit={prefs.fitSongOnPage}
+        onFit={setFittedFontSize}
+        pinching={pinching}
+        fontSize={fontSize}
+        fontStyle={prefs.fontStyle}
+        blocks={shownBlocks}
+        onChord={showChord}
+        notation={prefs.chordNotation}
+        compact={prefs.compactSpacing}
+      />
     </>
   );
 
@@ -482,9 +514,17 @@ function TabView({
         }
       : null;
 
-  const pinch = usePinchedText(article, fontSize, (size) => updateSettings(() => ({ fontSize: size })), together ? onFontSizeChange : null);
+  const pinch = usePinchedText(article, fontSize, (size) => setFontSize(() => size), together ? onFontSizeChange : null);
   useTabGestures(article, phone, {
     ...pinch,
+    onPinchStart: (target, y) => {
+      setPinching(true);
+      pinch.onPinchStart(target, y);
+    },
+    onPinchEnd: () => {
+      setPinching(false);
+      pinch.onPinchEnd();
+    },
     onTap: bars.reveal,
     // a swipe to another song would lose the note being written
     songs: !writingNote && playlistPlace ? { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null } : null,
@@ -508,8 +548,16 @@ function TabView({
       phone={phone !== null}
     />
   );
+  const layoutSettings = (
+    <SongLayoutSettings prefs={prefs} mostColumns={columnsThatFit} tooLongToFit={prefs.fitSongOnPage && fittedFontSize === null} onChange={updatePrefs} />
+  );
   const dialogs = (
     <>
+      {choosingLayout && (
+        <Modal title="Text and layout" onClose={() => setChoosingLayout(false)}>
+          {layoutSettings}
+        </Modal>
+      )}
       {actions.dialogs}
       {calculatingKey && calculator && (
         <KeyCalculatorDialog
@@ -584,17 +632,14 @@ function TabView({
         textSizeControl={
           <TextSizeButtons fontSize={fontSize} free={together} onChange={onFontSizeChange}>
             {/* the TV's text size isn't in the page's units */}
-            {!together && <output>{fontSize}</output>}
+            {!together && <output>{Math.round(fontSize)}</output>}
           </TextSizeButtons>
         }
         simplifyText={simplifyText}
         onSimplify={openSimplify}
         useFlats={prefs.useFlats}
         onUseFlatsChange={(useFlats) => updatePrefs({ useFlats })}
-        compactSpacing={prefs.compactSpacing}
-        onCompactSpacingChange={(compactSpacing) => updatePrefs({ compactSpacing })}
-        fontStyle={prefs.fontStyle}
-        onFontStyleChange={(fontStyle) => updatePrefs({ fontStyle })}
+        layoutSettings={layoutSettings}
         chords={
           hasChords
             ? {
@@ -622,7 +667,7 @@ function TabView({
 
   return (
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
-    <article ref={article} class={bars.hidden ? 'bars-hidden' : undefined} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
+    <article ref={article} class={bars.hidden ? 'bars-hidden' : undefined} data-wide={prefs.songColumns === 'One' ? undefined : ''} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
       <TabHeader
         tab={tab}
         rating={rating}
@@ -635,7 +680,7 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
-      <TabActions actions={actions} onKeyCalculator={openKeyCalculator} viewMode={viewModeName(viewMode)} onViewMode={() => setChoosingViewMode(true)} />
+      <TabActions actions={actions} onKeyCalculator={openKeyCalculator} viewMode={viewModeName(viewMode)} onViewMode={() => setChoosingViewMode(true)} onLayout={() => setChoosingLayout(true)} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
@@ -770,6 +815,7 @@ function TabActions({
   onKeyCalculator,
   viewMode,
   onViewMode,
+  onLayout,
 }: {
   actions: TabActionsState;
   /** Opens the key calculator, or null for a tab without a key or chords */
@@ -778,6 +824,8 @@ function TabActions({
   viewMode: string;
   /** Opens the choice of view modes */
   onViewMode: () => void;
+  /** Opens the choice of columns, spacing and font */
+  onLayout: () => void;
 }) {
   return (
     <div class="tab-actions">
@@ -792,6 +840,9 @@ function TabActions({
       </button>
       <button type="button" aria-haspopup="dialog" title="View mode" onClick={onViewMode}>
         {viewMode}
+      </button>
+      <button type="button" aria-haspopup="dialog" onClick={onLayout}>
+        Text and layout
       </button>
       {onKeyCalculator && (
         <button type="button" aria-haspopup="dialog" onClick={onKeyCalculator}>
@@ -986,6 +1037,29 @@ function TabToolbar({
       )}
     </div>
   );
+}
+
+/** About how wide the rail of pinned chords is with one diagram across, with the gap beside it, in px */
+const NARROWEST_RAIL = 110;
+
+/** How wide the song in `article` could be with nothing beside it, in px, kept up to date. `layout` changes when it's another element. */
+function useWidestSong(article: RefObject<HTMLElement | null>, layout: unknown): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const main = article.current?.closest('main');
+    const page = main?.parentElement;
+    if (!main || !page) return;
+    const padding = (el: Element) => {
+      const { paddingLeft, paddingRight } = getComputedStyle(el);
+      return parseFloat(paddingLeft) + parseFloat(paddingRight);
+    };
+    const measure = () => setWidth(page.clientWidth - padding(page) - padding(main));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, [layout]);
+  return width;
 }
 
 /** The viewport's size in CSS px, updated when it changes (resizing, rotating). */

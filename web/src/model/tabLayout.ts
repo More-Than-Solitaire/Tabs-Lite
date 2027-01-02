@@ -103,6 +103,12 @@ const NORMAL_SPACING = { gap: 0.75, tight: 0, spaceBefore: 2, line: TAB_LINE_HEI
 /** `NORMAL_SPACING` with compact spacing */
 const COMPACT_SPACING = { gap: 0.375, tight: 0, spaceBefore: 1, line: 1.25, blank: 0.625, chords: 0.75 };
 
+/** How tall a line of lyrics with its chords is, with the gap before it, in the tab's text sizes */
+export function chordLineHeight(compact: boolean): number {
+  const { line, chords } = compact ? COMPACT_SPACING : NORMAL_SPACING;
+  return line + chords;
+}
+
 /** The least `heightRatio`, so autoscroll never all but stops */
 const MIN_HEIGHT_RATIO = 0.1;
 
