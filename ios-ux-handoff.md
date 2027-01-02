@@ -2,6 +2,8 @@
 
 Kept up to date by the coordinating session, on the branch `task/ios-ux-review` (not meant for `master`). Last updated 2027-01-01.
 
+**State: finished.** All 22 PRs are merged, and the full run passed. What's left needs the user or a real device (at the end).
+
 ## Goal
 
 The user asked for a review of the iOS app against Android ("more native is good, different is bad"), then for sessions to fix what it
@@ -17,9 +19,9 @@ Each owns its files, so no two sessions edit the same ones. A session opens one 
 
 | Stream | Owns (`ios/TabsLite/`) | Items | Session | State |
 | --- | --- | --- | --- | --- |
-| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 merged; PR 2 merged; PR 3 merged (878); PR 4 after 872: `onUnlocked`, a PDF picture test, readable page dots on the chord sheet |
-| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 merged; PR 2 merged (876); PR 3 merged (884). Done |
-| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 merged; PR 3 merged (875); PR 4 merged (879). Done |
+| tab | `Tab/`, `Platform/KeepScreenOn.swift` | 1.4, 1.9, 1.11 (note), 2.1–2.17, 3.4, 3.5 (tab), 3.10 (key, versions), 3.14, 3.20, 3.21; R2 1.1, 1.4, 1.5 (Simplify), 2.2, 2.3 | `local_aad31cdd-90bc-4bdc-9b46-3abfa71a740e` | PR 1 to 4 merged, and 885. Done |
+| editor | `Create/`, and `App/Router.swift` and `App/RootView.swift` for its first PR | 1.16, 1.14, 1.2, 1.3, 1.5, 1.8, 2.18–2.23, 3.9 (drafts), 3.11, 3.12; R2 3.2 (review sheet) | `local_48c52052-a257-45cb-b9d2-c9301c537169` | PR 1 merged; PR 2 merged (876); PR 3 merged (884), and 887. Done |
+| tuner | `Tuner/`, the audio session in `Platform/DeviceServices.swift` | 1.10, 1.15 (tuner), 2.24–2.27; R2 1.2, 1.3, 3.2 (tuner), 3.3, 3.5 | `local_357a79f0-97e9-4321-b6a1-a4ee2cdb8a2f` | PR 1 merged; PR 2 merged; PR 3 merged (875); PR 4 merged (879), and 886. Done |
 | lists | `Home/` (not `FeedbackSheet`), `Playlist/`, `Common/Components.swift`, `SongFilter`, `Tags`, `FolderTransferSheets`, `SharingViews`; `App/` after the editor's first PR | 1.6 (save a copy), 1.7, 1.12, 1.15 (lists, messages), 2.28, 2.30–2.33, 2.39, 3.1, 3.2, 3.3, 3.5 (lists), 3.7, 3.8, 3.9 (tags), 3.10 (sharing), 3.15; R2 2.1, 2.4, 2.5, 3.4 | `local_5af07d37-db9f-4c92-a787-4b91002cf9fc` | PR 1 and 2 merged; PR 3 merged (877); PR 4 merged (880). Done |
 | account | `Settings/`, `Search/`, `Cast/`, `Common/SignInPrompt`, `ProNeededAlert`, `TabSearch`, `FilterRow`, `FeedbackSheet` in `Home/HomeScreens.swift`, `App/KeyboardCommands.swift` | 1.1, 1.6 (account, Apple), 1.11 (feedback), 1.13, 1.15 (artist title, ⌘,), 2.29, 2.34–2.38, 2.40, 3.6, 3.9 (passkeys), 3.13, 3.16–3.19, 3.22; R2 1.5 (Update), 2.6, 3.1 | `local_5ce8c830-62e0-4639-9864-160207f10bbb` | PR 1 and 2 merged; PR 3 merged (882); PR 4 merged (883). Done |
 | review | nothing; writes only `ios-ux-review-2.md` | looks for more | `local_95419985-af7b-4db8-8fa5-acc3ff523076` | done |
@@ -72,35 +74,25 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [884](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/884) | editor | dragging chords (1.8), 2.18–2.23, 3.12, R2 3.2 (editor), the discard question at its button | **merged** (33b0ba057) |
 | [885](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/885) | tab | the controls and the … menu stay open while in use during autoscroll | **merged** (f0013d67a) |
 | [886](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/886) | tuner | the strings and modes stay in view with 12 strings and favorites, upright and sideways | **merged** (65b7ca907), pictures right on iPhone both ways up and iPad; iPhone mini and SE are estimates, not seen |
-| [887](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/887) | editor | the UI tests that had fallen behind, and a check that the tuner stays clear of the tab bar | reviewed at 1c99edd52, nothing to change. **Merge when full run 5 and its own checks are green**: [53222709700](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53222709700) |
+| [887](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/887) | editor | the UI tests that had fallen behind, and a check that the tuner stays clear of the tab bar | **merged** (809f9d54b), after full run 5 passed every iPhone and iPad test on the first try |
 
-None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
+## Full test runs
 
-**Applying what was tapped after signing in with Pro** (`onUnlocked`, added by 872): told tab (PR 4), lists (PR 4) and tuner (PR 4) to open theirs now that 872 is in. Account was told to open its PR 3. Someone who signs in without Pro and then buys it still has to tap again.
+The last one, [53222709700](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53222709700), passed every iPhone and iPad UI test on the first try, all 149 unit tests and the shared tests, and built the free edition. It ran on 887's branch, whose files are the same as `master` at 809f9d54b, so it covers every PR above. That settles the "look at it in the run on `master`" notes in the table.
 
-**No CI builds the Apple TV app.** PRs that change files it shares (`project.yml`, the `TabsLiteTV` sources) are checked by reading; build it on a Mac before its next release.
+The four runs before it found:
+- One bug in the app: the … menu closed while a song autoscrolled (fixed in 885).
+- One layout problem, seen in a picture: a 12-string guitar's strings under the tab bar (fixed in 886).
+- UI tests that had fallen behind the app, as PRs only run one of them (fixed in 887).
 
-**Confirmation dialogs point at the wrong place** (seen in 872's delete-account screenshot): on iOS 26 they're popovers that point at the view they're attached to, and some are attached to a whole screen. They belong on the button that opens them. Account has fixed its one for PR 3. Lists has the five in `HomeScreens.swift` and `PlaylistScreens.swift` (PR 4, with its `onUnlocked` change, after 872), and editor the one in `ReviewResponseViews.swift` (PR 3).
+**No CI builds the Apple TV app**, and 878 changed two files it uses: build it on a Mac before its next release.
 
-**Full run 1 on `master`** at 34788a0fc (everything but 884): [53208918690](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53208918690), with iPad screenshots in dark mode too. Failures go to the sessions that own the files. Shared tests passed. iPad: `testTheListBesideTheTab` failed on its last check (from 876), a mistake in the test: `openNextRoute` closes the song before the editor opens, so it can't be there afterwards. The editor session fixes the test on a new branch; no PR until run 2 is in, so its findings go in the same one.
+## Left out or still open
 
-Run 1's iPhone tests: 146 unit tests passed; four UI tests failed in all three tries, all because the test is out of date, not the app (`testNoteSignedOut…`: the discard question is a popover without Keep editing; `testPinnedChords…`: tags are their own buttons; `testTheAppOpensOnTheScreenItWasLeftOn`: the button is "Next song in playlist"; `testTuningA12String…`: the star is a switch). The editor session fixes them with the iPad test on `task/ios-editor-ipad-test`. **Reopening where the user left off (877) has still never been seen working**, as its test stopped before that.
-
-**A bug in the app, found by run 1:** while a song autoscrolls, its … menu closes by itself when the controls hide after 4 seconds (`revealControls` in `TabScreen.swift`). The tab session fixes it in a PR of its own.
-
-iPad dark mode pictures: the screens and the key calculator are dark as they should be. None of them shows the key or version popover open, so 3.21 is still unchecked: look at it on a real iPad.
-
-**Full run 3**, on `task/ios-editor-ipad-test` at 55d030a83 (`master` plus the test fixes): [53214604432](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53214604432). If the tuner's landscape check fails, it may be a real layout problem: the reference tone button may sit between the tab bar and the search button. **Result:** the iPad tests all pass, so the song stays beside the list after leaving the editor, and **reopening where the user left off works** (in the simulator). Two test mistakes left (the note's field looked up by a placeholder that's gone; a tap that opened a chord), which the editor session fixes with 885 merged into its branch, for full run 4. Then it opens one PR.
-
-Found in run 3's pictures: with a favorite tuning shown, a 12-string guitar's second row of strings is under the tab bar in portrait. The tuner session fixes it in a PR of its own.
-
-**Full run 4**, on the same branch at 912ea132e (the last two test fixes and 885): [53219093738](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53219093738). First run of the editor test's last steps. **Result: everything passed on the first try**, iPhone and iPad, with the menu fix in it, and the app built, the free edition included.
-
-**Full run 2** at 33b0ba057 (everything): [53211814932](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53211814932), queued behind run 1. The iPad test fails there too until it's fixed. First run of the editor test's last steps. **Result:** the editor test passed on its first try, right through to submitting. The landscape fret pad, details sheet, review and prefill message look right in its pictures. The rest failed only on the outdated tests that `task/ios-editor-ipad-test` fixes.
-
-**In the full run on `master`**, these have not run since they changed, so look at them first: `testTuningA12StringGuitarThenMakingATuning`, `testTypingFretsThenASimplifiedChordThenAnOldDraft` (nothing after the chord menu has run: the prefill alert, the landscape fret pad, the details, the review and submitting), `testFavoritesAreFoundPickedAndPlayed`, filtering, Undo and picking in a playlist, swiping to delete on the Playlists page (880), `testNoteSignedOutThenChangingHowATabIsShown`, `testTheAppOpensOnTheScreenItWasLeftOn`, the feedback steps of `testTabBarAndSearchLeadToATabAndItsArtist`, the TV code at the end of `testNoteSignedOutThenChangingHowATabIsShown` (883), `testTheListBesideTheTab` and the editor covering the window on an iPad, and the free edition.
-
-**After the batch, besides the full run on `master`:** a screenshot run that starts in dark mode on an iPad (`-f device=ipad -f dark=true`), to see whether the key and version popovers are really light there (3.21); tell tab if so. On an upright iPad with the song list showing, a chord stays in a sheet (3.20): decided, since a chord in a `Text` has no frame for a popover to point at.
+- Someone who signs in for a Pro feature without having Pro, and then buys it, has to tap the feature again.
+- Small tap targets on the tab and playlist screens: tag chips, the artist, Details, versions and copy link (3.19). Nobody has these.
+- The bars still hide if a finger is held for over 4 seconds on the choice between a set speed and Smart Scroll (885).
+- On an upright iPad with the song list showing, a chord stays in a sheet (3.20), since a chord in a `Text` has no frame for a popover to point at.
 
 ## Needs the user or a real device
 
@@ -116,6 +108,7 @@ Found in run 3's pictures: with a favorite tuning shown, a 12-string guitar's se
 - Signing in a real TV from its QR code, which also needs the team ID (883).
 - The editor: VoiceOver's actions on a chord (884).
 - The cast picker after refusing access to the local network (882).
+- The tuner on an iPhone mini and SE, and with 12 strings on an iPad on its side: the layout there is worked out, not seen (886).
 - The tuner: other apps' music keeps playing, plugging in another microphone doesn't stop it, and how VoiceOver's readings sound (871).
 - Following chords after scrolling by hand, and the microphone alert and coming back from Settings (869).
 - A failing Sign in with Apple, and the delete account dialog with a real App Store subscription (867).
