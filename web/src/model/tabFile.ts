@@ -1,5 +1,5 @@
 /**
- * Reading a tab from a file, ported from the import half of the app's `TabFile.kt`. Keep the two in
+ * Reading a tab from a file, ported from the import half of the app's `TabFile.kt` (the other is in tabFileExport.ts). Keep the two in
  * step: test/tabFile.test.ts has the same cases as `TabFileTest`.
  *
  * The formats, told apart by their content:
@@ -11,9 +11,9 @@
  * - **Plain text**: Ultimate Guitar markup without its tags, chords above lyrics.
  */
 import { parseChord } from './chordSimplify';
-import { CHORD_START, chordTag, TAB_BLOCK, TAB_END, TAB_START } from './markup';
+import { CHORD_START, CHORD_TAG, chordTag, TAB_BLOCK, TAB_END, TAB_START } from './markup';
 import { chordLine, rawLine, type EditorBlock, type EditorLine, type PlacedChord } from './tabDocument';
-import { serializeLine, serializeMarkup } from './tabMarkup';
+import { isTablatureLine, serializeLine, serializeMarkup } from './tabMarkup';
 
 /** A tab read from a file: its content as app markup, and its capo if the file says. */
 export interface ImportedTab {
@@ -51,8 +51,10 @@ export function tabFileProblem(size: number, text: string): string | null {
   return null;
 }
 
-const UG_CHORD_START = '[ch]';
-const UG_CHORD_END = '[/ch]';
+/** Starts a chord tag in Ultimate Guitar markup */
+export const UG_CHORD_START = '[ch]';
+/** Ends a chord tag in Ultimate Guitar markup */
+export const UG_CHORD_END = '[/ch]';
 const BYTE_ORDER_MARK = '﻿';
 
 const UG_CHORD = /\[ch\](.*?)\[\/ch\]/g;
@@ -99,6 +101,17 @@ export function songOfTabFile(text: string): TabFileSong | null {
     else if (name === 'artist' && artist === null) artist = value;
   }
   return title === null ? null : { title, artist };
+}
+
+/**
+ * The form of a new tab with this content (app markup): Tabs if it has more lines of tablature than lines with chords, otherwise
+ * Chords; null if it has neither, so it may not be a tab at all (`TabFile.formOf`)
+ */
+export function formOfTab(content: string): 'Chords' | 'Tabs' | null {
+  const lines = content.split('\n');
+  const tablature = lines.filter(isTablatureLine).length;
+  const chords = lines.filter((line) => line.search(CHORD_TAG) >= 0).length;
+  return tablature > chords ? 'Tabs' : chords > 0 ? 'Chords' : null;
 }
 
 function isChordPro(text: string): boolean {
@@ -337,7 +350,8 @@ function chordProLyricLine(line: string): EditorLine {
   return chordLine(text + line.substring(lastEnd), chords);
 }
 
-function normalize(text: string): string {
+/** `text` with every line break as `\n` */
+export function normalize(text: string): string {
   return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
 

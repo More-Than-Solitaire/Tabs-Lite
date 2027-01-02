@@ -1,7 +1,8 @@
 import { useRef, useState } from 'preact/hooks';
 import { ActionRow } from './components/ActionRow';
 import { ShareButton } from './components/ShareButton';
-import { createPlaylist, filterPlaylists, importPlaylistFile, parsePlaylistFile, sortPlaylists, type Playlist } from '../model/playlists';
+import { whenPlusKnown } from '../account/account';
+import { createPlaylist, filterPlaylists, hasSongs, importPlaylistFile, parsePlaylistFile, sortPlaylists, type Playlist, type PlaylistFile } from '../model/playlists';
 import { describeSearch, importSearches, searchName, type SavedSearch } from '../model/searchDefinition';
 import { navigate, useEntryState } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
@@ -9,8 +10,10 @@ import { getSavedSearches, updateSavedSearches, useSavedSearches } from '../stor
 import { getTags, updateTags, useTags } from '../store/tags';
 import { importTags } from '../model/tags';
 import { usePreferences, type PlaylistsSortBy } from '../store/settings';
-import { exportLibrary } from './components/exportLibrary';
+import { restoreSettingsFrom } from '../store/settingsBackup';
+import { ExportBackupDialog, ImportBackupDialog } from './components/BackupDialogs';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
+import { FOLDER_IMPORT_DETAIL, FOLDER_IMPORT_LABEL, importFolder } from './components/FolderImport';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { OpenLink } from './components/OpenLink';
 import { PlaylistDialog } from './components/PlaylistDialog';
@@ -27,6 +30,9 @@ export function PlaylistsPage() {
   const library = useLibrary();
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [exporting, setExporting] = useState(false);
+  /** The backup waiting for the user to say whether to restore its settings */
+  const [pendingImport, setPendingImport] = useState<PlaylistFile | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const localOnly = useLocalOnlyGuard();
 
@@ -48,6 +54,21 @@ export function PlaylistsPage() {
   const importFile = async (file: File) => {
     try {
       const parsed = parsePlaylistFile(await file.text());
+      if (parsed.settings) setPendingImport(parsed);
+      else await importParsed(parsed, false);
+    } catch (e) {
+      setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
+    }
+  };
+
+  /** Imports a backup, with its settings if `restoreSettings`, and says what was imported */
+  const importParsed = async (parsed: PlaylistFile, restoreSettings: boolean) => {
+    try {
+      if (!restoreSettings && !hasSongs(parsed)) throw new Error('No playlists or favorites were found in this backup.');
+      // which settings can be restored depends on Pro
+      const settingsNeedPro = restoreSettings && !!parsed.settings && restoreSettingsFrom(parsed.settings, (await whenPlusKnown()).isPlus);
+      const settingsText = !restoreSettings ? '' : settingsNeedPro ? 'Settings restored, except the ones that need Tabs Lite Pro.' : 'Settings restored.';
+      if (!hasSongs(parsed)) return setMessage({ text: settingsText });
       const before = getLibrary();
       const after = updateLibrary((lib) => importPlaylistFile(lib, parsed));
       updateTags((tags) => importTags(tags, parsed.tags));
@@ -58,7 +79,7 @@ export function PlaylistsPage() {
       // after the tags, which it finds by name
       const newSearches = updateSavedSearches((saved) => importSearches(saved, parsed.savedSearches, getTags())).length - searchCount;
       const parts = [counted(playlists, 'playlist'), counted(favorites, 'new favorite'), ...(tags ? [counted(tags, 'tag')] : []), ...(newSearches ? [counted(newSearches, 'saved search', 'saved searches')] : [])];
-      setMessage({ text: `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.` });
+      setMessage({ text: `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}. ${settingsText}`.trim() });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
     }
@@ -70,7 +91,7 @@ export function PlaylistsPage() {
       <button type="button" onClick={() => localOnly.guard(() => fileInput.current?.click())}>
         Import
       </button>
-      <button type="button" onClick={() => void exportLibrary()}>
+      <button type="button" onClick={() => setExporting(true)}>
         Export
       </button>
       <input
@@ -87,7 +108,7 @@ export function PlaylistsPage() {
     </>
   );
   const importHint = (
-    <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move favorites, playlists, tags and saved searches between your phone and the web.</p>
+    <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move favorites, playlists, tags, saved searches and settings between your phone and the web.</p>
   );
 
   return (
@@ -100,6 +121,9 @@ export function PlaylistsPage() {
               <>
                 <button type="button" class="primary" onClick={newPlaylist}>
                   New playlist
+                </button>
+                <button type="button" onClick={importFolder}>
+                  {FOLDER_IMPORT_LABEL}
                 </button>
                 {importExport}
               </>
@@ -124,6 +148,9 @@ export function PlaylistsPage() {
         <div class="action-list">
           <ActionRow icon="add" onClick={newPlaylist}>
             <strong>New playlist</strong>
+          </ActionRow>
+          <ActionRow icon="playlistAdd" detail={FOLDER_IMPORT_DETAIL} onClick={importFolder}>
+            <strong>{FOLDER_IMPORT_LABEL}</strong>
           </ActionRow>
         </div>
       )}
@@ -152,6 +179,13 @@ export function PlaylistsPage() {
             updateLibrary(() => withPlaylist);
             navigate(playlistUrl(playlist.id));
           }}
+        />
+      )}
+      {exporting && <ExportBackupDialog onClose={() => setExporting(false)} />}
+      {pendingImport && (
+        <ImportBackupDialog
+          onImport={(restoreSettings) => void importParsed(pendingImport, restoreSettings)}
+          onClose={() => setPendingImport(null)}
         />
       )}
       {localOnly.dialog}

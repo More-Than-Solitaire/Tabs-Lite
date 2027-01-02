@@ -13,7 +13,7 @@ import {
 import { db } from '../firebase';
 import { prefixEnd, queryVariants, rankSongs, songArtistSplits, type SongHit } from '../model/search';
 import { str } from '../model/parse';
-import { APPROVED, toTab, type Tab } from '../model/tab';
+import { APPROVED, PENDING, toTab, type Tab } from '../model/tab';
 import { rememberTabNames } from './tabs';
 
 export type Song = SongHit;
@@ -47,6 +47,12 @@ export async function fetchSongVersions(songId: string): Promise<Tab[]> {
   for (const tab of versions) rememberTabNames([tab.id], tab);
   fetchedVersions.set(songId, versions);
   return versions;
+}
+
+/** The songs named exactly `songName` that have public tabs, also ones waiting for review, which search leaves out (the app's `fetchTabsBySongName`). */
+export async function fetchSongsNamed(songName: string): Promise<Pick<Tab, 'songId' | 'songName' | 'artistName'>[]> {
+  const snapshot = await getDocs(query(collection(db, 'tabs'), where('status', 'in', [APPROVED, PENDING]), where('song_name', '==', songName), limit(20)));
+  return snapshot.docs.map((d) => toTab(d.data(), d.id));
 }
 
 /** Best first: the rating pulled toward an average one until a version has enough votes to trust. */

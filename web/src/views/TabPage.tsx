@@ -2,7 +2,7 @@ import type { ComponentChildren, RefObject } from 'preact';
 import { fullTypeOf } from '../model/versions';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
-import { fetchTab, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { fetchTab, knownTabNames, normalizeTabId, refreshTab, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { OfflineError } from '../model/errors';
 import { isAuthor, isPrivate, isSecret, type StatusAction } from '../model/sharing';
@@ -46,7 +46,7 @@ import { canPrint } from '../store/install';
 import { updateLibrary, useLibrary } from '../store/library';
 import { TagsAndNote, useTabNote } from './components/TabNote';
 import { parseTabContent } from '../model/tabContent';
-import { DEFAULT_FONT_SIZE, loadTabSettings, MAX_FONT_SIZE, MIN_FONT_SIZE, saveTabSettings, usePreferences, type TabSettings } from '../store/settings';
+import { DEFAULT_FONT_SIZE, DEFAULT_TAB_SETTINGS, loadTabSettings, MAX_FONT_SIZE, MIN_FONT_SIZE, saveTabSettings, usePreferences, type TabSettings } from '../store/settings';
 import { autoscrollPxPerSecond, autoscrollSpeedStep } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument, standardTuning } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
@@ -61,6 +61,9 @@ import { Modal } from './components/Modal';
 import { SongColumnsView } from './components/SongColumnsView';
 import { SongLayoutSettings } from './components/SongLayoutSettings';
 import { chordRailWidth, defaultFontSize, heightRatio, isLandscape, isTablet } from '../model/tabLayout';
+import { reloadMessage, type ReloadReset } from '../model/reloadReset';
+import { showSnackbar } from './components/Snackbar';
+import { TabExportDialog } from './components/TabExportDialog';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
@@ -269,6 +272,7 @@ function TabView({
   /** The text size at which the song fits on the page, null if it's too long, or undefined before that's known */
   const [fittedFontSize, setFittedFontSize] = useState<number | null | undefined>(undefined);
   const [pinching, setPinching] = useState(false);
+  const [exporting, setExporting] = useState(false);
   /** The tab's shared rating, which changes when the user rates it */
   const [rating, setRating] = useState<Rating>({ rating: tab.rating, votes: tab.votes });
 
@@ -301,13 +305,12 @@ function TabView({
   // Customizing which chords simplifying keeps is a Pro feature, like page turner support.
   const customization = prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null;
   const simplify = useMemo(() => effectiveProfile(prefs.simplifyLevel, customization), [prefs.simplifyLevel, customization]);
-  const parsed = useMemo(() => {
+  const shown = useMemo(() => {
     // transposing first, so a simplified chord is spelled like the transposed one
     const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
-    if (!simplify) return parseTabContent(transposed);
-    const simplified = simplifyContent(transposed, simplify);
-    return parseTabContent(simplified.content, simplified.originals);
+    return simplify ? simplifyContent(transposed, simplify) : { content: transposed, originals: [] };
   }, [tab.content, transpose, prefs.useFlats, simplify]);
+  const parsed = useMemo(() => parseTabContent(shown.content, shown.originals), [shown]);
   const viewModes = useMemo(() => availableViewModes(parsed.blocks), [parsed]);
   const viewMode = viewModes.includes(prefs.tabViewMode) ? prefs.tabViewMode : 'Default';
   const shownBlocks = useMemo(() => blocksInMode(viewMode, parsed.blocks), [parsed, viewMode]);
@@ -412,6 +415,8 @@ function TabView({
   // a declined tab can only be read by its author
   const ratingControl = !isPrivate(tab) && tab.status !== REJECTED && <TabRating summary={rating} mine={myRating} />;
   const actions = useTabActions({ tab: storedTab, uid, transpose, snackbar: phone !== null, feedbackTags: castFeedbackTags(cast, castProblem), onTabChange });
+  const reload = useReload(storedTab.id, onTabChange, { settings, transpose, updateSettings, setTranspose });
+  const openExport = tab.content.trim() ? () => setExporting(true) : null;
   const reviewResponse = (
     <>
       <ReviewResponseCard tab={storedTab} uid={uid} busy={actions.statusBusy} onKeepPrivate={actions.changeStatus} showsOwnFix={ownFix?.declined === true} />
@@ -579,6 +584,9 @@ function TabView({
           onClose={() => setChoosingViewMode(false)}
         />
       )}
+      {exporting && (
+        <TabExportDialog tabId={tab.id} content={shown.content} song={tab} notation={prefs.chordNotation} onClose={() => setExporting(false)} />
+      )}
       {simplifying && <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={updatePrefs} onClose={() => setSimplifying(false)} />}
       {openChord && (
         <ChordDialog
@@ -616,6 +624,8 @@ function TabView({
         onKeyCalculator={openKeyCalculator}
         viewMode={viewModeName(viewMode)}
         onViewMode={() => setChoosingViewMode(true)}
+        onExport={openExport}
+        onReload={reload}
         versionPicker={versionPicker}
         isPlus={isPlus}
         actions={actions}
@@ -680,7 +690,15 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
-      <TabActions actions={actions} onKeyCalculator={openKeyCalculator} viewMode={viewModeName(viewMode)} onViewMode={() => setChoosingViewMode(true)} onLayout={() => setChoosingLayout(true)} />
+      <TabActions
+        actions={actions}
+        onKeyCalculator={openKeyCalculator}
+        viewMode={viewModeName(viewMode)}
+        onViewMode={() => setChoosingViewMode(true)}
+        onLayout={() => setChoosingLayout(true)}
+        onExport={openExport}
+        onReload={reload}
+      />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
@@ -816,6 +834,8 @@ function TabActions({
   viewMode,
   onViewMode,
   onLayout,
+  onExport,
+  onReload,
 }: {
   actions: TabActionsState;
   /** Opens the key calculator, or null for a tab without a key or chords */
@@ -826,6 +846,10 @@ function TabActions({
   onViewMode: () => void;
   /** Opens the choice of columns, spacing and font */
   onLayout: () => void;
+  /** Opens the dialog to export the tab to a file, or null for one with nothing in it */
+  onExport: (() => void) | null;
+  /** Downloads the tab again */
+  onReload: () => void;
 }) {
   return (
     <div class="tab-actions">
@@ -849,6 +873,11 @@ function TabActions({
           Key calculator
         </button>
       )}
+      {onExport && (
+        <button type="button" aria-haspopup="dialog" onClick={onExport}>
+          Export
+        </button>
+      )}
       {actions.editUrl && (
         <a class="button" href={actions.editUrl}>
           Edit
@@ -864,6 +893,9 @@ function TabActions({
           Edit tab
         </button>
       )}
+      <button type="button" onClick={onReload}>
+        Reload
+      </button>
       <button type="button" onClick={actions.sendFeedback}>
         Send feedback
       </button>
@@ -1060,6 +1092,79 @@ function useWidestSong(article: RefObject<HTMLElement | null>, layout: unknown):
     return () => observer.disconnect();
   }, [layout]);
   return width;
+}
+
+/**
+ * Downloads a tab again when called, and says how it went. As in the app, that puts the tab's text size, autoscroll speed and
+ * transposition back to their defaults, which can be undone.
+ */
+function useReload(
+  tabId: string,
+  onTabChange: (tab: Tab | null) => void,
+  view: {
+    settings: TabSettings;
+    transpose: number;
+    updateSettings: (change: (current: TabSettings) => Partial<TabSettings>) => void;
+    setTranspose: (change: (current: number) => number) => void;
+  },
+): () => void {
+  const latest = useRef(view);
+  latest.current = view;
+  const reloading = useRef(false);
+  const open = useRef(true);
+  const dismiss = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      open.current = false;
+      // Undo is only for the tab on the screen
+      dismiss.current?.();
+    },
+    [],
+  );
+
+  const resetView = (): ReloadReset | null => {
+    const { settings, transpose, updateSettings, setTranspose } = latest.current;
+    const reset: ReloadReset = {
+      fontSize: settings.fontSize ?? null,
+      autoscrollSpeed: settings.autoscrollSpeed === DEFAULT_TAB_SETTINGS.autoscrollSpeed ? null : settings.autoscrollSpeed,
+      transpose: transpose === 0 ? null : transpose,
+    };
+    if (reset.fontSize !== null || reset.autoscrollSpeed !== null) {
+      updateSettings(() => ({ fontSize: undefined, autoscrollSpeed: DEFAULT_TAB_SETTINGS.autoscrollSpeed }));
+    }
+    if (reset.transpose !== null) setTranspose(() => 0);
+    return Object.values(reset).some((value) => value !== null) ? reset : null;
+  };
+  const undo = ({ fontSize, autoscrollSpeed, transpose }: ReloadReset) => {
+    const { updateSettings, setTranspose } = latest.current;
+    updateSettings(() => ({ ...(fontSize !== null && { fontSize }), ...(autoscrollSpeed !== null && { autoscrollSpeed }) }));
+    if (transpose !== null) setTranspose(() => transpose);
+  };
+
+  return async () => {
+    if (reloading.current) return;
+    reloading.current = true;
+    dismiss.current = showSnackbar('Reloading…');
+    try {
+      const tab = await refreshTab(tabId);
+      if (!open.current) return;
+      onTabChange(tab);
+      if (!tab) {
+        dismiss.current();
+        return;
+      }
+      const reset = resetView();
+      dismiss.current = showSnackbar(reloadMessage(reset), reset ? { label: 'Undo', run: () => undo(reset) } : undefined);
+    } catch (e) {
+      if (!(e instanceof OfflineError)) reportError(e, 'tab.load', { tab_id: tabId });
+      if (!open.current) return;
+      dismiss.current = showSnackbar(
+        e instanceof OfflineError ? "You're offline. Connect to the internet to reload this tab." : "Couldn't load this tab. Check your connection and try again.",
+      );
+    } finally {
+      reloading.current = false;
+    }
+  };
 }
 
 /** The viewport's size in CSS px, updated when it changes (resizing, rotating). */
