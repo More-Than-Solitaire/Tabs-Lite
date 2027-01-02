@@ -125,6 +125,8 @@ shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/f01c00
 shoot 09b-saved-search -fakes -tab playlists -route tabslite://savedsearch/1
 shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
 MOVES=true shoot 11-tuner -fakes -tab tuner
+MOVES=true shoot_if_requested 11b-tuner-12-string -fakes -tab tuner -starredTuning guitar12_standard
+MOVES=true shoot_if_requested 11c-tuner-12-string-landscape -fakes -tab tuner -starredTuning guitar12_standard -landscape
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
 shoot 13-settings -fakes -tab settings
 # with the message about moderators' answers

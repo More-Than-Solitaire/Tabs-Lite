@@ -249,8 +249,11 @@ class SampleApp(
         songColumns: SongColumns = SongColumns.One,
         fitSongOnPage: Boolean = false,
         compactSpacing: Boolean = false,
+        starredTuningId: String? = null,
     ) {
-        val preferences = listOf(
+        val preferences = listOfNotNull(
+            starredTuningId?.let { Preference(Preference.TUNER_TUNING_ID, it) },
+            starredTuningId?.let { Preference(Preference.TUNER_FAVORITE_TUNINGS, Json.encodeToString(listOf(it))) },
             Preference(Preference.AUTOSCROLL_MODE, autoscrollMode.name),
             Preference(Preference.AUTOSCROLL_BUTTON_OPACITY, autoscrollButtonOpacity.toString()),
             Preference(Preference.IMMERSIVE_MODE, immersiveMode.name),

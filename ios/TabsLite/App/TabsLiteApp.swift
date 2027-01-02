@@ -43,6 +43,7 @@ struct TabsLiteApp: App {
             FakeStore.shared.tvTabId = LaunchArguments.current.tvTab
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
+        FakeStore.shared.settings.starredTuningId = LaunchArguments.current.starredTuning
         if let columns = LaunchArguments.current.columns { FakeStore.shared.settings.songColumns = columns }
         if LaunchArguments.current.fitsSong { FakeStore.shared.settings.fitSongOnPage = true }
         if LaunchArguments.current.compact { FakeStore.shared.settings.compactSpacing = true }
