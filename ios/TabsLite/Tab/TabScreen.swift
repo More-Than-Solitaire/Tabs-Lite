@@ -254,14 +254,16 @@ struct TabScreen: View {
     /// Whether the toolbars are hidden: only while autoscrolling, since Back and the menu are in them
     private var barsHidden: Bool { state.immersiveMode != .off && !state.autoscroll.paused && !controlsShown }
 
-    /// Shows the autoscroll controls and the bars for a few seconds, if the tab is autoscrolling: with the bars hidden
-    /// and the button faded out, it's the only way to stop
+    /// Shows the autoscroll controls and the bars until they've been unused for a few seconds, if the tab is autoscrolling: with the bars
+    /// hidden and the button faded out, it's the only way to stop. A menu opened from the bar would close with it.
     private func revealControls() {
         guard !state.autoscroll.paused else { return }
         withAnimation { controlsRevealed = true }
         hidingControls?.cancel()
         hidingControls = Task { @MainActor in
-            do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
+            do {
+                try await ControlsHiding.waitUntilUnused { autoscroll.scrollView?.window?.isInUse == true }
+            } catch { return }
             withAnimation { controlsRevealed = false }
         }
     }
