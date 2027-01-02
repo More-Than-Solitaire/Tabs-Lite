@@ -56,7 +56,8 @@ import { ChordDialog } from './components/ChordDialog';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
-import { chordRailWidth, compactHeightRatio, defaultFontSize, isLandscape, isTablet } from '../model/tabLayout';
+import { availableViewModes, blocksInMode } from '../model/tabViewMode';
+import { chordRailWidth, defaultFontSize, heightRatio, isLandscape, isTablet } from '../model/tabLayout';
 import { reloadMessage, type ReloadReset } from '../model/reloadReset';
 import { showSnackbar } from './components/Snackbar';
 import { TabExportDialog } from './components/TabExportDialog';
@@ -73,6 +74,7 @@ import { useTabActions, type TabActionsState } from './components/useTabActions'
 import { useTabShortcuts } from './components/useTabShortcuts';
 import { useWakeLock } from './components/useWakeLock';
 import { VersionPicker } from './components/VersionPicker';
+import { ViewModeDialog, viewModeName } from './components/ViewModeDialog';
 
 type State =
   | { kind: 'loading' }
@@ -262,6 +264,7 @@ function TabView({
   const [scrolling, setScrolling] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
   const [calculatingKey, setCalculatingKey] = useState(false);
+  const [choosingViewMode, setChoosingViewMode] = useState(false);
   const [exporting, setExporting] = useState(false);
   /** The tab's shared rating, which changes when the user rates it */
   const [rating, setRating] = useState<Rating>({ rating: tab.rating, votes: tab.votes });
@@ -301,7 +304,11 @@ function TabView({
     return simplify ? simplifyContent(transposed, simplify) : { content: transposed, originals: [] };
   }, [tab.content, transpose, prefs.useFlats, simplify]);
   const parsed = useMemo(() => parseTabContent(shown.content, shown.originals), [shown]);
-  const hasChords = parsed.chords.length > 0;
+  const viewModes = useMemo(() => availableViewModes(parsed.blocks), [parsed]);
+  const viewMode = viewModes.includes(prefs.tabViewMode) ? prefs.tabViewMode : 'Default';
+  const shownBlocks = useMemo(() => blocksInMode(viewMode, parsed.blocks), [parsed, viewMode]);
+  /** Whether chords are on the screen, to transpose, simplify and pin */
+  const hasChords = parsed.chords.length > 0 && viewMode !== 'LyricsOnly';
   const keys = useMemo(
     () => keyChoices(tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify),
     [tab.content, tab.tonality, tab.capo, transpose, prefs.useFlats, simplify],
@@ -354,21 +361,23 @@ function TabView({
     else changeFontSize(delta);
   };
 
-  // slower with compact spacing, so the shorter song takes as long
-  const heightRatio = useMemo(() => (prefs.compactSpacing ? compactHeightRatio(parsed.blocks) : 1), [parsed, prefs.compactSpacing]);
-  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed) * heightRatio, article);
+  // slower with compact spacing or only some of the tab shown, so the shorter song takes as long
+  const shownHeight = useMemo(() => heightRatio(shownBlocks, parsed.blocks, prefs.compactSpacing), [shownBlocks, parsed, prefs.compactSpacing]);
+  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed) * shownHeight, article);
   // while casting they stay: this is the TV's remote
   const bars = useFadingBars(scrolling);
   // Page turner and foot pedal support is a Pro feature, like in the app.
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, article, toggleScrolling);
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
   const playlistShortcut = (step: number) => (isPlus && playlist && order && context && position >= 0 ? playlistEntryUrl(playlist, context.playlistId, order, position + step) : null);
+  const canTranspose = viewMode !== 'LyricsOnly';
   useTabShortcuts({
     textBigger: () => onFontSizeChange(1),
     textSmaller: () => onFontSizeChange(-1),
     textReset: () => (together ? sendToTv({ type: 'Zoom', fontSizeSp: DEFAULT_TV_FONT_SIZE_SP }) : updateSettings(() => ({ fontSize: undefined }))),
-    transposeUp: () => setTranspose((t) => t + 1),
-    transposeDown: () => setTranspose((t) => t - 1),
+    // not unseen, while only the lyrics are shown
+    transposeUp: () => canTranspose && setTranspose((t) => t + 1),
+    transposeDown: () => canTranspose && setTranspose((t) => t - 1),
     toggleAutoscroll: toggleScrolling,
     autoscrollFaster: () => stepScrollSpeed(true),
     autoscrollSlower: () => stepScrollSpeed(false),
@@ -429,7 +438,7 @@ function TabView({
     <>
       {/* on phones they're with the summary */}
       {!phone && tagsAndNote}
-      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
+      <TabContentBlocks blocks={shownBlocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
     </>
   );
 
@@ -465,7 +474,7 @@ function TabView({
   };
   const castButton = isPlus && canOfferCast(cast) ? <CastButton cast={cast} /> : null;
   const castMessage = isPlus && <CastProblemMessage cast={cast} problem={castProblem} onRetry={retryCast} />;
-  const simplifyText = hasChords || simplify ? simplifyLabel(prefs, isPlus, simplify !== null) : null;
+  const simplifyText = hasChords || (simplify && canTranspose) ? simplifyLabel(prefs, isPlus, simplify !== null) : null;
   const playlistPlace: PlaylistPlace | null =
     playlist && order && context && position >= 0
       ? {
@@ -491,7 +500,7 @@ function TabView({
   });
 
   const versionPicker = isPlus && tab.songId ? <VersionPicker tab={tab} uid={uid} phone={phone !== null} /> : null;
-  const keyPicker = keys && (
+  const keyPicker = canTranspose && keys && (
     <KeyPicker
       state={{
         keys,
@@ -514,6 +523,17 @@ function TabView({
           notation={prefs.chordNotation}
           onTranspose={setTranspose}
           onClose={() => setCalculatingKey(false)}
+        />
+      )}
+      {choosingViewMode && (
+        <ViewModeDialog
+          selected={viewMode}
+          available={viewModes}
+          onSelect={(tabViewMode) => {
+            updatePrefs({ tabViewMode });
+            setChoosingViewMode(false);
+          }}
+          onClose={() => setChoosingViewMode(false)}
         />
       )}
       {exporting && (
@@ -554,6 +574,8 @@ function TabView({
         }
         keyPicker={keyPicker}
         onKeyCalculator={openKeyCalculator}
+        viewMode={viewModeName(viewMode)}
+        onViewMode={() => setChoosingViewMode(true)}
         onExport={openExport}
         onReload={reload}
         versionPicker={versionPicker}
@@ -563,7 +585,7 @@ function TabView({
         writingNote={writingNote}
         rating={ratingControl}
         place={playlistPlace}
-        transposeControl={<TransposeButtons transpose={transpose} onTranspose={setTranspose} compact />}
+        transposeControl={canTranspose && <TransposeButtons transpose={transpose} onTranspose={setTranspose} compact />}
         castButton={castButton}
         castMessage={castMessage}
         scrolling={together ? tvAutoscroll : scrolling}
@@ -623,7 +645,14 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
-      <TabActions actions={actions} onKeyCalculator={openKeyCalculator} onExport={openExport} onReload={reload} />
+      <TabActions
+        actions={actions}
+        onKeyCalculator={openKeyCalculator}
+        viewMode={viewModeName(viewMode)}
+        onViewMode={() => setChoosingViewMode(true)}
+        onExport={openExport}
+        onReload={reload}
+      />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
@@ -633,7 +662,7 @@ function TabView({
           onUse={bars.reveal}
           covers={!pinnedAbove && !bars.hidden}
           transpose={transpose}
-          onTranspose={setTranspose}
+          onTranspose={canTranspose ? setTranspose : null}
           simplifyLabel={simplifyText}
           simplified={simplify !== null}
           onSimplify={openSimplify}
@@ -756,12 +785,18 @@ const STATUS_BUTTONS: Record<StatusAction, { text: string; title?: string }> = {
 function TabActions({
   actions,
   onKeyCalculator,
+  viewMode,
+  onViewMode,
   onExport,
   onReload,
 }: {
   actions: TabActionsState;
   /** Opens the key calculator, or null for a tab without a key or chords */
   onKeyCalculator: (() => void) | null;
+  /** What the view mode shown is called */
+  viewMode: string;
+  /** Opens the choice of view modes */
+  onViewMode: () => void;
   /** Opens the dialog to export the tab to a file, or null for one with nothing in it */
   onExport: (() => void) | null;
   /** Downloads the tab again */
@@ -777,6 +812,9 @@ function TabActions({
       </button>
       <button type="button" onClick={actions.share}>
         Share
+      </button>
+      <button type="button" aria-haspopup="dialog" title="View mode" onClick={onViewMode}>
+        {viewMode}
       </button>
       {onKeyCalculator && (
         <button type="button" aria-haspopup="dialog" onClick={onKeyCalculator}>
@@ -922,8 +960,9 @@ function TabToolbar({
   /** Whether it sticks over the tab by itself, which a page turner's page leaves out */
   covers: boolean;
   transpose: number;
-  onTranspose: (change: (current: number) => number) => void;
-  /** What the simplify button says, or null to leave it out (a tab without chords) */
+  /** Transposes, or null while the chords aren't shown */
+  onTranspose: ((change: (current: number) => number) => void) | null;
+  /** What the simplify button says, or null to leave it out (no chords are shown) */
   simplifyLabel: string | null;
   simplified: boolean;
   onSimplify: () => void;
@@ -954,7 +993,7 @@ function TabToolbar({
       onKeyDown={onUse}
       onFocusIn={onUse}
     >
-      <TransposeButtons transpose={transpose} onTranspose={onTranspose} />
+      {onTranspose && <TransposeButtons transpose={transpose} onTranspose={onTranspose} />}
       {simplifyLabel !== null && (
         <button type="button" class={simplified ? 'primary' : undefined} title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
           {simplifyLabel}

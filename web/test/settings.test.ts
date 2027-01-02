@@ -23,6 +23,7 @@ describe('parsePreferences', () => {
       theme: 'dark',
       fontStyle: 'monospace',
       compactSpacing: true,
+      tabViewMode: 'ChordMap',
       pageTurnerMode: 'pageDown',
       pinChords: true,
       pinChordsLandscape: false,

@@ -70,6 +70,8 @@ export function PhoneTab({
   status,
   keyPicker,
   onKeyCalculator,
+  viewMode,
+  onViewMode,
   onExport,
   onReload,
   versionPicker,
@@ -114,6 +116,10 @@ export function PhoneTab({
   keyPicker: ComponentChildren;
   /** Opens the key calculator, or null for a tab without a key or chords */
   onKeyCalculator: (() => void) | null;
+  /** What the view mode shown is called */
+  viewMode: string;
+  /** Opens the choice of view modes */
+  onViewMode: () => void;
   /** Opens the sheet to export the tab to a file, or null for one with nothing in it */
   onExport: (() => void) | null;
   /** Downloads the tab again */
@@ -130,6 +136,7 @@ export function PhoneTab({
   rating: ComponentChildren;
   /** Where the tab is in the playlist it was opened from, or null */
   place: PlaylistPlace | null;
+  /** Transposes, or null while the chords aren't shown */
   transposeControl: ComponentChildren;
   /** The Cast button, or null where casting isn't offered */
   castButton: ComponentChildren;
@@ -138,7 +145,7 @@ export function PhoneTab({
   onScrollingChange: (scrolling: boolean) => void;
   speedSlider: ComponentChildren;
   textSizeControl: ComponentChildren;
-  /** What the simplify button says, or null to leave it out (a tab without chords) */
+  /** What the simplify button says, or null to leave it out (no chords are shown) */
   simplifyText: string | null;
   onSimplify: () => void;
   useFlats: boolean;
@@ -149,7 +156,7 @@ export function PhoneTab({
   /** The font of every song */
   fontStyle: FontStyle;
   onFontStyleChange: (fontStyle: FontStyle) => void;
-  /** The tab's chord diagrams, or null for a tab without chords */
+  /** The tab's chord diagrams, or null while no chords are shown */
   chords: {
     pinned: boolean;
     onPinnedChange: (pinned: boolean) => void;
@@ -294,6 +301,9 @@ export function PhoneTab({
             </MenuRow>
             <MenuRow item="share" icon="share" onClick={closeAnd(actions.share)}>
               Share
+            </MenuRow>
+            <MenuRow item="view_mode" icon="view" onClick={closeAnd(onViewMode)}>
+              {viewMode}
             </MenuRow>
             {onKeyCalculator && (
               <MenuRow item="key_calculator" icon="calculator" onClick={closeAnd(onKeyCalculator)}>
