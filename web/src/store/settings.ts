@@ -104,6 +104,21 @@ export function saveTabSettings(tabId: string, settings: TabSettings): void {
   write(`tab:${tabId}`, settings);
 }
 
+/** The settings of every tab that has any in this browser, by tab ID */
+export function allTabSettings(): Map<string, TabSettings> {
+  const prefix = `${PREFIX}tab:`;
+  const tabs = new Map<string, TabSettings>();
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) tabs.set(key.slice(prefix.length), loadTabSettings(key.slice(prefix.length)));
+    }
+  } catch {
+    // storage disabled: no tab has any
+  }
+  return tabs;
+}
+
 /** A stored whole number from 1 up, or null for anything else */
 function count(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null;
