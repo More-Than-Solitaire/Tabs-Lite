@@ -2871,6 +2871,11 @@ button.danger {
   margin-bottom: 0.75rem;
 }
 
+/* seven strings are narrower than phones' buttons otherwise are */
+.tuner .string-chip {
+  min-width: 0;
+}
+
 /* the octave goes under a name too long to have it beside, such as Sol# */
 .string-chip {
   position: relative;
