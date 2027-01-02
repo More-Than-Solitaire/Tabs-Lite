@@ -28,10 +28,10 @@ interface PagedItems<T> {
 /**
  * Loads the first page of the pager `create` makes, and more on request. The pager is made once: a
  * component that shows another list is keyed, so it starts over. Coming back to the page shows what it had loaded.
- * `what` is what a failure is reported as.
+ * `what` is what a failure is reported as. `key` tells the lists a page can show apart.
  */
-export function usePager<T>(create: () => Pages<T>, what = 'browse.page'): PagedState<T> {
-  const [list] = useEntryState<PagedItems<T>>('pages', () => ({ pager: create(), items: [], loading: null }));
+export function usePager<T>(create: () => Pages<T>, what = 'browse.page', key = 'pages'): PagedState<T> {
+  const [list] = useEntryState<PagedItems<T>>(key, () => ({ pager: create(), items: [], loading: null }));
   const read = () => ({ items: list.items, loading: list.loading !== null, error: false, done: list.pager.done });
   const [state, setState] = useState<Omit<PagedState<T>, 'more'>>(() => ({ ...read(), loading: list.items.length === 0 || list.loading !== null }));
 
@@ -64,6 +64,7 @@ export function PagedList<T>({
   empty,
   loading,
   render,
+  loadsAtEnd,
 }: {
   list: PagedState<T>;
   /** What to say when there's nothing to list; left out by a page that shows that itself */
@@ -71,13 +72,15 @@ export function PagedList<T>({
   /** Stands for the first page while it loads; left out by a page that shows that itself */
   loading?: ComponentChildren;
   render: (items: T[]) => ComponentChildren;
+  /** Whether more may load as the list is scrolled near its end, which it can't if they don't go there */
+  loadsAtEnd?: boolean;
 }) {
   return (
     <>
       {list.items.length > 0 && render(list.items)}
       {list.loading && list.items.length === 0 && <Loading>{loading}</Loading>}
       {!list.loading && !list.error && list.items.length === 0 && <p class="status">{empty}</p>}
-      {!list.done && (list.items.length > 0 || list.error) && <LoadMore label="Show more" loading={list.loading} failed={list.error} onMore={list.more} />}
+      {!list.done && (list.items.length > 0 || list.error) && <LoadMore label="Show more" loading={list.loading} failed={list.error} onMore={list.more} atEnd={loadsAtEnd} />}
     </>
   );
 }

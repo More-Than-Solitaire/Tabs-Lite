@@ -114,6 +114,23 @@ export function cacheTab(tab: Tab) {
   void saveTabs([tab]);
 }
 
+/** The tabs among `tabIds` that are on this device, by ID. Nothing is downloaded. */
+export async function fetchSavedTabs(tabIds: string[]): Promise<Map<string, Tab>> {
+  const ids = [...new Set(tabIds.map(normalizeTabId))];
+  (await getSavedTabs(ids.filter((id) => !tabCache.has(id)))).forEach(({ tab }, id) => tabCache.set(id, tab));
+  return cachedTabs(ids);
+}
+
+/** The tabs among `ids` this page has loaded */
+function cachedTabs(ids: string[]): Map<string, Tab> {
+  const result = new Map<string, Tab>();
+  for (const id of ids) {
+    const tab = tabCache.get(id);
+    if (tab) result.set(id, tab);
+  }
+  return result;
+}
+
 /**
  * Fetches several tabs, in batches. Tabs that don't exist are left out, and so are tabs that aren't
  * saved on this device while it's offline. If some have to be downloaded, `onSaved` first gets the others, which
@@ -121,25 +138,15 @@ export function cacheTab(tab: Tab) {
  */
 export async function fetchTabs(tabIds: string[], onSaved?: (tabs: Map<string, Tab>) => void): Promise<Map<string, Tab>> {
   const ids = [...new Set(tabIds.map(normalizeTabId))];
-  const unsaved = ids.filter((id) => !tabCache.has(id));
-  const saved = await getSavedTabs(unsaved);
-  saved.forEach(({ tab }, id) => tabCache.set(id, tab));
-  const missing = unsaved.filter((id) => !saved.has(id));
-  const known = () => {
-    const result = new Map<string, Tab>();
-    for (const id of ids) {
-      const tab = tabCache.get(id);
-      if (tab) result.set(id, tab);
-    }
-    return result;
-  };
-  if (missing.length > 0) onSaved?.(known());
+  const saved = await fetchSavedTabs(ids);
+  const missing = ids.filter((id) => !saved.has(id));
+  if (missing.length > 0) onSaved?.(saved);
   try {
     await download(missing);
   } catch (e) {
     if (!(e instanceof OfflineError)) throw e;
   }
-  return known();
+  return cachedTabs(ids);
 }
 
 function chunked(ids: string[], size: number): string[][] {
