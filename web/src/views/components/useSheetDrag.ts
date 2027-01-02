@@ -41,7 +41,9 @@ export function useSheetDrag(dialog: RefObject<HTMLDialogElement | null>, layout
       const [along, across] = down ? [dy, dx] : [dx, dy];
       if (!dragging) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return;
-        if (along <= Math.abs(across) || !event.cancelable || canScrollBack(event.target as Element, el, down)) {
+        // chord shapes are swiped sideways themselves, even when they're at the first one
+        const swipesShapes = !down && (event.target as Element).closest('.shape-pages');
+        if (swipesShapes || along <= Math.abs(across) || !event.cancelable || canScrollBack(event.target as Element, el, down)) {
           start = null;
           return;
         }

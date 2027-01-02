@@ -1073,6 +1073,13 @@ button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
+/* When or how often a song was played, under it in a list sorted by that */
+.song-plays {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* Search results and Popular: one song per item, with its best versions under it */
 
 .song-results {
@@ -2188,6 +2195,28 @@ article:has(.note-editor) {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* A chord's shapes side by side, as wide as the dialog each (ShapePager.tsx) */
+.shape-pages {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.shape-pages::-webkit-scrollbar {
+  display: none;
+}
+
+.shape-pages > * {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  /* a flick goes to the next one, not past it */
+  scroll-snap-stop: always;
 }
 
 .chord-diagram {
@@ -4726,8 +4755,13 @@ fieldset.card legend {
   }
 }
 
-/* As an installed app, holding a link doesn't open Safari's preview of the page */
+/* As an installed app, holding a link doesn't open Safari's preview of the page, and pulling down at the top doesn't reload it */
 @media (display-mode: standalone) {
+  /* only the root element's applies to the page; `contain` keeps the stretch at its ends */
+  :root {
+    overscroll-behavior-y: contain;
+  }
+
   a {
     -webkit-touch-callout: none;
   }
@@ -5029,8 +5063,8 @@ input[role='switch']:disabled {
   border-left: 1px solid var(--border);
 }
 
-.favorites-filter {
-  margin-bottom: 0.5rem;
+.song-list-filter {
+  margin: 0.75rem 0 0.5rem;
 }
 
 .filter-field {
@@ -5315,7 +5349,7 @@ input[role='switch']:disabled {
   background: var(--bg);
 }
 
-/* Finds a song in a list (PlaylistPage.tsx) */
+/* Finds something in a list (ListFilter.tsx, SongListFilter.tsx) */
 .list-filter {
   display: block;
   width: 100%;
@@ -5392,12 +5426,27 @@ input[role='switch']:disabled {
     background: var(--surface);
   }
 
+  /* as wide as its longest order, the sort would take a line of its own: it gets what the buttons beside it leave */
+  .actions > label.inline:has(> select) {
+    flex: 1 1 7.9rem;
+    min-width: 0;
+    max-width: 16rem;
+  }
+
+  .actions > label.inline > select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.5rem 1.6rem;
+    background-position: right 0.6rem center;
+    text-overflow: ellipsis;
+  }
+
   /* the end of the list and messages stay clear of the row */
-  main:has(.favorites-filter) {
+  main:has(.song-list-filter) {
     padding-bottom: calc(5rem + var(--bars, 0px));
   }
 
-  :root:has(.favorites-filter) .snackbar-area {
+  :root:has(.song-list-filter) .snackbar-area {
     margin-bottom: 3.75rem;
   }
 }
@@ -6807,8 +6856,14 @@ input[role='switch']:disabled {
   .cast-bar,
   .cast-problem,
   .chord-rail-handle,
-  .chord-rows-handle {
+  .chord-rows-handle,
+  .modal {
     display: none;
+  }
+
+  /* a sheet keeps the page behind it from scrolling, which would print only the part on the screen */
+  :root:has(dialog.modal[open]) {
+    overflow: visible;
   }
 
   .tab-controls.pinned,

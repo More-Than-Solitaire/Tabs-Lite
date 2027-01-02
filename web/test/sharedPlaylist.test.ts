@@ -10,13 +10,13 @@ describe('shared playlists', () => {
   it('parses the document and drops malformed entries', () => {
     const shared = parseSharedPlaylist('x', {
       title: 'Setlist',
-      entries: [{ tabId: '7567-1', transpose: 2, songName: 'A', artistName: 'B' }, { transpose: 1 }, null, { tabId: '7567-2', transpose: 'x' }],
+      entries: [{ tabId: '7567-1', transpose: 2, songName: 'A', artistName: 'B', dateAdded: 5 }, { transpose: 1 }, null, { tabId: '7567-2', transpose: 'x' }],
     });
     expect(shared.title).toBe('Setlist');
     expect(shared.description).toBe('');
     expect(shared.entries).toEqual([
-      { tabId: '7567-1', transpose: 2, songName: 'A', artistName: 'B' },
-      { tabId: '7567-2', transpose: 0, songName: '', artistName: '' },
+      { tabId: '7567-1', transpose: 2, songName: 'A', artistName: 'B', dateAdded: 5 },
+      { tabId: '7567-2', transpose: 0, songName: '', artistName: '', dateAdded: 0 },
     ]);
   });
 

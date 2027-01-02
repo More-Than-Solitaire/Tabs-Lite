@@ -62,6 +62,14 @@ describe('filterSongs', () => {
     expect(counts('tuning')).toEqual({ 'tuning:E A D G B E': 2, 'tuning:D G D G B D': 1 });
     expect(Object.keys(counts('difficulty'))).toHaveLength(3);
   });
+  it('finds a song that has only its names by them, its tags and playlists', () => {
+    const names = [{ id: 'Hurt', songName: 'Hurt', artistName: 'Johnny Cash' }, songs[0]];
+    const by = (text: string, ...picked: FilterValue[]) => filterSongs(names, { text, picked }, { playlists, tags }, (s) => s);
+    expect(by('cash').items).toEqual([names[0]]);
+    expect(by('', 'tags:9').items).toEqual([names[0]]);
+    expect(by('', 'capo:0').items).toEqual([]);
+    expect(by('').options.capo?.map((o) => o.value)).toEqual(['capo:2']);
+  });
   it('only finds songs whose tab is loaded', () => {
     const unknown = (filter: SongFilter) => filterSongs(['x'], filter, {}, () => undefined).items;
     expect(unknown({ text: '', picked: [] })).toEqual(['x']);

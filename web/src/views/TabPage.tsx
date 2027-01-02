@@ -42,6 +42,7 @@ import { FAVORITES_ID, getPlaylist, setEntryTranspose, updatePlaylist, type Play
 import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
+import { canPrint } from '../store/install';
 import { updateLibrary, useLibrary } from '../store/library';
 import { TagsAndNote, useTabNote } from './components/TabNote';
 import { parseTabContent } from '../model/tabContent';
@@ -578,6 +579,10 @@ function TabView({
         onSimplify={openSimplify}
         useFlats={prefs.useFlats}
         onUseFlatsChange={(useFlats) => updatePrefs({ useFlats })}
+        compactSpacing={prefs.compactSpacing}
+        onCompactSpacingChange={(compactSpacing) => updatePrefs({ compactSpacing })}
+        fontStyle={prefs.fontStyle}
+        onFontStyleChange={(fontStyle) => updatePrefs({ fontStyle })}
         chords={
           hasChords
             ? {
@@ -966,9 +971,11 @@ function TabToolbar({
         <SpeedSlider speed={scrollSpeed} onChange={onScrollSpeedChange} />
       </div>
       {castButton}
-      <button type="button" class="print" onClick={() => window.print()}>
-        Print
-      </button>
+      {canPrint() && (
+        <button type="button" class="print" onClick={() => window.print()}>
+          Print
+        </button>
+      )}
     </div>
   );
 }
