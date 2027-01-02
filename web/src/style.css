@@ -2116,6 +2116,139 @@ main:has(> [data-wide]) {
   padding: 0 0.1em;
 }
 
+/* Smart Scroll (useSmartScroll.tsx): following the chords played, or a set speed */
+.scroll-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.scroll-mode small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.scroll-mode .icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.scroll-mode .icon-button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* listening for where the player is */
+.scroll-mode [data-searching] .icon {
+  animation: listening 0.7s infinite alternate;
+}
+
+@keyframes listening {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* as wide as the speed slider it's in place of */
+.follow-status {
+  width: 6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.beta-badge {
+  padding: 0.1em 0.55em;
+  border-radius: 0.5em;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Calibrating Smart Scroll (SmartScroll.tsx), over the bottom of the tab, which goes on above it */
+.calibration-panel {
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 calc(1rem + var(--safe-bottom));
+  box-sizing: border-box;
+  width: min(30rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem - var(--safe-top) - var(--safe-bottom));
+  margin: 0 auto;
+  padding: 1rem;
+  overflow-y: auto;
+  border: none;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.35);
+}
+
+.calibration-panel h2,
+.calibration-panel p {
+  margin: 0 0 0.5rem;
+}
+
+.calibration-panel h2 {
+  font-size: 1rem;
+}
+
+.calibration-panel .hint {
+  font-size: 0.85rem;
+}
+
+.calibration-panel progress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.calibration-chords {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.calibration-chords strong {
+  color: var(--chord);
+  font-size: 1.5rem;
+}
+
+.calibration-panel .next-chord {
+  width: 100%;
+  min-height: 3.5rem;
+  font-weight: 600;
+}
+
+.calibration-panel .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+/* there's no height to spare on a phone's side, so it's beside the song's first lines */
+@media (max-height: 499.98px) {
+  .calibration-panel {
+    inset: auto calc(1rem + var(--safe-right)) calc(0.5rem + var(--safe-bottom)) auto;
+    width: min(24rem, 50%);
+    max-height: calc(100dvh - 1rem - var(--safe-top) - var(--safe-bottom));
+    margin: 0;
+    padding: 0.75rem;
+  }
+
+  .calibration-panel .next-chord {
+    min-height: 2.75rem;
+  }
+}
+
 /* Modal dialogs */
 
 .modal {
@@ -6866,6 +6999,19 @@ input[role='switch']:disabled {
     margin-right: 0.375rem;
   }
 
+  .tab-float .scroll-mode {
+    flex-direction: column;
+    margin-right: 0.375rem;
+    padding: 0.25rem;
+    border-radius: 1.5rem;
+    background: var(--surface);
+    transition: opacity 0.25s;
+  }
+
+  .tab-float .scroll-mode small {
+    padding-top: 0.25rem;
+  }
+
   /* Autoscrolling: only a faint pause button, and the chords if they're pinned. Still there for the keyboard, which brings the rest back. */
   .bars-hidden .tab-top {
     transform: translateY(-3rem);
@@ -6878,6 +7024,7 @@ input[role='switch']:disabled {
   }
 
   .bars-hidden .tab-bar,
+  .bars-hidden .scroll-mode,
   .bars-hidden .speed {
     opacity: 0;
     pointer-events: none;
@@ -6988,6 +7135,8 @@ input[role='switch']:disabled {
   .tab-top,
   .tab-bar,
   .speed,
+  .scroll-mode,
+  .scroll-mode .icon,
   .play-button,
   .toolbar,
   .chord-rail-wrapper {
@@ -7170,6 +7319,7 @@ input[role='switch']:disabled {
   .tab-note-card,
   .tab-key,
   .tab-float,
+  .calibration-panel,
   .playlist-card-nav,
   .phone-header,
   .phone-nav,

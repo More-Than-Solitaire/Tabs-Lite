@@ -2,6 +2,7 @@ import { autoscrollSliderFor, DEFAULT_AUTOSCROLL_SPEED } from '../model/autoscro
 import { CHORD_NOTATIONS, type ChordNotation } from '../model/chord';
 import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
+import type { ChordFollowCalibration } from '../model/chordTemplate';
 import { isObject } from '../model/parse';
 import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from '../model/sortBy';
 import { SONG_COLUMNS, type SongColumns } from '../model/songColumns';
@@ -28,6 +29,9 @@ export type FontStyle = (typeof FONT_STYLES)[number];
 const PAGE_TURNER_MODES = ['off', 'autoscroll', 'pageDown', 'lineDown'] as const;
 /** What arrow/PageDown keys (and the Bluetooth page turners that send them) do in the tab view. */
 export type PageTurnerMode = (typeof PAGE_TURNER_MODES)[number];
+const AUTOSCROLL_MODES = ['Timed', 'FollowChords'] as const;
+/** How autoscroll moves, by the app's names: at a set speed, or following the chords played (Smart Scroll, which needs an account) */
+export type AutoscrollMode = (typeof AUTOSCROLL_MODES)[number];
 const PLAYLISTS_SORTS = ['name', 'dateCreated', 'dateModified'] as const;
 /** How the list of playlists is sorted; the dates are fields of `Playlist` */
 export type PlaylistsSortBy = (typeof PLAYLISTS_SORTS)[number];
@@ -70,6 +74,12 @@ export interface Preferences {
   chordCustomization: ChordCustomization;
   /** Whether to remember which tabs are opened and played */
   keepPlayHistory: boolean;
+  /** Only followed in songs that can be, by someone signed in; autoscroll is timed otherwise */
+  autoscrollMode: AutoscrollMode;
+  /** How chord following reads this device's microphone, from the last calibration that helped; null for the defaults */
+  chordFollowCalibration: ChordFollowCalibration | null;
+  /** Whether it was said once that a tap on a chord follows from it */
+  chordFollowTapTipShown: boolean;
 }
 
 export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, autoscrollSpeed: DEFAULT_AUTOSCROLL_SPEED };
@@ -101,6 +111,9 @@ const DEFAULT_PREFERENCES: Preferences = {
   simplifyCustom: false,
   chordCustomization: NO_CUSTOMIZATION,
   keepPlayHistory: true,
+  autoscrollMode: 'Timed',
+  chordFollowCalibration: null,
+  chordFollowTapTipShown: false,
 };
 
 export function loadTabSettings(tabId: string): TabSettings {
@@ -166,7 +179,30 @@ export function parsePreferences(value: unknown): Preferences {
     simplifyCustom: bool(stored.simplifyCustom, defaults.simplifyCustom),
     chordCustomization: parseCustomization(stored.chordCustomization),
     keepPlayHistory: bool(stored.keepPlayHistory, defaults.keepPlayHistory),
+    autoscrollMode: oneOf(AUTOSCROLL_MODES, stored.autoscrollMode, defaults.autoscrollMode),
+    chordFollowCalibration: parseCalibration(stored.chordFollowCalibration),
+    chordFollowTapTipShown: bool(stored.chordFollowTapTipShown, defaults.chordFollowTapTipShown),
   };
+}
+
+/** Every number of a calibration */
+const CALIBRATION_FIELDS: Record<keyof ChordFollowCalibration, true> = {
+  minRms: true,
+  maxFlatness: true,
+  minMatch: true,
+  sharpness: true,
+  rootWeight: true,
+  toneWeight: true,
+  extensionWeight: true,
+  fifthAboveWeight: true,
+  majorThirdAboveWeight: true,
+};
+
+/** A stored calibration, or null if it's missing or not whole: following can't do with part of one */
+function parseCalibration(value: unknown): ChordFollowCalibration | null {
+  if (!isObject(value)) return null;
+  const fields = Object.keys(CALIBRATION_FIELDS).map((name) => [name, value[name]]);
+  return fields.every(([, number]) => Number.isFinite(number)) ? (Object.fromEntries(fields) as ChordFollowCalibration) : null;
 }
 
 function parseCustomization(value: unknown): ChordCustomization {

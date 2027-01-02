@@ -17,6 +17,7 @@ import { ProBadge } from './components/ProBadge';
 import { sayHowOptInWent } from './components/reviewNotificationMessages';
 import { showSnackbar } from './components/Snackbar';
 import { Switch } from './components/Switch';
+import { canListen, chooseAutoscrollMode } from './components/useSmartScroll';
 import { inThisPlace } from './text';
 import { useTitle } from './components/useTitle';
 import { PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
@@ -134,6 +135,7 @@ export function SettingsPage() {
             Clear play history
           </button>
         </fieldset>
+        <SmartScrollSetting />
         <ReviewSettings />
         <InstallSettings isPlus={isPlus} />
         <OfflineSettings />
@@ -183,6 +185,32 @@ export function SettingsPage() {
       {/* outside the section, whose styles for labels aren't meant for the dialog */}
       {exporting && <ExportBackupDialog onClose={() => setExporting(false)} />}
     </>
+  );
+}
+
+/** Smart Scroll: autoscroll follows the chords being played. A beta that needs an account. Nothing where the browser can't listen. */
+function SmartScrollSetting() {
+  const [{ autoscrollMode }] = usePreferences();
+  const { user } = useAccount();
+  const [, setAnswers] = useState(0);
+  if (!canListen()) return null;
+  return (
+    <fieldset>
+      <legend>Autoscroll</legend>
+      <label class="setting-row">
+        <span>
+          Smart Scroll <span class="beta-badge">Beta</span>
+        </span>
+        <Switch
+          checked={user !== null && autoscrollMode === 'FollowChords'}
+          onChange={(on) =>
+            // the switch moved with the tap, and goes back only if this renders again
+            void chooseAutoscrollMode(on ? 'FollowChords' : 'Timed', user !== null).then(() => setAnswers((n) => n + 1))
+          }
+        />
+      </label>
+      <p class="hint">Autoscroll follows the chords you play. It’s still in progress, so it may lose your place.</p>
+    </fieldset>
   );
 }
 

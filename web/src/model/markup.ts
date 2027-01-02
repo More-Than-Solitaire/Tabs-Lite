@@ -16,6 +16,9 @@ export const TAB_BLOCK = /\[tab\]([\s\S]*?)\[\/tab\]/g;
 /** Two line breaks with only spaces between them. */
 export const BLANK_LINE = /\n[ \t\r]*\n/;
 
+/** A line that's only a section header such as `[Chorus]`; group 1 is its name. */
+export const SECTION_HEADER = /^\s*\[([^[\]]+)\]\s*$/;
+
 /** A chord tag with a name; group 1 is the name. */
 export const CHORD_TAG = /\{ch:([^}]+?)\}/g;
 

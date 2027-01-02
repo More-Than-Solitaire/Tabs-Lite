@@ -12,7 +12,8 @@ import { BLANK_LINE, nextChord, TAB_BLOCK, trimTabBlock } from './markup';
 export type InlinePart =
   | { kind: 'text'; text: string }
   | { kind: 'link'; text: string; href: string }
-  | { kind: 'chord'; chord: string; original?: string };
+  /** `event` is as in `PositionedChord` */
+  | { kind: 'chord'; chord: string; original?: string; event?: number };
 
 /** A chord drawn above a lyric line, starting at `column` (in characters). */
 export interface PositionedChord {
@@ -20,6 +21,8 @@ export interface PositionedChord {
   chord: string;
   /** The chord the tab has here, if `chord` is a simpler one shown in its place */
   original?: string;
+  /** Its index in the song's `ChordSequence`, once `withEvents` has set it; missing for one that can't be followed */
+  event?: number;
 }
 
 /** A lyric line from a `[tab]` block with the chords that sit above it. */
@@ -180,6 +183,8 @@ export interface UnitChord {
   chord: string;
   /** As in `PositionedChord` */
   original?: string;
+  /** As in `PositionedChord` */
+  event?: number;
 }
 
 /**

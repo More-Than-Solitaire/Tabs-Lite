@@ -91,5 +91,6 @@ export function displayChord(chord: string, notation: ChordNotation): string {
 
 /** Keeps the transposition in -11..11, like the app's `% 12`. */
 export function normalizeTranspose(halfSteps: number): number {
-  return halfSteps % 12;
+  // -12 % 12 is -0, which Firestore stores as a double, and its rules want whole numbers
+  return halfSteps % 12 || 0;
 }

@@ -1,5 +1,5 @@
 /**
- * Microphone input and reference tones for the tuner, with Web Audio. Audio is only analyzed in
+ * Microphone input (also Smart Scroll's) and reference tones for the tuner, with Web Audio. Audio is only analyzed in
  * memory; nothing is recorded or sent anywhere.
  */
 import { PitchDetector, type PitchResult } from '../model/pitch';
@@ -55,16 +55,19 @@ export interface Listener {
 /** How long the microphone may be silenced before it counts as taken away, in ms: some interruptions pass by themselves */
 const INTERRUPTED_AFTER_MS = 1000;
 
+/** The microphone, open until it's closed */
+export interface Microphone {
+  /** What it hears */
+  source: MediaStreamAudioSourceNode;
+  /** Turns it off, and lets go of the audio if nothing else uses it */
+  close(): void;
+}
+
 /**
- * Start listening to the microphone and call `onFrame` with each detection, about every 21 ms.
- * Asks for microphone permission the first time. `onInterrupted` is called once if a call, Siri or another app takes
- * the microphone, after which nothing more is heard; the listener still has to be stopped.
+ * Opens the microphone, asking for permission the first time. `onInterrupted` is called once if a call, Siri or another app
+ * takes it, after which nothing more is heard; it still has to be closed.
  */
-export async function listen(
-  windowSize: number,
-  onFrame: (result: PitchResult | null, timeMs: number) => void,
-  onInterrupted: () => void = () => {},
-): Promise<Listener> {
+export async function openMicrophone(onInterrupted: () => void = () => {}): Promise<Microphone> {
   const capture = {};
   capturing.add(capture);
   updateAudioSession(); // first, or iOS has the microphone opened by a session that can't record
@@ -86,21 +89,10 @@ export async function listen(
     await resume(ctx);
     source = ctx.createMediaStreamSource(stream);
   } catch (e) {
-    // the caller has nothing to stop, so the microphone would stay on
+    // the caller has nothing to close, so the microphone would stay on
     release();
     throw e;
   }
-  const analyser = ctx.createAnalyser();
-  analyser.fftSize = windowSize;
-  source.connect(analyser);
-
-  const detector = new PitchDetector(ctx.sampleRate, windowSize);
-  const buffer = new Float32Array(windowSize);
-  const intervalMs = (HOP_SIZE / ctx.sampleRate) * 1000;
-  const timer = window.setInterval(() => {
-    analyser.getFloatTimeDomainData(buffer);
-    onFrame(detector.detect(buffer), performance.now());
-  }, intervalMs);
 
   const tracks = stream.getTracks();
   let check: number | undefined;
@@ -121,11 +113,42 @@ export async function listen(
   for (const t of tracks) for (const type of ['ended', 'mute']) t.addEventListener(type, onChange);
 
   return {
-    stop() {
+    source,
+    close() {
       unwatch(); // first, since letting go of the audio changes its state too
-      window.clearInterval(timer);
       source.disconnect();
       release();
+    },
+  };
+}
+
+/**
+ * Start listening to the microphone and call `onFrame` with each detection, about every 21 ms. `onInterrupted` is as in
+ * `openMicrophone`; the listener still has to be stopped.
+ */
+export async function listen(
+  windowSize: number,
+  onFrame: (result: PitchResult | null, timeMs: number) => void,
+  onInterrupted?: () => void,
+): Promise<Listener> {
+  const { source, close } = await openMicrophone(onInterrupted);
+  const { context: ctx } = source;
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = windowSize;
+  source.connect(analyser);
+
+  const detector = new PitchDetector(ctx.sampleRate, windowSize);
+  const buffer = new Float32Array(windowSize);
+  const intervalMs = (HOP_SIZE / ctx.sampleRate) * 1000;
+  const timer = window.setInterval(() => {
+    analyser.getFloatTimeDomainData(buffer);
+    onFrame(detector.detect(buffer), performance.now());
+  }, intervalMs);
+
+  return {
+    stop() {
+      window.clearInterval(timer);
+      close();
     },
   };
 }
