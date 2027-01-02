@@ -15,7 +15,7 @@ const context = Object.assign(new EventTarget(), {
     tones.push(node());
     return tones.at(-1);
   },
-  createMediaStreamSource: node,
+  createMediaStreamSource: () => ({ ...node(), context }),
   createAnalyser: () => ({ ...node(), fftSize: 0, getFloatTimeDomainData: () => {} }),
 });
 /** What waits for a finger to let go */

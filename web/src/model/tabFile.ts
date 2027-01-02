@@ -11,7 +11,7 @@
  * - **Plain text**: Ultimate Guitar markup without its tags, chords above lyrics.
  */
 import { parseChord } from './chordSimplify';
-import { CHORD_START, chordTag, TAB_BLOCK, TAB_END, TAB_START } from './markup';
+import { CHORD_START, chordTag, SECTION_HEADER, TAB_BLOCK, TAB_END, TAB_START } from './markup';
 import { chordLine, rawLine, type EditorBlock, type EditorLine, type PlacedChord } from './tabDocument';
 import { serializeLine, serializeMarkup } from './tabMarkup';
 
@@ -58,7 +58,6 @@ const BYTE_ORDER_MARK = '﻿';
 const UG_CHORD = /\[ch\](.*?)\[\/ch\]/g;
 const CHORDPRO_DIRECTIVE = /^\s*\{\s*([A-Za-z_-]+)\s*(?::\s*(.*?))?\s*\}\s*$/;
 const CHORDPRO_CHORD = /\[([^[\]]*)\]/g;
-const SECTION_HEADER = /^\s*\[([^[\]]+)\]\s*$/;
 
 /**
  * Three lowercase letters in a row: in brackets, a word like `[Chorus]` rather than a chord, unless
