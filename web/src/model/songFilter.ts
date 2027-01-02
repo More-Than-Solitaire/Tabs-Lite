@@ -9,6 +9,12 @@ import type { Tab } from './tab';
 export const FILTER_GROUPS = ['tags', 'playlists', 'kind', 'difficulty', 'capo', 'tuning'] as const;
 export type FilterGroup = (typeof FILTER_GROUPS)[number];
 
+/** Whether a group's values come from the tab itself, so they're only known once it's downloaded */
+export const isTabDetail = (group: FilterGroup): boolean => group !== 'tags' && group !== 'playlists';
+
+/** A tab as it's filtered: one that isn't downloaded has only its names, and matches no kind, difficulty, capo or tuning */
+export type FilteredTab = Pick<Tab, 'id' | 'songName' | 'artistName'> & Partial<Tab>;
+
 /** Groups of which a song must have every picked value; of the others, any will do */
 const NEEDS_ALL: readonly FilterGroup[] = ['tags', 'playlists'];
 
@@ -59,7 +65,7 @@ export function filterSongs<T>(
   items: readonly T[],
   filter: SongFilter,
   { playlists = [], tags = [] }: { playlists?: readonly SongSet[]; tags?: readonly SongSet[] },
-  tab: (item: T) => Tab | undefined,
+  tab: (item: T) => FilteredTab | undefined,
 ): FilteredSongs<T> {
   const membersOf = (group: FilterGroup, sets: readonly SongSet[]) => sets.map((s) => ({ value: `${group}:${s.id}` as FilterValue, tabIds: new Set(s.entries.map((e) => e.tabId)) }));
   const members = [...membersOf('tags', tags), ...membersOf('playlists', playlists)];
@@ -108,15 +114,17 @@ function orderOf(value: FilterValue): number {
 }
 
 /** Every value `tab` can be filtered by; a difficulty or tuning that isn't known is left out */
-function valuesOf(tab: Tab | undefined, members: { value: FilterValue; tabIds: Set<string> }[]): Set<FilterValue> {
+function valuesOf(tab: FilteredTab | undefined, members: { value: FilterValue; tabIds: Set<string> }[]): Set<FilterValue> {
   const values = new Set<FilterValue>();
   if (!tab) return values;
   for (const { value, tabIds } of members) if (tabIds.has(tab.id)) values.add(value);
-  const kind = kindOf(tab);
+  const { type, instrument, difficulty: level, capo, tuning } = tab;
+  if (type === undefined || instrument === undefined || level === undefined || capo === undefined || tuning === undefined) return values;
+  const kind = kindOf({ type, instrument });
   if (kind) values.add(`kind:${kind}`);
-  const difficulty = DIFFICULTIES.find((d) => d === tab.difficulty.toLowerCase());
+  const difficulty = DIFFICULTIES.find((d) => d === level.toLowerCase());
   if (difficulty) values.add(`difficulty:${difficulty}`);
-  values.add(`capo:${tab.capo}`);
-  if (tab.tuning.trim()) values.add(`tuning:${tab.tuning.trim()}`);
+  values.add(`capo:${capo}`);
+  if (tuning.trim()) values.add(`tuning:${tuning.trim()}`);
   return values;
 }

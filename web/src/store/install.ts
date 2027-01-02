@@ -41,6 +41,9 @@ export function runsAsApp(): boolean {
   return isIosApp() || matchMedia('(display-mode: standalone)').matches;
 }
 
+/** Whether the page can be printed: iPhones and iPads ignore `window.print()` in an app on the Home Screen. */
+export const canPrint = (): boolean => typeof window.print === 'function' && !isIosApp();
+
 /** Whether this is the site opened from an iPhone's or iPad's Home Screen, which shares no sign-in with the browser. */
 export function isIosApp(): boolean {
   // Safari's own property, from before it knew the display-mode media query

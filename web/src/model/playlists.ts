@@ -4,11 +4,13 @@
  * they're unit tested directly.
  */
 import { parseFileTags, type FileTag } from './tags';
-import type { PlaylistsSortBy, SortBy } from '../store/settings';
+import type { PlaylistsSortBy } from '../store/settings';
+import type { SongPlays } from './playHistory';
+import { sortedIndexes, type SortBy, type SortedTab } from './sortBy';
 import { isObject } from './parse';
 import { hasSettings } from './settingsBackup';
 import { sha256Hex } from './sha256';
-import { UG_ID_PREFIX, type Tab } from './tab';
+import { UG_ID_PREFIX } from './tab';
 
 /** The sync ID the app uses for Favorites on every device (`PlaylistSync.FAVORITES_SYNC_ID`). */
 export const FAVORITES_ID = 'favorites';
@@ -73,16 +75,11 @@ export function isFavorite(library: PlaylistLibrary, tabId: string): boolean {
 }
 
 /**
- * The order a playlist's entries are shown and played in, as their indexes: Favorites are sorted like
- * the app's Favorites tab (by name with the names in `tabs`), and other playlists keep their own order.
+ * The order a playlist's entries are played in, as their indexes: Favorites as they're sorted, with what's known of their `tabs`,
+ * and other playlists in their own order, however their page shows them.
  */
-export function displayOrder(playlist: Playlist, sortBy: SortBy, tabs: Map<string, Pick<Tab, 'songName' | 'artistName'>> | null): number[] {
-  const { entries } = playlist;
-  const order = entries.map((_, i) => i);
-  if (playlist.id !== FAVORITES_ID) return order;
-  if (sortBy === 'dateAdded') return order.sort((a, b) => entries[b].dateAdded - entries[a].dateAdded);
-  const name = (i: number) => tabs?.get(entries[i].tabId)?.[sortBy] ?? '';
-  return order.sort((a, b) => name(a).localeCompare(name(b)));
+export function playOrder({ id, entries }: Playlist, favoritesSort: SortBy, tabs: ReadonlyMap<string, SortedTab> | null, plays: SongPlays | null = null): number[] {
+  return sortedIndexes(entries, id === FAVORITES_ID ? favoritesSort : 'playlistOrder', (e) => tabs?.get(e.tabId), plays);
 }
 
 /** The playlists in `sortBy`'s order, as the app sorts them: by name, or the newest or last changed first. */

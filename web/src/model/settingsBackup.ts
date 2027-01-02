@@ -3,12 +3,13 @@
  * Files keep these names forever, so never change one. Settings only the app has are ignored. Pure functions only, so they're unit
  * tested directly.
  */
-import type { PageTurnerMode, PlaylistsSortBy, Preferences, SortBy, FontStyle, TabSettings, Theme } from '../store/settings';
+import type { PageTurnerMode, PlaylistsSortBy, Preferences, FontStyle, TabSettings, Theme } from '../store/settings';
 import type { TunerSettings } from '../store/tuner';
 import type { ChordNotation } from './chord';
 import { TUNINGS, instrumentInfo, standardTuning, type ChordInstrument, type ChordTuning, type StringInstrument } from './chordInstruments';
 import { NO_CUSTOMIZATION, QUALITIES, SUFFIX, type ChordCustomization, type ChordQuality } from './chordSimplify';
 import { isObject, str } from './parse';
+import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from './sortBy';
 import { fromStored, isAvailable, MAX_A4_HZ, MIN_A4_HZ, presetById, type StoredCustomTuning, type TunerInstrument, type TunerMode, type Tuning } from './tuner';
 
 /** The settings that aren't of one tab, as this browser stores them */
@@ -89,7 +90,7 @@ function named<T extends string>(names: Record<T, string>, element: unknown): T 
 }
 
 /** A preference with a fixed list of options, as the option's name in `names` */
-const choice = <K extends 'theme' | 'fontStyle' | 'favoritesSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
+const choice = <K extends 'theme' | 'fontStyle' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
   name: string,
   key: K,
   names: Record<Preferences[K], string>,
@@ -107,7 +108,18 @@ const choice = <K extends 'theme' | 'fontStyle' | 'favoritesSort' | 'playlistsSo
 
 const THEME_NAMES: Record<Theme, string> = { system: 'system', dark: 'dark', light: 'light' };
 const FONT_STYLE_NAMES: Record<FontStyle, string> = { monospace: 'monospace', modern: 'modern' };
-const SORT_NAMES: Record<SortBy, string> = { dateAdded: 'dateAdded', songName: 'name', artistName: 'artist' };
+const SORT_NAMES: Record<SortBy, string> = {
+  playlistOrder: 'playlistOrder',
+  dateAdded: 'dateAdded',
+  songName: 'name',
+  artistName: 'artist',
+  popularity: 'popularity',
+  notPlayedRecently: 'notPlayedRecently',
+  mostPlayed: 'mostPlayed',
+  newlyAdded: 'newlyAdded',
+};
+/** `SORT_NAMES` of only these orders, the ones a list can have */
+const sortNames = <T extends SortBy>(sorts: readonly T[]) => Object.fromEntries(sorts.map((sort) => [sort, SORT_NAMES[sort]])) as Record<T, string>;
 const PLAYLISTS_SORT_NAMES: Record<PlaylistsSortBy, string> = { name: 'name', dateCreated: 'dateAdded', dateModified: 'dateModified' };
 const NOTATION_NAMES: Record<ChordNotation, string> = { english: 'english', german: 'german', solfege: 'solfege' };
 const INSTRUMENT_NAMES: Record<ChordInstrument, string> = {
@@ -278,7 +290,8 @@ export const PORTABLE_SETTINGS: PortableSetting[] = [
   choice('theme', 'theme', THEME_NAMES),
   choice('fontStyle', 'fontStyle', FONT_STYLE_NAMES),
   toggle('compactSpacing', 'compactSpacing'),
-  choice('favoritesSort', 'favoritesSort', SORT_NAMES),
+  choice('favoritesSort', 'favoritesSort', sortNames<SortBy>(FAVORITES_SORTS)),
+  choice('popularSort', 'popularSort', sortNames<PopularSortBy>(POPULAR_SORTS)),
   choice('playlistSort', 'playlistsSort', PLAYLISTS_SORT_NAMES),
   choice('instrument', 'instrument', INSTRUMENT_NAMES, (instrument) => instrumentInfo(instrument).pro),
   chordTunings,

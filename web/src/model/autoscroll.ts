@@ -40,6 +40,31 @@ export function autoscrollSliderFor(pxPerSecond: number): number {
 /** The longest pause between frames autoscroll makes up for, in ms: after a longer one (another browser tab) it carries on from where it was */
 export const MAX_FRAME_MS = 100;
 
+/** How long the page has to be still after a finger leaves it before autoscroll carries on, in ms: longer than the gap between a fling's scroll events */
+export const SETTLE_MS = 150;
+
+/** Whether the user is scrolling by hand, which autoscroll waits for: from a finger going down until the page stops moving after it. */
+export class HandScroll {
+  private fingers = 0;
+  /** When it's over, unless the page moves again first */
+  private endsAt = -Infinity;
+
+  /** `fingers` are now on the page. */
+  touched(fingers: number, now: number): void {
+    if (this.fingers > 0 && fingers === 0) this.endsAt = now + SETTLE_MS;
+    this.fingers = fingers;
+  }
+
+  /** The page moved. While autoscrolling that's autoscroll itself, so it only counts in a scroll already under way. */
+  scrolled(now: number): void {
+    if (this.isActive(now)) this.endsAt = now + SETTLE_MS;
+  }
+
+  isActive(now: number): boolean {
+    return this.fingers > 0 || now < this.endsAt;
+  }
+}
+
 /** One frame of autoscroll */
 export interface AutoscrollStep {
   /** Whole CSS px to scroll the page by */

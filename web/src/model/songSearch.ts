@@ -88,6 +88,9 @@ export function searchRequestUrl(query: string, page: number, kinds: readonly Se
   return `${API_BASE}/search?${params}`;
 }
 
+/** The `/new` request for page `page` (1-based); the first has no number, so the CDN answers it from the same cache as the app's. */
+export const newSongsRequestUrl = (page: number): string => `${API_BASE}/new${page > 1 ? `?page=${page}` : ''}`;
+
 /** The `/suggest` request for what's been typed. */
 export function suggestRequestUrl(query: string): string {
   return `${API_BASE}/suggest?${new URLSearchParams({ q: sentQuery(query) })}`;

@@ -3,7 +3,7 @@ import {
   appendEntries,
   changePlaylists,
   createPlaylist,
-  displayOrder,
+  playOrder,
   emptyLibrary,
   filterPlaylists,
   FAVORITES_ID,
@@ -90,23 +90,18 @@ describe('several songs at once', () => {
   });
 });
 
-describe('display order', () => {
+describe('play order', () => {
   const entries = [1000, 3000, 2000].map((dateAdded, i) => ({ tabId: `t${i}`, transpose: 0, dateAdded }));
-  const tabs = new Map([
-    ['t0', { songName: 'B', artistName: 'Y' }],
-    ['t1', { songName: 'C', artistName: 'X' }],
-    ['t2', { songName: 'A', artistName: 'Z' }],
-  ]);
+  const tabs = new Map(['B', 'C', 'A'].map((songName, i) => [`t${i}`, { id: `t${i}`, songName, artistName: '' }]));
+  const favorites = { ...emptyLibrary().favorites, entries };
 
-  it('sorts Favorites', () => {
-    const favorites = { ...emptyLibrary().favorites, entries };
-    expect(displayOrder(favorites, 'dateAdded', null)).toEqual([1, 2, 0]);
-    expect(displayOrder(favorites, 'songName', tabs)).toEqual([2, 0, 1]);
-    expect(displayOrder(favorites, 'artistName', tabs)).toEqual([1, 0, 2]);
+  it('is how Favorites are sorted', () => {
+    expect(playOrder(favorites, 'dateAdded', null)).toEqual([1, 2, 0]);
+    expect(playOrder(favorites, 'songName', tabs)).toEqual([2, 0, 1]);
   });
 
-  it('keeps the order of other playlists', () => {
-    expect(displayOrder({ ...emptyLibrary().favorites, id: 'other', entries }, 'songName', tabs)).toEqual([0, 1, 2]);
+  it('is the own order of other playlists', () => {
+    expect(playOrder({ ...favorites, id: 'other' }, 'songName', tabs)).toEqual([0, 1, 2]);
   });
 });
 
