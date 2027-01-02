@@ -1318,6 +1318,20 @@ span.more-versions {
   font-weight: 600;
 }
 
+/* the dialog's gap would set it too far from the title */
+.view-modes-hint {
+  margin: -0.5rem 0 0;
+}
+
+/* A view mode this tab has nothing to show in (ViewModeDialog.tsx) */
+.version-option:disabled {
+  opacity: 0.45;
+}
+
+.version-text small {
+  display: block;
+}
+
 /* The key calculator (KeyCalculatorDialog.tsx) */
 .key-calculator {
   display: flex;
@@ -1879,8 +1893,18 @@ article:has(.note-editor) {
   margin-top: 2em;
 }
 
+/* Lyrics without the chords over them (tabViewMode.ts) */
+.block + .block.tight:not(.space-before) {
+  margin-top: 0;
+}
+
+/* Nothing to show in the view mode picked. It stays, as casting counts the blocks. */
+.tab-content .block:empty {
+  margin-top: 0;
+}
+
 /* Compact spacing: COMPACT_* in tabLayout.ts estimate how much shorter this makes a song */
-.compact .block + .block {
+.compact .block + .block:not(.tight, :empty) {
   margin-top: 0.375em;
 }
 

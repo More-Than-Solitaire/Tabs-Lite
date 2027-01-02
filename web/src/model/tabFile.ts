@@ -308,7 +308,7 @@ export function fromChordPro(text: string): ImportedTab {
 }
 
 /** What's between the brackets if `line` is a section header such as `[Chorus]`, otherwise null */
-function sectionName(line: string): string | null {
+export function sectionName(line: string): string | null {
   return SECTION_HEADER.exec(line)?.[1] ?? null;
 }
 
