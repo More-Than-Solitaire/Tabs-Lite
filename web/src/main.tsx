@@ -54,6 +54,7 @@ import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
 import { ListPagePlaceholder, SearchPagePlaceholder, SongPagePlaceholder } from './views/components/Placeholders';
 import { Feedback, FeedbackButton } from './views/components/Feedback';
+import { FolderImport } from './views/components/FolderImport';
 import { Icon } from './views/components/Icon';
 import { LoadProblem } from './views/components/LoadProblem';
 import { PhoneHeader, PhoneNav } from './views/components/PhoneNav';
@@ -379,6 +380,7 @@ function Root() {
       {layout !== 'tablet' && <Footer />}
       {layout && <PhoneNav path={url.pathname} layout={layout} />}
       <Feedback />
+      <FolderImport path={url.pathname} />
       <Snackbar />
       <SponsorDialog />
       <ConfirmDialog />

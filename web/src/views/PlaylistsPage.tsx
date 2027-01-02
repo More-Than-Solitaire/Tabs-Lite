@@ -13,6 +13,7 @@ import { usePreferences, type PlaylistsSortBy } from '../store/settings';
 import { restoreSettingsFrom } from '../store/settingsBackup';
 import { ExportBackupDialog, ImportBackupDialog } from './components/BackupDialogs';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
+import { FOLDER_IMPORT_DETAIL, FOLDER_IMPORT_LABEL, importFolder } from './components/FolderImport';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { OpenLink } from './components/OpenLink';
 import { PlaylistDialog } from './components/PlaylistDialog';
@@ -121,6 +122,9 @@ export function PlaylistsPage() {
                 <button type="button" class="primary" onClick={newPlaylist}>
                   New playlist
                 </button>
+                <button type="button" onClick={importFolder}>
+                  {FOLDER_IMPORT_LABEL}
+                </button>
                 {importExport}
               </>
             )}
@@ -144,6 +148,9 @@ export function PlaylistsPage() {
         <div class="action-list">
           <ActionRow icon="add" onClick={newPlaylist}>
             <strong>New playlist</strong>
+          </ActionRow>
+          <ActionRow icon="playlistAdd" detail={FOLDER_IMPORT_DETAIL} onClick={importFolder}>
+            <strong>{FOLDER_IMPORT_LABEL}</strong>
           </ActionRow>
         </div>
       )}
