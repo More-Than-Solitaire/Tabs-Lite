@@ -220,7 +220,8 @@ private extension SampleApp {
             pinChords: settings.pinChords,
             songColumns: settings.songColumns.sameCase(in: Shared.SongColumns.self),
             fitSongOnPage: settings.fitSongOnPage,
-            compactSpacing: settings.compactSpacing
+            compactSpacing: settings.compactSpacing,
+            starredTuningId: settings.starredTuningId
         )
     }
 }

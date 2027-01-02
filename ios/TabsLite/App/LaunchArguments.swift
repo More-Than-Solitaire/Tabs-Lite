@@ -62,6 +62,12 @@ struct LaunchArguments {
     /// offering to calibrate, or calibrating
     var chordCalibration: FakeChordCalibration? { value(after: "-chordCalibration").flatMap(FakeChordCalibration.init(rawValue:)) }
 
+    /// `-starredTuning <tuning ID>`: the fakes' tuner is on this tuning, which is starred
+    var starredTuning: String? { value(after: "-starredTuning") }
+
+    /// `-landscape`: turn the phone on its side; does nothing in a release build
+    var landscape: Bool { has("-landscape") }
+
     /// `-tvTab <tab ID>`: with `-casting`, the TV shows this tab instead of the one open on the phone
     var tvTab: String? { value(after: "-tvTab") }
 

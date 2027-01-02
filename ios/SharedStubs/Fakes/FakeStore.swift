@@ -11,6 +11,8 @@ public struct FakeSettings {
     public var immersiveMode: ImmersiveMode = .whileAutoscrolling
     public var pinChords = false
     public var adminMode = false
+    /// The ID of the tuner's tuning, which is starred; nil for a new install's, without a star
+    public var starredTuningId: String?
     public init() {}
 }
 
