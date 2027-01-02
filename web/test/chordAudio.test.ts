@@ -55,13 +55,13 @@ it('sends the microphone to the worker, and turns both off when stopped', async 
   await settle();
   expect(worker.asked).toEqual(['follow', 'open']);
   const state = { eventIndex: 1, confidence: 1, status: 'Following', keyOffset: 0, struggling: false } as const;
-  worker.onmessage({ data: { type: 'state', state } });
+  worker.onmessage({ data: { type: 'state', state, seeks: 0 } });
   expect(onState).toHaveBeenCalledWith(state);
   following.stop();
   expect(closeMicrophone).toHaveBeenCalledTimes(1);
   expect(worker.terminate).toHaveBeenCalled();
   // one sent before it stopped
-  worker.onmessage({ data: { type: 'state', state } });
+  worker.onmessage({ data: { type: 'state', state, seeks: 0 } });
   expect(onState).toHaveBeenCalledTimes(1);
 });
 

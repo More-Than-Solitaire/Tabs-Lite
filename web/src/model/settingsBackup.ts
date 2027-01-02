@@ -3,7 +3,7 @@
  * Files keep these names forever, so never change one. Settings only the app has are ignored. Pure functions only, so they're unit
  * tested directly.
  */
-import type { PageTurnerMode, PlaylistsSortBy, Preferences, FontStyle, TabSettings, Theme } from '../store/settings';
+import type { AutoscrollMode, PageTurnerMode, PlaylistsSortBy, Preferences, FontStyle, TabSettings, Theme } from '../store/settings';
 import type { TunerSettings } from '../store/tuner';
 import type { ChordNotation } from './chord';
 import { TUNINGS, instrumentInfo, standardTuning, type ChordInstrument, type ChordTuning, type StringInstrument } from './chordInstruments';
@@ -27,6 +27,12 @@ export interface Restored {
   needPro: boolean;
 }
 
+/** What the user restoring a backup has, which some settings need */
+export interface BackupUser {
+  isPlus: boolean;
+  isSignedIn: boolean;
+}
+
 /** A setting that goes in backup files */
 interface PortableSetting {
   /** Its key in the file, which can never change or be used for something else */
@@ -34,25 +40,27 @@ interface PortableSetting {
   /** Its value in the file, or undefined to leave it out */
   export: (settings: SharedSettings) => unknown;
   /** Puts the file's value in `settings` if it's valid and this user could choose it by hand */
-  restore: (element: unknown, settings: SharedSettings, isPlus: boolean) => Restored;
+  restore: (element: unknown, settings: SharedSettings, user: BackupUser) => Restored;
 }
 
-/** A setting whose value is `T` here. `parse` returns null for a value that isn't valid, and `withoutPro` the part anyone can choose, or null. */
+/** A setting whose value is `T` here. `parse` returns null for a value that isn't valid, and `withoutPro` the part anyone can choose, or null. Values that `needsAccount` are skipped while signed out. */
 function setting<T>(
   name: string,
   toFile: (settings: SharedSettings) => unknown,
   parse: (element: unknown, settings: SharedSettings) => T | null,
   save: (value: T, settings: SharedSettings) => SharedSettings,
   withoutPro: (value: T) => T | null = (value) => value,
+  needsAccount: (value: T) => boolean = () => false,
 ): PortableSetting {
   const same = (a: T | null, b: T | null) => JSON.stringify(a) === JSON.stringify(b);
   return {
     name,
     export: toFile,
-    restore: (element, settings, isPlus) => {
+    restore: (element, settings, { isPlus, isSignedIn }) => {
       const value = parse(element, settings);
       // what the browser has already needs no Pro, or a free user's own backup would mention it
       if (value === null || same(value, parse(toFile(settings), settings))) return { settings, needPro: false };
+      if (needsAccount(value) && !isSignedIn) return { settings, needPro: false };
       const allowed = isPlus ? value : withoutPro(value);
       return { settings: allowed === null ? settings : save(allowed, settings), needPro: !same(allowed, value) };
     },
@@ -100,11 +108,12 @@ function named<T extends string>(names: Record<T, string>, element: unknown): T 
 }
 
 /** A preference with a fixed list of options, as the option's name in `names` */
-const choice = <K extends 'theme' | 'fontStyle' | 'songColumns' | 'tabViewMode' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
+const choice = <K extends 'theme' | 'fontStyle' | 'songColumns' | 'tabViewMode' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode' | 'autoscrollMode'>(
   name: string,
   key: K,
   names: Record<Preferences[K], string>,
   needsPro: (value: Preferences[K]) => boolean = () => false,
+  needsAccount?: (value: Preferences[K]) => boolean,
 ): PortableSetting =>
   setting<Preferences[K]>(
     name,
@@ -112,6 +121,7 @@ const choice = <K extends 'theme' | 'fontStyle' | 'songColumns' | 'tabViewMode' 
     (element) => named(names, element),
     (value, s) => withPreferences(s, { [key]: value }),
     (value) => (needsPro(value) ? null : value),
+    needsAccount,
   );
 
 // The names of the options are written out, so renaming one here doesn't change what old files mean.
@@ -143,6 +153,7 @@ const INSTRUMENT_NAMES: Record<ChordInstrument, string> = {
   piano: 'piano',
 };
 const PAGE_TURNER_NAMES: Record<PageTurnerMode, string> = { off: 'off', autoscroll: 'autoscroll', pageDown: 'page', lineDown: 'line' };
+const AUTOSCROLL_MODE_NAMES: Record<AutoscrollMode, string> = { Timed: 'timed', FollowChords: 'followChords' };
 const TUNER_MODE_NAMES: Record<TunerMode, string> = { Auto: 'auto', Manual: 'manual', Chromatic: 'chromatic' };
 const TUNER_INSTRUMENT_NAMES: Record<TunerInstrument, string> = {
   Guitar: 'guitar',
@@ -329,6 +340,7 @@ export const PORTABLE_SETTINGS: PortableSetting[] = [
   toggle('pinChordsInLandscape', 'pinChordsLandscape'),
   count('pinnedChordRows', 'pinnedChordRows'),
   count('pinnedChordColumns', 'pinnedChordColumns'),
+  choice('autoscrollMode', 'autoscrollMode', AUTOSCROLL_MODE_NAMES, undefined, (mode) => mode === 'FollowChords'),
   // as in the app, where autoscroll is free: here it's the default, and does nothing without Pro
   choice('pageTurner', 'pageTurnerMode', PAGE_TURNER_NAMES, (mode) => mode === 'pageDown' || mode === 'lineDown'),
   toggle('keepPlayHistory', 'keepPlayHistory'),
@@ -367,11 +379,11 @@ export function exportSettings(settings: SharedSettings, tabs: ReadonlyMap<strin
 }
 
 /** `current` with the settings in the `file` section of a backup, leaving those it doesn't have or that can't be read as they are */
-export function restoreSettings(current: SharedSettings, file: Record<string, unknown>, isPlus: boolean): Restored {
+export function restoreSettings(current: SharedSettings, file: Record<string, unknown>, user: BackupUser): Restored {
   let result: Restored = { settings: current, needPro: false };
   for (const { name, restore } of PORTABLE_SETTINGS) {
     if (!Object.hasOwn(file, name)) continue;
-    const { settings, needPro } = restore(file[name], result.settings, isPlus);
+    const { settings, needPro } = restore(file[name], result.settings, user);
     result = { settings, needPro: needPro || result.needPro };
   }
   return result;

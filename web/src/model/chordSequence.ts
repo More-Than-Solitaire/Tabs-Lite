@@ -88,6 +88,35 @@ export function chordSequence(blocks: readonly ContentBlock[]): ChordSequence {
   return { events, sectionStarts };
 }
 
+/** `blocks`, which `sequence` is of, with each chord's index in it, so that it can be found on the page */
+export function withEvents(blocks: readonly ContentBlock[], { events }: ChordSequence): ContentBlock[] {
+  let next = 0;
+  /** The index of the chord at this place, if it's in the sequence; called for each chord in order */
+  const eventHere = (blockIndex: number, lineIndex: number, column: number, chord: string): { event?: number } => {
+    const e = events[next];
+    if (!e || e.blockIndex !== blockIndex || e.lineIndex !== lineIndex || e.column !== column || e.name !== chord.trim()) return {};
+    return { event: next++ };
+  };
+  return blocks.map((block, b) => {
+    if (block.tab) {
+      const lines = block.lines.map((line, l) => ({
+        ...line,
+        chords: [...line.chords].sort((a, c) => a.column - c.column).map((chord) => ({ ...chord, ...eventHere(b, l, chord.column, chord.chord) })),
+      }));
+      return { ...block, lines };
+    }
+    const lines = block.lines.map((parts, l) => {
+      let column = 0;
+      return parts.map((part) => {
+        const shown = part.kind === 'chord' ? { ...part, ...eventHere(b, l, column, part.chord) } : part;
+        column += part.kind === 'chord' ? part.chord.length : part.text.length;
+        return shown;
+      });
+    });
+    return { ...block, lines };
+  });
+}
+
 /** A block's lines as text, each with its chords in order */
 function linesOf(block: ContentBlock): { text: string; chords: { column: number; chord: string }[] }[] {
   if (block.tab) return block.lines.map(({ text, chords }) => ({ text, chords: [...chords].sort((a, b) => a.column - b.column) }));

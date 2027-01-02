@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { autoscrollPxPerSecond } from '../src/model/autoscroll';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL } from '../src/model/chordSimplify';
+import { DEFAULT_CALIBRATION } from '../src/model/chordTemplate';
 import { PHONE_QUERIES } from '../src/model/tabLayout';
 import { loadPreferences, parsePreferences, parseTabSettings, subscribePreferences, THEME_COLORS, updatePreferences, type Preferences } from '../src/store/settings';
 
@@ -38,6 +39,9 @@ describe('parsePreferences', () => {
       simplifyCustom: true,
       chordCustomization: { added: ['DOM7'], removed: ['MINOR'], keepBass: true, keepRepeats: true },
       keepPlayHistory: false,
+      autoscrollMode: 'FollowChords',
+      chordFollowCalibration: { ...DEFAULT_CALIBRATION, sharpness: 7 },
+      chordFollowTapTipShown: true,
     };
     expect(parsePreferences(JSON.parse(JSON.stringify(chosen)))).toEqual(chosen);
   });
@@ -59,6 +63,9 @@ describe('parsePreferences', () => {
       pinChordsLandscape: 'no',
       pinnedChordColumns: 0,
       pinnedChordRows: 1.5,
+      autoscrollMode: 'Warp',
+      // a part of one is no use
+      chordFollowCalibration: { minRms: 0.01 },
     });
     expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: null } });
   });

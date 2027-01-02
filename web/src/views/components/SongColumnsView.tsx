@@ -5,16 +5,18 @@ import { COLUMN_GAP, columnsHeight, largestTextSize, longestFixedLine, songColum
 import type { ContentBlock } from '../../model/tabContent';
 import { chordLineHeight } from '../../model/tabLayout';
 import type { FontStyle } from '../../store/settings';
-import { TabContentBlocks } from './TabContentBlocks';
+import { TabContentBlocks, type ChordClick } from './TabContentBlocks';
 
 /** How long the page has to keep its size before the song is fitted to it again, in ms: dragging the pinned chords changes it all along */
 const SETTLE_MS = 150;
 
 interface SongProps {
   blocks: ContentBlock[];
-  onChord: (chord: string, original?: string) => void;
+  onChord: ChordClick;
   notation: ChordNotation;
   compact: boolean;
+  /** Whether the chords are being followed (Smart Scroll) */
+  following: boolean;
 }
 
 /**

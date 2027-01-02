@@ -6,13 +6,17 @@ import { findStaves, isString, plainText, sliceTabLine, staffRows, type Range } 
 import { TAB_LINE_HEIGHT } from '../../model/tabLayout';
 import { linkify, toLyricUnits, type ContentBlock, type InlinePart, type LyricUnit, type TabLine } from '../../model/tabContent';
 
+/** A chord was clicked, with the one the tab has there if it's simplified, and its place in the `ChordSequence` if it has one */
+export type ChordClick = (chord: string, original?: string, event?: number) => void;
+
 type ChordProps = {
-  /** A chord was clicked, with the one the tab has there if the chord is simplified */
-  onChord: (chord: string, original?: string) => void;
+  onChord: ChordClick;
   /** How chord names are drawn. Clicks always pass the English name. */
   notation: ChordNotation;
   /** Whether this is a copy of a tab that's on the page already, which the keyboard skips */
   copy?: boolean;
+  /** Whether the chords are being followed, when a click on one follows from it */
+  following?: boolean;
 };
 
 /** Renders parsed tab content (used by the tab page and the create-tab preview). */
@@ -24,10 +28,11 @@ export function TabContentBlocks({
   compact = false,
   tablatureColumns,
   copy = false,
+  following = false,
   class: className,
 }: {
   blocks: ContentBlock[];
-  onChord: (chord: string, original?: string) => void;
+  onChord: ChordClick;
   notation?: ChordNotation;
   /** In px; the page's text size if left out */
   fontSize?: number;
@@ -36,6 +41,8 @@ export function TabContentBlocks({
   /** How many characters of tablature fit across, or null for any number; measured if left out */
   tablatureColumns?: number | null;
   copy?: boolean;
+  /** Whether the chords are being followed, when a click on one follows from it */
+  following?: boolean;
   class?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -52,7 +59,7 @@ export function TabContentBlocks({
         {PROBE_TEXT}
       </span>
       {blocks.map((block, i) => (
-        <Block key={i} block={block} columns={columns} onChord={onChord} notation={notation} copy={copy} />
+        <Block key={i} block={block} columns={columns} onChord={onChord} notation={notation} copy={copy} following={following} />
       ))}
     </div>
   );
@@ -150,7 +157,7 @@ function wrapStaves<Line>(
   return drawn;
 }
 
-function Block({ block, columns, onChord, notation, copy }: { block: ContentBlock; columns: number | null } & ChordProps) {
+function Block({ block, columns, onChord, notation, copy, following }: { block: ContentBlock; columns: number | null } & ChordProps) {
   const space = `${block.spaceBefore ? ' space-before' : ''}${block.tight ? ' tight' : ''}`;
   const lines = useMemo(
     () =>
@@ -162,7 +169,7 @@ function Block({ block, columns, onChord, notation, copy }: { block: ContentBloc
             (line) => line.chords.length > 0 && line.text.trim() === '',
             (line) => Math.max(0, ...line.chords.map((c) => c.column + 1)),
             sliceTabLine,
-            (line, key) => <LyricLine key={key} line={line} onChord={onChord} notation={notation} copy={copy} />,
+            (line, key) => <LyricLine key={key} line={line} onChord={onChord} notation={notation} copy={copy} following={following} />,
           )
         : wrapStaves<InlinePart[]>(
             block.lines,
@@ -173,11 +180,11 @@ function Block({ block, columns, onChord, notation, copy }: { block: ContentBloc
             (parts, { start, end }) => linkify((plainText(parts) ?? '').slice(start, end)),
             (parts, key) => (
               <div key={key} class={plainText(parts)?.trim() === '' ? 'line blank' : parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>
-                {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} notation={notation} copy={copy} />) : ' '}
+                {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} notation={notation} copy={copy} following={following} />) : ' '}
               </div>
             ),
           ),
-    [block, columns, onChord, notation, copy],
+    [block, columns, onChord, notation, copy, following],
   );
   return <div class={`block ${block.tab ? 'tab-block' : 'inline-block'}${space}`}>{lines}</div>;
 }
@@ -237,18 +244,30 @@ function Part({ part, ...props }: { part: InlinePart } & ChordProps) {
         </a>
       );
     case 'chord':
-      return <ChordButton chord={part.chord} original={part.original} {...props} inline />;
+      return <ChordButton chord={part.chord} original={part.original} event={part.event} {...props} inline />;
   }
 }
 
-function ChordButton({ chord, original, onChord, notation, copy, inline }: { chord: string; original?: string; inline?: boolean } & ChordProps) {
+function ChordButton({
+  chord,
+  original,
+  event,
+  onChord,
+  notation,
+  copy,
+  following,
+  inline,
+}: { chord: string; original?: string; event?: number; inline?: boolean } & ChordProps) {
   return (
     <button
       type="button"
       tabIndex={copy ? -1 : undefined}
       class={`chord${inline ? ' inline-chord' : ''}${original ? ' simplified' : ''}`}
       title={original && `Simplified. The tab has ${displayChord(original, notation)}.`}
-      onClick={() => onChord(chord, original)}
+      data-event={event}
+      data-original={original}
+      aria-description={following && event !== undefined ? 'Follow from here. Long press: show chord chart.' : undefined}
+      onClick={() => onChord(chord, original, event)}
     >
       {displayChord(chord, notation)}
     </button>

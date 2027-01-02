@@ -85,6 +85,8 @@ export function PhoneTab({
   scrolling,
   onScrollingChange,
   speedSlider,
+  modeToggle,
+  calibrating,
   textSizeControl,
   simplifyText,
   onSimplify,
@@ -138,7 +140,12 @@ export function PhoneTab({
   castMessage: ComponentChildren;
   scrolling: boolean;
   onScrollingChange: (scrolling: boolean) => void;
+  /** Sets the speed, or null while autoscroll follows the chords instead */
   speedSlider: ComponentChildren;
+  /** Chooses between following the chords and a set speed, or nothing where the tab can't be followed */
+  modeToggle: ComponentChildren;
+  /** Whether chord following is being calibrated, whose panel takes the place of autoscroll's button */
+  calibrating: boolean;
   textSizeControl: ComponentChildren;
   /** What the simplify button says, or null to leave it out (no chords are shown) */
   simplifyText: string | null;
@@ -262,9 +269,10 @@ export function PhoneTab({
       {castMessage}
 
       {body(
-        !writingNote && (
+        !writingNote && !calibrating && (
           <div class="tab-float" data-bar {...barEvents}>
-            {scrolling && <div class="speed">{speedSlider}</div>}
+            {scrolling && speedSlider && <div class="speed">{speedSlider}</div>}
+            {scrolling && modeToggle}
             {playButton}
           </div>
         ),

@@ -5,10 +5,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { LAUNCH_FOLDER, LAUNCH_IMAGES } from './src/model/launchImages.ts';
 
-/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, push messages, and the full Firestore SDK */
-function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
+/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, push messages, Smart Scroll, and the full Firestore SDK */
+function onDemandOnly(output: { type: string; fileName: string; name?: string; moduleIds?: string[] }): boolean {
+  // workers are built as assets
+  if (/\/(chordWorker|captureWorklet)-/.test(output.fileName)) return true;
   if (output.type !== 'chunk') return false;
-  if (['liveDocuments', 'TvCastPage', 'ReviewPage', 'pushMessaging'].includes(output.name ?? '')) return true;
+  if (['liveDocuments', 'TvCastPage', 'ReviewPage', 'pushMessaging', 'SmartScroll'].includes(output.name ?? '')) return true;
   return (output.moduleIds ?? []).some((id) => /@firebase[\\/]firestore[\\/]dist[\\/]index\.esm/.test(id));
 }
 

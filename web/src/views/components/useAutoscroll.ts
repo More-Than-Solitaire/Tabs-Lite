@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { autoscrollStep, HandScroll, MAX_FRAME_MS } from '../../model/autoscroll';
 
 /** What's touched without scrolling the tab, over or beside it */
-const NOT_THE_TAB = '[data-bar], .tab-top, .tab-controls, .chord-rail-wrapper, dialog';
+export const NOT_THE_TAB = '[data-bar], .tab-top, .tab-controls, .chord-rail-wrapper, dialog';
 
 /** Scrolls the window at `speed` (CSS px per second) while `active`, waiting while the user scrolls by hand and at the end of the page as the app does; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
 export function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>) {

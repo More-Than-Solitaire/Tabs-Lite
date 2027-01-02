@@ -16,7 +16,7 @@ const ZOOMED = 1.01;
 
 interface TabGestures {
   /** A tap on the tab that isn't on or just beside a chord, or on a link or a control */
-  onTap: () => void;
+  onTap: (event: MouseEvent) => void;
   /** Two fingers went down, `y` px from the top of the screen between them, on `target` */
   onPinchStart: (target: Element, y: number) => void;
   /** They're now `ratio` times as far apart as when they went down */
@@ -134,7 +134,7 @@ export function useTabGestures(article: RefObject<HTMLElement | null>, layout: u
       const chords = fingerDownAt !== null && event.timeStamp - fingerDownAt < TAP_MS ? [...el.querySelectorAll<HTMLElement>('.tab-content .chord')] : [];
       const chord = chords[chordTapped(event.clientX, event.clientY, chords.map((c) => c.getBoundingClientRect()))];
       if (chord) chord.click();
-      else latest.current.onTap();
+      else latest.current.onTap(event);
     };
     // zoomed in, the browser's own gestures come back
     const onZoom = () => el.toggleAttribute('data-zoomed', zoomed());

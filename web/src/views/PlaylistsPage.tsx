@@ -65,8 +65,12 @@ export function PlaylistsPage() {
   const importParsed = async (parsed: PlaylistFile, restoreSettings: boolean) => {
     try {
       if (!restoreSettings && !hasSongs(parsed)) throw new Error('No playlists or favorites were found in this backup.');
-      // which settings can be restored depends on Pro
-      const settingsNeedPro = restoreSettings && !!parsed.settings && restoreSettingsFrom(parsed.settings, (await whenPlusKnown()).isPlus);
+      // which settings can be restored depends on Pro and the account
+      const restoreWith = async (settings: Record<string, unknown>) => {
+        const { isPlus, user } = await whenPlusKnown();
+        return restoreSettingsFrom(settings, { isPlus, isSignedIn: user !== null });
+      };
+      const settingsNeedPro = restoreSettings && !!parsed.settings && (await restoreWith(parsed.settings));
       const settingsText = !restoreSettings ? '' : settingsNeedPro ? 'Settings restored, except the ones that need Tabs Lite Pro.' : 'Settings restored.';
       if (!hasSongs(parsed)) return setMessage({ text: settingsText });
       const before = getLibrary();

@@ -19,7 +19,8 @@ export type WorkerRequest =
 
 /** What the worker tells the page */
 export type WorkerReply =
-  | { type: 'state'; state: ChordFollowState }
+  /** `seeks` is how many seeks it had been asked for by then */
+  | { type: 'state'; state: ChordFollowState; seeks: number }
   | { type: 'progress'; progress: CalibrationProgress }
   | { type: 'finished'; result: ChordFollowCalibrationResult | null };
 
@@ -27,6 +28,8 @@ export type WorkerReply =
 let following: FollowListener | null = null;
 /** Calibrates, or null when following */
 let calibrating: CalibrationListener | null = null;
+/** How many times the page has asked to seek */
+let seeks = 0;
 /** Where the microphone's samples come from, or null before it opens */
 let samples: MessagePort | null = null;
 
@@ -46,7 +49,7 @@ function open(port: MessagePort, sampleRate: number): void {
 addEventListener('message', ({ data }: MessageEvent<WorkerRequest>) => {
   switch (data.type) {
     case 'follow':
-      following = new FollowListener(data.options, (state) => reply({ type: 'state', state }));
+      following = new FollowListener(data.options, (state) => reply({ type: 'state', state, seeks }));
       break;
     case 'calibrate':
       calibrating = new CalibrationListener(data.sequence, data.startIndex, (progress) => reply({ type: 'progress', progress }));
@@ -55,6 +58,7 @@ addEventListener('message', ({ data }: MessageEvent<WorkerRequest>) => {
       open(data.port, data.sampleRate);
       break;
     case 'seek':
+      seeks++;
       following?.seek(data.eventIndex, data.precision);
       break;
     case 'visible':

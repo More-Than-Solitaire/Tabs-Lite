@@ -55,11 +55,16 @@ export function followChords(
   onState: (state: ChordFollowState) => void,
   onFailure: (failure: ListeningFailure) => void,
 ): ChordFollowing {
-  const listening = new Listening((message) => message.type === 'state' && onState(message.state), onFailure);
+  let seeks = 0;
+  // one worked out before the last seek arrived would show the place from before it
+  const listening = new Listening((message) => message.type === 'state' && message.seeks === seeks && onState(message.state), onFailure);
   listening.ask({ type: 'follow', options });
   listening.open();
   return {
-    seek: (eventIndex, precision) => listening.ask({ type: 'seek', eventIndex, precision }),
+    seek(eventIndex, precision) {
+      seeks++;
+      listening.ask({ type: 'seek', eventIndex, precision });
+    },
     setLastVisible: (eventIndex) => listening.ask({ type: 'visible', eventIndex }),
     stop: () => listening.stop(),
   };

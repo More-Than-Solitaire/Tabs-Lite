@@ -71,6 +71,7 @@ import { useTabGestures } from './components/useTabGestures';
 import { PlaylistNavigation, usePlaylistOrder, type PlaylistPlace } from './components/PlaylistNavigation';
 import { TabRating, useMyRating, type Rating } from './components/TabRating';
 import { useAutoscroll } from './components/useAutoscroll';
+import { useChordSequence, useSmartScroll, type SmartScrollState } from './components/useSmartScroll';
 import { usePageTurner } from './components/usePageTurner';
 import { usePinchedText } from './components/usePinchedText';
 import { useTabActions, type TabActionsState } from './components/useTabActions';
@@ -263,7 +264,9 @@ function TabView({
   const [prefs, updatePrefs] = usePreferences();
   const [openChord, setOpenChord] = useState<{ chord: string; original?: string } | null>(null);
   // the same function each time, so the tab isn't drawn again whenever the page is
-  const showChord = useCallback((chord: string, original?: string) => setOpenChord({ chord, original }), []);
+  const openChart = useCallback((chord: string, original?: string) => setOpenChord({ chord, original }), []);
+  const followFrom = useRef<SmartScrollState['onChordTap']>(() => false);
+  const showChord = useCallback((chord: string, original?: string, event?: number) => followFrom.current(event) || openChart(chord, original), []);
   const [scrolling, setScrolling] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
   const [calculatingKey, setCalculatingKey] = useState(false);
@@ -310,7 +313,9 @@ function TabView({
     const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
     return simplify ? simplifyContent(transposed, simplify) : { content: transposed, originals: [] };
   }, [tab.content, transpose, prefs.useFlats, simplify]);
-  const parsed = useMemo(() => parseTabContent(shown.content, shown.originals), [shown]);
+  const unplaced = useMemo(() => parseTabContent(shown.content, shown.originals), [shown]);
+  const { sequence, blocks } = useChordSequence(unplaced.blocks);
+  const parsed = useMemo(() => ({ chords: unplaced.chords, blocks }), [unplaced, blocks]);
   const viewModes = useMemo(() => availableViewModes(parsed.blocks), [parsed]);
   const viewMode = viewModes.includes(prefs.tabViewMode) ? prefs.tabViewMode : 'Default';
   const shownBlocks = useMemo(() => blocksInMode(viewMode, parsed.blocks), [parsed, viewMode]);
@@ -373,7 +378,23 @@ function TabView({
   const tvAutoscroll = together && cast.tv?.autoscroll === true;
   const setAutoscroll = (on: boolean) => (together ? sendToTv({ type: 'Autoscroll', running: on }) : setScrolling(on));
   usePlayRecorder(storedTab, together ? tvAutoscroll : scrolling);
-  const toggleScrolling = () => (together ? sendToTv({ type: 'Autoscroll', running: !tvAutoscroll }) : setScrolling((s) => !s));
+  const smartScroll = useSmartScroll({
+    // the chord map shows repeated chords once
+    offered: !casting && viewMode !== 'ChordMap',
+    isSignedIn: uid !== null,
+    scrolling,
+    article,
+    sticky: toolbar,
+    layout: phone,
+    sequence,
+    capo: tab.capo,
+    notation: prefs.chordNotation,
+    onChart: openChart,
+    onPause: () => setScrolling(false),
+  });
+  followFrom.current = smartScroll.onChordTap;
+  // Space or a page turner's pedal would throw away what was played for the calibration
+  const toggleScrolling = () => smartScroll.calibrating || (together ? sendToTv({ type: 'Autoscroll', running: !tvAutoscroll }) : setScrolling((s) => !s));
   const onFontSizeChange = (delta: number) => {
     const tvSize = cast.tv?.fontSizeSp ?? 0;
     if (together && tvSize > 0) sendToTv({ type: 'Zoom', fontSizeSp: tvSize * TV_ZOOM_STEP ** delta });
@@ -382,7 +403,7 @@ function TabView({
 
   // slower with compact spacing or only some of the tab shown, so the shorter song takes as long
   const shownHeight = useMemo(() => heightRatio(shownBlocks, parsed.blocks, prefs.compactSpacing), [shownBlocks, parsed, prefs.compactSpacing]);
-  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed) * shownHeight, article);
+  useAutoscroll(scrolling && !smartScroll.follows, autoscrollPxPerSecond(settings.autoscrollSpeed) * shownHeight, article);
   // while casting they stay: this is the TV's remote
   const bars = useFadingBars(scrolling);
   // Page turner and foot pedal support is a Pro feature, like in the app.
@@ -470,6 +491,7 @@ function TabView({
         onChord={showChord}
         notation={prefs.chordNotation}
         compact={prefs.compactSpacing}
+        following={smartScroll.active}
       />
     </>
   );
@@ -530,7 +552,10 @@ function TabView({
       setPinching(false);
       pinch.onPinchEnd();
     },
-    onTap: bars.reveal,
+    onTap: (event) => {
+      bars.reveal();
+      smartScroll.onTextTap(event);
+    },
     // a swipe to another song would lose the note being written
     songs: !writingNote && playlistPlace ? { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null } : null,
     onSwipe: (to) => {
@@ -558,6 +583,7 @@ function TabView({
   );
   const dialogs = (
     <>
+      {smartScroll.element}
       {choosingLayout && (
         <Modal title="Text and layout" onClose={() => setChoosingLayout(false)}>
           {layoutSettings}
@@ -638,7 +664,9 @@ function TabView({
         castMessage={castMessage}
         scrolling={together ? tvAutoscroll : scrolling}
         onScrollingChange={setAutoscroll}
-        speedSlider={<SpeedSlider speed={settings.autoscrollSpeed} onChange={changeScrollSpeed} />}
+        speedSlider={smartScroll.follows ? null : <SpeedSlider speed={settings.autoscrollSpeed} onChange={changeScrollSpeed} />}
+        modeToggle={smartScroll.modeToggle}
+        calibrating={smartScroll.calibrating}
         textSizeControl={
           <TextSizeButtons fontSize={fontSize} free={together} onChange={onFontSizeChange}>
             {/* the TV's text size isn't in the page's units */}
@@ -721,6 +749,8 @@ function TabView({
           onScrollingChange={setAutoscroll}
           scrollSpeed={settings.autoscrollSpeed}
           onScrollSpeedChange={changeScrollSpeed}
+          followStatus={smartScroll.statusText}
+          modeToggle={smartScroll.modeToggle}
           castButton={castButton}
         />
       </div>
@@ -1004,6 +1034,8 @@ function TabToolbar({
   onScrollingChange,
   scrollSpeed,
   onScrollSpeedChange,
+  followStatus,
+  modeToggle,
   castButton,
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>;
@@ -1029,6 +1061,10 @@ function TabToolbar({
   onScrollingChange: (scrolling: boolean) => void;
   scrollSpeed: number;
   onScrollSpeedChange: (speed: number) => void;
+  /** How following the chords goes, shown in place of the speed; null while scrolling at a set speed or not at all */
+  followStatus: string | null;
+  /** Chooses between following the chords and a set speed, or nothing where the tab can't be followed */
+  modeToggle: ComponentChildren;
   /** The Cast button, or null where casting isn't offered */
   castButton: ComponentChildren;
 }) {
@@ -1059,7 +1095,8 @@ function TabToolbar({
         <button type="button" class="scroll-button" aria-pressed={scrolling} onClick={() => onScrollingChange(!scrolling)}>
           {scrolling ? '❚❚ Pause' : '▶ Scroll'}
         </button>
-        <SpeedSlider speed={scrollSpeed} onChange={onScrollSpeedChange} />
+        {followStatus === null ? <SpeedSlider speed={scrollSpeed} onChange={onScrollSpeedChange} /> : <span class="follow-status">{followStatus}</span>}
+        {modeToggle}
       </div>
       {castButton}
       {canPrint() && (

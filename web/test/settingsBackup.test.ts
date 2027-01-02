@@ -5,6 +5,10 @@ import type { StoredCustomTuning } from '../src/model/tuner';
 import { parsePreferences } from '../src/store/settings';
 import { getTunerSettings } from '../src/store/tuner';
 
+/** Who restores a backup, with and without Pro */
+const PRO = { isPlus: true, isSignedIn: true };
+const FREE = { isPlus: false, isSignedIn: true };
+
 /** What a browser nobody changed anything in has */
 const defaults: SharedSettings = { preferences: parsePreferences(undefined), tuner: getTunerSettings() };
 
@@ -36,6 +40,9 @@ const changed: SharedSettings = {
     pinnedChordColumns: 2,
     pageTurnerMode: 'lineDown',
     keepPlayHistory: false,
+    autoscrollMode: 'FollowChords',
+    chordFollowCalibration: null,
+    chordFollowTapTipShown: false,
   },
   tuner: { tuningId: mine.id, mode: 'Chromatic', a4Hz: 432, customTunings: [mine], favoriteTuningIds: [mine.id, 'guitar_standard'], haptics: false },
 };
@@ -46,7 +53,7 @@ const backup = (settings: SharedSettings): Record<string, unknown> => JSON.parse
 // the scenarios of the app's SettingsBackupTest
 describe('restoring settings', () => {
   it('restores every setting in another browser', () => {
-    expect(restoreSettings(defaults, backup(changed), true)).toEqual({ settings: changed, needPro: false });
+    expect(restoreSettings(defaults, backup(changed), PRO)).toEqual({ settings: changed, needPro: false });
   });
 
   it("writes the app's names", () => {
@@ -69,6 +76,7 @@ describe('restoring settings', () => {
       pinChordsInLandscape: false,
       pinnedChordRows: 3,
       pinnedChordColumns: 2,
+      autoscrollMode: 'followChords',
       pageTurner: 'line',
       keepPlayHistory: false,
       customTunings: [{ id: 'custom_1', instrument: 'guitar', name: 'Mine', strings: [38, 45, 50, 55, 59, 62] }],
@@ -81,7 +89,7 @@ describe('restoring settings', () => {
   });
 
   it('restores defaults over what the browser has, except what is only added or left out', () => {
-    const { settings } = restoreSettings(changed, backup(defaults), true);
+    const { settings } = restoreSettings(changed, backup(defaults), PRO);
     expect(settings.tuner).toEqual({ ...defaults.tuner, customTunings: [mine], favoriteTuningIds: [mine.id, 'guitar_standard'] });
     expect(settings.preferences).toEqual({
       ...defaults.preferences,
@@ -114,7 +122,7 @@ describe('restoring settings', () => {
       fromTheFuture: { a: 1 },
       chordNotation: 'solfege',
     };
-    expect(restoreSettings(before, file, true).settings).toEqual({
+    expect(restoreSettings(before, file, PRO).settings).toEqual({
       preferences: { ...defaults.preferences, chordTunings: { ukulele: 'D G B E' }, chordNotation: 'solfege' },
       tuner: { ...before.tuner, customTunings: [{ id: 'custom_4', instrument: 'Ukulele', name: 'Good', strings: [60, 64] }] },
     });
@@ -131,11 +139,11 @@ describe('restoring settings', () => {
       immersiveMode: 'whileAutoscrolling',
       chordSimplify: { level: 'majors', customize: false, keep: [], simplify: [], keepExtensions: true },
     };
-    expect(restoreSettings(defaults, file, true)).toEqual({ settings: { ...defaults, preferences: { ...defaults.preferences, simplifyLevel: 0 } }, needPro: false });
+    expect(restoreSettings(defaults, file, PRO)).toEqual({ settings: { ...defaults, preferences: { ...defaults.preferences, simplifyLevel: 0, autoscrollMode: 'FollowChords' } }, needPro: false });
   });
 
   it('leaves out the settings that need Pro without it, and says so', () => {
-    expect(restoreSettings(defaults, backup(changed), false)).toEqual({
+    expect(restoreSettings(defaults, backup(changed), FREE)).toEqual({
       settings: {
         preferences: {
           ...changed.preferences,
@@ -151,22 +159,28 @@ describe('restoring settings', () => {
     });
   });
 
+  it('only follows chords for someone signed in, without mentioning Pro', () => {
+    const file = { autoscrollMode: 'followChords' };
+    expect(restoreSettings(defaults, file, { isPlus: false, isSignedIn: false })).toEqual({ settings: defaults, needPro: false });
+    expect(restoreSettings(defaults, file, FREE).settings.preferences.autoscrollMode).toBe('FollowChords');
+  });
+
   it("doesn't mention Pro for a free user's own backup", () => {
-    expect(restoreSettings(defaults, backup(defaults), false)).toEqual({ settings: defaults, needPro: false });
+    expect(restoreSettings(defaults, backup(defaults), FREE)).toEqual({ settings: defaults, needPro: false });
   });
 
   it("adds custom tunings to the browser's own", () => {
     const own = { ...mine, id: 'custom_own', name: 'Own' };
     const before = { ...defaults, tuner: { ...defaults.tuner, customTunings: [own, { ...mine, name: 'Old name' }] } };
     const file = { customTunings: [{ id: 'custom_1', instrument: 'guitar', name: 'Mine', strings: mine.strings }] };
-    expect(restoreSettings(before, file, true).settings.tuner.customTunings).toEqual([own, mine]);
+    expect(restoreSettings(before, file, PRO).settings.tuner.customTunings).toEqual([own, mine]);
   });
 });
 
 it("adds stars to the browser's own, without tunings that don't exist", () => {
   const before = { ...defaults, tuner: { ...defaults.tuner, favoriteTuningIds: ['guitar_drop_d'] } };
   const file = { favoriteTunings: ['guitar_standard', 'nope', 3, 'guitar_standard'] };
-  expect(restoreSettings(before, file, true).settings.tuner.favoriteTuningIds).toEqual(['guitar_drop_d', 'guitar_standard']);
+  expect(restoreSettings(before, file, PRO).settings.tuner.favoriteTuningIds).toEqual(['guitar_drop_d', 'guitar_standard']);
 });
 
 describe('the settings of single tabs', () => {
@@ -224,6 +238,7 @@ it('every setting is in backups or left out on purpose', () => {
     pinnedChordColumns: 'pinnedChordColumns',
     pageTurnerMode: 'pageTurner',
     keepPlayHistory: 'keepPlayHistory',
+    autoscrollMode: 'autoscrollMode',
     customTunings: 'customTunings',
     tuningId: 'tunerTuning',
     mode: 'tunerMode',
@@ -232,7 +247,7 @@ it('every setting is in backups or left out on purpose', () => {
     haptics: 'tunerHaptics',
   };
   /** Settings of this browser only, or hints already shown (`BACKUP_FORMAT.md`) */
-  const leftOut: string[] = [];
+  const leftOut = ['chordFollowCalibration', 'chordFollowTapTipShown'];
   expect([...Object.keys(defaults.preferences), ...Object.keys(defaults.tuner)].sort()).toEqual([...Object.keys(portable), ...leftOut].sort());
   expect(new Set(PORTABLE_SETTINGS.map((s) => s.name))).toEqual(new Set(Object.values(portable)));
 });
@@ -260,7 +275,7 @@ describe('this browser’s settings', () => {
     const { restoreSettingsFrom, settingsForBackup } = await import('../src/store/settingsBackup');
     expect(settingsForBackup().tabs).toEqual({ '7567-1': { autoscrollSpeed: 0.3 } });
 
-    expect(restoreSettingsFrom({ compactSpacing: true, tunerMode: 'manual', tabs: { '7567-1': { textSize: 20 }, '7567-2': { autoscrollSpeed: 1 } } }, false)).toBe(false);
+    expect(restoreSettingsFrom({ compactSpacing: true, tunerMode: 'manual', tabs: { '7567-1': { textSize: 20 }, '7567-2': { autoscrollSpeed: 1 } } }, FREE)).toBe(false);
 
     expect(JSON.parse(storage.get('tabslite:preferences')!).compactSpacing).toBe(true);
     expect(JSON.parse(storage.get('tabslite:tuner')!).mode).toBe('Manual');
