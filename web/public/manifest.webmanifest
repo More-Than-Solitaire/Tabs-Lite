@@ -14,6 +14,12 @@
     { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "/screenshots/tab.png", "sizes": "1030x2230", "type": "image/png", "form_factor": "narrow", "label": "A song with its chord diagrams pinned at the top" },
+    { "src": "/screenshots/chord.png", "sizes": "1030x2230", "type": "image/png", "form_factor": "narrow", "label": "How to play a chord, and its other shapes" },
+    { "src": "/screenshots/dark.png", "sizes": "1030x2230", "type": "image/png", "form_factor": "narrow", "label": "Autoscroll in the dark theme" },
+    { "src": "/screenshots/tuner.png", "sizes": "1030x2230", "type": "image/png", "form_factor": "narrow", "label": "The tuner" }
+  ],
   "shortcuts": [
     { "name": "Tuner", "url": "/tuner", "icons": [{ "src": "/shortcut-tuner.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Favorites", "url": "/favorites", "icons": [{ "src": "/shortcut-favorites.png", "sizes": "192x192", "type": "image/png" }] }
