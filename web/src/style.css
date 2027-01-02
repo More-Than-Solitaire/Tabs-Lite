@@ -2197,6 +2197,28 @@ article:has(.note-editor) {
   justify-content: center;
 }
 
+/* A chord's shapes side by side, as wide as the dialog each (ShapePager.tsx) */
+.shape-pages {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.shape-pages::-webkit-scrollbar {
+  display: none;
+}
+
+.shape-pages > * {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  /* a flick goes to the next one, not past it */
+  scroll-snap-stop: always;
+}
+
 .chord-diagram {
   width: 11rem;
   color: var(--fg);
@@ -4829,8 +4851,13 @@ fieldset.card legend {
   }
 }
 
-/* As an installed app, holding a link doesn't open Safari's preview of the page */
+/* As an installed app, holding a link doesn't open Safari's preview of the page, and pulling down at the top doesn't reload it */
 @media (display-mode: standalone) {
+  /* only the root element's applies to the page; `contain` keeps the stretch at its ends */
+  :root {
+    overscroll-behavior-y: contain;
+  }
+
   a {
     -webkit-touch-callout: none;
   }
@@ -7017,8 +7044,14 @@ input[role='switch']:disabled {
   .cast-bar,
   .cast-problem,
   .chord-rail-handle,
-  .chord-rows-handle {
+  .chord-rows-handle,
+  .modal {
     display: none;
+  }
+
+  /* a sheet keeps the page behind it from scrolling, which would print only the part on the screen */
+  :root:has(dialog.modal[open]) {
+    overflow: visible;
   }
 
   .tab-controls.pinned,
