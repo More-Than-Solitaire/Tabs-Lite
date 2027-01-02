@@ -1,9 +1,11 @@
 /**
  * Listens to the microphone to follow a tab's chords (Smart Scroll) or to calibrate that. The audio goes straight from the audio
- * thread to a worker, which works out the notes and forgets it; nothing is recorded or sent anywhere.
+ * thread to a worker, which works out the notes and forgets it; it's never recorded or sent anywhere. What leaves the worker is the
+ * position, and numbers about how it went (`chordFollowReport.ts`).
  */
 import type { ChordFollowCalibrationResult } from '../model/chordCalibrator';
 import type { ChordFollowState, SeekPrecision } from '../model/chordFollower';
+import type { ChordFollowSessionReport, ChordFollowTab, SessionDetails } from '../model/chordFollowReport';
 import type { CalibrationProgress, FollowOptions } from '../model/chordListening';
 import type { ChordSequence } from '../model/chordSequence';
 import type { ChordFollowCalibration } from '../model/chordTemplate';
@@ -17,14 +19,14 @@ import { openMicrophone, type Microphone } from './tunerAudio';
  */
 export type ListeningFailure = 'refused' | 'interrupted' | 'failed';
 
-/** Following a tab's chords, until it's stopped */
+/** Following a tab's chords, until it's stopped; that has to be done also after it failed */
 export interface ChordFollowing {
   /** Moves to the chord at `eventIndex`, which the player tapped or scrolled to */
   seek(eventIndex: number, precision: SeekPrecision): void;
   /** The last chord on the player's screen is now `eventIndex` (null if unknown), which it doesn't move past */
   setLastVisible(eventIndex: number | null): void;
-  /** Turns the microphone off; nothing is reported after this */
-  stop(): void;
+  /** Turns the microphone off for good. Returns how following went, or null if too little was heard, the analysis failed or `details` is null. */
+  stop(details: SessionDetails | null): Promise<ChordFollowSessionReport | null>;
 }
 
 /** Calibrating chord following, until it's finished or cancelled */
@@ -39,9 +41,9 @@ export interface ChordCalibration {
   setPosition(eventIndex: number): void;
   /**
    * Turns the microphone off and works out a calibration to use instead of `current` on a tab with `capo`: null if too little was
-   * heard. Fails if it can't be worked out.
+   * heard. Fails if it can't be worked out. `instrument`, the one picked in the settings, is for its report.
    */
-  finish(capo: number, current: ChordFollowCalibration): Promise<ChordFollowCalibrationResult | null>;
+  finish(capo: number, current: ChordFollowCalibration, instrument: string): Promise<ChordFollowCalibrationResult | null>;
   /** Turns the microphone off and forgets what was heard */
   cancel(): void;
 }
@@ -56,8 +58,20 @@ export function followChords(
   onFailure: (failure: ListeningFailure) => void,
 ): ChordFollowing {
   let seeks = 0;
-  // one worked out before the last seek arrived would show the place from before it
-  const listening = new Listening((message) => message.type === 'state' && message.seeks === seeks && onState(message.state), onFailure);
+  /** Takes the report, once it's stopped */
+  let reported: ((report: ChordFollowSessionReport | null) => void) | null = null;
+  const finish = (report: ChordFollowSessionReport | null) => {
+    listening.stop();
+    reported?.(report);
+  };
+  const listening = new Listening(
+    (message) => {
+      if (message.type === 'reported') finish(message.report);
+      // one worked out before the last seek arrived would show the place from before it
+      if (message.type === 'state' && message.seeks === seeks && !reported) onState(message.state);
+    },
+    (failure) => (reported ? finish(null) : onFailure(failure)),
+  );
   listening.ask({ type: 'follow', options });
   listening.open();
   return {
@@ -66,14 +80,21 @@ export function followChords(
       listening.ask({ type: 'seek', eventIndex, precision });
     },
     setLastVisible: (eventIndex) => listening.ask({ type: 'visible', eventIndex }),
-    stop: () => listening.stop(),
+    stop: (details) =>
+      new Promise((resolve) => {
+        reported = resolve;
+        listening.close();
+        if (details && listening.canAnalyze) listening.ask({ type: 'report', details });
+        else finish(null);
+      }),
   };
 }
 
-/** Starts calibrating from the chord at `startIndex` of `sequence`; otherwise as `followChords`. */
+/** Starts calibrating from the chord at `startIndex` of `sequence`, which is `tab`'s (null if unknown); otherwise as `followChords`. */
 export function calibrateChords(
   sequence: ChordSequence,
   startIndex: number,
+  tab: ChordFollowTab | null,
   onProgress: (progress: CalibrationProgress) => void,
   onFailure: (failure: ListeningFailure) => void,
 ): ChordCalibration {
@@ -86,20 +107,24 @@ export function calibrateChords(
       listening.stop();
       finished?.resolve(message.result);
     },
-    (failure) => (finished ? finished.reject(new Error("Couldn't work out a calibration")) : onFailure(failure)),
+    (failure) => {
+      listening.stop();
+      if (finished) finished.reject(new Error("Couldn't work out a calibration"));
+      else onFailure(failure);
+    },
   );
-  listening.ask({ type: 'calibrate', sequence, startIndex });
+  listening.ask({ type: 'calibrate', sequence, startIndex, tab });
   listening.open();
   return {
     pause: () => listening.close(),
     resume: () => listening.open(),
     next: () => listening.ask({ type: 'next' }),
     setPosition: (eventIndex) => listening.ask({ type: 'position', eventIndex }),
-    finish(capo, current) {
+    finish(capo, current, instrument) {
       listening.close();
       return new Promise((resolve, reject) => {
         finished = { resolve, reject };
-        listening.ask({ type: 'finish', capo, current });
+        listening.ask({ type: 'finish', capo, current, instrument });
       });
     },
     cancel: () => listening.stop(),
@@ -122,6 +147,8 @@ class Listening {
   private closeMicrophone: (() => void) | null = null;
   /** Whether it has stopped for good */
   private stopped = false;
+  /** Whether the microphone was refused or taken away, after which the worker can still say how it went */
+  private microphoneFailed = false;
 
   /** `onReply` gets what the worker says, and `onFailure` is called if it stops by itself */
   constructor(
@@ -130,7 +157,16 @@ class Listening {
   ) {
     // a message sent just before stopping can still arrive
     this.worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => this.stopped || onReply(data);
-    this.worker.onerror = () => this.fail('failed');
+    this.worker.onerror = () => {
+      const reported = this.stopped || this.microphoneFailed;
+      this.stop();
+      if (!reported) onFailure('failed');
+    };
+  }
+
+  /** Whether the worker still answers */
+  get canAnalyze(): boolean {
+    return !this.stopped;
   }
 
   /** Sends `request` to the worker, with the port it has, if any */
@@ -140,7 +176,7 @@ class Listening {
 
   /** Turns the microphone on, if it's off */
   open(): void {
-    if (this.stopped || this.closeMicrophone) return;
+    if (this.stopped || this.microphoneFailed || this.closeMicrophone) return;
     let microphone: Microphone | null = null;
     let node: AudioWorkletNode | null = null;
     const close = () => {
@@ -185,10 +221,11 @@ class Listening {
     this.worker.terminate();
   }
 
-  /** Stops because of `failure` */
+  /** Turns the microphone off because of `failure`, once */
   private fail(failure: ListeningFailure): void {
-    if (this.stopped) return;
-    this.stop();
+    if (this.stopped || this.microphoneFailed) return;
+    this.microphoneFailed = true;
+    this.close();
     this.onFailure(failure);
   }
 }

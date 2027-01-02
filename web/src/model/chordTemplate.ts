@@ -26,6 +26,9 @@ export interface ChordFollowCalibration {
   majorThirdAboveWeight: number;
 }
 
+/** Which version of `DEFAULT_CALIBRATION` a report was made with; the same as the app's `DEFAULTS_VERSION` */
+export const DEFAULTS_VERSION = 2;
+
 /** What chord following uses until the player calibrates it; the same as the app's `DEFAULT` */
 export const DEFAULT_CALIBRATION: Readonly<ChordFollowCalibration> = {
   minRms: DEFAULT_MIN_RMS,

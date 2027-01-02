@@ -59,6 +59,7 @@ describe('normalizeTranspose', () => {
   it('keeps values within an octave', () => {
     expect(normalizeTranspose(12)).toBe(0);
     expect(normalizeTranspose(-13)).toBe(-1);
+    expect(normalizeTranspose(-12)).toBe(0);
     expect(normalizeTranspose(5)).toBe(5);
   });
 });

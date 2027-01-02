@@ -388,6 +388,7 @@ function TabView({
     layout: phone,
     sequence,
     capo: tab.capo,
+    tab: { tabId: tab.id, transpose, simplified: simplify !== null },
     notation: prefs.chordNotation,
     onChart: openChart,
     onPause: () => setScrolling(false),

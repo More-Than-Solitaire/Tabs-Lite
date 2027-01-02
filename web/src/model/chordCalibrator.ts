@@ -1,14 +1,26 @@
 /**
  * Fits how chord following reads the microphone to one player. Port of the app's `audio/ChordFollowCalibrator.kt`; keep both in step.
- * The report the app uploads to improve the defaults is left out: nothing heard here leaves the device.
  */
 import { ChordFollower, type FrameUse } from './chordFollower';
+import {
+  MAX_REPORTED_CHORDS,
+  MAX_TRACE_STEPS,
+  percentile,
+  percentiles,
+  PitchRangeAccumulator,
+  QUIETEST_RMS,
+  round3,
+  share,
+  TRACE_MS,
+  type ChordFollowCalibrationReport,
+  type ChordFollowTab,
+  type Replay,
+  type ReportedChord,
+} from './chordFollowReport';
 import { distinctChords, nextDifferentChord, type ChordSequence } from './chordSequence';
-import { chordMatch, chordTemplate, DEFAULT_CALIBRATION, mod12, type ChordFollowCalibration } from './chordTemplate';
+import { chordMatch, chordTemplate, DEFAULT_CALIBRATION, DEFAULTS_VERSION, mod12, type ChordFollowCalibration } from './chordTemplate';
 import { isSilent, type ChromaFrame } from './chroma';
 
-/** Frames quieter than this aren't counted as the player playing, whatever the calibration */
-export const QUIETEST_RMS = 0.0005;
 /** The fewest moves to the next chord a calibration needs */
 export const MIN_CHORD_CHANGES = 6;
 /** The fewest seconds of sound a calibration needs */
@@ -59,10 +71,11 @@ export class ChordCalibrationRecording {
   /** Seconds of sound heard: louder than the quietest a calibration accepts */
   soundSeconds = 0;
 
-  /** `startIndex` is the chord of `sequence` the player starts on */
+  /** `startIndex` is the chord of `sequence` the player starts on, and `tab` the one played, or null if it isn't known */
   constructor(
     readonly sequence: ChordSequence,
     startIndex: number,
+    readonly tab: ChordFollowTab | null = null,
   ) {
     this.changes = [{ atMs: -Infinity, index: clamp(startIndex, 0, sequence.events.length - 1) }];
   }
@@ -114,10 +127,7 @@ export class ChordCalibrationRecording {
   }
 }
 
-/**
- * The result of calibrating. Accuracies are the share of frames, from 0 to 1, on which following the recording ends up on the
- * chord the player said they were on.
- */
+/** The result of calibrating */
 export interface ChordFollowCalibrationResult {
   /** The calibration fitted to the recording */
   calibration: ChordFollowCalibration;
@@ -125,26 +135,8 @@ export interface ChordFollowCalibrationResult {
   keyOffset: number;
   /** Whether `calibration` follows the recording clearly better than the one in use before, so it's worth using */
   improved: boolean;
-  /** How well the calibration in use before followed the recording */
-  accuracyBefore: number;
-  /** How following went with the default calibration */
-  defaultReplay: Replay;
-  /** How it went with `calibration` */
-  fittedReplay: Replay;
-}
-
-/** How following a replay of the recording went with one calibration; shares are from 0 to 1 */
-export interface Replay {
-  /** The share of labelled sound frames on which it was on the chord the player was on */
-  accuracy: number;
-  /** The share of sound frames dropped as noise */
-  droppedNoise: number;
-  /** Seconds of sound until it worked out the key, or null if it never did */
-  keyFoundSeconds: number | null;
-  /** The median seconds from each chord change to following being on that chord, over those it reached */
-  landingSeconds: number;
-  /** The share of chord changes it never reached before the next one */
-  missedChanges: number;
+  /** What's sent to improve the defaults: numbers about the recording, never the audio */
+  report: ChordFollowCalibrationReport;
 }
 
 /** A frame the player labelled, with the index in the sequence of the chord they were on */
@@ -163,16 +155,22 @@ interface Scores {
   meanMargin: number;
   /** Each frame's best match with any of the song's chords */
   bestMatches: number[];
+  /** Each frame's match with the chord played */
+  playedMatches: number[];
+  /** For each chord name played, how many of its frames it, or one with the same notes, was the likeliest for */
+  correctByName: Map<string, number>;
 }
 
 /**
  * Fits a calibration to `recording` of a tab with `capo`, comparing it with `current` (the one in use); null if too little of it can
- * be used. It takes a second or more on a phone, so call it in a worker.
+ * be used. `sampleRate` (Hz) and `instrument` only go into the report. It takes a second or more on a phone, so call it in a worker.
  */
 export function fitCalibration(
   recording: ChordCalibrationRecording,
   capo: number,
   current: ChordFollowCalibration,
+  sampleRate = 0,
+  instrument = '',
 ): ChordFollowCalibrationResult | null {
   const { sequence } = recording;
   const labels = labelFrames(recording);
@@ -182,7 +180,8 @@ export function fitCalibration(
 
   const keyOffset = likeliestKeyOffset(usable, sequence, capo);
   let templates: ChordFollowCalibration = DEFAULT_CALIBRATION;
-  let fittedScores = classify(usable, sequence, keyOffset, templates);
+  const defaultScores = classify(usable, sequence, keyOffset, templates);
+  let fittedScores = defaultScores;
   for (const toneWeight of TONE_WEIGHTS) {
     for (const extensionWeight of EXTENSION_WEIGHTS) {
       for (const fifthAboveWeight of FIFTH_WEIGHTS) {
@@ -220,7 +219,73 @@ export function fitCalibration(
   // a point or two better is chance, and a replay that misses most changes measured nothing: both of the app's
   // first real calibrations were kept that way, and one followed far worse than the defaults
   const improved = fittedReplay.accuracy >= accuracyBefore + MIN_GAIN && fittedReplay.missedChanges < MAX_MISSED_CHANGES;
-  return { calibration, keyOffset, improved, accuracyBefore, defaultReplay, fittedReplay };
+  const changeTimes = recording.changes.slice(1).flatMap(({ atMs }) => (Number.isFinite(atMs) ? [atMs] : []));
+  const pitchRange = new PitchRangeAccumulator();
+  for (const { frame } of usable) pitchRange.add(frame);
+  const report: ChordFollowCalibrationReport = {
+    defaultsVersion: DEFAULTS_VERSION,
+    calibration,
+    applied: improved,
+    accuracyBefore,
+    accuracyDefault: defaultReplay.accuracy,
+    accuracyAfter: fittedReplay.accuracy,
+    capo,
+    keyOffset,
+    soundSeconds: recording.soundSeconds,
+    frames: usable.length,
+    chordChanges: recording.chordChanges,
+    rmsPercentiles: percentiles(levels),
+    flatnessPercentiles: percentiles(usable.map(({ frame }) => frame.flatness)),
+    bestMatchPercentiles: percentiles(defaultScores.bestMatches),
+    playedMatchPercentiles: percentiles(defaultScores.playedMatches),
+    chords: reportedChords(usable, sequence, defaultScores, fittedScores),
+    defaultReplay,
+    fittedReplay,
+    tappedPositions: tappedTrace(recording),
+    chordSecondsPercentiles: percentiles(changeTimes.slice(1).map((atMs, i) => (atMs - changeTimes[i]) / 1000)),
+    tabChords: sequence.events.length,
+    distinctChords: distinctChords(sequence).length,
+    sampleRate,
+    instrument,
+    pitchRange: pitchRange.result(),
+    tab: recording.tab,
+  };
+  return { calibration, keyOffset, improved, report };
+}
+
+/** What was heard for each chord played, the most heard first */
+function reportedChords(frames: Labelled[], { events }: ChordSequence, defaults: Scores, fitted: Scores): ReportedChord[] {
+  const heard = new Map<string, ChromaFrame[]>();
+  for (const { frame, eventIndex } of frames) {
+    const { name } = events[eventIndex];
+    const same = heard.get(name);
+    if (same) same.push(frame);
+    else heard.set(name, [frame]);
+  }
+  return [...heard]
+    .sort(([, a], [, b]) => b.length - a.length)
+    .slice(0, MAX_REPORTED_CHORDS)
+    .map(([name, played]) => ({
+      name,
+      frames: played.length,
+      chroma: Array.from({ length: 12 }, (_, p) => round3(played.reduce((sum, { chroma }) => sum + chroma[p], 0) / played.length)),
+      defaultAccuracy: share(defaults.correctByName.get(name) ?? 0, played.length),
+      fittedAccuracy: share(fitted.correctByName.get(name) ?? 0, played.length),
+    }));
+}
+
+/** The chord the player said they were on, every `TRACE_MS` of the recording */
+function tappedTrace({ frames, changes }: ChordCalibrationRecording): number[] {
+  const trace: number[] = [];
+  let nextTraceMs = frames[0].timeMs;
+  let c = 0;
+  for (const { timeMs } of frames) {
+    if (timeMs < nextTraceMs || trace.length >= MAX_TRACE_STEPS) continue;
+    while (c + 1 < changes.length && changes[c + 1].atMs - TAP_LATENCY_MS <= timeMs) c++;
+    trace.push(changes[c].index);
+    nextTraceMs += TRACE_MS;
+  }
+  return trace;
 }
 
 /** The key offset the default templates tell the frames' chords apart best in */
@@ -266,10 +331,12 @@ function classify(frames: Labelled[], sequence: ChordSequence, offset: number, c
     if (!templates.has(chord.pitchClasses)) templates.set(chord.pitchClasses, chordTemplate(chord, offset, calibration));
   }
   const bestMatches: number[] = [];
+  const playedMatches: number[] = [];
+  const correctByName = new Map<string, number>();
   let correct = 0;
   let margin = 0;
   for (const { frame, eventIndex } of frames) {
-    const played = sequence.events[eventIndex].pitchClasses;
+    const { name, pitchClasses: played } = sequence.events[eventIndex];
     let bestOther = -Infinity;
     let playedScore = 0;
     for (const [notes, template] of templates) {
@@ -277,11 +344,15 @@ function classify(frames: Labelled[], sequence: ChordSequence, offset: number, c
       if (notes === played) playedScore = score;
       else if (score > bestOther) bestOther = score;
     }
-    if (playedScore > bestOther) correct++;
+    if (playedScore > bestOther) {
+      correct++;
+      correctByName.set(name, (correctByName.get(name) ?? 0) + 1);
+    }
     margin += playedScore - bestOther;
     bestMatches.push(Math.max(playedScore, bestOther));
+    playedMatches.push(playedScore);
   }
-  return { accuracy: correct / frames.length, meanMargin: margin / frames.length, bestMatches };
+  return { accuracy: correct / frames.length, meanMargin: margin / frames.length, bestMatches, playedMatches, correctByName };
 }
 
 /**
@@ -304,6 +375,8 @@ function replay(recording: ChordCalibrationRecording, labels: number[], capo: nu
   const landings: number[] = [];
   let missed = 0;
   let lastMs: number | null = null;
+  const positions: number[] = [];
+  let nextTraceMs = frames[0]?.timeMs ?? 0;
   // the player taps once for a chord written several times in a row, so anywhere in that run counts
   const runStart = events.map((_, i) => i);
   for (let i = 1; i < events.length; i++) if (events[i].name === events[i - 1].name) runStart[i] = runStart[i - 1];
@@ -341,6 +414,11 @@ function replay(recording: ChordCalibrationRecording, labels: number[], capo: nu
       landings.push(Number.isFinite(changedAtMs) ? Math.max(0, timeMs - changedAtMs) / 1000 : 0);
     }
 
+    if (timeMs >= nextTraceMs && positions.length < MAX_TRACE_STEPS) {
+      positions.push(followed);
+      nextTraceMs += TRACE_MS;
+    }
+
     if (labels[f] < 0 || !heard) return;
     counted++;
     if (runStart[followed] === runStart[labels[f]]) right++;
@@ -348,15 +426,12 @@ function replay(recording: ChordCalibrationRecording, labels: number[], capo: nu
   if (!reached) missed++;
   return {
     accuracy: counted === 0 ? 0 : right / counted,
-    droppedNoise: sound === 0 ? 0 : uses.Noise / sound,
-    keyFoundSeconds,
-    landingSeconds: percentile(landings, 0.5),
-    missedChanges: changes.length === 1 ? 0 : missed / (changes.length - 1),
+    droppedSilent: share(uses.Silent, sound),
+    droppedNoise: share(uses.Noise, sound),
+    droppedNoMatch: share(uses.NoMatch, sound),
+    keyFoundSeconds: keyFoundSeconds === null ? null : round3(keyFoundSeconds),
+    landingSecondsPercentiles: [0.5, 0.9].map((fraction) => round3(percentile(landings, fraction))),
+    missedChanges: share(missed, changes.length - 1),
+    positions,
   };
-}
-
-/** The `fraction` percentile of `values` (nearest rank); 0 if there are none */
-function percentile(values: number[], fraction: number): number {
-  if (values.length === 0) return 0;
-  return [...values].sort((a, b) => a - b)[Math.round((values.length - 1) * fraction)];
 }

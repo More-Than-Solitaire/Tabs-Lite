@@ -1,9 +1,12 @@
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { getAccount } from '../../account/account';
 import * as audio from '../../audio/chordAudio';
 import { ChordFollowSession, type CalibrationOutcome, type CalibrationState, type FollowSessionState } from '../../audio/chordFollowSession';
+import { sendCalibrationReport, sendSessionReport } from '../../data/chordFollowReports';
 import { displayChord, type ChordNotation } from '../../model/chord';
 import { MIN_CHORD_CHANGES } from '../../model/chordCalibrator';
+import type { ChordFollowTab } from '../../model/chordFollowReport';
 import { eventAt, nextDifferentChord, type ChordSequence } from '../../model/chordSequence';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
@@ -36,6 +39,8 @@ export interface SmartScrollProps {
   sequence: ChordSequence;
   /** The tab's capo fret, 0 for none */
   capo: number;
+  /** The tab `sequence` is of, as shown, for what's sent about how following went */
+  tab: ChordFollowTab;
   /** Whether to follow now: the microphone is off otherwise */
   active: boolean;
   notation: ChordNotation;
@@ -78,6 +83,11 @@ export function SmartScroll(props: SmartScrollProps) {
           if (failure === 'interrupted') latest.current.onPause();
           else latest.current.onUnavailable();
         },
+        tab: () => latest.current.tab,
+        instrument: () => loadPreferences().instrument,
+        isSignedIn: () => getAccount().user !== null,
+        sendSession: (report) => void sendSessionReport(report),
+        sendCalibration: (report) => void sendCalibrationReport(report),
         onError: (e) => reportError(e, 'tab.chord_follow.calibrate'),
         now: () => performance.now(),
       }),

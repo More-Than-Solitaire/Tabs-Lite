@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ChordFollower, type ChordFollowerOptions } from '../src/model/chordFollower';
 import type { ChordSequence } from '../src/model/chordSequence';
 import { DEFAULT_CALIBRATION } from '../src/model/chordTemplate';
-import { ChromaExtractor, WINDOW_SIZE, type ChromaFrame } from '../src/model/chroma';
+import { OCTAVE_BANDS, ChromaExtractor, WINDOW_SIZE, type ChromaFrame } from '../src/model/chroma';
 import { seededRandom, sequenceOf, SHAPES, SyntheticGuitar, unitLength, type Random } from './syntheticGuitar';
 
 /** Milliseconds between frames */
@@ -20,9 +20,9 @@ const LONG_SONG = `{ch:C} {ch:G} {ch:Am} {ch:F}\n\n${Array(6).fill('{ch:D} {ch:A
 let random: Random;
 beforeEach(() => void (random = seededRandom(7)));
 
-const frame = (chroma: Float64Array, rest: Partial<ChromaFrame> = {}): ChromaFrame => ({ chroma: unitLength(chroma), rms: 0.1, flux: 0, flatness: 0.05, lowestHz: 0, ...rest });
+const frame = (chroma: Float64Array, rest: Partial<ChromaFrame> = {}): ChromaFrame => ({ chroma: unitLength(chroma), rms: 0.1, flux: 0, flatness: 0.05, lowestHz: 0, highestHz: 0, octaveEnergy: new Float64Array(OCTAVE_BANDS), ...rest });
 const randomChroma = (max: number) => Float64Array.from({ length: 12 }, () => random(0, max));
-const silence: ChromaFrame = { chroma: new Float64Array(12), rms: 0, flux: 0, flatness: 1, lowestHz: 0 };
+const silence: ChromaFrame = { chroma: new Float64Array(12), rms: 0, flux: 0, flatness: 1, lowestHz: 0, highestHz: 0, octaveEnergy: new Float64Array(OCTAVE_BANDS) };
 const noise = () => frame(randomChroma(1), { flatness: 0.6 });
 
 /** Roughly what the microphone hears for `chord` moved up `offset` half steps: its notes, a bit of the fifth above each, and noise */

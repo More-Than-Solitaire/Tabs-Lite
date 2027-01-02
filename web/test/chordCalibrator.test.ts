@@ -1,9 +1,9 @@
-// Port of the app's `ChordFollowCalibratorTest.kt`, without its tests of the report the app uploads.
+// Port of the app's `ChordFollowCalibratorTest.kt`.
 import { beforeEach, expect, it } from 'vitest';
 import { ChordCalibrationRecording, fitCalibration } from '../src/model/chordCalibrator';
 import type { ChordSequence } from '../src/model/chordSequence';
-import { DEFAULT_CALIBRATION } from '../src/model/chordTemplate';
-import type { ChromaFrame } from '../src/model/chroma';
+import { DEFAULT_CALIBRATION, DEFAULTS_VERSION } from '../src/model/chordTemplate';
+import { OCTAVE_BANDS, type ChromaFrame } from '../src/model/chroma';
 import { seededRandom, sequenceOf, unitLength, type Random } from './syntheticGuitar';
 
 /** Milliseconds between frames */
@@ -35,7 +35,7 @@ function heard(index: number, { flatness = 0.05, fifth = 0.25, offset = 0, song 
     chroma[(p + offset) % 12] += 1;
     chroma[(p + offset + 7) % 12] += fifth;
   }
-  return { chroma: unitLength(chroma), rms: 0.05, flux: 0, flatness, lowestHz: 0 };
+  return { chroma: unitLength(chroma), rms: 0.05, flux: 0, flatness, lowestHz: 0, highestHz: 0, octaveEnergy: new Float64Array(OCTAVE_BANDS) };
 }
 
 /** Records the player playing each chord for `seconds`, tapping Next about 200 ms after each change */
@@ -59,7 +59,8 @@ it('loosens the noise limit for a phone that hears notes as noisy', () => {
   const recording = record(3, { flatness: 0.55 });
   expect(recording.canFinish).toBe(true);
   expect(recording.chordChanges).toBe(7);
-  const { calibration, accuracyBefore, improved, defaultReplay, fittedReplay } = fit(recording)!;
+  const { calibration, improved, report } = fit(recording)!;
+  const { accuracyBefore, defaultReplay, fittedReplay } = report;
   expect(calibration.maxFlatness).toBeGreaterThan(0.55);
   expect(accuracyBefore).toBeLessThan(0.2);
   expect(improved).toBe(true);
@@ -72,13 +73,13 @@ it('loosens the noise limit for a phone that hears notes as noisy', () => {
   expect(fittedReplay.droppedNoise).toBeLessThan(0.1);
   expect(fittedReplay.keyFoundSeconds).toBeLessThan(10);
   expect(fittedReplay.missedChanges).toBeLessThan(0.3);
-  expect(fittedReplay.landingSeconds).toBeLessThan(1.5);
+  expect(fittedReplay.landingSecondsPercentiles[0]).toBeLessThan(1.5);
 });
 
 it('keeps the defaults where they already work', () => {
-  const { calibration, improved, defaultReplay, fittedReplay } = fit(record(3))!;
+  const { calibration, improved, report } = fit(record(3))!;
   expect(calibration.maxFlatness).toBe(DEFAULT_CALIBRATION.maxFlatness);
-  expect(fittedReplay.accuracy).toBeGreaterThanOrEqual(defaultReplay.accuracy);
+  expect(report.fittedReplay.accuracy).toBeGreaterThanOrEqual(report.defaultReplay.accuracy);
   // following was already good, so a fit can't be clearly better
   expect(improved).toBe(false);
 });
@@ -95,7 +96,7 @@ it('replays a player moving back for a repeat', () => {
       timeMs += FRAME_MS;
     }
   }
-  const { defaultReplay, fittedReplay } = fit(recording)!;
+  const { defaultReplay, fittedReplay } = fit(recording)!.report;
   expect(defaultReplay.accuracy).toBeGreaterThan(0.7);
   expect(fittedReplay.missedChanges).toBeLessThan(0.3);
 });
@@ -115,7 +116,7 @@ it('expects no capo where the capo fits as well', () => {
     if (index > 0) recording.next();
     for (let f = 0; f < 70; f++) {
       const chroma = Float64Array.from({ length: 12 }, (_, p) => (pitchClasses & (1 << p) ? 0.5 : 0));
-      recording.add({ chroma, rms: 0.05, flux: 0, flatness: 0.05, lowestHz: 0 }, (index * 70 + f) * FRAME_MS);
+      recording.add({ chroma, rms: 0.05, flux: 0, flatness: 0.05, lowestHz: 0, highestHz: 0, octaveEnergy: new Float64Array(OCTAVE_BANDS) }, (index * 70 + f) * FRAME_MS);
     }
   });
   // most players play the chords as written, without the capo the tab asks for
@@ -132,7 +133,7 @@ it.each(['{ch:C#m} {ch:Dbm}', '{ch:D} {ch:D/F#}'])('cannot fit to one chord writ
 
 it('cannot fit to silence', () => {
   const recording = new ChordCalibrationRecording(SONG, 0);
-  for (let i = 0; i < 1000; i++) recording.add({ chroma: new Float64Array(12), rms: 0, flux: 0, flatness: 1, lowestHz: 0 }, i * FRAME_MS);
+  for (let i = 0; i < 1000; i++) recording.add({ chroma: new Float64Array(12), rms: 0, flux: 0, flatness: 1, lowestHz: 0, highestHz: 0, octaveEnergy: new Float64Array(OCTAVE_BANDS) }, i * FRAME_MS);
   for (let i = 0; i < 7; i++) recording.next();
   expect(fit(recording)).toBeNull();
 });
@@ -175,4 +176,55 @@ it('moves past a chord written several times in a row', () => {
   });
   expect(positions).toEqual([3, 5, 5]);
   expect(recording.chordChanges).toBe(2);
+});
+
+/** The report of calibrating with what `record` recorded */
+const reportOf = (setup: Setup = {}) => fit(record(3, setup))!.report;
+
+it('reports what was heard for each chord', () => {
+  const { chords, flatnessPercentiles, defaultsVersion, applied } = reportOf();
+  expect(chords.map(({ name }) => name).sort()).toEqual(['Am', 'C', 'F', 'G']);
+  expect(chords.every(({ chroma }) => chroma.length === 12)).toBe(true);
+  expect(flatnessPercentiles).toHaveLength(3);
+  expect(defaultsVersion).toBe(DEFAULTS_VERSION);
+  expect(applied).toBe(false);
+});
+
+it.each(['{ch:C#m} {ch:A} {ch:Dbm} {ch:E}', '{ch:C7sus} {ch:F} {ch:C7sus4} {ch:Gm}', '{ch:D} {ch:G} {ch:D/F#} {ch:A}'])(
+  'takes a chord heard as another name for its notes as right (%s)',
+  (tab) => {
+    const song = sequenceOf(`${tab} ${tab}`);
+    const { chords, frames, distinctChords } = reportOf({ song });
+    // each name is still reported by itself, with only its own frames
+    expect(chords.map(({ name }) => name).sort()).toEqual([...new Set(song.events.map(({ name }) => name))].sort());
+    expect(chords.reduce((sum, chord) => sum + chord.frames, 0)).toBe(frames);
+    expect(distinctChords).toBe(4);
+    for (const chord of chords) {
+      expect(chord.defaultAccuracy).toBeGreaterThan(0.9);
+      expect(chord.fittedAccuracy).toBeGreaterThan(0.9);
+    }
+  },
+);
+
+it('reports where the player and following were, every half second', () => {
+  const { tappedPositions, fittedReplay, chordSecondsPercentiles } = reportOf();
+  // 24 seconds of playing
+  expect(tappedPositions.length).toBeGreaterThanOrEqual(46);
+  expect(tappedPositions.length).toBeLessThanOrEqual(49);
+  expect([tappedPositions[0], tappedPositions.at(-1)]).toEqual([0, 7]);
+  expect(fittedReplay.positions).toHaveLength(tappedPositions.length);
+  expect(fittedReplay.positions.filter((index, i) => index === tappedPositions[i]).length).toBeGreaterThan(tappedPositions.length / 2);
+  expect(chordSecondsPercentiles[1]).toBeCloseTo(3, 0);
+});
+
+it('reports the setup', () => {
+  const tab = { tabId: '42', transpose: 2, simplified: true };
+  const recording = new ChordCalibrationRecording(SONG, 0, tab);
+  const played = record(3);
+  played.changes.slice(1).forEach((change) => recording.changes.push(change));
+  recording.frames.push(...played.frames);
+  const { report } = fitCalibration(recording, 0, DEFAULT_CALIBRATION, 44_100, 'ukulele')!;
+  expect(report).toMatchObject({ tabChords: 8, distinctChords: 4, sampleRate: 44_100, instrument: 'ukulele', tab });
+  expect(report.pitchRange.octaveEnergy).toHaveLength(OCTAVE_BANDS);
+  expect(report.pitchRange.lowestHzPercentiles).toHaveLength(3);
 });

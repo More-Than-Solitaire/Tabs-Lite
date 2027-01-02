@@ -1,6 +1,5 @@
 /**
  * Which notes a block of audio has, for following chords. Port of the app's `audio/ChromaExtractor.kt`; keep both in step.
- * What the app measures only for its reports (the octaves' energy and the highest note) is left out.
  */
 import { DEFAULT_MIN_RMS, Fft } from './pitch';
 
@@ -16,6 +15,10 @@ export interface ChromaFrame {
   flatness: number;
   /** The lowest strong note heard, in Hz (75 Hz up), or 0 for silence or none */
   lowestHz: number;
+  /** The highest strong note heard, in Hz (up to 2200 Hz), or 0 for silence or none */
+  highestHz: number;
+  /** The share of the sound in each of `OCTAVE_BANDS` octaves from 30 Hz, summing to 1; all zeros for silence */
+  octaveEnergy: Float64Array;
 }
 
 /** Whether the frame has no notes at all, as for silence */
@@ -23,6 +26,11 @@ export const isSilent = (frame: ChromaFrame): boolean => frame.chroma.every((v) 
 
 /** Samples in each block analyzed: about 170 ms at 48 kHz */
 export const WINDOW_SIZE = 8192;
+
+/** `ChromaFrame.octaveEnergy` has this many octaves, from `LOWEST_OCTAVE_HZ` (30 Hz to 3840 Hz) */
+export const OCTAVE_BANDS = 7;
+/** Just under a 5-string bass's low B (30.9 Hz), so every instrument's lowest note is counted */
+const LOWEST_OCTAVE_HZ = 30;
 
 /** The lowest frequency counted */
 const MIN_HZ = 75;
@@ -108,7 +116,7 @@ export class ChromaExtractor {
     const rms = Math.sqrt(sumSquares / WINDOW_SIZE);
     if (rms < this.minRms) {
       previousLevel.fill(0);
-      return { chroma: new Float64Array(12), rms, flux: 0, flatness: 1, lowestHz: 0 };
+      return { chroma: new Float64Array(12), rms, flux: 0, flatness: 1, lowestHz: 0, highestHz: 0, octaveEnergy: new Float64Array(OCTAVE_BANDS) };
     }
     im.fill(0);
     this.fft.transform(re, im);
@@ -142,6 +150,7 @@ export class ChromaExtractor {
     let strongest = 0;
     for (let p = 0; p < this.peakCount; p++) if (peakLevel[p] > strongest) strongest = peakLevel[p];
     let lowestHz = 0;
+    let highestHz = 0;
     for (let p = 0; p < this.peakCount; p++) {
       const midi = 69 + 12 * Math.log2(peakHz[p] / 440);
       const nearest = Math.round(midi);
@@ -149,12 +158,28 @@ export class ChromaExtractor {
       const inTune = Math.cos(Math.PI * (midi - nearest));
       const overtone = this.isOvertone(p);
       chroma[((nearest % 12) + 12) % 12] += peakLevel[p] * inTune * inTune * (overtone ? OVERTONE_WEIGHT : 1);
+      if (overtone || peakLevel[p] < strongest * STRONG_PEAK) continue;
       // peaks are in order of frequency, so the first strong one is the lowest
-      if (lowestHz === 0 && !overtone && peakLevel[p] >= strongest * STRONG_PEAK) lowestHz = peakHz[p];
+      if (lowestHz === 0) lowestHz = peakHz[p];
+      highestHz = peakHz[p];
     }
     const length = Math.sqrt(chroma.reduce((sum, v) => sum + v * v, 0));
     if (length > 0) for (let p = 0; p < 12; p++) chroma[p] /= length;
-    return { chroma, rms, flux, flatness, lowestHz };
+    return { chroma, rms, flux, flatness, lowestHz, highestHz, octaveEnergy: this.octaveEnergy() };
+  }
+
+  /** The share of this block's sound in each octave, as in `ChromaFrame` */
+  private octaveEnergy(): Float64Array {
+    const { re, im, sampleRate } = this;
+    const energy = new Float64Array(OCTAVE_BANDS);
+    const binOf = (hz: number) => Math.trunc((hz * WINDOW_SIZE) / sampleRate);
+    const end = Math.min(WINDOW_SIZE / 2, binOf(LOWEST_OCTAVE_HZ * 2 ** OCTAVE_BANDS));
+    for (let k = Math.max(1, binOf(LOWEST_OCTAVE_HZ)); k < end; k++) {
+      const band = Math.trunc(Math.log2((k * sampleRate) / WINDOW_SIZE / LOWEST_OCTAVE_HZ));
+      if (band >= 0 && band < OCTAVE_BANDS) energy[band] += re[k] * re[k] + im[k] * im[k];
+    }
+    const total = energy.reduce((sum, v) => sum + v, 0);
+    return total > 0 ? energy.map((v) => v / total) : energy;
   }
 
   /** Fills `peakHz` and `peakLevel` with this block's peaks above `floor`, lowest first */

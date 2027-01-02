@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type { ChordFollowing, ListeningFailure } from '../src/audio/chordAudio';
 import { ChordFollowSession, type FollowSessionHost, type FollowSessionState } from '../src/audio/chordFollowSession';
 import type { ChordFollowState } from '../src/model/chordFollower';
+import type { ChordFollowSessionReport } from '../src/model/chordFollowReport';
 import type { CalibrationProgress, FollowOptions } from '../src/model/chordListening';
 import { DEFAULT_CALIBRATION } from '../src/model/chordTemplate';
 import { sequenceOf } from './syntheticGuitar';
@@ -19,11 +20,15 @@ let seek: Mock<ChordFollowing['seek']>;
 let progress: (progress: CalibrationProgress) => void;
 let calibrationFails: (failure: ListeningFailure) => void;
 let finish: { resolve: (result: unknown) => void; reject: (error: Error) => void };
+/** Whether someone is signed in */
+let signedIn: boolean;
+const tab = { tabId: '42', transpose: 1, simplified: false };
 let host: FollowSessionHost;
 let session: ChordFollowSession;
 
 beforeEach(() => {
   open = time = 0;
+  signedIn = true;
   started = [];
   seek = vi.fn();
   /** Something that listens until it's stopped */
@@ -41,9 +46,16 @@ beforeEach(() => {
         const stop = listening();
         const say = (state: Partial<ChordFollowState>) => onState({ eventIndex: 0, confidence: 1, status: 'Following', keyOffset: 0, struggling: false, ...state });
         started.push({ options, say, fail: (failure) => (stop(), onFailure(failure)) });
-        return { seek, setLastVisible: vi.fn(), stop };
+        return {
+          seek,
+          setLastVisible: vi.fn(),
+          stop: async (details) => {
+            stop();
+            return details && ({ ...details, tab: options.tab } as ChordFollowSessionReport);
+          },
+        };
       },
-      calibrateChords: (_, __, onProgress, onFailure) => {
+      calibrateChords: (_, __, ___, onProgress, onFailure) => {
         const stop = listening();
         progress = onProgress;
         calibrationFails = (failure) => (stop(), onFailure(failure));
@@ -66,6 +78,11 @@ beforeEach(() => {
     onStruggling: vi.fn(),
     onCalibrated: vi.fn(),
     onFailure: vi.fn(),
+    tab: () => tab,
+    instrument: () => 'guitar',
+    isSignedIn: () => signedIn,
+    sendSession: vi.fn(),
+    sendCalibration: vi.fn(),
     onError: vi.fn(),
     now: () => time,
   };
@@ -132,10 +149,12 @@ it('uses a calibration that helped, with the key it found for these chords only'
   expect(shown.calibration?.fitting).toBe(true);
   expect(open).toBe(0);
   const calibration = { ...DEFAULT_CALIBRATION, sharpness: 9 };
-  finish.resolve({ calibration, keyOffset: 2, improved: true });
+  const report = { capo: 0 };
+  finish.resolve({ calibration, keyOffset: 2, improved: true, report });
   await settle();
   expect(host.saveCalibration).toHaveBeenCalledWith(calibration);
   expect(host.onCalibrated).toHaveBeenCalledWith('improved');
+  expect(host.sendCalibration).toHaveBeenCalledWith(report);
   expect(started[1].options).toMatchObject({ startIndex: 3, knownKeyOffset: 2 });
   session.start(transposed, 0);
   expect(started[2].options.knownKeyOffset).toBeUndefined();
@@ -196,4 +215,49 @@ it('says when the microphone fails, and ends a calibration with it', () => {
   calibrationFails('interrupted');
   expect(shown.calibration).toBeNull();
   expect(open).toBe(0);
+});
+
+/** What's sent about sessions so far */
+const sent = () => vi.mocked(host.sendSession).mock.calls.map(([report]) => report);
+
+it('sends how following went each time it stops, and which tab it was', async () => {
+  session.start(song, 0, 0);
+  expect(sent()).toHaveLength(0);
+  session.start(transposed, 0);
+  session.close();
+  await settle();
+  const report = { instrument: 'guitar', calibrationOffered: false, calibrationStarted: false, tab };
+  expect(sent()).toEqual([report, report]);
+});
+
+it('says in the report that calibrating was offered and started', async () => {
+  session.start(song, 0, 0);
+  started[0].say({ struggling: true });
+  session.startCalibration();
+  session.cancelCalibration();
+  session.stop();
+  await settle();
+  expect(sent()).toMatchObject([
+    { calibrationOffered: true, calibrationStarted: true },
+    { calibrationOffered: false, calibrationStarted: false },
+  ]);
+});
+
+it('sends how it went until a call took the microphone', async () => {
+  session.start(song, 0, 0);
+  started[0].fail('interrupted');
+  await settle();
+  expect(sent()).toHaveLength(1);
+});
+
+it('sends nothing once signed out', async () => {
+  session.start(song, 0, 0);
+  signedIn = false;
+  session.startCalibration();
+  playThrough();
+  void session.finishCalibration();
+  finish.resolve({ calibration: DEFAULT_CALIBRATION, keyOffset: 0, improved: false, report: {} });
+  await settle();
+  expect(sent()).toHaveLength(0);
+  expect(host.sendCalibration).not.toHaveBeenCalled();
 });

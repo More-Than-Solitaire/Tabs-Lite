@@ -87,9 +87,18 @@ it('has more flux on a strum', () => {
   expect(extractor.process(strum(SHAPES.C)).flux).toBeGreaterThan(steady * 10 + 1e-3);
 });
 
-it('finds the lowest strong note', () => {
+it('measures what range an instrument plays in', () => {
   expect(Math.abs(hear(tones([67, 60, 64, 72])).lowestHz - 261.6)).toBeLessThan(3);
   expect(Math.abs(hear(tones([40, 52])).lowestHz - 82.4)).toBeLessThan(3);
+  const sum = (values: Float64Array) => values.reduce((total, v) => total + v, 0);
+  // a ukulele has nothing below middle C
+  expect(sum(hear(tones([67, 60, 64, 72])).octaveEnergy.slice(0, 3))).toBeLessThan(0.05);
+  expect(hear(tones([67, 60, 64, 72])).highestHz).toBeGreaterThan(500);
+  expect(hear(tones([40, 52])).octaveEnergy[1]).toBeGreaterThan(0.2);
+  // a bass's low E is below the notes the chroma counts, but shows in the lowest octave
+  const bass = hear(tones([28])).octaveEnergy;
+  expect(bass[0]).toBeGreaterThan(0.2);
+  expect(sum(bass)).toBeCloseTo(1, 9);
 });
 
 it('shifts templates up by the offset', () => {

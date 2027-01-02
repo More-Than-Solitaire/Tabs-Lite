@@ -1,4 +1,5 @@
 import type { ChordFollowState, SeekPrecision } from '../model/chordFollower';
+import type { ChordFollowCalibrationReport, ChordFollowSessionReport, ChordFollowTab } from '../model/chordFollowReport';
 import type { ChordSequence } from '../model/chordSequence';
 import type { ChordFollowCalibration } from '../model/chordTemplate';
 import { DEFAULT_CALIBRATION } from '../model/chordTemplate';
@@ -44,6 +45,16 @@ export interface FollowSessionHost {
   onCalibrated: (outcome: CalibrationOutcome) => void;
   /** Listening stopped by itself, and with it a calibration under way */
   onFailure: (failure: ListeningFailure) => void;
+  /** The tab whose chords are followed, as shown, for the reports */
+  tab: () => ChordFollowTab | null;
+  /** The instrument picked in the settings, for the reports */
+  instrument: () => string;
+  /** Whether someone is signed in, which the backend requires for the reports: signed out there are none */
+  isSignedIn: () => boolean;
+  /** Sends how a stretch of following went */
+  sendSession: (report: ChordFollowSessionReport) => void;
+  /** Sends what a calibration found */
+  sendCalibration: (report: ChordFollowCalibrationReport) => void;
   /** Something failed that shouldn't */
   onError: (error: unknown) => void;
   /** Milliseconds from any fixed moment */
@@ -52,7 +63,7 @@ export interface FollowSessionHost {
 
 /**
  * Following a tab's chords (Smart Scroll) and calibrating that, for the tab page. Port of the app's `ChordFollowSession.kt`, without
- * what it reports and records: nothing leaves the browser.
+ * its frame-by-frame recordings and usage metrics.
  */
 export class ChordFollowSession {
   /** The chords shown, or null before the first `start` */
@@ -75,6 +86,8 @@ export class ChordFollowSession {
   private corrections: number[] = [];
   /** Whether calibrating was offered, which it is only once */
   private offered = false;
+  /** Whether it was offered since following started, for the report */
+  private offeredNow = false;
   /** The key the last calibration found, and the chords it was found for: it's only right for those */
   private knownKey: { sequence: ChordSequence; keyOffset: number } | null = null;
 
@@ -153,13 +166,14 @@ export class ChordFollowSession {
   startCalibration(): void {
     const { sequence } = this;
     if (!sequence || !this.wanted || this.calibration) return;
-    this.stopFollowing();
+    this.stopFollowing(true);
     this.offered = true;
     const eventIndex = this.startIndex(sequence);
     this.calibration = { eventIndex, chordChanges: 0, canFinish: false, fitting: false };
     this.calibrating = this.host.audio.calibrateChords(
       sequence,
       eventIndex,
+      this.host.tab(),
       (progress) => {
         if (!this.calibration || this.calibration.fitting) return;
         this.index = progress.eventIndex;
@@ -191,7 +205,8 @@ export class ChordFollowSession {
     this.changed();
     let outcome: CalibrationOutcome = 'tooShort';
     try {
-      const result = await calibrating.finish(this.capo, this.host.calibration() ?? DEFAULT_CALIBRATION);
+      const result = await calibrating.finish(this.capo, this.host.calibration() ?? DEFAULT_CALIBRATION, this.host.instrument());
+      if (result && this.host.isSignedIn()) this.host.sendCalibration(result.report);
       if (this.calibrating !== calibrating) return;
       if (result) outcome = result.improved ? 'improved' : 'notBetter';
       if (result?.improved) {
@@ -222,6 +237,7 @@ export class ChordFollowSession {
     this.index = this.startIndex(sequence);
     this.startedAt = this.host.now();
     this.corrections = [];
+    this.offeredNow = false;
     this.status = 'Listening';
     this.following = this.host.audio.followChords(
       {
@@ -231,6 +247,7 @@ export class ChordFollowSession {
         calibration: this.host.calibration() ?? undefined,
         knownKeyOffset: knownKey?.sequence === sequence ? knownKey.keyOffset : undefined,
         lastVisible: this.lastVisible,
+        tab: this.host.tab(),
       },
       (state) => {
         this.index = state.eventIndex;
@@ -243,10 +260,12 @@ export class ChordFollowSession {
     this.changed();
   }
 
-  /** Turns the microphone off if it's on to follow */
-  private stopFollowing(): void {
-    this.following?.stop();
+  /** Turns the microphone off if it's on to follow, and sends how that went; `toCalibrate` if it's because the player calibrates */
+  private stopFollowing(toCalibrate = false): void {
+    const { following, host } = this;
+    const details = host.isSignedIn() ? { instrument: host.instrument(), calibrationOffered: this.offeredNow, calibrationStarted: toCalibrate } : null;
     this.following = null;
+    void following?.stop(details).then((report) => report && host.sendSession(report));
     this.status = null;
   }
 
@@ -281,6 +300,7 @@ export class ChordFollowSession {
   private offerCalibration(): void {
     if (this.offered || this.calibration) return;
     this.offered = true;
+    this.offeredNow = true;
     this.host.onStruggling();
   }
 
