@@ -5062,6 +5062,27 @@ input[role='switch']:disabled {
   gap: 0.75rem;
 }
 
+.import-progress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.import-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.import-text p {
+  margin: 0;
+}
+
+.import-failed {
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
 .check-list {
   display: flex;
   flex-direction: column;
