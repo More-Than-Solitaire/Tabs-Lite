@@ -470,7 +470,7 @@ final class MainFlowsUITests: XCTestCase {
     func testTheAppOpensOnTheScreenItWasLeftOn() {
         launch("-restoreScreens", "-route", "tabslite://myplaylist/1")
         tap(text(containing: "Amazing Grace"), "the playlist didn't open")
-        waitFor(app.buttons["Next"].firstMatch, "the song didn't open")
+        waitFor(app.buttons["Next song in playlist"].firstMatch, "the song didn't open")
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: Self.wait) || app.state == .runningBackgroundSuspended, "the app is still in front")
         // iOS saves the window's state a moment after the app leaves the front
@@ -478,7 +478,7 @@ final class MainFlowsUITests: XCTestCase {
         app.terminate()
 
         launch("-restoreScreens")
-        waitFor(app.buttons["Next"].firstMatch, "the song didn't open again")
+        waitFor(app.buttons["Next song in playlist"].firstMatch, "the song didn't open again")
         keepScreenshot("restored-song")
         app.navigationBars.buttons.firstMatch.tap()
         waitFor(text(containing: "Oh! Susanna"), "the playlist isn't under the song")
@@ -489,7 +489,7 @@ final class MainFlowsUITests: XCTestCase {
     func testTheListBesideTheTab() throws {
         try XCTSkipUnless(isPad)
         XCUIDevice.shared.orientation = .landscapeLeft
-        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13", "-laterRoutes", "tabslite://create/song-amazing-grace/sample-amazing-grace")
+        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/13")
         waitForVerse { $0 > 300 }
         keepScreenshot("ipad-landscape-list-and-tab")
         app.buttons["Hide the list"].firstMatch.tap()
@@ -507,7 +507,11 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertFalse(text(containing: "Home on the Range").exists, "the first song is still open")
 
         // the editor covers both columns, and is left for them
-        openNextRoute()
+        // opened from the song's menu, not a link, which would close the song first; the list's bar has a More button too
+        let songBar = app.navigationBars.containing(NSPredicate(format: "label == %@", "Hide the list")).firstMatch
+        songBar.buttons["More"].firstMatch.tap()
+        tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
+        tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let editor = app.navigationBars["New version"].firstMatch
         waitFor(editor, "the editor didn't open")
         XCTAssertEqual(editor.frame.width, app.windows.firstMatch.frame.width, accuracy: 1, "the editor doesn't cover the window")
@@ -531,7 +535,13 @@ final class MainFlowsUITests: XCTestCase {
         field.typeText("Capo 2")
         // what was written isn't lost without asking
         app.navigationBars.buttons["Close"].firstMatch.tap()
-        tap(app.buttons["Keep editing"].firstMatch, "closing the note didn't ask first")
+        let discardNote = app.buttons["Discard"].firstMatch
+        waitFor(discardNote, "closing the note didn't ask first")
+        // it's a popover, which has no Cancel button: tapping outside it keeps editing
+        app.descendants(matching: .any)["PopoverDismissRegion"].firstMatch.tap()
+        waitUntilGone(discardNote, "tapping outside the question didn't close it")
+        // `field` is found by its placeholder, which it only has while it's empty
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Capo 2")).firstMatch, "what was written is gone")
         app.buttons["Save"].firstMatch.tap()
         let onDevice = app.buttons["Save only on this device"].firstMatch
         waitFor(onDevice, "nothing offers to save the note on this device")
@@ -690,9 +700,10 @@ final class MainFlowsUITests: XCTestCase {
         waitUntilGone(teal, "the tag wasn't made")
         keepScreenshot("25i-tags", moves: true)
         // the keyboard has a Done of its own, which leaves the sheet open
-        app.navigationBars.buttons["Done"].firstMatch.tap()
-        waitUntilGone(field, "the tags didn't close")
-        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch, "the tag isn't on the song")
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        done.tap()
+        waitUntilGone(done, "the tags didn't close")
+        waitFor(app.buttons["Campfire"].firstMatch, "the tag isn't on the song")
     }
 
     /// The message offering to calibrate chord following opens the calibration panel. While following, a tap on a chord goes
@@ -739,18 +750,20 @@ final class MainFlowsUITests: XCTestCase {
     /// The tuner offers the tuning that was starred, and has everything on the screen with the phone on its side too.
     func testTuningA12StringGuitarThenMakingATuning() {
         launch("-pro", "-tab", "tuner", "-route", "tabslite://tunings/guitar12")
-        tap(app.buttons["Favorite tuning"].firstMatch, "the tunings have no star")
+        let star = app.switches["Favorite tuning"].firstMatch
+        tap(star, "the tunings have no star")
+        XCTAssertTrue(waitUntil { star.isSelected || star.value as? String == "1" }, "the tuning wasn't starred")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Standard")).firstMatch, "the tunings didn't open")
         let lastString = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String 12,")).firstMatch
         waitFor(lastString, "the tuner has no twelfth string")
-        let window = app.windows.firstMatch.frame
-        for number in 1...12 {
-            let string = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String \(number),")).firstMatch
-            XCTAssertTrue(string.frame.minX >= window.minX && string.frame.maxX <= window.maxX, "string \(number) is off the screen")
-        }
         keepScreenshot("tuner-12-string", moves: true)
+        for number in 1...12 {
+            expectAboveTabBar(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "String \(number),")).firstMatch, "string \(number)")
+        }
+        let tone = app.buttons["Play reference tone"].firstMatch
+        expectAboveTabBar(tone, "the reference tone's button")
 
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "12-string guitar · Standard")).firstMatch, "the tuner doesn't say its tuning")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "12-string guitar · Standard,")).firstMatch, "the tuner doesn't say its tuning")
         tap(app.buttons["Create custom tuning"].firstMatch, "the tunings have no button to make one")
         let editor = app.navigationBars["New tuning"]
         waitFor(editor, "the new tuning didn't open")
@@ -762,9 +775,23 @@ final class MainFlowsUITests: XCTestCase {
         tap(favorite, "the tuner doesn't offer the starred tuning")
         XCTAssertTrue(waitUntil { favorite.isSelected }, "the starred tuning wasn't picked")
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitUntil { app.frame.width > app.frame.height && lastString.isHittable }, "the strings aren't on the screen sideways")
-        // what plays the tone is the lowest thing on the screen
-        XCTAssertTrue(app.buttons["Play reference tone"].firstMatch.isHittable, "the reference tone's button isn't on the screen sideways")
+        // the frames change until the screen has finished turning
+        var last = CGRect.null
+        XCTAssertTrue(waitUntil {
+            defer { last = tone.frame }
+            return app.frame.width > app.frame.height && tone.frame == last
+        }, "the screen didn't turn")
+        keepScreenshot("tuner-12-string-landscape", moves: true)
+        expectAboveTabBar(lastString, "string 12, sideways,")
+        expectAboveTabBar(tone, "the reference tone's button, sideways,")
+    }
+
+    /// Fails unless all of the element is between the window's sides and above the tab bar; `isHittable` is true of one that's partly covered
+    private func expectAboveTabBar(_ element: XCUIElement, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let frame = element.frame
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(frame.minX >= window.minX && frame.maxX <= window.maxX, "\(name) is off the side of the screen", file: file, line: line)
+        XCTAssertLessThanOrEqual(frame.maxY, app.tabBars.firstMatch.frame.minY, "\(name) is under the tab bar", file: file, line: line)
     }
 
     // MARK: writing tabs
@@ -806,9 +833,14 @@ final class MainFlowsUITests: XCTestCase {
 
         // the editor covers the tab, which stops scrolling under it, and is left for the same tab
         let play = app.buttons["Play"].firstMatch
+        let moreFrame = app.navigationBars.buttons["More"].firstMatch.frame
+        let more = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: moreFrame.midX, dy: moreFrame.midY))
         play.tap()
         waitUntilGone(play, "the tab didn't start scrolling")
-        app.navigationBars.buttons["More"].firstMatch.tap()
+        // the bars hide while it scrolls, and a tap shows them for a few seconds: below the end of the song, where there's no chord to open
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
+        // by its place, as looking for it can take CI's simulator longer than it stays
+        more.tap()
         tap(app.buttons["Edit tab"].firstMatch, "the menu has no Edit tab")
         tap(app.buttons["New version"].firstMatch, "it didn't ask what to make of the tab")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
