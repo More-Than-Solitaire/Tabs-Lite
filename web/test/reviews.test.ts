@@ -4,7 +4,7 @@ const callFunction = vi.hoisted(() => vi.fn());
 vi.mock('../src/account/account', () => ({ callFunction }));
 vi.mock('../src/sentry', () => ({ countMetric: vi.fn(), failureOutcome: () => 'error', reportError: vi.fn() }));
 
-import { decideReview, refusalText, ReviewRefusedError, type EscalatedFix } from '../src/data/reviews';
+import { decideReview, playlistUsersText, refusalText, ReviewRefusedError, type EscalatedFix } from '../src/data/reviews';
 
 const fields = { content: 'a', description: '', difficulty: 'novice', tuning: '', capo: 0 };
 const fix: EscalatedFix = {
@@ -36,4 +36,12 @@ it('says why a decision was refused', () => {
   expect(refusalText('Tab t1 changed since the fix was shown [400]')).toMatch(/changed while/);
   expect(refusalText('This was already decided. [400]')).toMatch(/already decided/);
   expect(refusalText("Artist a2 isn't new, so it can't be renamed here [400]")).toBe("That wasn’t saved. Artist a2 isn't new, so it can't be renamed here");
+});
+
+it('says how many people have the tab in a playlist', () => {
+  const text = (playlistUsers: number, playlistUsersIsMinimum = false) => playlistUsersText({ votes: 0, rating: 0, playlistUsers, playlistUsersIsMinimum });
+  expect(text(0)).toBe('Nobody with synced playlists');
+  expect(text(1)).toBe('1 person with synced playlists');
+  expect(text(1234)).toBe('1,234 people with synced playlists');
+  expect(text(0, true)).toBe('At least 0 with synced playlists');
 });
