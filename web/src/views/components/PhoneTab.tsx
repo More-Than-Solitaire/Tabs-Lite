@@ -3,6 +3,8 @@ import { useState } from 'preact/hooks';
 import { artistUrl } from '../../data/songs';
 import type { StatusAction } from '../../model/sharing';
 import type { Tab } from '../../model/tab';
+import type { FontStyle } from '../../store/settings';
+import { canPrint } from '../../store/install';
 import { linkify } from '../../model/tabContent';
 import { tabMenuItemPicked, type TabMenuItem } from '../../usage';
 import { songUrl } from '../routes';
@@ -12,6 +14,7 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import type { PlaylistPlace } from './PlaylistNavigation';
 import type { FadingBars } from './useFadingBars';
+import { Switch } from './Switch';
 import type { TabActionsState } from './useTabActions';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */
@@ -67,6 +70,8 @@ export function PhoneTab({
   status,
   keyPicker,
   onKeyCalculator,
+  viewMode,
+  onViewMode,
   versionPicker,
   isPlus,
   actions,
@@ -85,6 +90,10 @@ export function PhoneTab({
   onSimplify,
   useFlats,
   onUseFlatsChange,
+  compactSpacing,
+  onCompactSpacingChange,
+  fontStyle,
+  onFontStyleChange,
   chords,
   body,
   dialogs,
@@ -105,6 +114,10 @@ export function PhoneTab({
   keyPicker: ComponentChildren;
   /** Opens the key calculator, or null for a tab without a key or chords */
   onKeyCalculator: (() => void) | null;
+  /** What the view mode shown is called */
+  viewMode: string;
+  /** Opens the choice of view modes */
+  onViewMode: () => void;
   /** Switches to the song's other versions, or null without Pro */
   versionPicker: ComponentChildren;
   isPlus: boolean;
@@ -117,6 +130,7 @@ export function PhoneTab({
   rating: ComponentChildren;
   /** Where the tab is in the playlist it was opened from, or null */
   place: PlaylistPlace | null;
+  /** Transposes, or null while the chords aren't shown */
   transposeControl: ComponentChildren;
   /** The Cast button, or null where casting isn't offered */
   castButton: ComponentChildren;
@@ -125,12 +139,18 @@ export function PhoneTab({
   onScrollingChange: (scrolling: boolean) => void;
   speedSlider: ComponentChildren;
   textSizeControl: ComponentChildren;
-  /** What the simplify button says, or null to leave it out (a tab without chords) */
+  /** What the simplify button says, or null to leave it out (no chords are shown) */
   simplifyText: string | null;
   onSimplify: () => void;
   useFlats: boolean;
   onUseFlatsChange: (useFlats: boolean) => void;
-  /** The tab's chord diagrams, or null for a tab without chords */
+  /** Whether every song has less space between its lines and sections */
+  compactSpacing: boolean;
+  onCompactSpacingChange: (compact: boolean) => void;
+  /** The font of every song */
+  fontStyle: FontStyle;
+  onFontStyleChange: (fontStyle: FontStyle) => void;
+  /** The tab's chord diagrams, or null while no chords are shown */
   chords: {
     pinned: boolean;
     onPinnedChange: (pinned: boolean) => void;
@@ -146,6 +166,7 @@ export function PhoneTab({
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const close = () => setSheet(null);
+  const textSheetName = chords ? 'Text and chords' : 'Text and layout';
   /** Runs `action` as the sheet closes, for one that opens another sheet or leaves something to see */
   const closeAnd = (action: () => void) => () => {
     close();
@@ -275,14 +296,30 @@ export function PhoneTab({
             <MenuRow item="share" icon="share" onClick={closeAnd(actions.share)}>
               Share
             </MenuRow>
+            <MenuRow item="view_mode" icon="view" onClick={closeAnd(onViewMode)}>
+              {viewMode}
+            </MenuRow>
             {onKeyCalculator && (
               <MenuRow item="key_calculator" icon="calculator" onClick={closeAnd(onKeyCalculator)}>
                 Key calculator
               </MenuRow>
             )}
             <MenuRow item="text_and_layout" icon="textSize" onClick={() => setSheet('text')}>
-              {chords ? 'Text and chords' : 'Text size'}
+              {textSheetName}
             </MenuRow>
+            {canPrint() && (
+              // before the sheet closes, while the tap still lets Safari print; the print styles leave the sheet out
+              <MenuRow
+                item="print"
+                icon="print"
+                onClick={() => {
+                  window.print();
+                  close();
+                }}
+              >
+                Print
+              </MenuRow>
+            )}
             {actions.editUrl && (
               <MenuRow item="edit" icon="edit" href={actions.editUrl}>
                 Edit
@@ -334,11 +371,26 @@ export function PhoneTab({
       )}
 
       {sheet === 'text' && (
-        <Modal title="Text and chords" hideTitle class="clear-sheet" onClose={close}>
+        <Modal title={textSheetName} hideTitle class="clear-sheet" onClose={close}>
           <div class="setting-row">
             <span>Text size</span>
             {textSizeControl}
           </div>
+          <div class="setting-row">
+            <span>Spacing</span>
+            <div class="group" role="group" aria-label="Spacing">
+              <button type="button" aria-pressed={!compactSpacing} onClick={() => onCompactSpacingChange(false)}>
+                Normal
+              </button>
+              <button type="button" aria-pressed={compactSpacing} onClick={() => onCompactSpacingChange(true)}>
+                Compact
+              </button>
+            </div>
+          </div>
+          <label class="setting-row">
+            <span>Monospace font</span>
+            <Switch checked={fontStyle === 'monospace'} onChange={(on) => onFontStyleChange(on ? 'monospace' : 'modern')} />
+          </label>
           {simplifyText !== null && (
             <div class="setting-row">
               <span>Simplify chords</span>

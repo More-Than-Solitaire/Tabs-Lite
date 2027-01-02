@@ -30,9 +30,11 @@ export interface TabLine {
 
 /**
  * A block of content. `spaceBefore` is set when a blank line came before it, so it starts a new
- * paragraph (usually a verse in a song without `[Verse]` headings) and is shown with a gap above it.
+ * paragraph (usually a verse in a song without `[Verse]` headings) and is shown with a gap above it. `tight` is set for
+ * lyrics without the chords over them, which are as close to the block before as to each other. A block without lines
+ * has nothing to show in the view mode picked (`tabViewMode.ts`), and only keeps its place.
  */
-export type ContentBlock = ({ tab: false; lines: InlinePart[][] } | { tab: true; lines: TabLine[] }) & { spaceBefore: boolean };
+export type ContentBlock = ({ tab: false; lines: InlinePart[][] } | { tab: true; lines: TabLine[] }) & { spaceBefore: boolean; tight?: boolean };
 
 export interface ParsedTab {
   blocks: ContentBlock[];
