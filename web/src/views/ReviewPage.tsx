@@ -3,13 +3,16 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   decideReview,
   fetchEscalatedReviews,
+  playlistUsersText,
   ReviewRefusedError,
   type EscalatedFix,
   type EscalatedReview,
   type ReviewDecision,
   type ReviewedFields,
+  type TabUsage,
 } from '../data/reviews';
 import { tuningLabel } from '../model/newTab';
+import { ratingSummary } from '../model/rating';
 import { fullTypeOf } from '../model/versions';
 import { useBackToClose } from '../router';
 import { reportError } from '../sentry';
@@ -213,7 +216,7 @@ function Review({
           </label>
         </fieldset>
       )}
-      {review.kind === 'fix' ? <FixDetails fix={review} /> : <TabDetails tab={review.tab} type={fullTypeOf(review.tab)} />}
+      {review.kind === 'fix' ? <FixDetails fix={review} /> : <TabDetails tab={review.tab} type={fullTypeOf(review.tab)} usage={review.usage} />}
       <div class="review-bar">
         {error && (
           <p class="status error" role="alert">
@@ -240,10 +243,11 @@ function Review({
 }
 
 /** Difficulty, tuning, capo and description of a new tab, and the tab as readers will see it */
-function TabDetails({ tab, type }: { tab: ReviewedFields; type: string }) {
+function TabDetails({ tab, type, usage }: { tab: ReviewedFields; type: string; usage?: TabUsage }) {
   return (
     <>
       <dl class="review-details">
+        {usage && <UsageDetails usage={usage} />}
         <dt>Type</dt>
         <dd>{type}</dd>
         {fieldTexts(tab).map(({ name, text }) => (
@@ -275,6 +279,7 @@ function FixDetails({ fix }: { fix: EscalatedFix }) {
         </p>
       )}
       <dl class="review-details">
+        {fix.usage && <UsageDetails usage={fix.usage} />}
         <Detail name="From">{fix.fromAuthor ? 'The tab’s author' : 'Someone other than the author'}</Detail>
         <Detail name="They say">{fix.summary.trim() ? <span class="review-text">{fix.summary}</span> : <span class="hint">Nothing</span>}</Detail>
         {changes.map(({ name, text }) => (
@@ -301,6 +306,16 @@ function FixDetails({ fix }: { fix: EscalatedFix }) {
         </div>
       </div>
       {showResult ? <TabPreview content={fix.suggested.content} /> : <TabDiff before={fix.current.content} after={fix.suggested.content} />}
+    </>
+  );
+}
+
+/** How much people rely on the tab, which says how careful to be with changes to it */
+function UsageDetails({ usage }: { usage: TabUsage }) {
+  return (
+    <>
+      <Detail name="Rating">{ratingSummary(usage.rating, usage.votes)}</Detail>
+      <Detail name="In playlists of">{playlistUsersText(usage)}</Detail>
     </>
   );
 }

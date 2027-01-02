@@ -11,6 +11,17 @@ export interface ReviewedFields {
   capo: number;
 }
 
+/** How much people rely on a tab, as the backend's `TabUsage` */
+export interface TabUsage {
+  votes: number;
+  /** 0 to 5; 0 without votes */
+  rating: number;
+  /** How many accounts have it in a synced playlist, Favorites included */
+  playlistUsers: number;
+  /** Whether the backend left some playlists unread, so more accounts may have it */
+  playlistUsersIsMinimum: boolean;
+}
+
 interface EscalatedBase {
   reviewId: string;
   tabId: string;
@@ -18,6 +29,8 @@ interface EscalatedBase {
   version: number;
   /** Why the automatic review couldn't decide; may be empty */
   note: string;
+  /** Of the tab itself, or the one a fix is for. Missing from a backend older than this. */
+  usage?: TabUsage;
 }
 
 export interface EscalatedTab extends EscalatedBase {
@@ -56,6 +69,13 @@ export function refusalText(message: string): string {
   if (/changed since/.test(message)) return 'It changed while you were looking at it, so check it again.';
   if (/already decided|not pending|No pending fix|not approved/.test(message)) return 'It was already decided, or taken back.';
   return `That wasn’t saved. ${message.replace(/\s*\[\d+\]$/, '')}`;
+}
+
+/** How many accounts have a tab in a synced playlist, in words. Playlists that are only on a device aren't counted. */
+export function playlistUsersText({ playlistUsers, playlistUsersIsMinimum }: TabUsage): string {
+  const count = playlistUsers.toLocaleString('en-US');
+  if (playlistUsersIsMinimum) return `At least ${count} with synced playlists`;
+  return playlistUsers === 0 ? 'Nobody with synced playlists' : `${count} ${playlistUsers === 1 ? 'person' : 'people'} with synced playlists`;
 }
 
 /** The tabs and fixes that wait for an admin, the first submitted first: at most 50. Admins only. */
