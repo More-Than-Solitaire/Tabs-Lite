@@ -8,15 +8,29 @@ export interface TunerSettings {
   mode: TunerMode;
   a4Hz: number;
   customTunings: StoredCustomTuning[];
+  /** The IDs of the starred tunings, in the order they were starred; one may no longer exist (`favoriteTunings`) */
+  favoriteTuningIds: string[];
+  /** Whether the phone vibrates when another string comes in tune */
+  haptics: boolean;
 }
 
-const DEFAULTS: TunerSettings = { tuningId: 'guitar_standard', mode: 'Auto', a4Hz: DEFAULT_A4_HZ, customTunings: [] };
+const DEFAULTS: TunerSettings = {
+  tuningId: 'guitar_standard',
+  mode: 'Auto',
+  a4Hz: DEFAULT_A4_HZ,
+  customTunings: [],
+  favoriteTuningIds: [],
+  haptics: true,
+};
 
 /** Stored settings, with the defaults for what's missing or can't be used */
 function parseTunerSettings(value: unknown): TunerSettings {
   const settings: TunerSettings = { ...DEFAULTS, ...(value as Partial<TunerSettings> | null) };
   settings.a4Hz = clampA4(Number(settings.a4Hz));
   if (!Array.isArray(settings.customTunings)) settings.customTunings = [];
+  const ids: unknown = settings.favoriteTuningIds;
+  settings.favoriteTuningIds = Array.isArray(ids) ? [...new Set(ids.filter((id) => typeof id === 'string'))] : [];
+  if (typeof settings.haptics !== 'boolean') settings.haptics = DEFAULTS.haptics;
   return settings;
 }
 
@@ -47,9 +61,32 @@ export function withCustomTuning(settings: TunerSettings, tuning: Tuning): Tuner
   return { ...settings, customTunings: [...others, toStored(saved)], tuningId: saved.id };
 }
 
-/** Remove a custom tuning. If it was the selected one, its instrument's first preset is selected instead. */
+/** Stars a tuning, or takes its star away. */
+export function withFavoriteToggled(settings: TunerSettings, id: string): TunerSettings {
+  const ids = settings.favoriteTuningIds;
+  return { ...settings, favoriteTuningIds: ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id] };
+}
+
+/** Remove a custom tuning and its star. If it was the selected one, its instrument's first preset is selected instead. */
 export function withoutCustomTuning(settings: TunerSettings, tuning: Tuning): TunerSettings {
   const customTunings = settings.customTunings.filter((t) => t.id !== tuning.id);
+  const favoriteTuningIds = settings.favoriteTuningIds.filter((id) => id !== tuning.id);
   const tuningId = settings.tuningId === tuning.id ? presetsFor(tuning.instrument)[0].id : settings.tuningId;
-  return { ...settings, customTunings, tuningId };
+  return { ...settings, customTunings, favoriteTuningIds, tuningId };
+}
+
+/** `list` with `item` added at `index`, or at the end if it's shorter than that */
+const inserted = <T>(list: T[], index: number, item: T): T[] => [...list.slice(0, index), item, ...list.slice(index)];
+
+/** Puts back a custom tuning that `withoutCustomTuning` took out of `before`, where it was, with its star, and selected if it was. */
+export function withTuningRestored(settings: TunerSettings, tuning: Tuning, before: TunerSettings): TunerSettings {
+  const index = before.customTunings.findIndex((t) => t.id === tuning.id);
+  if (index === -1 || settings.customTunings.some((t) => t.id === tuning.id)) return settings;
+  const favorite = before.favoriteTuningIds.indexOf(tuning.id);
+  return {
+    ...settings,
+    customTunings: inserted(settings.customTunings, index, before.customTunings[index]),
+    favoriteTuningIds: favorite === -1 ? settings.favoriteTuningIds : inserted(settings.favoriteTuningIds, favorite, tuning.id),
+    tuningId: before.tuningId === tuning.id ? tuning.id : settings.tuningId,
+  };
 }

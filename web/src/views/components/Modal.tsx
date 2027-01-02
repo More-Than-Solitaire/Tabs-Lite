@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { useBackToClose } from '../../router';
+import { Icon } from './Icon';
 import { useKeyboardInset } from './useKeyboardInset';
 import { usePhone } from './usePhone';
 import { useSheetDrag } from './useSheetDrag';
@@ -36,6 +37,7 @@ export function Modal({
   title,
   titleAction,
   hideTitle = false,
+  onBack,
   onClose,
   class: className,
   children,
@@ -45,6 +47,8 @@ export function Modal({
   titleAction?: ComponentChildren;
   /** Leaves the title to screen readers, for a list of actions that says what it is */
   hideTitle?: boolean;
+  /** Goes back to the dialog's page before this one, with a button before the title; Back and Escape do it instead of closing */
+  onBack?: () => void;
   onClose: () => void;
   class?: string;
   children: ComponentChildren;
@@ -57,6 +61,7 @@ export function Modal({
   }, []);
   // Chrome on Android closes dialogs on Back by itself, and Back can come before this one has opened: close() does nothing then
   useBackToClose(true, () => (dialog.current?.open ? dialog.current.close() : onClose()));
+  useBackToClose(!!onBack, () => onBack?.());
   useSheetDrag(dialog, phone);
   useKeyboardInset(dialog);
   return (
@@ -65,12 +70,23 @@ export function Modal({
       class={className ? `modal ${className}` : 'modal'}
       aria-label={title}
       onClose={onClose}
+      // Escape, and Chrome's own Back. It also hears those of a dialog opened from this one.
+      onCancel={(e) => {
+        if (!onBack || e.target !== dialog.current) return;
+        e.preventDefault();
+        onBack();
+      }}
       // a click on the dialog element itself is on the backdrop, outside its content
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
     >
       <div class="modal-content">
         <header class={hideTitle ? 'untitled' : undefined}>
           <div class="modal-title">
+            {onBack && (
+              <button type="button" class="icon-button" aria-label="Back" title="Back" onClick={onBack}>
+                <Icon name="back" />
+              </button>
+            )}
             <h2>{title}</h2>
             {titleAction}
           </div>
