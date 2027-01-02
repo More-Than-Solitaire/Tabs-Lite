@@ -13,6 +13,9 @@ import { tuningLabel } from '../model/newTab';
 import { fullTypeOf } from '../model/versions';
 import { useBackToClose } from '../router';
 import { reportError } from '../sentry';
+import { ActionRow } from './components/ActionRow';
+import { openFeedback } from './components/Feedback';
+import { Icon } from './components/Icon';
 import { LoadProblem } from './components/LoadProblem';
 import { Modal } from './components/Modal';
 import { showSnackbar } from './components/Snackbar';
@@ -32,6 +35,44 @@ const songOf = (review: EscalatedReview) =>
   review.kind === 'fix' ? { title: review.songName, artist: review.artistName } : { title: review.tab.song_name, artist: review.tab.artist_name };
 
 const kindName = (review: EscalatedReview) => (review.kind === 'fix' ? 'Suggested fix' : review.newSong ? 'New tab, new song' : 'New tab');
+
+/** When `review` was submitted, as a date, or nothing if that isn't known */
+function Submitted({ review: { version } }: { review: EscalatedReview }) {
+  if (!version) return null;
+  const date = new Date(version);
+  return (
+    <time class="review-date" dateTime={date.toISOString()} title={date.toLocaleString()}>
+      Submitted {date.toLocaleDateString(undefined, { dateStyle: 'medium' })}
+    </time>
+  );
+}
+
+/** The ⋯ button beside the page's heading and its menu. `review` is the one that's open, which feedback is then about. */
+function MoreMenu({ review }: { review?: EscalatedReview }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="title-actions">
+      <button type="button" class="icon-button" aria-label="More" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Icon name="more" />
+      </button>
+      {open && (
+        <Modal title="Review" hideTitle onClose={() => setOpen(false)}>
+          <div class="action-list">
+            <ActionRow
+              icon="feedback"
+              onClick={() => {
+                setOpen(false);
+                openFeedback({ tabId: review?.tabId, tags: { screen: 'review', review_kind: review?.kind } });
+              }}
+            >
+              Send feedback
+            </ActionRow>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
 
 /** What the snackbar says after each decision */
 const DONE: Record<ReviewDecision, string> = { approve: 'Approved', reject: 'Rejected', new_version: 'Made a new version' };
@@ -91,7 +132,10 @@ export function ReviewPage() {
   }
   return (
     <section>
-      <h1>Review</h1>
+      <div class="page-title">
+        <h1>Review</h1>
+        <MoreMenu />
+      </div>
       <p class="hint">Tabs and fixes the automatic review couldn’t decide on.</p>
       {state.kind === 'loading' && <p class="status">Loading…</p>}
       {state.kind === 'error' && (
@@ -117,6 +161,7 @@ export function ReviewPage() {
                     {title} · {artist}
                   </span>
                   {review.note && <span class="response-reason">{review.note}</span>}
+                  <Submitted review={review} />
                 </button>
               </li>
             );
@@ -180,11 +225,16 @@ function Review({
 
   return (
     <article class="review-page">
-      <h1 ref={heading} tabIndex={-1}>
-        {song.title}
-      </h1>
+      <div class="page-title">
+        <h1 ref={heading} tabIndex={-1}>
+          {song.title}
+        </h1>
+        <MoreMenu review={review} />
+      </div>
       <p class="artist">
         {song.artist} · {kindName(review)} · {position}
+        <br />
+        <Submitted review={review} />
       </p>
       <p class="review-links">
         <button type="button" class="link-button" onClick={onBack}>
