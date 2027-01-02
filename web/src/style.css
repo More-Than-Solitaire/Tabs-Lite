@@ -5401,7 +5401,7 @@ input[role='switch']:disabled {
 
   /* as wide as its longest order, the sort would take a line of its own: it gets what the buttons beside it leave */
   .actions > label.inline:has(> select) {
-    flex: 1 1 8.5rem;
+    flex: 1 1 7.9rem;
     min-width: 0;
     max-width: 16rem;
   }
@@ -5409,6 +5409,8 @@ input[role='switch']:disabled {
   .actions > label.inline > select {
     width: 100%;
     min-width: 0;
+    padding-inline: 0.5rem 1.6rem;
+    background-position: right 0.6rem center;
     text-overflow: ellipsis;
   }
 
