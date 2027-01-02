@@ -5,40 +5,31 @@ import { listen, playTone, stopTone, TONE_IGNORE_MS, type Listener } from '../au
 import { PitchTracker, windowSizeFor, type PitchResult, type TunerReading } from '../model/pitch';
 import {
   A4_MIDI,
+  currentTuning,
   DEFAULT_A4_HZ,
-  freeFallback,
+  favoriteTunings,
   frequency,
-  INSTRUMENT_IDS,
-  INSTRUMENTS,
   isAvailable,
   MAX_A4_HZ,
   MIN_A4_HZ,
   nameWithOctave,
-  presetById,
-  presetsFor,
   formatCents,
-  GUITAR_STANDARD,
+  proFeature,
   TUNER_MODES,
   type Tuning,
-  type TunerInstrument,
   type TunerMode,
+  tuningLabel,
 } from '../model/tuner';
-import { displayChord, type ChordNotation } from '../model/chord';
+import { displayChord } from '../model/chord';
 import { noteName } from '../model/pianoChord';
 import { usePreferences } from '../store/settings';
 import { isIosApp, runsAsApp } from '../store/install';
-import {
-  clampA4,
-  customTunings,
-  hasUsedMicrophone,
-  rememberMicrophone,
-  updateTunerSettings,
-  useTunerSettings,
-  withCustomTuning,
-  withoutCustomTuning,
-} from '../store/tuner';
-import { Modal } from './components/Modal';
+import { clampA4, customTunings, hasUsedMicrophone, rememberMicrophone, updateTunerSettings, useTunerSettings } from '../store/tuner';
+import { Icon } from './components/Icon';
 import { ProBadge } from './components/ProBadge';
+import { Switch } from './components/Switch';
+import { TuningPicker } from './components/TuningPicker';
+import { useCenteredInRow } from './components/useCenteredInRow';
 import { useLongPress } from './components/useLongPress';
 import { useTitle } from './components/useTitle';
 import { useWakeLock } from './components/useWakeLock';
@@ -49,11 +40,15 @@ const TRAIL_LENGTH = 140;
 const AUTO_ADVANCE_DELAY_MS = 800;
 /** How far off (in cents) a note is drawn fully in the out-of-tune color. */
 const FULL_OFF_CENTS = 30;
+/** How long the phone vibrates when a string comes in tune, in milliseconds */
+const IN_TUNE_VIBRATION_MS = 50;
+/** More strings than this are on two rows, as in the app */
+const MAX_STRINGS_IN_ROW = 7;
+
+/** Whether this is a phone or tablet whose browser can vibrate it: iPhones' can't, and computers' only say they can */
+const canVibrate = () => typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches;
 
 type MicState = 'idle' | 'starting' | 'listening' | 'interrupted' | 'denied' | 'error' | 'unsupported';
-
-/** The Pro feature that using `tuning` is, or null if it needs none */
-const tuningFeature = (tuning: Tuning) => (isAvailable(tuning, false) ? null : tuning.isCustom ? 'custom_tuning' : 'tuner_tuning');
 
 export function TunerPage() {
   const { isPlus } = useAccount(true);
@@ -61,8 +56,8 @@ export function TunerPage() {
   const [{ useFlats, chordNotation: notation }] = usePreferences();
 
   const custom = customTunings(settings);
-  const saved = presetById(settings.tuningId) ?? custom.find((t) => t.id === settings.tuningId) ?? GUITAR_STANDARD;
-  const tuning = isAvailable(saved, isPlus) ? saved : freeFallback(saved);
+  const tuning = currentTuning(settings.tuningId, custom, isPlus);
+  const favorites = favoriteTunings(settings.favoriteTuningIds, custom).filter((t) => isAvailable(t, isPlus));
   const a4Hz = isPlus ? settings.a4Hz : DEFAULT_A4_HZ;
   const mode = settings.mode;
 
@@ -71,7 +66,7 @@ export function TunerPage() {
   const [trail, setTrail] = useState<(number | null)[]>([]);
   const [selectedString, setSelectedString] = useState(0);
   const [tuned, setTuned] = useState<Set<number>>(new Set());
-  const [editing, setEditing] = useState<Tuning | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const tracker = useRef(new PitchTracker()).current;
   const listener = useRef<Listener | null>(null);
@@ -79,11 +74,14 @@ export function TunerPage() {
   const ignoreUntil = useRef(0);
   const advanceTimer = useRef<number | undefined>(undefined);
   // the frame callback runs outside render, so it reads the latest state through refs
-  const state = useRef({ mode, tuning, tuned });
+  const state = useRef({ mode, tuning, tuned, haptics: settings.haptics });
   state.current.mode = mode;
   state.current.tuning = tuning;
   state.current.tuned = tuned;
+  state.current.haptics = settings.haptics;
 
+  const favoriteInUse = useRef<HTMLButtonElement>(null);
+  useCenteredInRow(favoriteInUse, [tuning.id, settings.favoriteTuningIds]);
   const longPress = useLongPress();
 
   useTitle('Tuner');
@@ -113,7 +111,7 @@ export function TunerPage() {
   // tuning with something Pro, chosen now or on an earlier visit
   useEffect(() => {
     if (mic !== 'listening' || !isPlus) return;
-    const feature = tuningFeature(tuning);
+    const feature = proFeature(tuning);
     if (feature) proFeatureInUse(feature);
     if (a4Hz !== DEFAULT_A4_HZ) proFeatureInUse('reference_pitch');
   }, [mic, isPlus, tuning.id, a4Hz]);
@@ -150,6 +148,7 @@ export function TunerPage() {
       const updated = new Set(state.current.tuned).add(index);
       state.current.tuned = updated;
       setTuned(updated);
+      if (state.current.haptics && canVibrate()) navigator.vibrate(IN_TUNE_VIBRATION_MS);
       if (state.current.mode === 'Manual') advanceFrom(index, updated);
     }
   }
@@ -211,6 +210,12 @@ export function TunerPage() {
 
   const setMode = (m: TunerMode) => updateTunerSettings((s) => ({ ...s, mode: m }));
 
+  function selectTuning(chosen: Tuning) {
+    updateTunerSettings((s) => ({ ...s, tuningId: chosen.id }));
+    const feature = proFeature(chosen);
+    if (feature) void onProFeatureUsed(feature);
+  }
+
   function selectString(index: number) {
     window.clearTimeout(advanceTimer.current);
     setSelectedString(index);
@@ -233,75 +238,55 @@ export function TunerPage() {
   const allTuned = mode !== 'Chromatic' && tuned.size > 0 && tuning.strings.every((_, i) => tuned.has(i));
   const status = statusText(reading, allTuned, mic);
   const color = tuningColor(reading?.cents);
+  const count = tuning.strings.length;
 
   return (
     <section class="tuner">
       <h1>Tuner</h1>
 
-      <div class="tuner-controls">
-        <label>
-          <span class="visually-hidden">Tuning</span>
-          <select
-            value={tuning.id}
-            onChange={(e) => {
-              const tuningId = e.currentTarget.value;
-              updateTunerSettings((s) => ({ ...s, tuningId }));
-              const chosen = [...INSTRUMENT_IDS.flatMap(presetsFor), ...custom].find((t) => t.id === tuningId);
-              const feature = chosen && tuningFeature(chosen);
-              if (feature) void onProFeatureUsed(feature);
-            }}
-          >
-            {INSTRUMENT_IDS.map((instrument) => (
-              <optgroup key={instrument} label={INSTRUMENTS[instrument].name + (INSTRUMENTS[instrument].isPlus && !isPlus ? ' (Pro)' : '')}>
-                {presetsFor(instrument).map((t) => (
-                  <option key={t.id} value={t.id} disabled={!isAvailable(t, isPlus)}>
-                    {INSTRUMENTS[instrument].name} · {t.name} ({t.strings.map((m) => displayChord(noteName(m, useFlats), notation)).join(' ')})
-                    {!isAvailable(t, isPlus) ? ' · Pro' : ''}
-                  </option>
-                ))}
-              </optgroup>
+      <button type="button" class="tuning-button" title="Choose tuning" aria-haspopup="dialog" onClick={() => setPicking(true)}>
+        <span>{tuningLabel(tuning)}</span>
+        <Icon name="down" />
+      </button>
+
+      <div class="tuner-heard">
+        {favorites.length > 0 && (
+          <div class="tuner-favorites" role="group" aria-label="Favorite tunings">
+            {favorites.map((t) => (
+              <button key={t.id} ref={t.id === tuning.id ? favoriteInUse : undefined} type="button" aria-pressed={t.id === tuning.id} onClick={() => selectTuning(t)}>
+                {tuningLabel(t)}
+              </button>
             ))}
-            {custom.length > 0 && (
-              <optgroup label="Custom tunings">
-                {custom.map((t) => (
-                  <option key={t.id} value={t.id} disabled={!isPlus}>
-                    {INSTRUMENTS[t.instrument].name} · {t.name}
-                  </option>
-                ))}
-              </optgroup>
+          </div>
+        )}
+        <div class="tuner-display" style={{ '--tuning-color': color }}>
+          <div class={`note-bubble${reading?.inTune ? ' in-tune' : ''}`} aria-live="polite">
+            {reading ? (
+              <>
+                <span class="note-name">{displayChord(noteName(reading.targetMidi, useFlats), notation)}</span>
+                <span class="note-detail">{reading.inTune ? '✓' : formatCents(reading.cents)}</span>
+              </>
+            ) : (
+              <span class="note-name muted">–</span>
             )}
-          </select>
-        </label>
-        <div class="segmented" role="radiogroup" aria-label="Mode">
-          {TUNER_MODES.map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>
-              {m}
-            </button>
-          ))}
+          </div>
+          <CentsMeter cents={reading?.cents ?? null} />
+          <PitchTrail trail={trail} />
+          <p class="tuner-status">
+            {status}
+            {reading && <span class="hint"> · {nameWithOctave(reading.targetMidi, useFlats, notation)} · {reading.hz.toFixed(1)} Hz</span>}
+          </p>
         </div>
+
       </div>
 
-      <div class="tuner-display" style={{ '--tuning-color': color }}>
-        <div class={`note-bubble${reading?.inTune ? ' in-tune' : ''}`} aria-live="polite">
-          {reading ? (
-            <>
-              <span class="note-name">{displayChord(noteName(reading.targetMidi, useFlats), notation)}</span>
-              <span class="note-detail">{reading.inTune ? '✓' : formatCents(reading.cents)}</span>
-            </>
-          ) : (
-            <span class="note-name muted">–</span>
-          )}
-        </div>
-        <CentsMeter cents={reading?.cents ?? null} />
-        <PitchTrail trail={trail} />
-        <p class="tuner-status">
-          {status}
-          {reading && <span class="hint"> · {nameWithOctave(reading.targetMidi, useFlats, notation)} · {reading.hz.toFixed(1)} Hz</span>}
-        </p>
-      </div>
-
-      {mode !== 'Chromatic' && (
-        <div class="string-chips" role="group" aria-label="Strings">
+      <div class="tuner-play">
+        <div
+          class="string-chips"
+          role="group"
+          aria-label="Strings"
+          style={{ '--columns': count > MAX_STRINGS_IN_ROW ? Math.ceil(count / 2) : count }}
+        >
           {tuning.strings.map((midi, i) => {
             const active = mode === 'Manual' ? i === selectedString : reading?.stringIndex === i;
             return (
@@ -320,36 +305,44 @@ export function TunerPage() {
             );
           })}
         </div>
-      )}
 
-      <div class="tuner-actions">
-        {mic === 'listening' ? (
-          <button type="button" onClick={() => stop()}>
-            Stop listening
-          </button>
-        ) : (
-          mic !== 'unsupported' && (
-            <button type="button" class="primary" disabled={mic === 'starting'} onClick={() => void start()}>
-              {mic === 'interrupted' ? 'Listen again' : mic === 'denied' || mic === 'error' ? 'Try the microphone again' : 'Start listening'}
+        <div class="segmented tuner-modes" role="radiogroup" aria-label="Mode">
+          {TUNER_MODES.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>
+              {m}
             </button>
-          )
-        )}
-        <button type="button" onClick={() => playReference()}>
-          Play reference tone
-        </button>
-      </div>
+          ))}
+        </div>
 
-      {mic === 'idle' && (
-        <p class="hint">The tuner listens to your instrument through the microphone. Audio stays on this device and is never recorded or sent anywhere.</p>
-      )}
-      {mic === 'denied' && (
-        <p class="status error">
-          The tuner needs microphone access to hear your instrument. {isIosApp() ? 'Close Tabs Lite and open it again to be asked again.' : "Allow it in your browser's site settings."} You can still play reference tones and tune by ear.
-        </p>
-      )}
-      {mic === 'interrupted' && <p class="status">Something else used the microphone, so the tuner stopped listening.</p>}
-      {mic === 'error' && <p class="status error">Couldn't open the microphone. Another app might be using it.</p>}
-      {mic === 'unsupported' && <p class="status error">This browser can't use the microphone here. You can still play reference tones and tune by ear.</p>}
+        <div class="tuner-actions">
+          {mic === 'listening' ? (
+            <button type="button" onClick={() => stop()}>
+              Stop listening
+            </button>
+          ) : (
+            mic !== 'unsupported' && (
+              <button type="button" class="primary" disabled={mic === 'starting'} onClick={() => void start()}>
+                {mic === 'interrupted' ? 'Listen again' : mic === 'denied' || mic === 'error' ? 'Try the microphone again' : 'Start listening'}
+              </button>
+            )
+          )}
+          <button type="button" onClick={() => playReference()}>
+            Play reference tone
+          </button>
+        </div>
+
+        {mic === 'idle' && (
+          <p class="hint">The tuner listens to your instrument through the microphone. Audio stays on this device and is never recorded or sent anywhere.</p>
+        )}
+        {mic === 'denied' && (
+          <p class="status error">
+            The tuner needs microphone access to hear your instrument. {isIosApp() ? 'Close Tabs Lite and open it again to be asked again.' : "Allow it in your browser's site settings."} You can still play reference tones and tune by ear.
+          </p>
+        )}
+        {mic === 'interrupted' && <p class="status">Something else used the microphone, so the tuner stopped listening.</p>}
+        {mic === 'error' && <p class="status error">Couldn't open the microphone. Another app might be using it.</p>}
+        {mic === 'unsupported' && <p class="status error">This browser can't use the microphone here. You can still play reference tones and tune by ear.</p>}
+      </div>
 
       <details class="card tuner-settings">
         <summary>Tuner settings</summary>
@@ -377,50 +370,24 @@ export function TunerPage() {
             </button>
           </span>
         </label>
-        <div class="stack">
-          <strong>
-            Custom tunings <ProBadge isPro={isPlus} feature="custom_tuning" />
-          </strong>
-          {custom.map((t) => (
-            <div key={t.id} class="custom-tuning-row">
-              <span>
-                {INSTRUMENTS[t.instrument].name} · {t.name} ({t.strings.map((m) => displayChord(noteName(m, useFlats), notation)).join(' ')})
-              </span>
-              <button type="button" disabled={!isPlus} onClick={() => setEditing(t)}>
-                Edit
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            disabled={!isPlus}
-            onClick={() => setEditing({ ...tuning, id: '', name: 'My tuning', isCustom: true, isPlus: true, strings: [...tuning.strings] })}
-          >
-            Create custom tuning
-          </button>
-        </div>
+        {canVibrate() && (
+          <label class="setting-row">
+            Vibrate when in tune
+            <Switch checked={settings.haptics} onChange={(haptics) => updateTunerSettings((s) => ({ ...s, haptics }))} />
+          </label>
+        )}
       </details>
 
-      {editing && (
-        <CustomTuningEditor
-          initial={editing}
-          useFlats={useFlats}
-          notation={notation}
-          onClose={() => setEditing(null)}
-          onPlay={(midi) => playTone(frequency(midi, a4Hz))}
-          onSave={(t) => {
-            updateTunerSettings((s) => withCustomTuning(s, t));
-            setEditing(null);
-            void onProFeatureUsed('custom_tuning');
+      {picking && (
+        <TuningPicker
+          selected={tuning}
+          isPlus={isPlus}
+          onSelect={(chosen) => {
+            selectTuning(chosen);
+            setPicking(false);
           }}
-          onDelete={
-            editing.id
-              ? () => {
-                  updateTunerSettings((s) => withoutCustomTuning(s, editing));
-                  setEditing(null);
-                }
-              : undefined
-          }
+          onPlay={(midi) => playTone(frequency(midi, a4Hz))}
+          onClose={() => setPicking(false)}
         />
       )}
     </section>
@@ -482,88 +449,5 @@ function PitchTrail({ trail }: { trail: (number | null)[] }) {
         <polyline key={i} points={points} vector-effect="non-scaling-stroke" />
       ))}
     </svg>
-  );
-}
-
-function CustomTuningEditor({
-  initial,
-  useFlats,
-  notation,
-  onClose,
-  onSave,
-  onDelete,
-  onPlay,
-}: {
-  initial: Tuning;
-  useFlats: boolean;
-  notation: ChordNotation;
-  onClose: () => void;
-  onSave: (t: Tuning) => void;
-  onDelete?: () => void;
-  onPlay: (midi: number) => void;
-}) {
-  const [name, setName] = useState(initial.name);
-  const [instrument, setInstrument] = useState<TunerInstrument>(initial.instrument);
-  const [strings, setStrings] = useState<number[]>(initial.strings);
-
-  const changeInstrument = (next: TunerInstrument) => {
-    setInstrument(next);
-    setStrings([...presetsFor(next)[0].strings]);
-  };
-  const shift = (i: number, by: number) => setStrings(strings.map((m, j) => (j === i ? Math.max(12, Math.min(108, m + by)) : m)));
-
-  return (
-    <Modal title={initial.id ? 'Edit tuning' : 'New tuning'} onClose={onClose}>
-      <form
-        class="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave({ ...initial, name: name.trim() || 'My tuning', instrument, strings });
-        }}
-      >
-        <label class="field">
-          Name
-          <input value={name} maxLength={60} onInput={(e) => setName(e.currentTarget.value)} />
-        </label>
-        <label class="field">
-          Instrument
-          <select value={instrument} onChange={(e) => changeInstrument(e.currentTarget.value as TunerInstrument)}>
-            {INSTRUMENT_IDS.map((id) => (
-              <option key={id} value={id}>
-                {INSTRUMENTS[id].name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <ol class="custom-strings">
-          {strings.map((midi, i) => (
-            <li key={i}>
-              <button type="button" aria-label={`Lower string ${i + 1}`} onClick={() => shift(i, -1)}>
-                −
-              </button>
-              <button type="button" class="string-note" title="Play" onClick={() => onPlay(midi)}>
-                {nameWithOctave(midi, useFlats, notation)}
-              </button>
-              <button type="button" aria-label={`Raise string ${i + 1}`} onClick={() => shift(i, 1)}>
-                +
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div class="actions">
-          {onDelete && (
-            <button type="button" class="danger" onClick={onDelete}>
-              Delete
-            </button>
-          )}
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" class="primary">
-            Save tuning
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }
