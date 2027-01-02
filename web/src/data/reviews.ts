@@ -14,7 +14,7 @@ export interface ReviewedFields {
 interface EscalatedBase {
   reviewId: string;
   tabId: string;
-  /** Sent back with the decision, which is refused if the submission changed since */
+  /** When it was last submitted (epoch ms; 0 if unknown). Sent back with the decision, which is refused if that changed since. */
   version: number;
   /** Why the automatic review couldn't decide; may be empty */
   note: string;

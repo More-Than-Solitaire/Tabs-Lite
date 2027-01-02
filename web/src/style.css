@@ -4725,6 +4725,7 @@ fieldset.card legend {
 }
 
 .draft-details,
+.review-date,
 .response-outcome,
 .response-reason {
   color: var(--muted);
