@@ -10,7 +10,7 @@ import { savedTabInfo } from '../store/offline';
 import { usePreferences } from '../store/settings';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { FeedbackButton } from './components/Feedback';
-import { exportLibrary } from './components/exportLibrary';
+import { ExportBackupDialog } from './components/BackupDialogs';
 import { confirmClearHistory, setKeepPlayHistory } from './components/playHistoryDialogs';
 import { IosInstallSteps } from './components/InstallOffer';
 import { ProBadge } from './components/ProBadge';
@@ -24,6 +24,7 @@ import { PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
 export function SettingsPage() {
   const [prefs, set] = usePreferences();
   const { isPlus } = useAccount();
+  const [exporting, setExporting] = useState(false);
   useTitle('Settings');
 
   return (
@@ -137,8 +138,8 @@ export function SettingsPage() {
       <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>
-        <p class="hint">Favorites, playlists, tags and saved searches are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
-        <button type="button" onClick={() => void exportLibrary()}>
+        <p class="hint">Favorites, playlists, tags, saved searches and settings are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
+        <button type="button" onClick={() => setExporting(true)}>
           Export backup
         </button>
         <a href="/playlists">Import…</a>
@@ -177,6 +178,7 @@ export function SettingsPage() {
           <a href="/delete-account/">Delete your account</a>
         </p>
       </fieldset>
+      {exporting && <ExportBackupDialog onClose={() => setExporting(false)} />}
     </section>
   );
 }

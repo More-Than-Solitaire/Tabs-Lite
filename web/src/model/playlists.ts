@@ -6,6 +6,7 @@
 import { parseFileTags, type FileTag } from './tags';
 import type { PlaylistsSortBy, SortBy } from '../store/settings';
 import { isObject } from './parse';
+import { hasSettings } from './settingsBackup';
 import { sha256Hex } from './sha256';
 import { UG_ID_PREFIX, type Tab } from './tab';
 
@@ -248,14 +249,17 @@ interface FilePlaylist {
   entries: FileEntry[];
 }
 
-/** `PlaylistFileExportType.FORMAT_VERSION`: the newest version of the file (`BACKUP_FORMAT.md`) this can read */
+/** `PlaylistFileExportType.FORMAT_VERSION`: the version of the file (`BACKUP_FORMAT.md`) this writes, and the newest it can read */
 const FILE_FORMAT_VERSION = 1;
 
 export interface PlaylistFile {
+  formatVersion: number;
   playlists: FilePlaylist[];
   tags: FileTag[];
   /** The saved searches as they are in the file, which `importSearches` reads */
   savedSearches?: unknown;
+  /** The settings as they are in the file, which `restoreSettings` reads; missing if it has none this version knows */
+  settings?: Record<string, unknown>;
 }
 
 /** Exports in the app's format, so the file imports on Android and back. */
@@ -268,6 +272,7 @@ export function toPlaylistFile(library: PlaylistLibrary, tags: FileTag[]): Playl
     entries: p.entries.map((e) => ({ tabId: e.tabId, transpose: e.transpose })),
   });
   return {
+    formatVersion: FILE_FORMAT_VERSION,
     playlists: [
       toFile(library.favorites, FILE_FAVORITES_PLAYLIST_ID, false),
       ...library.playlists.map((p, i) => toFile(p, i + 1, true)),
@@ -290,10 +295,12 @@ export function parsePlaylistFile(text: string): PlaylistFile {
   if (isObject(root) && typeof root.formatVersion === 'number' && root.formatVersion > FILE_FORMAT_VERSION) {
     throw new Error('This file was made by a newer version of Tabs Lite. Reload the page, then import it again.');
   }
-  if (!isObject(root) || !Array.isArray(root.playlists)) {
+  // only a file with a version can leave the playlists out: other JSON files could have settings too
+  const mayHaveNone = isObject(root) && root.playlists === undefined && typeof root.formatVersion === 'number';
+  if (!isObject(root) || (!Array.isArray(root.playlists) && !mayHaveNone)) {
     throw new Error("This file isn't a Tabs Lite playlist file (no playlists found).");
   }
-  const playlists = root.playlists.filter(isObject).map((p): FilePlaylist => {
+  const playlists = (Array.isArray(root.playlists) ? root.playlists : []).filter(isObject).map((p): FilePlaylist => {
     const entries = (Array.isArray(p.entries) ? p.entries : []).filter(isObject).flatMap((e): FileEntry[] => {
       const id = typeof e.tabId === 'number' ? String(e.tabId) : typeof e.tabId === 'string' ? e.tabId : '';
       return id ? [{ tabId: id, transpose: typeof e.transpose === 'number' ? e.transpose : 0 }] : [];
@@ -308,7 +315,22 @@ export function parsePlaylistFile(text: string): PlaylistFile {
       entries: compatibilityMode ? entries.map((e) => ({ ...e, tabId: UG_ID_PREFIX + e.tabId })) : entries,
     };
   });
-  return { playlists, tags: parseFileTags(root.tags), savedSearches: root.savedSearches };
+  return {
+    formatVersion: FILE_FORMAT_VERSION,
+    playlists,
+    tags: parseFileTags(root.tags),
+    savedSearches: root.savedSearches,
+    ...(hasSettings(root.settings) && { settings: root.settings }),
+  };
+}
+
+/** Whether a file has playlists, tags or saved searches to import. Every export has Favorites, so empty ones don't count. */
+export function hasSongs({ playlists, tags, savedSearches }: PlaylistFile): boolean {
+  return (
+    tags.length > 0 ||
+    (Array.isArray(savedSearches) && savedSearches.length > 0) ||
+    playlists.some((p) => p.playlistId !== FILE_TOP_TABS_PLAYLIST_ID && (p.playlistId !== FILE_FAVORITES_PLAYLIST_ID || p.entries.length > 0))
+  );
 }
 
 /**

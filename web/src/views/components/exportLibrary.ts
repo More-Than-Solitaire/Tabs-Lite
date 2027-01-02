@@ -4,12 +4,18 @@ import { toFileTags } from '../../model/tags';
 import { isIosApp } from '../../store/install';
 import { getLibrary } from '../../store/library';
 import { getSavedSearches } from '../../store/savedSearches';
+import { settingsForBackup } from '../../store/settingsBackup';
 import { getTags } from '../../store/tags';
 
-/** Saves every playlist, including Favorites, the tags and the saved searches in the app's file format: a download, or the share sheet in the installed iOS app. */
-export async function exportLibrary(): Promise<void> {
+/** Saves every playlist, including Favorites, the tags, the saved searches and, if asked, the settings in the app's file format: a download, or the share sheet in the installed iOS app. */
+export async function exportLibrary(includeSettings: boolean): Promise<void> {
   const savedSearches = toFileSearches(getSavedSearches(), getTags());
-  const text = JSON.stringify({ ...toPlaylistFile(getLibrary(), toFileTags(getTags())), ...(savedSearches.length > 0 && { savedSearches }) }, null, 2);
+  const contents = {
+    ...toPlaylistFile(getLibrary(), toFileTags(getTags())),
+    ...(savedSearches.length > 0 && { savedSearches }),
+    ...(includeSettings && { settings: settingsForBackup() }),
+  };
+  const text = JSON.stringify(contents, null, 2);
   const name = `tabslite-playlists-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([text], name, { type: 'application/json' });
   // downloads are reported to do nothing in installed iOS apps
