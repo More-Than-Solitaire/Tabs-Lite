@@ -72,6 +72,8 @@ export function PhoneTab({
   onKeyCalculator,
   viewMode,
   onViewMode,
+  onExport,
+  onReload,
   versionPicker,
   isPlus,
   actions,
@@ -118,6 +120,10 @@ export function PhoneTab({
   viewMode: string;
   /** Opens the choice of view modes */
   onViewMode: () => void;
+  /** Opens the sheet to export the tab to a file, or null for one with nothing in it */
+  onExport: (() => void) | null;
+  /** Downloads the tab again */
+  onReload: () => void;
   /** Switches to the song's other versions, or null without Pro */
   versionPicker: ComponentChildren;
   isPlus: boolean;
@@ -320,6 +326,11 @@ export function PhoneTab({
                 Print
               </MenuRow>
             )}
+            {onExport && (
+              <MenuRow item="export" icon="export" onClick={closeAnd(onExport)}>
+                Export
+              </MenuRow>
+            )}
             {actions.editUrl && (
               <MenuRow item="edit" icon="edit" href={actions.editUrl}>
                 Edit
@@ -338,6 +349,9 @@ export function PhoneTab({
                 Edit tab
               </MenuRow>
             )}
+            <MenuRow item="reload" icon="reload" onClick={closeAnd(onReload)}>
+              Reload
+            </MenuRow>
             <MenuRow item="feedback" icon="feedback" onClick={closeAnd(actions.sendFeedback)}>
               Send feedback
             </MenuRow>
