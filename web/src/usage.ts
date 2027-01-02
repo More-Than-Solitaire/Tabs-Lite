@@ -86,7 +86,7 @@ function reportUsage(): void {
 }
 
 /** The tab screen's More menu's items, with the app's names (`UsageMetrics.TabMenuItem`) where it has the same */
-export type TabMenuItem = 'playlists' | 'share' | 'view_mode' | 'key_calculator' | 'text_and_layout' | 'edit' | 'publish' | 'submit_for_review' | 'take_back' | 'feedback';
+export type TabMenuItem = 'playlists' | 'share' | 'view_mode' | 'key_calculator' | 'text_and_layout' | 'print' | 'edit' | 'publish' | 'submit_for_review' | 'take_back' | 'feedback';
 
 /** The user picked `item` in the tab screen's More menu, whether or not they go on to use what it opens */
 export function tabMenuItemPicked(item: TabMenuItem): void {

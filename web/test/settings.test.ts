@@ -30,6 +30,7 @@ describe('parsePreferences', () => {
       pinnedChordColumns: 3,
       pinnedChordRows: 2,
       favoritesSort: 'songName',
+      popularSort: 'newlyAdded',
       playlistsSort: 'dateModified',
       simplifyLevel: 1,
       simplifyCustom: true,

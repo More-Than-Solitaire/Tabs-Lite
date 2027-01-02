@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('../src/data/tabs', () => ({ rememberTabNames: () => {} }));
 
-const { artistSongsPages, fetchSearchPage, fetchSuggestions, fetchTopSongs } = await import('../src/data/search');
+const { artistSongsPages, fetchSearchPage, fetchSuggestions, fetchTopSongs, newSongsPages } = await import('../src/data/search');
 
 /** The URLs asked for */
 let asked: string[];
@@ -57,4 +57,17 @@ it('lists every song of an artist, a page at a time', async () => {
   expect(list.done).toBe(true);
   expect(asked.map((url) => new URLSearchParams(url.split('?')[1]).get('page'))).toEqual(['1', '2', '3']);
   expect(asked[0]).toContain('artist=a1');
+});
+
+it('lists the newly added songs a page at a time, each once though newer ones move them on', async () => {
+  const pages = [['1', '2'], ['2', '3']];
+  answer = (url) => {
+    const page = Number(url.searchParams.get('page') ?? 1);
+    return Response.json({ songs: pages[page - 1].map(song), hasMore: page < pages.length });
+  };
+  const list = newSongsPages();
+  expect((await list.next()).map((s) => s.id)).toEqual(['1', '2']);
+  expect((await list.next()).map((s) => s.id)).toEqual(['3']);
+  expect(list.done).toBe(true);
+  expect(asked).toEqual(['/api/v1/new', '/api/v1/new?page=2']);
 });

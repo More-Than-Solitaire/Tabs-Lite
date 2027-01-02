@@ -32,7 +32,16 @@ const keepFocus = (e: MouseEvent) => e.preventDefault();
  * One row to filter songs with: `groups`, of which a tap swaps the row for the group's values, and with `onTextButton`, buttons that
  * type search syntax into the field. On phones it's at the bottom of the screen, above the keyboard (see the stylesheet).
  */
-export function FilterRow({ groups, onTextButton }: { groups: FilterRowGroup[]; onTextButton?: (button: TextButton) => void }) {
+export function FilterRow({
+  groups,
+  onTextButton,
+  onMoreFilters,
+}: {
+  groups: FilterRowGroup[];
+  onTextButton?: (button: TextButton) => void;
+  /** Gets the groups that aren't there yet; left out if they all are */
+  onMoreFilters?: () => void;
+}) {
   const [openLabel, setOpenLabel] = useState<string | null>(null);
   const open = groups.find((g) => g.label === openLabel);
   const row = useRef<HTMLDivElement>(null);
@@ -85,7 +94,12 @@ export function FilterRow({ groups, onTextButton }: { groups: FilterRowGroup[]; 
               {g.label} <span aria-hidden="true">▾</span>
             </button>
           ))}
-          {onTextButton && groups.length > 0 && <span class="filter-divider" />}
+          {onMoreFilters && (
+            <button type="button" onClick={onMoreFilters}>
+              More filters
+            </button>
+          )}
+          {onTextButton && (groups.length > 0 || onMoreFilters) && <span class="filter-divider" />}
           {onTextButton &&
             (Object.keys(TEXT_BUTTONS) as TextButton[]).map((button) => (
               <button key={button} type="button" onClick={() => onTextButton(button)}>
@@ -99,7 +113,7 @@ export function FilterRow({ groups, onTextButton }: { groups: FilterRowGroup[]; 
 }
 
 /** Types what `button` is for into `field`, giving the new text to `onType` and leaving the cursor where the user types on. `place` is for metrics. */
-export function useTextButtons(field: RefObject<HTMLInputElement | null>, place: 'search' | 'favorites', onType: (text: string) => void) {
+export function useTextButtons(field: RefObject<HTMLInputElement | null>, place: 'search' | 'favorites' | 'playlist' | 'shared_playlist', onType: (text: string) => void) {
   const cursor = useRef<number | null>(null);
   // before anything more can be typed
   useLayoutEffect(() => {
