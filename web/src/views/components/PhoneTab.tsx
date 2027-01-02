@@ -67,6 +67,8 @@ export function PhoneTab({
   status,
   keyPicker,
   onKeyCalculator,
+  onExport,
+  onReload,
   versionPicker,
   isPlus,
   actions,
@@ -105,6 +107,10 @@ export function PhoneTab({
   keyPicker: ComponentChildren;
   /** Opens the key calculator, or null for a tab without a key or chords */
   onKeyCalculator: (() => void) | null;
+  /** Opens the sheet to export the tab to a file, or null for one with nothing in it */
+  onExport: (() => void) | null;
+  /** Downloads the tab again */
+  onReload: () => void;
   /** Switches to the song's other versions, or null without Pro */
   versionPicker: ComponentChildren;
   isPlus: boolean;
@@ -283,6 +289,11 @@ export function PhoneTab({
             <MenuRow item="text_and_layout" icon="textSize" onClick={() => setSheet('text')}>
               {chords ? 'Text and chords' : 'Text size'}
             </MenuRow>
+            {onExport && (
+              <MenuRow item="export" icon="export" onClick={closeAnd(onExport)}>
+                Export
+              </MenuRow>
+            )}
             {actions.editUrl && (
               <MenuRow item="edit" icon="edit" href={actions.editUrl}>
                 Edit
@@ -301,6 +312,9 @@ export function PhoneTab({
                 Edit tab
               </MenuRow>
             )}
+            <MenuRow item="reload" icon="reload" onClick={closeAnd(onReload)}>
+              Reload
+            </MenuRow>
             <MenuRow item="feedback" icon="feedback" onClick={closeAnd(actions.sendFeedback)}>
               Send feedback
             </MenuRow>
