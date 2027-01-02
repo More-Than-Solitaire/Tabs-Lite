@@ -6,6 +6,7 @@ import {
   parseSearchPage,
   parseSuggestions,
   parseTopSongs,
+  newSongsRequestUrl,
   searchRequestUrl,
   suggestRequestUrl,
   viewsRequestBody,
@@ -59,7 +60,18 @@ export async function fetchSearchPage(
 const MAX_SEARCH_PAGE = 50;
 
 /** An artist's songs that have versions, most voted first. */
-export function artistSongsPages(artistId: string): Pages<SearchSong> {
+export const artistSongsPages = (artistId: string): Pages<SearchSong> => songPages((page) => fetchSearchPage('', page, SEARCH_KINDS, { artistId }));
+
+/** The songs with chords last submitted to Tabs Lite, latest first. */
+export const newSongsPages = (): Pages<SearchSong> =>
+  songPages(async (page) => {
+    const result = parseSearchPage(await getJson(newSongsRequestUrl(page)));
+    rememberNames(result.songs);
+    return result;
+  });
+
+/** The songs `fetchPage` returns for each page from 1, each song once. */
+function songPages(fetchPage: (page: number) => Promise<SearchPage>): Pages<SearchSong> {
   let page = 0;
   let done = false;
   const listed = new Set<string>();
@@ -68,10 +80,10 @@ export function artistSongsPages(artistId: string): Pages<SearchSong> {
       return done;
     },
     async next() {
-      const { songs, hasMore } = await fetchSearchPage('', page + 1, SEARCH_KINDS, { artistId });
+      const { songs, hasMore } = await fetchPage(page + 1);
       page++;
       done = !hasMore || page === MAX_SEARCH_PAGE;
-      // votes that change between two pages can move a song onto both
+      // votes that change or songs that are added between two pages can move a song onto both
       const added = songs.filter((song) => !listed.has(song.id));
       added.forEach((song) => listed.add(song.id));
       return added;

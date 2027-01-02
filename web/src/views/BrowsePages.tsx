@@ -1,7 +1,12 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { newSongsPages } from '../data/search';
+import type { Song } from '../data/songs';
+import { POPULAR_SORTS, sortedIndexes, type PopularSortBy } from '../model/sortBy';
 import { useEntryState } from '../router';
+import { usePreferences } from '../store/settings';
+import { SortSelect } from './components/SortSelect';
 import { reportError } from '../sentry';
-import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem } from '../data/browse';
+import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem, type Pages } from '../data/browse';
 import { LETTERS, type ArtistSummary } from '../model/browse';
 import { SongList } from './components/SongList';
 import { LoadProblem } from './components/LoadProblem';
@@ -10,16 +15,58 @@ import { Loading, SongListPlaceholder } from './components/Placeholders';
 import { useCenteredInRow } from './components/useCenteredInRow';
 import { useTitle } from './components/useTitle';
 
-/** `/songs` (most voted first) and `/songs?letter=A`. Keyed on the letter, so another letter starts a new list. */
+/** `/songs` (most voted first, unless they're sorted) and `/songs?letter=A`. Keyed on the letter, so another letter starts a new list. */
 export function BrowseSongsPage({ letter }: { letter?: string }) {
   useTitle(letter ? `Songs: ${letter}` : 'Popular songs');
-  const list = usePager(() => (letter ? songsByLetterPager(letter) : popularSongsPager()));
+  const [{ popularSort }, updatePreferences] = usePreferences();
   return (
     <section>
-      <h1>Browse songs</h1>
+      <div class="page-title">
+        <h1>Browse songs</h1>
+        {!letter && (
+          <div class="actions">
+            <SortSelect value={popularSort} options={POPULAR_SORTS} onChange={(sortBy) => updatePreferences({ popularSort: sortBy })} />
+          </div>
+        )}
+      </div>
       <LetterBar base="/songs" current={letter} />
-      <PagedList list={list} empty="No songs here yet." loading={<SongListPlaceholder />} render={(songs) => <SongList songs={songs} />} />
+      {letter ? (
+        <BrowsedSongs create={() => songsByLetterPager(letter)} />
+      ) : popularSort === 'newlyAdded' ? (
+        <BrowsedSongs key="new" listKey="newPages" create={newlyAddedPages} />
+      ) : (
+        <BrowsedSongs key="popular" create={popularSongsPager} sortBy={popularSort} />
+      )}
     </section>
+  );
+}
+
+/** The songs last submitted to Tabs Lite, as the other lists have them */
+function newlyAddedPages(): Pages<Song> {
+  const pages = newSongsPages();
+  return {
+    get done() {
+      return pages.done;
+    },
+    // only the versions that were submitted are known, so it doesn't say how many there are
+    next: async () => (await pages.next()).map(({ id, songName, artistName, artistId }) => ({ id, songName, artistName, artistId, votes: 0, versions: 0 })),
+  };
+}
+
+/** The songs of the pages `create` makes, in the order they come or sorted by name. `listKey` tells them apart from the page's other list. */
+function BrowsedSongs({ create, listKey, sortBy = 'popularity' }: { create: () => Pages<Song>; listKey?: string; sortBy?: PopularSortBy }) {
+  const list = usePager(create, 'browse.page', listKey);
+  const byName = sortBy === 'songName' || sortBy === 'artistName';
+  const sorted = (songs: Song[]) => sortedIndexes(songs.map((song) => ({ tabId: song.id, dateAdded: 0, song })), sortBy, (e) => e.song).map((i) => songs[i]);
+  return (
+    <PagedList
+      list={list}
+      empty="No songs here yet."
+      loading={<SongListPlaceholder />}
+      render={(songs) => <SongList songs={byName ? sorted(songs) : songs} />}
+      // in order of their names, more songs go in between
+      loadsAtEnd={!byName}
+    />
   );
 }
 
