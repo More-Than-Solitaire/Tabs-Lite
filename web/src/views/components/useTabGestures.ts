@@ -52,7 +52,7 @@ export function useTabGestures(article: RefObject<HTMLElement | null>, layout: u
     /** When a finger, which is less exact than a mouse, went down for it; null for a mouse */
     let fingerDownAt: number | null = null;
 
-    const contentOf = (touch: Touch) => (touch.target as Element).closest?.<HTMLElement>('.tab-content') ?? null;
+    const contentOf = (touch: Touch) => (touch.target as Element).closest?.<HTMLElement>('.song-columns') ?? null;
     const apart = ([a, b]: TouchList) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     const zoomed = () => (window.visualViewport?.scale ?? 1) > ZOOMED;
     const selecting = () => getSelection()?.isCollapsed === false;

@@ -10,6 +10,7 @@ import { TUNINGS, instrumentInfo, standardTuning, type ChordInstrument, type Cho
 import { NO_CUSTOMIZATION, QUALITIES, SUFFIX, type ChordCustomization, type ChordQuality } from './chordSimplify';
 import { isObject, str } from './parse';
 import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from './sortBy';
+import type { SongColumns } from './songColumns';
 import type { TabViewMode } from './tabViewMode';
 import { favoriteTunings as starredTunings, fromStored, isAvailable, MAX_A4_HZ, MIN_A4_HZ, presetById, type StoredCustomTuning, type TunerInstrument, type TunerMode, type Tuning } from './tuner';
 
@@ -99,7 +100,7 @@ function named<T extends string>(names: Record<T, string>, element: unknown): T 
 }
 
 /** A preference with a fixed list of options, as the option's name in `names` */
-const choice = <K extends 'theme' | 'fontStyle' | 'tabViewMode' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
+const choice = <K extends 'theme' | 'fontStyle' | 'songColumns' | 'tabViewMode' | 'favoritesSort' | 'popularSort' | 'playlistsSort' | 'chordNotation' | 'instrument' | 'pageTurnerMode'>(
   name: string,
   key: K,
   names: Record<Preferences[K], string>,
@@ -117,6 +118,7 @@ const choice = <K extends 'theme' | 'fontStyle' | 'tabViewMode' | 'favoritesSort
 
 const THEME_NAMES: Record<Theme, string> = { system: 'system', dark: 'dark', light: 'light' };
 const FONT_STYLE_NAMES: Record<FontStyle, string> = { monospace: 'monospace', modern: 'modern' };
+const SONG_COLUMNS_NAMES: Record<SongColumns, string> = { One: 'one', Two: 'two', Three: 'three', Auto: 'auto' };
 const TAB_VIEW_MODE_NAMES: Record<TabViewMode, string> = { Default: 'default', LyricsOnly: 'lyricsOnly', ChordMap: 'chordMap' };
 const SORT_NAMES: Record<SortBy, string> = {
   playlistOrder: 'playlistOrder',
@@ -312,6 +314,8 @@ export const PORTABLE_SETTINGS: PortableSetting[] = [
   choice('theme', 'theme', THEME_NAMES),
   choice('fontStyle', 'fontStyle', FONT_STYLE_NAMES),
   toggle('compactSpacing', 'compactSpacing'),
+  choice('songColumns', 'songColumns', SONG_COLUMNS_NAMES),
+  toggle('fitSongOnPage', 'fitSongOnPage'),
   choice('tabViewMode', 'tabViewMode', TAB_VIEW_MODE_NAMES),
   choice('favoritesSort', 'favoritesSort', sortNames<SortBy>(FAVORITES_SORTS)),
   choice('popularSort', 'popularSort', sortNames<PopularSortBy>(POPULAR_SORTS)),

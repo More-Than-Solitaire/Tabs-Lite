@@ -11,7 +11,7 @@ export function useAutoscroll(active: boolean, speed: number, article: RefObject
   speedRef.current = speed;
   useEffect(() => {
     const page = article.current;
-    const content = page?.querySelector<HTMLElement>('.tab-content');
+    const content = page?.querySelector<HTMLElement>('.song-columns');
     if (!active || !page || !content) return;
     let frame = 0;
     let last = performance.now();

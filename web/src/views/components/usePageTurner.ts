@@ -6,6 +6,14 @@ import { TAB_LINE_HEIGHT } from '../../model/tabLayout';
 import type { Preferences } from '../../store/settings';
 import { proFeatureInUse } from '../../account/proMetrics';
 
+/** How much of the song shows in the columns after the first, in px, so that a page is what shows in all of them */
+function laterColumnsHeight(article: HTMLElement | null): number {
+  const columns = article?.querySelector<HTMLElement>('.song-columns');
+  if (!columns) return 0;
+  const style = getComputedStyle(columns);
+  return (Number(style.getPropertyValue('--columns')) - 1) * (parseFloat(style.getPropertyValue('--stride')) || 0);
+}
+
 /** Keyboard and Bluetooth page-turner control, following the page turner setting. */
 export function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, article: RefObject<HTMLElement | null>, toggleAutoscroll: () => void) {
   const toggleRef = useRef(toggleAutoscroll);
@@ -36,7 +44,7 @@ export function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: num
       // the bars and pinned chords cover part of the screen, so a page is what shows between them
       const covering = [...(article.current?.querySelectorAll<HTMLElement>('[data-covers]') ?? [])];
       const readable = window.innerHeight - covering.reduce((sum, bar) => sum + bar.offsetHeight, 0);
-      const action = pageTurnerAction(event.key, event.repeat, mode, readable, lineHeight);
+      const action = pageTurnerAction(event.key, event.repeat, mode, readable + laterColumnsHeight(article.current), lineHeight);
       if (!action) return;
       event.preventDefault();
       if (!event.repeat) proFeatureInUse('page_turner');

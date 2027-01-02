@@ -17,6 +17,8 @@ const changed: SharedSettings = {
     theme: 'dark',
     fontStyle: 'monospace',
     compactSpacing: true,
+    songColumns: 'Three',
+    fitSongOnPage: true,
     tabViewMode: 'ChordMap',
     favoritesSort: 'artistName',
     popularSort: 'newlyAdded',
@@ -52,6 +54,8 @@ describe('restoring settings', () => {
       theme: 'dark',
       fontStyle: 'monospace',
       compactSpacing: true,
+      songColumns: 'three',
+      fitSongOnPage: true,
       tabViewMode: 'chordMap',
       favoritesSort: 'artist',
       popularSort: 'newlyAdded',
@@ -118,7 +122,6 @@ describe('restoring settings', () => {
 
   it('ignores what only the app has', () => {
     const file = {
-      songColumns: 'two',
       instrument: 'guitar7',
       // orders those lists can't have
       favoritesSort: 'newlyAdded',
@@ -202,6 +205,8 @@ it('every setting is in backups or left out on purpose', () => {
     theme: 'theme',
     fontStyle: 'fontStyle',
     compactSpacing: 'compactSpacing',
+    songColumns: 'songColumns',
+    fitSongOnPage: 'fitSongOnPage',
     tabViewMode: 'tabViewMode',
     favoritesSort: 'favoritesSort',
     popularSort: 'popularSort',

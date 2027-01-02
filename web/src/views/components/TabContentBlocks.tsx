@@ -11,6 +11,8 @@ type ChordProps = {
   onChord: (chord: string, original?: string) => void;
   /** How chord names are drawn. Clicks always pass the English name. */
   notation: ChordNotation;
+  /** Whether this is a copy of a tab that's on the page already, which the keyboard skips */
+  copy?: boolean;
 };
 
 /** Renders parsed tab content (used by the tab page and the create-tab preview). */
@@ -20,6 +22,8 @@ export function TabContentBlocks({
   notation = 'english',
   fontSize,
   compact = false,
+  tablatureColumns,
+  copy = false,
   class: className,
 }: {
   blocks: ContentBlock[];
@@ -29,11 +33,15 @@ export function TabContentBlocks({
   fontSize?: number;
   /** Whether to leave less space between lines and sections */
   compact?: boolean;
+  /** How many characters of tablature fit across, or null for any number; measured if left out */
+  tablatureColumns?: number | null;
+  copy?: boolean;
   class?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
-  const columns = useTablatureColumns(container, probe);
+  const measured = useTablatureColumns(container, probe, tablatureColumns === undefined);
+  const columns = tablatureColumns === undefined ? measured : tablatureColumns;
   return (
     <div
       ref={container}
@@ -44,7 +52,7 @@ export function TabContentBlocks({
         {PROBE_TEXT}
       </span>
       {blocks.map((block, i) => (
-        <Block key={i} block={block} columns={columns} onChord={onChord} notation={notation} />
+        <Block key={i} block={block} columns={columns} onChord={onChord} notation={notation} copy={copy} />
       ))}
     </div>
   );
@@ -66,14 +74,14 @@ function renderNow(update: () => void) {
   options.debounceRendering = debounceRendering;
 }
 
-/** How many characters of tablature fit across the content, kept up to date (and for the paper, while printing), or null before it's measured. */
-function useTablatureColumns(container: RefObject<HTMLElement | null>, probe: RefObject<HTMLElement | null>): number | null {
+/** How many characters of tablature fit across the content, kept up to date (and for the paper, while printing), or null before it's measured or while not `active`. */
+function useTablatureColumns(container: RefObject<HTMLElement | null>, probe: RefObject<HTMLElement | null>, active: boolean): number | null {
   const [columns, setColumns] = useState<number | null>(null);
   // before the first paint, so tablature isn't seen wrapping twice
   useLayoutEffect(() => {
     const outer = container.current;
     const text = probe.current;
-    if (!outer || !text) return;
+    if (!active || !outer || !text) return;
     let printing = false;
     const characterWidth = () => text.getBoundingClientRect().width / PROBE_TEXT.length;
     const measure = () => {
@@ -103,7 +111,7 @@ function useTablatureColumns(container: RefObject<HTMLElement | null>, probe: Re
       window.removeEventListener('beforeprint', beforePrint);
       window.removeEventListener('afterprint', afterPrint);
     };
-  }, []);
+  }, [active]);
   return columns;
 }
 
@@ -142,7 +150,7 @@ function wrapStaves<Line>(
   return drawn;
 }
 
-function Block({ block, columns, onChord, notation }: { block: ContentBlock; columns: number | null } & ChordProps) {
+function Block({ block, columns, onChord, notation, copy }: { block: ContentBlock; columns: number | null } & ChordProps) {
   const space = `${block.spaceBefore ? ' space-before' : ''}${block.tight ? ' tight' : ''}`;
   const lines = useMemo(
     () =>
@@ -154,7 +162,7 @@ function Block({ block, columns, onChord, notation }: { block: ContentBlock; col
             (line) => line.chords.length > 0 && line.text.trim() === '',
             (line) => Math.max(0, ...line.chords.map((c) => c.column + 1)),
             sliceTabLine,
-            (line, key) => <LyricLine key={key} line={line} onChord={onChord} notation={notation} />,
+            (line, key) => <LyricLine key={key} line={line} onChord={onChord} notation={notation} copy={copy} />,
           )
         : wrapStaves<InlinePart[]>(
             block.lines,
@@ -165,25 +173,25 @@ function Block({ block, columns, onChord, notation }: { block: ContentBlock; col
             (parts, { start, end }) => linkify((plainText(parts) ?? '').slice(start, end)),
             (parts, key) => (
               <div key={key} class={plainText(parts)?.trim() === '' ? 'line blank' : parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>
-                {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} notation={notation} />) : ' '}
+                {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} notation={notation} copy={copy} />) : ' '}
               </div>
             ),
           ),
-    [block, columns, onChord, notation],
+    [block, columns, onChord, notation, copy],
   );
   return <div class={`block ${block.tab ? 'tab-block' : 'inline-block'}${space}`}>{lines}</div>;
 }
 
-function LyricLine({ line, onChord, notation }: { line: TabLine } & ChordProps) {
+function LyricLine({ line, ...props }: { line: TabLine } & ChordProps) {
   const units = useMemo(() => toLyricUnits(line), [line]);
   return (
     <div class={`line lyric-line${isTablatureLine(line.text) ? ' tablature' : ''}`}>
-      {units.length ? units.map((unit, i) => <Unit key={i} unit={unit} onChord={onChord} notation={notation} />) : ' '}
+      {units.length ? units.map((unit, i) => <Unit key={i} unit={unit} {...props} />) : ' '}
     </div>
   );
 }
 
-function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
+function Unit({ unit, ...props }: { unit: LyricUnit } & ChordProps) {
   if (!('chords' in unit)) return <>{unit.text}</>;
   const { text, chords } = unit;
   // Each chord sits after a slot as wide as the wider of: the text up to its letter (drawn
@@ -197,7 +205,7 @@ function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
         {i > 0 && (
           <span>
             {slot}
-            <ChordButton {...chords[i - 1]} onChord={onChord} notation={notation} />
+            <ChordButton {...chords[i - 1]} {...props} />
             <span class="chord-gap">{'\u00a0'}</span>
           </span>
         )}
@@ -209,7 +217,7 @@ function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
     <span class="word">
       <span class="word-chords">
         {slot}
-        <ChordButton {...last} onChord={onChord} notation={notation} />
+        <ChordButton {...last} {...props} />
         {/* a space after the last chord too, so the next word's chords stay clear of it */}
         <span class="chord-gap">{'\u00a0'}</span>
       </span>
@@ -218,25 +226,26 @@ function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
   );
 }
 
-function Part({ part, onChord, notation }: { part: InlinePart } & ChordProps) {
+function Part({ part, ...props }: { part: InlinePart } & ChordProps) {
   switch (part.kind) {
     case 'text':
       return <>{part.text}</>;
     case 'link':
       return (
-        <a href={part.href} target="_blank" rel="noopener noreferrer">
+        <a href={part.href} tabIndex={props.copy ? -1 : undefined} target="_blank" rel="noopener noreferrer">
           {part.text}
         </a>
       );
     case 'chord':
-      return <ChordButton chord={part.chord} original={part.original} onChord={onChord} notation={notation} inline />;
+      return <ChordButton chord={part.chord} original={part.original} {...props} inline />;
   }
 }
 
-function ChordButton({ chord, original, onChord, notation, inline }: { chord: string; original?: string; inline?: boolean } & ChordProps) {
+function ChordButton({ chord, original, onChord, notation, copy, inline }: { chord: string; original?: string; inline?: boolean } & ChordProps) {
   return (
     <button
       type="button"
+      tabIndex={copy ? -1 : undefined}
       class={`chord${inline ? ' inline-chord' : ''}${original ? ' simplified' : ''}`}
       title={original && `Simplified. The tab has ${displayChord(original, notation)}.`}
       onClick={() => onChord(chord, original)}

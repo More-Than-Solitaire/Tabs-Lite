@@ -4,6 +4,7 @@ import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../mod
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
 import { isObject } from '../model/parse';
 import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from '../model/sortBy';
+import { SONG_COLUMNS, type SongColumns } from '../model/songColumns';
 import { TAB_VIEW_MODES, type TabViewMode } from '../model/tabViewMode';
 import { stored } from './stored';
 
@@ -43,6 +44,10 @@ export interface Preferences {
   fontStyle: FontStyle;
   /** Whether songs have less space between their lines and sections, to fit more on the screen. */
   compactSpacing: boolean;
+  /** How many columns songs are shown in, where there's room for them. */
+  songColumns: SongColumns;
+  /** Whether each song's text is sized so all of it fits on the screen, where it can. */
+  fitSongOnPage: boolean;
   /** How much of every tab is shown, where it has something to show that way. */
   tabViewMode: TabViewMode;
   pageTurnerMode: PageTurnerMode;
@@ -81,6 +86,8 @@ const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system',
   fontStyle: 'modern',
   compactSpacing: false,
+  songColumns: 'One',
+  fitSongOnPage: false,
   tabViewMode: 'Default',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
@@ -144,6 +151,8 @@ export function parsePreferences(value: unknown): Preferences {
     theme: oneOf(THEMES, stored.theme, defaults.theme),
     fontStyle: oneOf(FONT_STYLES, stored.fontStyle, defaults.fontStyle),
     compactSpacing: bool(stored.compactSpacing, defaults.compactSpacing),
+    songColumns: oneOf(SONG_COLUMNS, stored.songColumns, defaults.songColumns),
+    fitSongOnPage: bool(stored.fitSongOnPage, defaults.fitSongOnPage),
     tabViewMode: oneOf(TAB_VIEW_MODES, stored.tabViewMode, defaults.tabViewMode),
     pageTurnerMode: oneOf(PAGE_TURNER_MODES, stored.pageTurnerMode, defaults.pageTurnerMode),
     pinChords: bool(stored.pinChords, defaults.pinChords),

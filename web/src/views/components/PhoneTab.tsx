@@ -3,7 +3,6 @@ import { useState } from 'preact/hooks';
 import { artistUrl } from '../../data/songs';
 import type { StatusAction } from '../../model/sharing';
 import type { Tab } from '../../model/tab';
-import type { FontStyle } from '../../store/settings';
 import { canPrint } from '../../store/install';
 import { linkify } from '../../model/tabContent';
 import { tabMenuItemPicked, type TabMenuItem } from '../../usage';
@@ -14,7 +13,6 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import type { PlaylistPlace } from './PlaylistNavigation';
 import type { FadingBars } from './useFadingBars';
-import { Switch } from './Switch';
 import type { TabActionsState } from './useTabActions';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */
@@ -92,10 +90,7 @@ export function PhoneTab({
   onSimplify,
   useFlats,
   onUseFlatsChange,
-  compactSpacing,
-  onCompactSpacingChange,
-  fontStyle,
-  onFontStyleChange,
+  layoutSettings,
   chords,
   body,
   dialogs,
@@ -150,12 +145,8 @@ export function PhoneTab({
   onSimplify: () => void;
   useFlats: boolean;
   onUseFlatsChange: (useFlats: boolean) => void;
-  /** Whether every song has less space between its lines and sections */
-  compactSpacing: boolean;
-  onCompactSpacingChange: (compact: boolean) => void;
-  /** The font of every song */
-  fontStyle: FontStyle;
-  onFontStyleChange: (fontStyle: FontStyle) => void;
+  /** The rows that choose how every song is laid out */
+  layoutSettings: ComponentChildren;
   /** The tab's chord diagrams, or null while no chords are shown */
   chords: {
     pinned: boolean;
@@ -390,21 +381,7 @@ export function PhoneTab({
             <span>Text size</span>
             {textSizeControl}
           </div>
-          <div class="setting-row">
-            <span>Spacing</span>
-            <div class="group" role="group" aria-label="Spacing">
-              <button type="button" aria-pressed={!compactSpacing} onClick={() => onCompactSpacingChange(false)}>
-                Normal
-              </button>
-              <button type="button" aria-pressed={compactSpacing} onClick={() => onCompactSpacingChange(true)}>
-                Compact
-              </button>
-            </div>
-          </div>
-          <label class="setting-row">
-            <span>Monospace font</span>
-            <Switch checked={fontStyle === 'monospace'} onChange={(on) => onFontStyleChange(on ? 'monospace' : 'modern')} />
-          </label>
+          {layoutSettings}
           {simplifyText !== null && (
             <div class="setting-row">
               <span>Simplify chords</span>

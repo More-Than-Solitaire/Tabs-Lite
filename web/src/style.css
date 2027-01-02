@@ -1935,6 +1935,96 @@ article:has(.note-editor) {
   line-height: 0.8;
 }
 
+/* The song in columns (SongColumnsView.tsx). The first is in the page; the others are copies of it, each drawn `--stride`
+   further up than the one before. So they all scroll with the page, and what's above them is under the bar that sticks there. */
+.song-columns {
+  display: flow-root;
+  position: relative;
+  margin-top: 1.25rem;
+  /* not hidden, where it's known: that would keep the ends of the columns from sticking */
+  overflow: hidden;
+  overflow: clip;
+}
+
+.song-columns .tab-content {
+  margin-top: 0;
+}
+
+.song-column {
+  display: flow-root;
+  width: calc((100% - (var(--columns) - 1) * var(--column-gap)) / var(--columns));
+}
+
+.song-column.copy,
+.column-end {
+  position: absolute;
+  top: 0;
+  left: calc(var(--column) * (100% + var(--column-gap)) / var(--columns));
+}
+
+.song-column.copy {
+  transform: translateY(calc(var(--column) * var(--stride, 0px) * -1));
+}
+
+.song-column[hidden],
+.column-end[hidden] {
+  display: none;
+}
+
+/* Fades out the lines the next column starts with, and has the line between the two */
+.column-end {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  bottom: 0;
+  width: calc((100% - (var(--columns) - 1) * var(--column-gap)) / var(--columns));
+  pointer-events: none;
+}
+
+.column-end::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: calc(var(--column-gap) / -2);
+  bottom: 0;
+  border-right: 1px solid var(--border);
+}
+
+.column-end > div {
+  position: sticky;
+  bottom: 0;
+  height: var(--overlap);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 85%, transparent));
+}
+
+/* As tall as the screen is with the browser's bars, which come and go as the page scrolls */
+.screen-probe {
+  position: fixed;
+  top: 0;
+  box-sizing: border-box;
+  width: 0;
+  height: 100vh;
+  height: 100svh;
+  padding-bottom: var(--safe-bottom);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Where fitting the song on the page measures it */
+.song-columns.unseen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Columns use all of a wide window */
+main:has(> [data-wide]) {
+  max-width: 100rem;
+}
+
 /* A staff too wide for the screen is cut into rows, every string at the same column (TabContentBlocks) */
 .staff-row {
   font-family: var(--mono);
@@ -5094,6 +5184,11 @@ fieldset.card legend {
   min-height: 2.75rem;
 }
 
+.setting-row > span > small {
+  display: block;
+  color: var(--muted);
+}
+
 /* A switch, like the app's (Switch.tsx), unless the browser draws its own */
 input[role='switch']:not([switch]) {
   flex: none;
@@ -6591,7 +6686,7 @@ input[role='switch']:disabled {
 
   .tab-meta + .loading,
   .phone-tab .tab-placeholder,
-  .phone-tab .tab-content {
+  .phone-tab .song-columns {
     margin-top: 0.25rem;
   }
 
@@ -6983,15 +7078,15 @@ input[role='switch']:disabled {
 
 /* The browser only scrolls: two fingers change the text size, and in a playlist, a sideways swipe goes to another song.
    Everywhere else, and once the page is zoomed, its own zoom still works. */
-[data-gestures] .tab-content {
+[data-gestures] .song-columns {
   touch-action: pan-x pan-y;
 }
 
-[data-gestures='swipe'] .tab-content {
+[data-gestures='swipe'] .song-columns {
   touch-action: pan-y;
 }
 
-[data-zoomed] .tab-content {
+[data-zoomed] .song-columns {
   touch-action: auto;
 }
 
@@ -7130,6 +7225,21 @@ input[role='switch']:disabled {
   main {
     max-width: none;
     padding: 0;
+  }
+
+  .song-columns {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible;
+  }
+
+  .song-column {
+    width: auto;
+  }
+
+  .song-column.copy,
+  .column-end {
+    display: none;
   }
 
   /* The size tablature is cut into rows for (`PRINT_FONT_PX` in TabContentBlocks), over the size chosen for the screen */
