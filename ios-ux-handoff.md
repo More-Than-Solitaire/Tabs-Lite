@@ -72,6 +72,7 @@ Shared by all, so expect small merge conflicts: `Bindings/`, `ios/SharedStubs/`,
 | [884](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/884) | editor | dragging chords (1.8), 2.18–2.23, 3.12, R2 3.2 (editor), the discard question at its button | **merged** (33b0ba057) |
 | [885](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/885) | tab | the controls and the … menu stay open while in use during autoscroll | **merged** (f0013d67a) |
 | [886](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/886) | tuner | the strings and modes stay in view with 12 strings and favorites, upright and sideways | **merged** (65b7ca907), pictures right on iPhone both ways up and iPad; iPhone mini and SE are estimates, not seen |
+| [887](https://github.com/More-Than-Solitaire/Tabs-Lite/pull/887) | editor | the UI tests that had fallen behind, and a check that the tuner stays clear of the tab bar | reviewed at 1c99edd52, nothing to change. **Merge when full run 5 and its own checks are green**: [53222709700](https://github.com/More-Than-Solitaire/Tabs-Lite/actions/runs/53222709700) |
 
 None of 876, 879, 880, 881 and 882 conflicts with another, so they can merge in any order.
 
