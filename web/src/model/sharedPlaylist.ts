@@ -15,6 +15,8 @@ export interface SharedEntry {
   transpose: number;
   songName: string;
   artistName: string;
+  /** When its owner added it, in ms since the epoch; 0 if that isn't known */
+  dateAdded: number;
 }
 
 /** What someone opening a shared playlist sees (`SharedPlaylist.Snapshot`). */
@@ -48,6 +50,7 @@ export function parseSharedPlaylist(id: string, data: Record<string, unknown>): 
       transpose: Number.isInteger(e.transpose) ? (e.transpose as number) : 0,
       songName: str(e.songName),
       artistName: str(e.artistName),
+      dateAdded: Number(e.dateAdded) || 0,
     })),
   };
 }

@@ -1073,6 +1073,13 @@ button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
+/* When or how often a song was played, under it in a list sorted by that */
+.song-plays {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* Search results and Popular: one song per item, with its best versions under it */
 
 .song-results {
@@ -5029,8 +5036,8 @@ input[role='switch']:disabled {
   border-left: 1px solid var(--border);
 }
 
-.favorites-filter {
-  margin-bottom: 0.5rem;
+.song-list-filter {
+  margin: 0.75rem 0 0.5rem;
 }
 
 .filter-field {
@@ -5336,7 +5343,7 @@ input[role='switch']:disabled {
   background: var(--bg);
 }
 
-/* Finds a song in a list (PlaylistPage.tsx) */
+/* Finds something in a list (ListFilter.tsx, SongListFilter.tsx) */
 .list-filter {
   display: block;
   width: 100%;
@@ -5413,12 +5420,27 @@ input[role='switch']:disabled {
     background: var(--surface);
   }
 
+  /* as wide as its longest order, the sort would take a line of its own: it gets what the buttons beside it leave */
+  .actions > label.inline:has(> select) {
+    flex: 1 1 7.9rem;
+    min-width: 0;
+    max-width: 16rem;
+  }
+
+  .actions > label.inline > select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.5rem 1.6rem;
+    background-position: right 0.6rem center;
+    text-overflow: ellipsis;
+  }
+
   /* the end of the list and messages stay clear of the row */
-  main:has(.favorites-filter) {
+  main:has(.song-list-filter) {
     padding-bottom: calc(5rem + var(--bars, 0px));
   }
 
-  :root:has(.favorites-filter) .snackbar-area {
+  :root:has(.song-list-filter) .snackbar-area {
     margin-bottom: 3.75rem;
   }
 }

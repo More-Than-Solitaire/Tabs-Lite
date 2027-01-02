@@ -129,6 +129,8 @@ describe('searching the play history', () => {
     song: { songId, songName, artistName: 'Oasis', type, instrument: '' },
     openedAt: at,
     playedAt: at,
+    visitAt: at,
+    plays: [at],
     ...more,
   });
   const names = (history: PlayedTab[], d: SearchDefinition, saved = new Map()) => searchHistory(history, d, saved, tags).map((f) => f.song.songName);

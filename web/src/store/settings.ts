@@ -3,6 +3,7 @@ import { CHORD_NOTATIONS, type ChordNotation } from '../model/chord';
 import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
 import { isObject } from '../model/parse';
+import { FAVORITES_SORTS, POPULAR_SORTS, type PopularSortBy, type SortBy } from '../model/sortBy';
 import { stored } from './stored';
 
 /** Settings remembered per tab, like the app does (#209). */
@@ -25,8 +26,6 @@ export type FontStyle = (typeof FONT_STYLES)[number];
 const PAGE_TURNER_MODES = ['off', 'autoscroll', 'pageDown', 'lineDown'] as const;
 /** What arrow/PageDown keys (and the Bluetooth page turners that send them) do in the tab view. */
 export type PageTurnerMode = (typeof PAGE_TURNER_MODES)[number];
-const SORTS = ['dateAdded', 'songName', 'artistName'] as const;
-export type SortBy = (typeof SORTS)[number];
 const PLAYLISTS_SORTS = ['name', 'dateCreated', 'dateModified'] as const;
 /** How the list of playlists is sorted; the dates are fields of `Playlist` */
 export type PlaylistsSortBy = (typeof PLAYLISTS_SORTS)[number];
@@ -52,7 +51,9 @@ export interface Preferences {
   pinnedChordColumns: number | null;
   /** How many rows of chords are pinned above the tab in portrait, in every tab; null for one, until the user drags them taller. */
   pinnedChordRows: number | null;
+  /** How Favorites are sorted. One that needs the play history stays chosen while that's off (`availableSort`). */
   favoritesSort: SortBy;
+  popularSort: PopularSortBy;
   playlistsSort: PlaylistsSortBy;
   /** How far chords are simplified, from 0 (majors only) to ORIGINAL_LEVEL (every chord as written). */
   simplifyLevel: number;
@@ -83,6 +84,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   pinnedChordColumns: null,
   pinnedChordRows: null,
   favoritesSort: 'dateAdded',
+  popularSort: 'popularity',
   playlistsSort: 'name',
   simplifyLevel: ORIGINAL_LEVEL,
   simplifyCustom: false,
@@ -128,7 +130,8 @@ export function parsePreferences(value: unknown): Preferences {
     pinChordsLandscape: bool(stored.pinChordsLandscape, defaults.pinChordsLandscape),
     pinnedChordColumns: count(stored.pinnedChordColumns),
     pinnedChordRows: count(stored.pinnedChordRows),
-    favoritesSort: oneOf(SORTS, stored.favoritesSort, defaults.favoritesSort),
+    favoritesSort: oneOf<SortBy>(FAVORITES_SORTS, stored.favoritesSort, defaults.favoritesSort),
+    popularSort: oneOf(POPULAR_SORTS, stored.popularSort, defaults.popularSort),
     playlistsSort: oneOf(PLAYLISTS_SORTS, stored.playlistsSort, defaults.playlistsSort),
     simplifyLevel: typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= ORIGINAL_LEVEL ? level : defaults.simplifyLevel,
     simplifyCustom: bool(stored.simplifyCustom, defaults.simplifyCustom),

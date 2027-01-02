@@ -82,7 +82,7 @@ describe('remote playlist documents', () => {
       id: 'p1',
       title: 'Gig',
       description: 'Friday',
-      entries: [{ tabId: '1', transpose: 2, songName: 'Wonderwall', artistName: 'Oasis' }],
+      entries: [{ tabId: '1', transpose: 2, songName: 'Wonderwall', artistName: 'Oasis', dateAdded: 0 }],
     });
     expect(parseShared('p1', document)).toBeNull();
     expect(parseShared('p1', { ...document, visibility: 'private' })).toBeNull();
